@@ -101,6 +101,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const inTabs = segments.some((segment) => segment === '(tabs)');
   const isComicTab = tabName ? tabName === 'comic-day' || tabName === 'calendar' : inTabs && segments.every(segment => segment === '(tabs)');
   const fullCanvasHeader = isComicTab && tabName !== 'calendar' && (!calendarBackdrop || illustrationSelected);
+  const headerOverBackdrop = isComicTab && (calendarBackdrop || hasWallpaper);
   const isDayPlanTab = tabName ? tabName === 'day-plan' : inTabs
     ? segments.some((segment) => segment === 'day-plan')
     : headerActions != null;
@@ -185,14 +186,14 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             fixedMiddle={isComicTab}
             center={isComicTab ? centerActions : undefined}
             trailingAlign={isComicTab ? 'start' : 'center'}
-            leading={<View style={styles.trailingRow}><SettingsTopBarButton c={c} />{isComicTab && !hideComicHeader ? settingsActions : null}</View>}
+            leading={<View style={[styles.trailingRow, headerOverBackdrop && styles.backdropHeaderLeading]}><SettingsTopBarButton c={c} translucent={headerOverBackdrop} />{isComicTab && !hideComicHeader ? settingsActions : null}</View>}
             trailing={
               <View testID={isComicTab ? 'comic-header-trailing' : undefined} style={isComicTab ? [styles.comicTrailing, { minHeight: shellOverride === '#FAFAF6' ? 44 : comicHeaderHeight }] : styles.trailingRow}>
                 {isComicTab && !hideComicHeader && !showWeatherInfo ? weatherActions : null}
                 {onClose ? <View style={[styles.trailingRow, isComicTab && styles.comicHeaderButtons]}>
                   {onClose ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => { tapHaptic(); onClose(); }} style={styles.closeButton}><ThemedText style={{ fontSize: 28, color: c.onSurface }}>×</ThemedText></Pressable> : null}
                 </View> : null}
-                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} /></View>{weatherActions}</View></View> : null}
+                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} translucent={headerOverBackdrop} /></View>{weatherActions}</View></View> : null}
               </View>
             }
           />
@@ -233,6 +234,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  backdropHeaderLeading: { minHeight: 44, justifyContent: 'center' },
   comicHeaderButtons: { minHeight: 44, width: '100%', justifyContent: 'flex-end' },
   comicTrailing: {
     alignItems: 'flex-end',

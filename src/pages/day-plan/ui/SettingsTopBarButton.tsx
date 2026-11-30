@@ -34,6 +34,7 @@ type TopBarIconButtonProps = {
   shadow: string;
   iconColor: string;
   border: string;
+  translucent?: boolean;
 };
 
 function TopBarIconButton({
@@ -46,18 +47,21 @@ function TopBarIconButton({
   shadow,
   iconColor,
   border,
+  translucent = false,
 }: TopBarIconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
+      hitSlop={translucent && name === 'gearshape' ? { top: 16, bottom: 16, left: 9, right: 9 } : undefined}
       style={({ pressed }) => [
         styles.shell,
         { marginRight: SHADOW, marginBottom: SHADOW },
+        translucent && name === 'gearshape' && styles.translucentButton,
         pressed && styles.pressed,
       ]}>
-      {name === 'gearshape' ? <View pointerEvents="none" style={styles.moreHit}>
+      {name === 'gearshape' ? <View pointerEvents="none" style={[styles.moreHit, translucent && styles.translucentMoreHit]}>
         {[0, 1, 2].map(dot => <View key={dot} style={[styles.moreDot, { backgroundColor: iconColor }]} />)}
       </View> : <>
         <View pointerEvents="none" style={[styles.shadow, { backgroundColor: shadow, transform: [{ translateX: SHADOW }, { translateY: SHADOW }] }]} />
@@ -80,7 +84,7 @@ function TopBarIconButton({
 }
 
 /** 오늘 탭 상단 — 공지 · 문의 · 설정 (공지·문의는 레이아웃 설정으로 숨김 가능) */
-export function SettingsTopBarButton({ c: _c }: Props) {
+export function SettingsTopBarButton({ c: _c, translucent = false }: Props & { translucent?: boolean }) {
   const router = useRouter();
   const isDark = useColorScheme() === 'dark';
   const locale = useAppLocaleStore((s) => s.locale);
@@ -156,6 +160,7 @@ export function SettingsTopBarButton({ c: _c }: Props) {
         shadow={shadow}
         iconColor={iconColor}
         border={border}
+        translucent={translucent}
         onPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.push('/settings');
@@ -188,6 +193,18 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   moreHit: { width: 44, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  translucentButton: {
+    width: 26,
+    height: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    overflow: 'hidden',
+  },
+  translucentMoreHit: { width: 26, height: 12 },
   moreDot: { width: 4, height: 4, borderRadius: 2 },
   pressed: {
     transform: [{ translateY: 1 }],

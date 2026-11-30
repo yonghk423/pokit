@@ -211,7 +211,7 @@ function weatherConsent(askAgain: boolean): Promise<boolean> {
   return pendingConsent;
 }
 
-export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1 }: { ink: string; muted: string; showUnavailable?: boolean; presentation?: 'summary' | 'calendar'; scale?: number }) {
+export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1, translucent = false }: { ink: string; muted: string; showUnavailable?: boolean; presentation?: 'summary' | 'calendar'; scale?: number; translucent?: boolean }) {
   const { locale } = useTranslation();
   const focused = useContext(DayPlanTabFocusContext);
   const focusedRef = useRef(focused);
@@ -468,7 +468,7 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           onPress={openDetails}
-          style={styles.weatherButton}>
+          style={[styles.weatherButton, translucent && styles.translucentWeatherButton]}>
           <WeatherMark color={muted} />
           <ThemedText testID="weather-summary-label" style={[styles.weatherText, { color: ink }]}>{label}</ThemedText>
         </Pressable>
@@ -591,6 +591,14 @@ const styles = StyleSheet.create({
   container: { minHeight: 26, maxWidth: '100%' },
   weatherRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%' },
   weatherButton: { minWidth: 0, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  translucentWeatherButton: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
   weatherText: { fontSize: 15, lineHeight: 22, flexShrink: 1, textAlign: 'right' },
   modalRoot: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(25, 23, 20, 0.38)' },
