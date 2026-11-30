@@ -64,7 +64,7 @@ it('only uploads unclaimed slots after interruption, keeping the original reques
   expect(fs.downloadAsync).not.toHaveBeenCalled();
   const posts = jest.mocked(global.fetch).mock.calls.filter(([url, options]) => options?.method === 'POST' && String(url).includes('/render/'));
   expect(posts).toHaveLength(1);
-  expect(posts[0][0]).toBe(`https://example.supabase.co/functions/v1/yourday-ai/jobs/${job.id}/render/1`);
+  expect(posts[0][0]).toBe(`https://example.supabase.co/functions/v1/daylight-ai/jobs/${job.id}/render/1`);
   expect(completed.images[0].sceneId).toBe('01-exercise');
 });
 

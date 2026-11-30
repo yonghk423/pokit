@@ -1,3 +1,6 @@
+import { CalendarAgendaToggle } from './CalendarAgendaToggle';
+import type { RenderCalendarRange } from '../model/illustrationPlanner';
+import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
 import { CalendarEventDot } from './CalendarEventDot';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
@@ -9,7 +12,7 @@ import { HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 const template = require('../../../../docs/design/photo-diary/city-calendar-template.json');
-export function FreePhotoCalendarPaper({ eventDates = [], widgetSize, design, width, height, month, today, diaries, miniature, onSelectDate, onPreviousMonth, onNextMonth, background = true }: { eventDates?: string[]; widgetSize?: 'small' | 'large'; design: string; width: number; height: number; month: Date; today: Date; diaries: ComicDiary[]; miniature?: boolean; background?: boolean; onSelectDate?: (key: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
+export function FreePhotoCalendarPaper({ agendaCollapsed = false, onToggleAgenda, renderRange, bottomInset = 0, eventDates = [], widgetSize, design, width, height, month, today, diaries, miniature, onSelectDate, onPreviousMonth, onNextMonth, background = true }: { agendaCollapsed?: boolean; onToggleAgenda?: () => void; renderRange?: RenderCalendarRange; bottomInset?: number; eventDates?: string[]; widgetSize?: 'small' | 'large'; design: string; width: number; height: number; month: Date; today: Date; diaries: ComicDiary[]; miniature?: boolean; background?: boolean; onSelectDate?: (key: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
  const imageReady = useCalendarWidgetImageReady();
  const theme = freePhotoCalendar(design)!;
  const records = groupCalendarDiaries(diaries);
@@ -43,10 +46,16 @@ export function FreePhotoCalendarPaper({ eventDates = [], widgetSize, design, wi
  return <View style={{ width, height }}>
  {background && <Image onLoad={imageReady} source={miniature ? theme.thumbnail : theme.background} resizeMode="cover" style={{ position:'absolute', width:'100%', height:'100%' }} />}
  <View testID="photo-calendar-heading-region" style={{ position:'absolute', ...heading, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
- <Pressable accessibilityLabel="Previous month" onPress={onPreviousMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>‹</Text></Pressable>
+ <Pressable accessibilityLabel={renderRange ? t('calendar.range.previous') : 'Previous month'} onPress={onPreviousMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>‹</Text></Pressable>
  <Text testID="photo-calendar-heading" allowFontScaling={false} numberOfLines={1} style={{ color:ink, fontFamily:font, fontSize:headingSize, lineHeight:heading.height }}>{month.toLocaleString('en-US',{month:'long'})} {month.getFullYear()}</Text>
- <Pressable accessibilityLabel="Next month" onPress={onNextMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>›</Text></Pressable>
+ {renderRange && onToggleAgenda && <Pressable accessibilityRole="button" accessibilityState={{ expanded: !agendaCollapsed }} accessibilityLabel={t(agendaCollapsed ? 'common.expand' : 'common.collapse')} onPress={onToggleAgenda} style={{ position: 'absolute', right: 26, width: 36, height: heading.height, alignItems: 'center', justifyContent: 'center' }}>
+   <CalendarAgendaToggle expanded={!agendaCollapsed} color={ink} />
+ </Pressable>}
+ <Pressable accessibilityLabel={renderRange ? t('calendar.range.next') : 'Next month'} onPress={onNextMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>›</Text></Pressable>
  </View>
+ {renderRange ? <View style={{ position: 'absolute', left: grid.left, width: grid.width, top: heading.top + heading.height, bottom: bottomInset }}>
+   {renderRange(grid.width, ink)}
+ </View> : <>
  <View testID="photo-calendar-weekday-region" style={{ position:'absolute', ...weekdays, flexDirection:'row', alignItems:'center' }}>{['MON','TUE','WED','THU','FRI','SAT','SUN'].map(day=><Text key={day} allowFontScaling={false} style={{ width:'14.2857%', textAlign:'center', color:ink, fontFamily:font, fontSize:weekdaySize, lineHeight:weekdays.height }}>{day}</Text>)}</View>
  <View testID="photo-calendar-grid-region" style={{ position:'absolute', ...grid, flexDirection:'row', flexWrap:'wrap' }}>{Array.from({length:42},(_,slot)=>{
  const date=new Date(month.getFullYear(),month.getMonth(),slot-offset+1,12), key=getLocalDateKey(date), active=date.getMonth()===month.getMonth();
@@ -58,6 +67,6 @@ export function FreePhotoCalendarPaper({ eventDates = [], widgetSize, design, wi
  <View style={{width:"100%",alignItems:"center"}}><DateInk date={key}/><Text allowFontScaling={false} style={{ color:ink, opacity:active?1:.4, fontFamily:font, fontSize:dateSize, lineHeight:dateHeight, height:dateHeight + 2, flexShrink:0, borderWidth:selected?1:0, borderColor:ink, borderRadius:20, paddingHorizontal:3 }}>{date.getDate()}</Text></View>
  {uri && !miniature && <View style={{ width:grid.width/7*.8, height:Math.max(0, rowHeight - dotSpace - dateHeight - 3), borderWidth:1, borderColor:'#F8F0E5', borderRadius:2, overflow:'hidden' }}><HeroCalendarPhoto uri={uri}/></View>}
  </Pressable>;
- })}</View>
+ })}</View></>}
  </View>;
 }

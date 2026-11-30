@@ -6,7 +6,10 @@ export function sandboxAccessForRequest(request: Request) {
   return async (proofs: unknown) => {
     const result = await checkSimulatorRevenueCatAccess(request, {
       customer: Deno.env.get('SIMULATOR_REVENUECAT_CUSTOMER_ID'),
-      localDeviceCustomers: Deno.env.get('LOCAL_TEST_REVENUECAT_CUSTOMER_IDS'),
+      localDeviceCustomers: [
+        Deno.env.get('LOCAL_TEST_REVENUECAT_CUSTOMER_IDS'),
+        Deno.env.get('ADDITIONAL_LOCAL_TEST_REVENUECAT_CUSTOMER_IDS'),
+      ].join(','),
       token: Deno.env.get('SIMULATOR_DOWNLOAD_TOKEN'),
       apiKey: Deno.env.get('SIMULATOR_REVENUECAT_SDK_KEY'),
     });

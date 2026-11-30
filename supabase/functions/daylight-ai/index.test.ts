@@ -32,7 +32,7 @@ beforeAll(() => {
 });
 beforeEach(() => { jest.clearAllMocks(); updates.length=0;tasks.length=0;rows=[{index:0,state:'processing'}]; });
 afterAll(() => { (globalThis as any).Deno=previousDeno;(globalThis as any).EdgeRuntime=previousEdgeRuntime;global.fetch=previousFetch; });
-function renderRequest(id='test-job-123') { return new Request(`https://example.test/functions/v1/yourday-ai/jobs/${id}/render/0`, {method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({base:'/9j/AAAA'})}); }
+ function renderRequest(id='test-job-123') { return new Request(`https://example.test/functions/v1/daylight-ai/jobs/${id}/render/0`, {method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({base:'/9j/AAAA'})}); }
 it('accepts immediately and finishes independently in a background task with a private stored result', async () => {
  let finish!: (value: unknown) => void;
  global.fetch=jest.fn(()=>new Promise(resolve=>{finish=resolve;})) as never;
@@ -57,26 +57,26 @@ it('marks upstream failures as refunded even after the caller has disconnected',
 });
 it('returns recoverable signed URLs instead of image bytes or public object URLs', async () => {
  rows=[{index:0,state:'completed',object_path:'test-user/test-job-123/0.png'}];
- const response=await handler(new Request('https://example.test/functions/v1/yourday-ai/jobs/test-job-123',{headers:{Authorization:'Bearer test'}}));
+ const response=await handler(new Request('https://example.test/functions/v1/daylight-ai/jobs/test-job-123',{headers:{Authorization:'Bearer test'}}));
  expect(await response.json()).toMatchObject({status:'completed',results:[{index:0,url:'https://example.test/private-result'}]});
  expect(storage.createSignedUrl).toHaveBeenCalledWith('test-user/test-job-123/0.png',600);
 });
 it('deletes the temporary server copy only after the saved receipt succeeds', async () => {
  rows=[{index:0,state:'completed',object_path:'test-user/test-job-123/0.png',delivered_at:'2026-11-01T00:00:00Z'}];
- await handler(new Request('https://example.test/functions/v1/yourday-ai/jobs/test-job-123/saved',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({indices:[0]})}));
+ await handler(new Request('https://example.test/functions/v1/daylight-ai/jobs/test-job-123/saved',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({indices:[0]})}));
  expect(mockAdmin.rpc).toHaveBeenCalledWith('yourday_ai_confirm_saved',expect.any(Object));
  expect(storage.remove).toHaveBeenCalledWith(['test-user/test-job-123/0.png']);
  expect(updates).toContainEqual({object_path:null});
 });
 it('uses production quota for missing or forged developer credentials', async () => {
  for (const value of ['', 'true', 'b'.repeat(64)]) {
-  await handler(new Request('https://example.test/functions/v1/yourday-ai/health', {headers:{Authorization:'Bearer test','x-yourday-dev-token':value}}));
+  await handler(new Request('https://example.test/functions/v1/daylight-ai/health', {headers:{Authorization:'Bearer test','x-yourday-dev-token':value}}));
   expect(mockAdmin.rpc).toHaveBeenLastCalledWith('yourday_ai_remaining',{p_user:'test-user',p_development:false});
  }
 });
 it('passes verified developer scope through reservation, polling, claiming and saved receipts', async () => {
  const headers = {Authorization:'Bearer test','x-yourday-dev-token':'a'.repeat(64)};
- const base = 'https://example.test/functions/v1/yourday-ai';
+ const base = 'https://example.test/functions/v1/daylight-ai';
  await handler(new Request(`${base}/jobs`,{method:'POST',headers,body:JSON.stringify({id:'test-job-dev',mode:'photo',count:1})}));
  expect(mockAdmin.rpc).toHaveBeenCalledWith('yourday_ai_reserve',expect.objectContaining({p_development:true}));
  expect(mockAdmin.rpc).toHaveBeenCalledWith('yourday_ai_remaining',expect.objectContaining({p_development:true}));

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daylight",
     "slug": "pokit",
-    "version": "2.4.5",
+    "version": "2.5.0",
     "orientation": "portrait",
     "icon": "./assets/daylight-photo-calendar-icon.png",
     "scheme": "pokit",
@@ -22,7 +22,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.yonghee.pokit",
-      "buildNumber": "150",
+      "buildNumber": "151",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["instagram"],
@@ -53,8 +53,8 @@
       }
     },
     "android": {
-      "version": "2.4.5",
-      "versionCode": 150,
+      "version": "2.5.0",
+      "versionCode": 151,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/daylight-photo-calendar-icon.png"
@@ -91,7 +91,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "현재 날씨를 보여주기 위해 사용 중에만 대략적인 위치를 확인해요. 위치는 저장하지 않아요."
+          "locationWhenInUsePermission": "사용 중에 위치를 허용하면 날씨를 확인하거나 다이어리 비서에서 현재 동네의 식당을 추천받을 수 있어요."
         }
       ],
       "expo-mail-composer",

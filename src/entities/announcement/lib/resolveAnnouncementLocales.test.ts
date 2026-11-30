@@ -10,8 +10,9 @@ describe('resolveAnnouncementLocales', () => {
     expect(resolveAnnouncementLocales('en')).toEqual(['en']);
   });
 
-  it('shows English announcements for Traditional Chinese until that locale is published', () => {
-    expect(toAnnouncementLocale('zh-TW')).toBe('en');
+  it('prefers Traditional Chinese announcements and falls back to English', () => {
+    expect(toAnnouncementLocale('zh-TW')).toBe('zh-TW');
+    expect(resolveAnnouncementLocales('zh-TW')).toEqual(['zh-TW', 'en']);
     expect(toAnnouncementLocale('ko')).toBe('ko');
   });
 });

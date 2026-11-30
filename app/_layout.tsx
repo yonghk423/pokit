@@ -1,4 +1,5 @@
 import { useHeroAiNotifications } from '@app/useHeroAiNotifications';
+import { useDailyRecommendationPrefetch } from '@features/daily-recommendation/prefetch';
 import '@app/silenceKnownLogs';
 import { TutorialGuideLayer } from '@shared/ui/tutorial-guide-layer';
 import { useAppAlertStore } from '@shared/lib/app-alert';
@@ -85,6 +86,7 @@ export default function RootLayout() {
   const contentReady = appReady && fontsReady && iconsReady;
   const showSplash = !contentReady || !splashMinimumElapsed;
   useHeroAiNotifications(contentReady && !showSplash);
+  useDailyRecommendationPrefetch(contentReady && !showSplash);
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashMinimumElapsed(true), MIN_SPLASH_MS);

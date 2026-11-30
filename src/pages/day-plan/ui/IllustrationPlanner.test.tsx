@@ -1,0 +1,159 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { StyleSheet, Text } from 'react-native';
+import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
+import { IllustrationPlanner } from './IllustrationPlanner';
+
+jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: jest.requireActual('react-native').View },
+  FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
+  ReduceMotion: { System: 'system' },
+  Easing: { inOut: () => undefined, cubic: () => undefined },
+  useSharedValue: (value: number) => require('react').useRef({ value }).current,
+  useAnimatedStyle: (style: () => unknown) => style(),
+  withTiming: (value: number) => value,
+}));
+
+jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: unknown }) => children }));
+
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
+
+jest.mock('./CalendarRangePlans', () => ({
+  PlanContext: jest.requireActual('react').createContext([]),
+  PlanAccentContext: jest.requireActual('react').createContext('#ffffff'),
+  markerColor: (base: string) => base,
+}));
+jest.mock('./HeroCalendarPhoto', () => ({ HeroCalendarPhoto: () => null }));
+jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
+
+it('reads starred events across months, updates on unstar and opens the selected event day', () => {
+  const birthday = { id: 'birthday', title: 'Birthday', important: true };
+  const open = jest.fn();
+  const selectPeriod = jest.fn();
+  const anchor = new Date(2026, 10, 29, 12);
+  saveCanvasEvents('2026-12-01', [birthday, { id: 'ordinary', title: 'Shopping' }]);
+  saveCanvasEvents('2026-12-07', [{ ...birthday, title: 'Outside range' }]);
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<IllustrationPlanner controls={{ period: 14, selectedDate: '2026-12-01', onOpenEvents: open, onPeriodChange: selectPeriod }}
+    agendaSurface={{ paper: '#E8F3FAEF', ink: '#345B70' }} anchor={anchor} today={anchor} width={350} diaries={[]} linkedEvents={[]} ink="#28231D" onMove={jest.fn()} onSelectDate={jest.fn()} />); });
+  try {
+    const labels = (title: string) => tree.root.findAllByType(Text).filter(node => node.props.children === title);
+    expect(labels('Shopping')).toHaveLength(0);
+    expect(labels('Outside range')).toHaveLength(0);
+    expect(labels('Birthday')).toHaveLength(1);
+    expect(StyleSheet.flatten(labels('Birthday')[0].props.style).color).toBe('#28231D');
+    const agenda = tree.root.findByProps({ testID: 'planner-agenda' });
+    expect((StyleSheet.flatten(agenda.props.style)?.backgroundColor ?? 'transparent')).toBe('transparent');
+    const row = tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-01-birthday' });
+    act(() => row.props.onPress());
+    expect(open).toHaveBeenCalledWith('2026-12-01');
+    const oneDay = tree.root.findByProps({ testID: 'illustration-planner-period-1D' });
+    act(() => oneDay.props.onPress());
+    expect(selectPeriod).toHaveBeenCalledWith(1, '2026-12-01');
+    act(() => saveCanvasEvents('2026-12-01', [{ ...birthday, important: false }]));
+    expect(labels('Birthday')).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+    saveCanvasEvents('2026-12-01', []);
+    saveCanvasEvents('2026-12-07', []);
+  }
+});
+
+it('shows only the selected week in the agenda while keeping the four-week calendar visible', () => {
+  const anchor = new Date(2026, 10, 29, 12);
+  saveCanvasEvents('2026-11-29', [{ id: 'previous-week', title: 'Previous week', important: true }]);
+  saveCanvasEvents('2026-12-05', [{ id: 'selected-week', title: 'Selected week', important: true }]);
+  saveCanvasEvents('2026-12-10', [{ id: 'next-week', title: 'Next week', important: true }]);
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<IllustrationPlanner controls={{ period: 28, selectedDate: '2026-12-05',
+    onOpenEvents: jest.fn(), onPeriodChange: jest.fn() }} anchor={anchor} today={anchor} width={350}
+    diaries={[]} linkedEvents={[]} ink="#28231D" onMove={jest.fn()} onSelectDate={jest.fn()} />); });
+  try {
+    expect(tree.root.findByProps({ testID: 'illustration-calendar-day-2026-12-10' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-11-29-previous-week' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-05-selected-week' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-12-10-next-week' })).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+    for (const date of ['2026-11-29', '2026-12-05', '2026-12-10']) saveCanvasEvents(date, []);
+  }
+});
+
+it('keeps events hidden until each period has a measured layout and then shows only the matching presentation', () => {
+  const anchor = new Date(2026, 10, 29, 12);
+  const props = { anchor, today: anchor, width: 340, ink: '#222', diaries: [], linkedEvents: [], onSelectDate: jest.fn() };
+  const render = (period: 7 | 14 | 21 | 28, selectedDate = '2026-11-29') => <IllustrationPlanner {...props} controls={{
+    period, selectedDate, onOpenEvents: jest.fn(), onPeriodChange: jest.fn(),
+  }} />;
+  let tree!: ReactTestRenderer;
+  saveCanvasEvents('2026-11-29', [{ id: 'event', title: 'Event', important: true }]);
+  act(() => { tree = create(render(7)); });
+  const agenda = () => tree.root.findByProps({ testID: 'planner-agenda-container' });
+  const summaries = () => tree.root.findAllByProps({ testID: 'calendar-agenda-summary' });
+  const measure = (id: string, height: number) => tree.root.findByProps({ testID: id }).props.onLayout({ nativeEvent: { layout: { height } } });
+  try {
+    for (const period of [7, 14, 21, 28, 14, 7, 28] as const) {
+      act(() => tree.update(render(period)));
+      expect(agenda().props.accessibilityElementsHidden).toBe(true);
+      expect(StyleSheet.flatten(agenda().props.style).opacity).toBe(0);
+      expect(summaries()).toHaveLength(0);
+      const grid = 24 + period / 7 * 58;
+      act(() => { measure('planner-body', 300); measure('planner-weekdays', 24); measure('planner-agenda', 170); });
+      expect(agenda().props.accessibilityElementsHidden).toBe(true);
+      act(() => measure('planner-date-grid', grid));
+      const compact = grid + 170 > 301;
+      expect(agenda().props.accessibilityElementsHidden).toBe(compact);
+      expect(summaries().length > 0).toBe(compact);
+      const scroll = () => tree.root.findByProps({ testID: 'planner-scroll' }).props;
+      act(() => scroll().onContentSizeChange(340, 240));
+      expect(scroll().scrollEnabled).toBe(false);
+      act(() => scroll().onContentSizeChange(340, 350));
+      expect(scroll().scrollEnabled).toBe(true);
+      act(() => measure('planner-body', 600));
+      expect(agenda().props.accessibilityElementsHidden).toBe(false);
+      expect(summaries()).toHaveLength(0);
+    }
+  } finally {
+    act(() => tree.unmount());
+    saveCanvasEvents('2026-11-29', []);
+  }
+});
+
+it('saves a compact-view quick event on the chosen date and adds it to the same agenda', () => {
+  const anchor = new Date(2026, 10, 29, 12);
+  const open = jest.fn();
+  const screen = (selectedDate: string) => <IllustrationPlanner controls={{ period: 28, selectedDate,
+    onOpenEvents: open, onPeriodChange: jest.fn() }} anchor={anchor} today={anchor}
+    width={350} diaries={[]} linkedEvents={[]} ink="#28231D" onSelectDate={jest.fn()} />;
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(screen('2026-11-29')); });
+  const node = (id: string) => tree.root.findByProps({ testID: id });
+  try {
+    act(() => {
+      for (const [id, height] of [['planner-body', 250], ['planner-weekdays', 24], ['planner-date-grid', 216], ['planner-agenda', 150]] as const) {
+        node(id).props.onLayout({ nativeEvent: { layout: { height } } });
+      }
+    });
+    act(() => node('calendar-quick-add').props.onPress());
+    expect(node('calendar-event-save').props.disabled).toBe(true);
+    act(() => node('calendar-event-date').props.onPress());
+    act(() => node('polaroid-date-next').props.onPress());
+    act(() => node('polaroid-date-day-5').props.onPress());
+    act(() => node('calendar-event-title').props.onChangeText('  Family dinner  '));
+    act(() => node('calendar-event-time').props.onPress());
+    act(() => node('calendar-event-save').props.onPress());
+    expect(readCanvasEvents('2026-11-29')).toEqual([]);
+    const [event] = readCanvasEvents('2026-12-05');
+    expect(event).toMatchObject({ title: 'Family dinner', important: true, time: '09:00' });
+    expect(open).not.toHaveBeenCalled();
+    act(() => tree.update(screen('2026-12-05')));
+    expect(node('planner-scroll').findAllByProps({ testID: 'calendar-agenda-summary' })).toHaveLength(0);
+    act(() => node('calendar-agenda-summary').props.onPress());
+    act(() => node('calendar-agenda-item-' + event.id).props.onPress());
+    expect(open).toHaveBeenCalledWith('2026-12-05');
+  } finally {
+    act(() => tree.unmount());
+    saveCanvasEvents('2026-12-05', []);
+  }
+});

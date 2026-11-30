@@ -1,0 +1,228 @@
+import { languageInstruction, type RecommendationLocale } from './locale.ts';
+import { chartBooks } from './books.ts';
+import { model } from './recommend.ts';
+import { seededShuffle } from './seed.ts';
+
+type Output = {
+  type: string;
+  action?: { sources?: { url?: string }[] };
+  content?: { type: string; text?: string; annotations?: { url?: string }[] }[];
+};
+type Idea = { name: string; reason: string };
+type Book = { title: string; author: string; url: string; description?: string };
+
+// Angles only; the model still chooses the actual idea, book and place.
+const themeChoices = {
+  prompt: ['소리', '색', '빛과 그림자', '손', '냄새', '창밖', '오가는 길', '먹은 것', '오래된 물건', '고마운 사람', '하늘', '작은 변화', '처음 해 본 것', '책상 위', '걸음', '날씨'],
+  season: ['걷기', '만들기', '맛보기', '정리하기', '배우기', '나누기', '쉬기', '관찰하기', '듣기', '움직이기'],
+  place: ['공원', '전시', '시장', '골목', '카페거리', '서점', '산책로', '공연·축제', '도서관', '전망 좋은 곳'],
+};
+export type Themes = Record<keyof typeof themeChoices, string>;
+export function dailyThemes(seed: string): Themes {
+  const pick = (key: keyof typeof themeChoices) =>
+    seededShuffle(themeChoices[key], seed + ':' + key)[0];
+  return { prompt: pick('prompt'), season: pick('season'), place: pick('place') };
+}
+
+const instructions =
+  `You are a gentle Korean daily assistant for a photo diary app. The user has no calendar plans, diary notes or finished books to draw on today, so suggest small, broadly appealing ideas grounded only in the date (season, weather tendencies and holidays in Korea), the optional nearbyArea and provided book candidates. Never invent personal details.
+Use themes as today's angles so suggestions vary from day to day.
+prompt: one photo or writing prompt for today's diary entry built around themes.prompt, e.g. a specific thing to photograph or a question to write about.
+season: one small activity of the kind themes.season that suits this date or season in Korea.
+book: pick one candidate by zero-based index that suits the season or mood; index -1 if none fit. Use only the provided metadata.
+restaurant, cafe and performance: three different real places for going out, even though the user has no personal records. restaurant is one restaurant, cafe is one cafe, and performance is one concert, play, screening or exhibition happening around this date. Search the web and choose only places you can verify. The URL must be that exact venue's official website page, its individual Google Maps place listing at a /maps/place/ URL, or for performance an individual event page rather than a roundup. Never link to articles, blogs, directories, search results, or pages that merely mention the place. If nearbyArea is provided, every place must be there and venueArea must contain that district, spelled the same way. If nearbyArea is empty, choose places in Korea for Korean, Japan for Japanese, and Taiwan for Traditional Chinese; for English, choose places a web search can verify without assuming one famous neighborhood. Set venueArea to the verified city or district. If a place cannot be verified, return empty strings for that place only.
+Prefer ideas that are not in recent, including reworded versions. If a suitable new idea cannot be found, reuse a recent one instead of leaving it empty. Names are short; each reason is one or two brief sentences, naming one concrete characteristic. Do not use 적합합니다 or 제공합니다.`;
+
+const idea = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'reason'],
+  properties: { name: { type: 'string' }, reason: { type: 'string' } },
+};
+const place = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'reason', 'url', 'venueArea'],
+  properties: {
+    name: { type: 'string' },
+    reason: { type: 'string' },
+    url: { type: 'string' },
+    venueArea: { type: 'string' },
+  },
+};
+
+export function fallbackRequestBody(
+  day: string,
+  nearbyArea: string,
+  recent: string[],
+  books: Book[],
+  themes: Themes,
+  locale: RecommendationLocale = 'ko',
+) {
+  const search = {
+    tools: [{ type: 'web_search' }],
+    max_tool_calls: 3,
+    include: ['web_search_call.action.sources'],
+  };
+  return {
+    model,
+    store: false,
+    reasoning: { effort: 'low' },
+    max_output_tokens: 2200,
+    instructions: instructions + " " + languageInstruction(locale),
+    input: JSON.stringify({
+      day,
+      nearbyArea,
+      themes,
+      recent,
+      books: books.map(({ title, author, description }) => ({
+        title,
+        author,
+        description,
+      })),
+    }),
+    ...search,
+    text: {
+      format: {
+        type: 'json_schema',
+        name: 'daily_fallback',
+        strict: true,
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['prompt', 'season', 'book', 'restaurant', 'cafe', 'performance'],
+          properties: {
+            prompt: idea,
+            season: idea,
+            book: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['index', 'reason'],
+              properties: {
+                index: { type: 'integer' },
+                reason: { type: 'string' },
+              },
+            },
+            restaurant: place,
+            cafe: place,
+            performance: place,
+          },
+        },
+      },
+    },
+  };
+}
+
+const text = (v: unknown) =>
+  typeof v === 'string' && v.trim().length > 0 && v.length <= 300;
+const normalize = (s: string) =>
+  s.normalize('NFKC').toLowerCase().replace(/특별자치시|특별자치도|특별시|광역시|\s/g, '');
+
+function sourcedPlaceUrl(raw: unknown, output: Output[], performance = false) {
+  if (typeof raw !== 'string' || !URL.canParse(raw)) return false;
+  const url = new URL(raw);
+  if (
+    url.protocol !== 'https:' || url.username || url.password ||
+    /(^|\.)search\.|bing\.com$/.test(url.hostname) ||
+    /\/search\b/i.test(url.pathname)
+  ) return false;
+  const isGoogleMapsPlace =
+    ['google.com', 'www.google.com', 'maps.google.com'].includes(url.hostname) &&
+    /^\/maps\/place\//i.test(url.pathname);
+  const isGoogleMapsSearch = ['google.com', 'www.google.com', 'maps.google.com'].includes(url.hostname) &&
+    /^\/maps\/search\//i.test(url.pathname);
+  const isEditorialOrDirectory =
+    /(^|\.)(note\.com|ameblo\.jp|tabelog\.com|jalan\.net|tripadvisor\.[a-z.]+|timeout\.com|tokyocheapo\.com|tokyoweekender\.com)$/.test(url.hostname) ||
+    /\/(?:news|article|articles|blog|blogs|feature|features|list|lists|ranking|rankings)(?:\/|$)/i.test(url.pathname) ||
+    (performance ? /\/events?\/?$/i.test(url.pathname) : /\/events?(?:\/|$)/i.test(url.pathname));
+  if (isGoogleMapsSearch || isEditorialOrDirectory) return false;
+  if (!isGoogleMapsPlace && /(^|\.)google\.com$/.test(url.hostname)) return false;
+  const sources = output.filter((o) => o.type === 'web_search_call')
+    .flatMap((o) => o.action?.sources ?? []);
+  const citations = output.filter((o) => o.type === 'message')
+    .flatMap((o) => o.content ?? []).flatMap((c) => c.annotations ?? []);
+  return [...sources, ...citations].some((s) => s.url === raw);
+}
+
+export function readFallback(
+  payload: { status: string; output: Output[] },
+  nearbyArea: string,
+  _recent: string[],
+  books: Book[],
+) {
+  if (payload.status !== 'completed') throw Error('incomplete_fallback');
+  const raw = payload.output.find((o) => o.type === 'message')?.content
+    ?.find((c) => c.type === 'output_text')?.text;
+  const out = JSON.parse(raw ?? 'null');
+  if (!out?.prompt || !out.season || !out.book || !out.restaurant || !out.cafe || !out.performance) {
+    throw Error('invalid_fallback');
+  }
+  const picks = [];
+  for (const [category, value] of [['daily_prompt', out.prompt], ['season_idea', out.season]] as [string, Idea][]) {
+    if (text(value.name) && text(value.reason)) {
+      picks.push({ category, name: value.name, reason: value.reason, url: null });
+    }
+  }
+  const book = Number.isInteger(out.book.index) ? books[out.book.index] : undefined;
+  if (book && text(out.book.reason)) {
+    picks.push({
+      category: 'season_book',
+      name: book.title,
+      author: book.author,
+      reason: out.book.reason,
+      url: book.url,
+    });
+  }
+  const district = nearbyArea.split(/\s+/).filter(Boolean).at(-1);
+  for (const category of ['restaurant', 'cafe', 'performance'] as const) {
+    const venue = out[category];
+    const areaMatches = district
+      ? typeof venue.venueArea === 'string' && normalize(venue.venueArea).includes(normalize(district))
+      : text(venue.venueArea);
+    if (
+      text(venue.name) && text(venue.reason) && areaMatches &&
+      sourcedPlaceUrl(venue.url, payload.output, category === 'performance')
+    ) {
+      picks.push({
+        category,
+        name: venue.name,
+        reason: venue.reason,
+        url: venue.url,
+        nearbyArea: nearbyArea || venue.venueArea,
+      });
+    }
+  }
+  return picks;
+}
+
+export function isCurrentFallback(result: unknown) {
+  const picks = Array.isArray(result) ? result : [];
+  const categories = picks.map((pick) => pick?.category);
+  return !categories.includes('daily_prompt') || categories.includes('fallback_v2');
+}
+
+export async function generateFallbackPicks(
+  day: string,
+  nearbyArea: string,
+  recent: string[],
+  key: string,
+  seed: string,
+  locale: RecommendationLocale = 'ko',
+) {
+  const books = await chartBooks(recent, seed, 8, locale).catch(() => []);
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + key,
+      'Content-Type': 'application/json',
+    },
+    signal: AbortSignal.timeout(55000),
+    body: JSON.stringify(
+      fallbackRequestBody(day, nearbyArea, recent, books, dailyThemes(seed), locale),
+    ),
+  });
+  if (!response.ok) throw Error('provider_error');
+  const picks = readFallback(await response.json(), nearbyArea, recent, books);
+  picks.push({ category: 'fallback_v2', name: '', reason: '', url: null });
+  return picks;
+}

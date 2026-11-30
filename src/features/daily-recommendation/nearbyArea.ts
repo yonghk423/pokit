@@ -1,0 +1,58 @@
+import * as Location from 'expo-location';
+import { Linking } from 'react-native';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+
+const lastAreaKey = 'pokit:diary-assistant:last-area-v1';
+const lastAreaTtlMs = 6 * 60 * 60_000;
+
+function readRecentArea(): string {
+  const saved = localStorageClient.getJson<{ area?: string; savedAt?: number }>(lastAreaKey);
+  if (
+    saved && typeof saved.area === 'string' && saved.area.trim() &&
+    typeof saved.savedAt === 'number' && Date.now() - saved.savedAt <= lastAreaTtlMs
+  ) {
+    return saved.area.trim();
+  }
+  return '';
+}
+
+function saveRecentArea(area: string) {
+  if (area) localStorageClient.setJson(lastAreaKey, { area, savedAt: Date.now() });
+}
+
+function withTimeout<T>(task: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    task,
+    new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+export async function readNearbyArea(requestPermission = false): Promise<string> {
+  try {
+    let permission = await Location.getForegroundPermissionsAsync();
+    if (requestPermission && !permission.granted) {
+      if (!permission.canAskAgain) {
+        await Linking.openSettings();
+        return '';
+      }
+      permission = await Location.requestForegroundPermissionsAsync();
+    }
+    if (!permission.granted) return '';
+    const cached = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5000 });
+    const fix = cached ?? await withTimeout(
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
+      3500,
+      null,
+    );
+    if (!fix) return readRecentArea();
+    const places = await withTimeout(Location.reverseGeocodeAsync(fix.coords), 2500, []);
+    const [place] = places;
+    if (!place) return readRecentArea();
+    const area = [...new Set([place.region, place.city, place.district].filter(Boolean))].join(' ').slice(0, 120);
+    if (area) saveRecentArea(area);
+    return area || readRecentArea();
+  } catch {
+    return '';
+  }
+}

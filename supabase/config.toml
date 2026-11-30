@@ -1,6 +1,6 @@
 project_id = "pokit"
 
-[functions.yourday-ai]
+[functions.daylight-ai]
 # User JWTs are validated by auth.getUser inside the function, supporting current signing keys.
 verify_jwt = false
 
@@ -41,3 +41,7 @@ verify_jwt = false
 
 [functions.yes24-books]
 verify_jwt = true
+
+[functions.daily-recommendation]
+# Validates the bearer token with auth.getUser before reading or claiming a daily result.
+verify_jwt = false

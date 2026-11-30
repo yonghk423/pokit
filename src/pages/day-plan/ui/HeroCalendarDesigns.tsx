@@ -1,3 +1,5 @@
+import type { RenderCalendarRange } from '../model/illustrationPlanner';
+import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
 import { matchesStoreAccess, type StoreAccessFilter } from '../model/storeAccessFilter';
 import { RETIRED_CALENDAR_DESIGNS } from '../model/retiredCalendarDesigns';
@@ -41,8 +43,8 @@ const requiresCalendarDownload = (design: string) => isPremiumPaper(design) || d
 
 export { calendarPaperDays } from '../lib/heroCalendar';
 
-export function CalendarPaper({ viewportHeight, paperCenterProgress, widgetSize, selectedPreview = false, eventDates = [], design, month, today, diaries, onSelectDate, miniature = false, previewSavedCover = false, layoutHeight, layoutWidth, wallpaper = false, hideMonthHeading = false, onPreviousMonth, onNextMonth }: {
-  viewportHeight?: number; paperCenterProgress?: Animated.AnimatedInterpolation<number>; widgetSize?: 'small' | 'large'; selectedPreview?: boolean; eventDates?: string[]; previewSavedCover?: boolean; wallpaper?: boolean; hideMonthHeading?: boolean; onPreviousMonth?: () => void; onNextMonth?: () => void; layoutHeight?: number; layoutWidth?: number; design: Design; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate?: (date: string) => void; miniature?: boolean;
+export function CalendarPaper({ renderRange, viewportHeight, paperCenterProgress, widgetSize, selectedPreview = false, eventDates = [], design, month, today, diaries, onSelectDate, miniature = false, previewSavedCover = false, layoutHeight, layoutWidth, wallpaper = false, hideMonthHeading = false, onPreviousMonth, onNextMonth }: {
+  renderRange?: RenderCalendarRange; viewportHeight?: number; paperCenterProgress?: Animated.AnimatedInterpolation<number>; widgetSize?: 'small' | 'large'; selectedPreview?: boolean; eventDates?: string[]; previewSavedCover?: boolean; wallpaper?: boolean; hideMonthHeading?: boolean; onPreviousMonth?: () => void; onNextMonth?: () => void; layoutHeight?: number; layoutWidth?: number; design: Design; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate?: (date: string) => void; miniature?: boolean;
 }) {
   const widgetImageReady = useCalendarWidgetImageReady();
   const [measuredWidth, setWidth] = useState(miniature ? 100 : 330);
@@ -78,20 +80,31 @@ export function CalendarPaper({ viewportHeight, paperCenterProgress, widgetSize,
   };
   const isPhoto = design === 'photo', isIllustration = design === 'illustration', isGrid = design === 'grid' || isIllustration;
   const fitted = layoutHeight != null;
-  const coverScale = 0.65;
-  const photoWidth = Math.min(width - 88 * scale, layoutHeight != null ? layoutHeight * 0.42 / 1.2 : 220 * scale) * coverScale;
-  const photoHeight = photoWidth * 1.2 + 25 * scale * coverScale;
-  if (freePhotoCalendar(design)) return <FreePhotoCalendarPaper eventDates={eventDates} widgetSize={widgetSize} design={design} width={frameWidth} height={layoutHeight ?? frameWidth * 1.8} month={month} today={today} diaries={diaries} miniature={miniature} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />;
-  if (isPremiumPaper(design)) return <PremiumCalendarPaper viewportHeight={viewportHeight} paperCenterProgress={paperCenterProgress} widgetSize={widgetSize} design={design} month={month} today={today} diaries={miniature ? [] : diaries} eventDates={eventDates} width={width} height={layoutHeight} miniature={miniature} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />;
-  if (design === 'clipboard') return frame(<HeroClipboardCalendar width={width} height={layoutHeight} month={month} today={today} miniature={miniature} eventDates={eventDates} recordDates={[...grouped.keys()]} photos={Object.fromEntries([...grouped].flatMap(([key, records]) => { const uri = records.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri; return uri ? [[key, uri]] : []; }))} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />);
+  const naturalCoverWidth = Math.min(width - 88 * scale, layoutHeight != null ? layoutHeight * 0.42 / 1.2 : 220 * scale);
+  const naturalCoverHeight = naturalCoverWidth * 1.2 + 25 * scale;
+  // Reserve the month and period controls, paper margins and four photo rows.
+  // Use the same cover size in every period so the tabs stay in place.
+  const coverBudget = layoutHeight != null && renderRange
+    ? Math.max(44, layoutHeight - 44 - 40 - 230 - 52 * scale)
+    : Infinity;
+  const coverScale = Math.min(0.65, coverBudget / naturalCoverHeight);
+  const photoWidth = naturalCoverWidth * coverScale;
+  const photoHeight = naturalCoverHeight * coverScale;
+  if (freePhotoCalendar(design)) {
+    const previewWidth = miniature ? width : frameWidth;
+    const photoPaper = <FreePhotoCalendarPaper renderRange={renderRange} eventDates={eventDates} widgetSize={widgetSize} design={design} width={previewWidth} height={layoutHeight ?? previewWidth * 1.8} month={month} today={today} diaries={miniature ? [] : diaries} miniature={miniature} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />;
+    return miniature ? frame(photoPaper) : photoPaper;
+  }
+  if (isPremiumPaper(design)) return <PremiumCalendarPaper renderRange={renderRange} viewportHeight={viewportHeight} paperCenterProgress={paperCenterProgress} widgetSize={widgetSize} design={design} month={month} today={today} diaries={miniature ? [] : diaries} eventDates={eventDates} width={width} height={layoutHeight} miniature={miniature} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />;
+  if (design === 'clipboard') return frame(<HeroClipboardCalendar renderRange={renderRange} width={width} height={layoutHeight} month={month} today={today} miniature={miniature} eventDates={eventDates} recordDates={[...grouped.keys()]} photos={Object.fromEntries([...grouped].flatMap(([key, records]) => { const uri = records.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri; return uri ? [[key, uri]] : []; }))} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />);
   const paper = <View testID="calendar-paper" pointerEvents={miniature ? 'none' : 'auto'} onLayout={layoutWidth == null ? e => { const next = e.nativeEvent.layout.width; if (next > 0) setWidth(current => current === next ? current : next); } : undefined} style={[styles.paper, wallpaper && { backgroundColor: framed ? '#FAFAF6' : 'transparent', shadowOpacity: 0, elevation: 0 }, design === 'weather' && { backgroundColor: '#FFFFFF', shadowOpacity: 0, borderRadius: 18 * scale, overflow: 'hidden' }, { padding: 19 * scale, paddingTop: (design === 'weather' && !miniature ? 24 : wallpaper ? 0 : fitted ? 24 : 37) * scale, paddingBottom: (wallpaper ? 6 : 19) * scale, ...(fitted ? { height: weatherLayout?.contentHeight ?? layoutHeight } : {}) }]}>
     {design === 'weather' && <><View testID="weather-calendar-summary">{miniature ? <WeatherCalendarHeader preview scale={weatherScale} /> : widgetSize ? <WeatherCalendarHeader displayLocale="en" report={getCalendarWeatherReport()} scale={weatherScale} /> : <WeatherSummary ink="#50514F" muted="#757671" showUnavailable presentation="calendar" scale={weatherScale} />}</View></>}
     {!wallpaper && design !== 'weather' && <View pointerEvents="none" style={[styles.clip, { width: (design === 'bold' ? 100 : 19) * scale, height: 10 * scale, top: -3 * scale, backgroundColor: isPhoto ? '#A79564' : '#30312F' }]} />}
     {!hideMonthHeading && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: isPhoto ? 'center' : 'space-between', marginBottom: (design === 'weather' ? 10 : wallpaper ? 8 : 22) * scale }}>
-      {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("이전 달")} onPress={() => { tapHaptic('select'); onPreviousMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>‹</Text></Pressable>}
+      {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={renderRange ? t('calendar.range.previous') : translateUiText("이전 달")} onPress={() => { tapHaptic('select'); onPreviousMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>‹</Text></Pressable>}
       <Text allowFontScaling={!miniature} style={{ color: '#202522', fontSize: (design === 'weather' ? 20 : isPhoto ? 12 : isGrid ? 26 : fitted ? 52 : 68) * scale, fontWeight: isPhoto ? '400' : '700', letterSpacing: isPhoto ? 4 * scale : -1 * scale }}>{isPhoto || isGrid ? MONTHS[month.getMonth()].toUpperCase() : MONTHS[month.getMonth()].slice(0, 3)}</Text>
       {!isPhoto && <Text allowFontScaling={!miniature} style={{ color: widgetSize ? '#30333099' : '#303330', fontSize: (design === 'weather' ? 11 : 19) * scale }}>{month.getFullYear()}</Text>}
-      {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("다음 달")} onPress={() => { tapHaptic('select'); onNextMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>›</Text></Pressable>}
+      {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={renderRange ? t('calendar.range.next') : translateUiText("다음 달")} onPress={() => { tapHaptic('select'); onNextMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>›</Text></Pressable>}
     </View>}
 
     <View style={fitted ? { flex: 1, minHeight: 0 } : undefined}>
@@ -100,7 +113,7 @@ export function CalendarPaper({ viewportHeight, paperCenterProgress, widgetSize,
       <View style={{ flex: 1, backgroundColor: '#E6E7E1', justifyContent: 'center', alignItems: 'center' }}>{photo ? <View testID="calendar-cover-image" style={{ width: '100%', height: '100%' }}><HeroCalendarPhoto key={photo} uri={photo} contain /></View> : <Text allowFontScaling={!miniature} style={{ color: '#747B70', fontSize: Math.max(18, 28 * scale), fontWeight: '300' }}>+</Text>}<HeroPhotoEmulsion /></View>
     </Pressable>}
 
-    <View style={{ flex: 1, minWidth: 0, ...(isPhoto || weatherLayout ? { minHeight: 0 } : fitted ? { height: '100%' } : {}) }}>
+    {renderRange ? renderRange(width - 38 * scale, '#202522') : <View style={{ flex: 1, minWidth: 0, ...(isPhoto || weatherLayout ? { minHeight: 0 } : fitted ? { height: '100%' } : {}) }}>
     <View style={{ flexDirection: 'row', paddingBottom: 10 * scale }}>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, i) => <Text key={day} style={{ width: '14.2857%', textAlign: 'center', fontSize: (isPhoto ? 8 : 11) * scale, color: isGrid && i === 6 ? '#995C54' : '#464944' }}>{isPhoto && !widgetSize ? day[0] : day}</Text>)}</View>
     <View style={fitted ? { flex: 1, minHeight: 0 } : undefined}>
     {Array.from({ length: dates.length / 7 }, (_, row) => <View key={row} style={{ flexDirection: 'row', ...(fitted ? { flex: 1, minHeight: 0 } : {}), borderTopWidth: design === 'bold' ? StyleSheet.hairlineWidth : 0, borderColor: '#D1D3CE' }}>
@@ -125,7 +138,7 @@ export function CalendarPaper({ viewportHeight, paperCenterProgress, widgetSize,
       })}
     </View>)}
     </View>
-    </View>
+    </View>}
     </View>
     {isPhoto && <Text allowFontScaling={!miniature} style={{ textAlign: 'center', fontSize: 9 * scale, color: widgetSize ? '#30333099' : '#85877F', marginTop: (wallpaper ? 6 : 12) * scale }}>{month.getFullYear()}</Text>}
     <View style={{ height: (weatherLayout ? 0 : wallpaper ? 4 : 18) * scale }} />

@@ -118,7 +118,7 @@ export function BrutalConfirmButton({
             backgroundColor: resolvedFill,
           },
         ]}>
-        <PenFrame color={border ?? primary.border} />
+        <PenFrame color={border ?? primary.border} straight />
         <ThemedText
           lightColor={resolvedLabelColor}
           darkColor={resolvedLabelColor}

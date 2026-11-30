@@ -119,19 +119,19 @@ export function ComicScenePicker({ scenes, onChange, onClose, library = SELECTAB
             const label = nameFor(character.id, t(character.name));
             return <Pressable key={character.id} testID={`comic-scene-picker-${character.id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setChosenCharacterId(character.id); }} style={[s.characterChoice, selected && s.selectedCharacter]}>
               <View style={s.characterPortrait}><Image source={character.cover} resizeMode="contain" style={s.characterImage} /></View>
-              <ThemedText numberOfLines={1} adjustsFontSizeToFit style={s.characterLabel}>{label}</ThemedText>
+              <ThemedText style={s.characterLabel}>{label}</ThemedText>
             </Pressable>;
           })}
           {premium.length > 0 ? <Pressable testID="comic-scene-picker-premium" accessibilityRole="tab" accessibilityLabel={nameFor(PREMIUM_CHARACTER_ID, translateUiText("시티팝 레트로"))} accessibilityState={{ selected: selectedCharacterId === PREMIUM_CHARACTER_ID }} onPress={() => { tapHaptic('select'); setChosenCharacterId(PREMIUM_CHARACTER_ID); }} style={[s.characterChoice, selectedCharacterId === PREMIUM_CHARACTER_ID && s.selectedCharacter]}>
             <View style={s.characterPortrait}><ComicSceneImage source={{ uri: premium[0].uri }} imageKey={`scene-picker-premium:${premium[0].uri}`} contentFit="contain" backgroundColor="#F3F0E8" style={s.characterImage} /></View>
-            <ThemedText numberOfLines={1} adjustsFontSizeToFit style={s.characterLabel}>{nameFor(PREMIUM_CHARACTER_ID, translateUiText("시티팝 레트로"))}</ThemedText>
+            <ThemedText style={s.characterLabel}>{nameFor(PREMIUM_CHARACTER_ID, translateUiText("시티팝 레트로"))}</ThemedText>
           </Pressable> : null}
           {([{ id: 'generated-illustrations' , images: generated, label: 'comicDay.gallery.generated', testID: 'hero-generated-collection-card' }, { id: 'original-photos', images: originals, label: 'comicDay.gallery.originalPhotos', testID: 'hero-original-collection-card' }] as const).filter(collection => collection.images.length > 0).map(collection => {
             const selected = selectedCharacterId === collection.id;
             const label = nameFor(collection.id, t(collection.label));
             return <Pressable key={collection.id} testID={collection.testID} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setChosenCharacterId(collection.id); }} style={[s.characterChoice, selected && s.selectedCharacter]}>
               <View style={s.characterPortrait}><ComicSceneImage source={{ uri: collection.images[0].uri }} imageKey={`scene-picker-cover:${collection.images[0].uri}`} contentFit="contain" backgroundColor="#F3F0E8" style={s.characterImage} /></View>
-              <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={s.characterLabel}>{label}</ThemedText>
+              <ThemedText style={s.characterLabel}>{label}</ThemedText>
             </Pressable>;
           })}
         </ScrollView>
@@ -165,11 +165,11 @@ const s = StyleSheet.create({
   touch: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' }, back: { fontSize: 36, color: '#202020' }, title: { flex: 1, textAlign: 'center', fontSize: 22, color: '#202020' },
   controls: { paddingHorizontal: 14, paddingVertical: 10, gap: 10 },
   characterRail: { width: '100%', flexGrow: 0, flexShrink: 0 }, characterIcons: { gap: 8, paddingHorizontal: 2, paddingVertical: 5 },
-  characterChoice: { width: 54, alignItems: 'center', gap: 4, paddingHorizontal: 4, paddingTop: 4, paddingBottom: 6, backgroundColor: '#FFFEFA', borderWidth: 1, borderColor: 'transparent', shadowColor: '#403624', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.30, shadowRadius: 3, elevation: 4 },
+  characterChoice: { minWidth: 54, alignItems: 'center', gap: 4, paddingHorizontal: 4, paddingTop: 4, paddingBottom: 6, backgroundColor: '#FFFEFA', borderWidth: 1, borderColor: 'transparent', shadowColor: '#403624', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.30, shadowRadius: 3, elevation: 4 },
   characterPortrait: { width: 44, height: 48, backgroundColor: '#F3F0E8' },
   selectedCharacter: { borderColor: '#9FCAD8', shadowOpacity: 0.34 },
   characterImage: { width: '100%', height: '100%' },
-  characterLabel: { fontSize: 10, lineHeight: 14, color: '#252A26', textAlign: 'center' },
+  characterLabel: { fontSize: 13, lineHeight: 18, color: '#252A26', textAlign: 'center' },
   viewModes: { flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }, viewMode: { width: 36, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: '#BBBBB5', borderRadius: 6, overflow: 'hidden' },
   active: { borderColor: 'transparent', backgroundColor: 'transparent' }, ink: { color: '#171510', fontSize: 13, lineHeight: 18 },
   savedCaption: { fontSize: 14, color: '#171510', paddingTop: 5, paddingHorizontal: 2, lineHeight: 20 },

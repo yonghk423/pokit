@@ -1,6 +1,6 @@
 # Hero AI release connection
 
-> Historical AI implementation and operations notes. The current product is Daylight; `yourday`, `yourday-ai`, and related keys are existing service identifiers. AI camera entry is currently disabled by `heroAiCameraTab`; this document does not describe the main public app experience.
+> Historical AI implementation and operations notes. The current product is Daylight; `yourday` remains in legacy database, storage, and credential identifiers. The Edge Function endpoint is `daylight-ai`. AI camera entry is currently disabled by `heroAiCameraTab`; this document does not describe the main public app experience.
 
 Project: `yourday` (`wvvtyaxsedpqiscogrwk`, Seoul). The app uses the existing public Supabase URL and publishable key. Release builds use no Mac relay, developer credential, or OpenAI key. Local development builds can send a narrowly scoped developer credential as described below.
 
@@ -32,15 +32,15 @@ Completed PNGs are kept in the private `hero-ai-results` bucket. Only owner-auth
 
 ## Deployment
 
-- `supabase/functions/yourday-ai/index.ts`: generation, authenticated job polling, signed results, maintenance endpoint.
+- `supabase/functions/daylight-ai/index.ts`: generation, authenticated job polling, signed results, maintenance endpoint.
 - `supabase/migrations/20261028050000_hero_ai.sql`: isolated AI tables, atomic quota helpers and private bucket.
 - `supabase/migrations/20261028051000_hero_ai_cleanup.sql`: scheduled private cleanup invocation.
 - `OPENAI_API_KEY` and `HERO_AI_CLEANUP_TOKEN`: Edge Function Secrets only. The cleanup token is also encrypted in Supabase Vault for the cron invocation.
 
-Apply only the relevant AI migrations to the existing project; do not reset the database. The announcements and operator notices tables are independent. Deploy only `yourday-ai` without pruning other functions:
+Apply only the relevant AI migrations to the existing project; do not reset the database. The announcements and operator notices tables are independent. Deploy only `daylight-ai` without pruning other functions:
 
 ```sh
-npx supabase functions deploy yourday-ai --project-ref wvvtyaxsedpqiscogrwk --use-api --no-verify-jwt
+npx supabase functions deploy daylight-ai --project-ref wvvtyaxsedpqiscogrwk --use-api --no-verify-jwt
 ```
 
 The maintenance endpoint validates its own random token and does not accept user tokens as maintenance authorization. Never put the service-role key or OpenAI key into EXPO_PUBLIC variables.
@@ -119,7 +119,7 @@ The client prevents late results from being applied and retains cancellation int
 
 ### Protagonist-1 mandatory accent (2026-11-03)
 
-The production `yourday-ai` function now requires exactly one visible chromatic accent for `protagonist-1`, including character/story and photo-style requests with an illustration reference. It reuses the existing 30-hue palette and diary-content hash selection; the accent occupies approximately 1–5% on one focal object or part, while the remaining image stays black ink and neutral cream. The palette is varied by content, not a fresh random draw on every request.
+The production `daylight-ai` function now requires exactly one visible chromatic accent for `protagonist-1`, including character/story and photo-style requests with an illustration reference. It reuses the existing 30-hue palette and diary-content hash selection; the accent occupies approximately 1–5% on one focal object or part, while the remaining image stays black ink and neutral cream. The palette is varied by content, not a fresh random draw on every request.
 
 Deployed only this three-line rule change on top of the downloaded production source and read back all six source files to confirm they match. Existing `verify_jwt: false` and explicit `admin.auth.getUser(token)` authentication were preserved. Prompt tests: 45 passed. No billable generation was requested for verification.
 

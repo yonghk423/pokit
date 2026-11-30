@@ -1,4 +1,5 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
+import { AssistantReminderSection } from './AssistantReminderSection';
 import { CalendarConnectionsSection } from '@features/apple-calendar/CalendarConnectionsSection';
 import { selectGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { DriveBackupSection } from '@features/drive-backup/DriveBackupSection';
@@ -10,7 +11,7 @@ import { restartAppSession } from '@shared/lib/app-session';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -424,6 +425,7 @@ export function SettingsPage() {
               <ThemedText style={{ padding: 20 }}>Sandbox 구매 검증</ThemedText>
             </Pressable>
           ) : null}
+          {Platform.OS !== 'web' && <AssistantReminderSection isDark={isDark} />}
           <CalendarConnectionsSection isDark={isDark} />
           {FEATURE_FLAGS.driveBackupSettings ? <DriveBackupSection isDark={isDark} /> : null}
 

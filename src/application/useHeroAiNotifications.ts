@@ -1,3 +1,4 @@
+import { reminderId } from '@features/daily-recommendation/reminder';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -14,9 +15,16 @@ export function useHeroAiNotifications(enabled: boolean) {
       let handled: string | undefined;
       const open = (response: import('expo-notifications').NotificationResponse) => {
         const data = response.notification.request.content.data;
-        if (!live || data?.type !== 'hero-ai-complete' || typeof data.jobId !== 'string' || !/^hero-[a-zA-Z0-9-]+$/.test(data.jobId) || handled === response.notification.request.identifier) return;
-        handled = response.notification.request.identifier;
-        router.push({ pathname: '/(tabs)', params: { generationJob: data.jobId } });
+        if (!live) return;
+        // A repeating notification reuses its request ID; each day's delivery has a new date.
+        const delivery = response.notification.request.identifier + ':' + response.notification.date;
+        if (handled === delivery) return;
+        if (data?.type === reminderId) {
+          router.navigate({ pathname: '/(tabs)', params: { assistantReminder: delivery } });
+        } else if (data?.type === 'hero-ai-complete' && typeof data.jobId === 'string' && /^hero-[a-zA-Z0-9-]+$/.test(data.jobId)) {
+          router.push({ pathname: '/(tabs)', params: { generationJob: data.jobId } });
+        } else return;
+        handled = delivery;
         void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       };
       const sub = notifications.addNotificationResponseReceivedListener(open);

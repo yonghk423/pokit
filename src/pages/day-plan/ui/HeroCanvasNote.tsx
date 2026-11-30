@@ -18,10 +18,12 @@ import { useDiaryTheme } from '../model/diaryTheme';
 import { HeroMovablePocket } from './HeroMovablePocket';
 import { useAppliedDiaryImage } from '../lib/useAppliedDiaryImage';
 import { HeroTrashIcon } from './HeroTrashIcon';
+import { CalendarEventEditor } from './CalendarEventEditor';
+import { AppModal } from '@shared/ui/app-modal';
 import { AppAlert } from '@shared/lib/app-alert';
 import { DIARY_CLIP_IMAGES, useHeroDiaryClip } from '../model/heroDiaryClip';
 import { Image } from 'expo-image';
-import { saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
+import { appendCanvasEvent, readCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
 import { calendarSourceLabel } from '@features/apple-calendar/calendarSourceLabel';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { eventsOnDay } from '@features/apple-calendar/calendarDates';
@@ -40,11 +42,14 @@ import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/Nativ
 import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import { setMonthlyCanvasExpanded } from '../model/monthlyCanvasExpansion';
 
+import { linkedEventKey, toggleLinkedEventStar, useLinkedEventStars } from '../model/linkedEventStars';
+
 type NoteColor = 'pen' | 'paper';
 const graphiteSources = { ...controlIllustrationArtwork, ...routineIllustrationSources };
 const noteIllustrations = Object.keys(graphiteSources);
 const noteIllustrationSources: Record<string, number> = { ...graphiteSources, ...noteColorIllustrationSources };
 const noteIllustrationLabels = new Map(ROUTINE_ILLUSTRATIONS.map(item => [item.id as string, item.labels]));
+
 
 function paperInk(paper: string) {
   const [red, green, blue] = [1, 3, 5].map(start => parseInt(paper.slice(start, start + 2), 16) / 255);
@@ -52,9 +57,20 @@ function paperInk(paper: string) {
 }
 
 type CanvasColors = Partial<Record<NoteColor, string>>;
-const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete }: { event: OwnCanvasEvent; ink: string; onDelete: (id: string) => void }) {
+function ImportantEventStar({ active, ink, onPress }: { active: boolean; ink: string; onPress: () => void }) {
   const { t } = useTranslation();
-  return <View style={{ paddingVertical: 8, flexDirection: 'row', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: `${ink}33` }}>
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+    accessibilityLabel={t('canvas.event.important')} onPress={onPress}
+    style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ color: ink, fontSize: 21 }}>{active ? '★' : '☆'}</Text>
+  </Pressable>;
+}
+
+const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete, onEdit, onToggleImportant }: {
+  event: OwnCanvasEvent; ink: string; onDelete: (id: string) => void; onEdit: (event: OwnCanvasEvent) => void; onToggleImportant?: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  return <View style={{ paddingVertical: 8, flexDirection: 'row', gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: `${ink}33` }}>
     <ThemedText style={{ flex: 1, color: ink, fontSize: 17, lineHeight: 31 }}>
       {event.time ? event.time + '  ' : ''}
       {(event.inlineTitle ?? ('\uFFFC'.repeat(event.illustrations?.length ?? (event.illustration ? 1 : 0)) + event.title)).split('\uFFFC').map((part,index)=>{
@@ -62,12 +78,17 @@ const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete }: { 
         return <Text key={index}>{id && noteIllustrationSources[id] ? <NativeImage source={noteIllustrationSources[id]} style={{width:28,height:28}} /> : null}{part}</Text>;
       })}
     </ThemedText>
+    {onToggleImportant && <ImportantEventStar active={event.important === true} ink={ink} onPress={() => onToggleImportant(event.id)} />}
+    <Pressable testID={`hero-event-edit-${event.id}`} accessibilityRole="button" accessibilityLabel={t('canvas.event.edit')}
+      onPress={() => onEdit(event)} style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <HanddrawnControl name="pencil" size={21} color={ink} />
+    </Pressable>
     <Pressable testID={`hero-event-delete-${event.id}`} accessibilityRole="button" accessibilityLabel={t('common.delete')} onPress={() => onDelete(event.id)} style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><HeroTrashIcon size={23} color={ink} /></Pressable>
   </View>;
 });
 
 /** An independent canvas annotation; it never changes the photo layout bounds. */
-export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, keyboardVerticalOffset = 0, returnAction, archiveView = false }: { date: string; ink: string; initialHeight?: number; monthlyHeight?: number; keyboardVerticalOffset?: number; returnAction?: ReactNode; archiveView?: boolean }) {
+export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, keyboardVerticalOffset = 0, returnAction, archiveView = false, enableImportant = false, openEvents = false }: { openEvents?: boolean | 'calendar'; enableImportant?: boolean; date: string; ink: string; initialHeight?: number; monthlyHeight?: number; keyboardVerticalOffset?: number; returnAction?: ReactNode; archiveView?: boolean }) {
   const { locale, t } = useTranslation();
   const writingPromptsEnabled = useWritingPromptsEnabled();
   const proClip = useDiaryTheme('clip');
@@ -76,13 +97,14 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   const appliedClip = useAppliedDiaryImage('clip-' + diaryClip, 'image', DIARY_CLIP_IMAGES[diaryClip]);
   const insets = useSafeAreaInsets();
   const ko = locale === 'ko';
-  const [tab, setTab] = useState<'story' | 'calendar' | 'event'>('story');
+  const [tab, setTab] = useState<'story' | 'calendar' | 'event'>(openEvents === 'calendar' ? 'calendar' : openEvents ? 'event' : 'story');
   const monthly = monthlyHeight !== undefined;
   const day = parseLocalDateKeyToDate(date)!;
   const linked = useDeviceEvents(day.getFullYear(), day.getMonth(), ko, !monthly);
   const events = useMemo(() => eventsOnDay(linked.events, day), [linked.events, date]);
   const calendarTab = tab === 'calendar';
   const [calendarFilter, setCalendarFilter] = useState<'all' | 'Google' | 'Apple'>('all');
+  const linkedStars = useLinkedEventStars();
   const calendarRows = events.map(event => {
     const label = calendarSourceLabel(event.sourceName, event.sourceType, false);
     const provider = label === 'Google Calendar' ? 'Google' : label.startsWith('Apple Calendar') ? 'Apple' : label;
@@ -92,41 +114,46 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   const [ownEvents, setOwnEvents] = useState<OwnCanvasEvent[]>([]);
   const [loadedEventKey, setLoadedEventKey] = useState<string | null>(null);
   const eventsReady = loadedEventKey === eventKey;
-  const ownEventsRef = useRef(ownEvents);
-  ownEventsRef.current = ownEvents;
+  const [eventToEdit, setEventToEdit] = useState<OwnCanvasEvent | null>(null);
   const [eventTitle, setEventTitle] = useState('');
+  const [draftImportant, setDraftImportant] = useState(false);
   const [eventIcons, setEventIcons] = useState<string[]>([]);
   const eventInput = useRef<WebView>(null);
   const [eventTime, setEventTime] = useState<string | undefined>(() => localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined);
   const [showTime, setShowTime] = useState(false);
   useEffect(() => {
-    setEventIcons([]); setEventTitle(''); setEventTime(localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined); setShowTime(false);
+    setEventToEdit(null);
+    setDraftImportant(false); setEventIcons([]); setEventTitle(''); setEventTime(localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined); setShowTime(false);
     const task = scheduleIdleTask(() => {
-      const saved = localStorageClient.getJson<OwnCanvasEvent[]>(eventKey);
-      setOwnEvents(Array.isArray(saved) ? saved : []);
+      setOwnEvents(readCanvasEvents(date));
       setLoadedEventKey(eventKey);
     });
     return () => task.cancel();
-  }, [eventKey]);
+  }, [date, eventKey]);
   const deleteEvent = useCallback((id: string) => AppAlert.alert(t('canvas.event.deleteTitle'), t('canvas.event.deleteMessage'), [
     { text: t('common.cancel'), style: 'cancel' },
-    { text: t('common.delete'), style: 'destructive', onPress: () => { const next = ownEventsRef.current.filter(item => item.id !== id); saveCanvasEvents(date, next); setOwnEvents(next); } },
+    { text: t('common.delete'), style: 'destructive', onPress: () => { const next = readCanvasEvents(date).filter(item => item.id !== id); saveCanvasEvents(date, next); setOwnEvents(next); } },
   ]), [date, t]);
+  const toggleImportant = useCallback((id: string) => {
+    const next = readCanvasEvents(date).map(event => event.id === id ? { ...event, important: !event.important } : event);
+    saveCanvasEvents(date, next);
+    setOwnEvents(next);
+  }, [date]);
   const addEvent = () => {
     const title = eventTitle.replace(/\uFFFC/g, '').trim();
     if (!title || !eventsReady) return;
-    const next = [...ownEvents, { id: `${Date.now()}:${Math.random().toString(36).slice(2)}`, title, inlineTitle: eventTitle, illustrations: eventIcons, ...(eventTime ? { time: eventTime } : {}) }];
-    saveCanvasEvents(date, next);
+    const next = appendCanvasEvent(date, { title, ...(enableImportant && draftImportant ? { important: true } : {}),
+      inlineTitle: eventTitle, illustrations: eventIcons, time: eventTime });
     localStorageClient.removeItem(`${eventKey}:draft-time`);
-    setOwnEvents(next); setEventIcons([]); setEventTitle(''); setEventTime(undefined); setShowTime(false); setEditing(false); Keyboard.dismiss();
+    setOwnEvents(next); setDraftImportant(false); setEventIcons([]); setEventTitle(''); setEventTime(undefined); setShowTime(false); setEditing(false); Keyboard.dismiss();
   };
   const [editing, setEditing] = useState(false);
   const [canvasHeight, setCanvasHeight] = useState(initialHeight);
   const dark = useColorScheme() === 'dark';
   const canvasPaper = dark ? '#262B28' : '#F7F6F4';
-  const [expanded, setExpanded] = useState(() => localStorageClient.getJson<boolean>('pokit:canvas-panel-expanded') === true);
+  const [expanded, setExpanded] = useState(() => !!openEvents || localStorageClient.getJson<boolean>('pokit:canvas-panel-expanded') === true);
   useEffect(() => { if (monthly && !archiveView) setMonthlyCanvasExpanded(expanded); }, [monthly, expanded, archiveView]);
-  const [lowered, setLowered] = useState(() => !archiveView && localStorageClient.getJson<boolean>('pokit:canvas-panel-lowered') === true);
+  const [lowered, setLowered] = useState(() => !openEvents && !archiveView && localStorageClient.getJson<boolean>('pokit:canvas-panel-lowered') === true);
   const expansion = useRef(new Animated.Value(lowered ? -1 : expanded ? 1 : 0)).current;
   const currentExpansion = useRef(lowered ? -1 : expanded ? 1 : 0);
   const dragStart = useRef(0);
@@ -216,7 +243,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   const panelPaper = tab === 'event' ? eventColors.paper : notePaper;
   const noteInk = colors.pen ?? (notePaper ? paperInk(notePaper) : ink);
   const eventInk = eventColors.pen ?? (eventColors.paper ? paperInk(eventColors.paper) : ink);
-  const renderOwnEvent = useCallback(({ item }: { item: OwnCanvasEvent }) => <CanvasEventRow event={item} ink={eventInk} onDelete={deleteEvent} />, [eventInk, deleteEvent]);
+  const renderOwnEvent = useCallback(({ item }: { item: OwnCanvasEvent }) => <CanvasEventRow event={item} ink={eventInk} onDelete={deleteEvent} onEdit={setEventToEdit} onToggleImportant={enableImportant ? toggleImportant : undefined} />, [eventInk, deleteEvent, enableImportant, toggleImportant]);
   useEffect(() => { if (!editing) { setPicker(null); setIllustrationsOpen(false); } }, [editing]);
   const [illustrationMode, setIllustrationMode] = useState<'mono' | 'color'>('mono');
   const [illustrationsOpen, setIllustrationsOpen] = useState(false);
@@ -283,6 +310,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
             <ThemedText style={{ color: noteInk, opacity: 0.65, fontSize: 13, maxWidth: '32%', textAlign: 'right' }}>
               {provider}{event.calendarId?.startsWith('google-task:') ? ' · ' + translateUiText("할 일") : ''}
             </ThemedText>
+            {enableImportant && <ImportantEventStar active={linkedStars.has(linkedEventKey(event))} ink={noteInk} onPress={() => toggleLinkedEventStar(event)} />}
           </View>
         ))}
       </ScrollView> : null}
@@ -292,6 +320,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
           onFocus={() => { setEditing(true); setShowTime(false); }} onText={doc => { setEventTitle(doc.text); setEventIcons(doc.icons); }} />
         {editing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+            {enableImportant && <ImportantEventStar active={draftImportant} ink={eventInk} onPress={() => setDraftImportant(value => !value)} />}
             <Pressable testID="hero-event-time" accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setEditing(true); setEventTime(value => value ?? '09:00'); setShowTime(value => !value); }} style={{ minHeight: 44, justifyContent: 'center' }}><ThemedText style={{ color: eventInk, fontSize: 17 }}>{eventTime ?? (translateUiText("+ 시간 추가"))}</ThemedText></Pressable>
             {eventTime ? <Pressable accessibilityRole="button" onPress={() => { setEventTime(undefined); localStorageClient.removeItem(`${eventKey}:draft-time`); setShowTime(false); }} style={{ minHeight: 44, justifyContent: 'center' }}><ThemedText style={{ color: eventInk, opacity: 0.6 }}>{translateUiText("시간 없이")}</ThemedText></Pressable> : null}
           </View>
@@ -370,5 +399,25 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
         </Pressable>
       </View>}
     </View>
+    {eventToEdit && <AppModal visible transparent nativeAnimation="fade" onRequestClose={() => setEventToEdit(null)}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, justifyContent: 'center', backgroundColor: '#00000055', padding: 20 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          <CalendarEventEditor date={date} initial={eventToEdit}
+            colors={{ paper: panelPaper ?? canvasPaper, ink: eventInk, rule: eventInk + '44' }}
+            onCancel={() => setEventToEdit(null)} onSave={(_date, changes) => {
+              const next = readCanvasEvents(date).map(event => {
+                if (event.id !== eventToEdit.id) return event;
+                const markers = event.inlineTitle?.match(/\uFFFC/g)?.join('') ?? '';
+                const inlineTitle = event.title === changes.title ? event.inlineTitle : markers ? markers + changes.title : undefined;
+                return { ...event, ...changes, inlineTitle };
+              });
+              saveCanvasEvents(date, next);
+              setOwnEvents(next);
+              setEventToEdit(null);
+            }} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </AppModal>}
   </KeyboardAvoidingView>;
 }

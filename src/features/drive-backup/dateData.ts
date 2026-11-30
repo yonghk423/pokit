@@ -40,9 +40,21 @@ export function localDates(): string[] {
   if (readIndependentNotes().length || storage.getJson<Book[]>(libraryBooksKey)?.length) dates.add(dateOf(Date.now()));
   return [...dates].filter(validDate).sort().reverse();
 }
+function validBookProgress(book: Book): boolean {
+  const page = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  if (book.totalPages !== undefined && (!page(book.totalPages) || book.totalPages === 0)) return false;
+  const record = book.reading;
+  if (record === undefined) return true;
+  if (!record || !['want', 'reading', 'done'].includes(record.status) ||
+    (record.previousPage !== undefined && !page(record.previousPage)) ||
+    !record.days || typeof record.days !== 'object' || Array.isArray(record.days)) return false;
+  return Object.entries(record.days).every(([date, entry]) => validDate(date) && entry &&
+    page(entry.startPage) && page(entry.targetPage) && (entry.memo === undefined || typeof entry.memo === 'string'));
+}
+
 function mergeBooks(incoming: Book[]): Book[] {
   if (!Array.isArray(incoming) || incoming.some(book => !book || typeof book.id !== 'string' || !book.id
-    || typeof book.title !== 'string' || typeof book.author !== 'string' || typeof book.cover !== 'string'
+    || !validBookProgress(book) || typeof book.title !== 'string' || typeof book.author !== 'string' || typeof book.cover !== 'string'
     || (book.review !== undefined && typeof book.review !== 'string')
     || (book.link !== undefined && (typeof book.link !== 'string' || (book.link !== '' && !/^https:\/\//i.test(book.link))))
     || (book.addedMonth !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(book.addedMonth))

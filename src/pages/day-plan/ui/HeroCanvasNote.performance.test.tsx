@@ -11,7 +11,7 @@ jest.mock('./HeroTrashIcon', () => ({ HeroTrashIcon: () => null }));
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false, useSubscriptionStore: Object.assign(() => false, { getState: () => ({}) }) }));
 const mockLinkedEvents: import('@features/apple-calendar/calendarDates').DeviceEvent[] = [];
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ connected: mockLinkedEvents.length > 0, loading: false, events: mockLinkedEvents, refresh: jest.fn() }) }));
-jest.mock('../model/heroCanvasEvents', () => ({ saveCanvasEvents: jest.fn() }));
+jest.mock('../model/heroCanvasEvents', () => ({ ...jest.requireActual('../model/heroCanvasEvents'), saveCanvasEvents: jest.fn() }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 54, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: (key: string) => key === 'pokit:canvas-events:2026-11-15' ? Array.from({ length: 1000 }, (_, i) => ({ id: String(i), title: 'Event ' + i })) : null, getItemRaw: () => null, setJson: jest.fn(), setItemRaw: jest.fn(), removeItem: jest.fn() } }));

@@ -3,7 +3,7 @@
 
 create table if not exists public.announcements (
   id uuid primary key default gen_random_uuid(),
-  locale text not null check (locale in ('ko', 'en', 'ja')),
+  locale text not null check (locale in ('ko', 'en', 'ja', 'zh-TW')),
   title text not null,
   body text not null,
   priority text not null default 'info' check (priority in ('info', 'important', 'force')),

@@ -158,3 +158,17 @@ it('round-trips the shelf and preserves newer reviews and books missing from a b
   expect(mergeDate({ ...snapshot, libraryBooks: undefined })[key]).toBeUndefined();
   expect(() => mergeDate({ ...snapshot, libraryBooks: [book, book] })).toThrow();
 });
+
+it('restores reading status, page ranges and dated memos with their shelf book', () => {
+  const key = 'pokit:library:books';
+  const date = '2026-11-28';
+  const book = {
+    id: 'yes24:123', title: 'Book', author: '', cover: '', totalPages: 197,
+    reading: { status: 'reading', days: { [date]: { startPage: 142, targetPage: 156, memo: 'Evening' } } },
+  };
+  storage.setJson(key, [book]);
+  const snapshot = collectDate(date);
+  storage.removeItem(key);
+  expect(mergeDate(snapshot)[key]).toEqual([book]);
+  expect(() => mergeDate({ ...snapshot, libraryBooks: [{ ...book, reading: { status: 'reading', days: { [date]: { startPage: 0, targetPage: -1 } } } }] })).toThrow();
+});

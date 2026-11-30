@@ -1,5 +1,3 @@
-import { FEATURE_FLAGS } from '@shared/config/featureFlags';
-import { BrandColors } from '@shared/config/retroFlat';
 import { Image } from 'expo-image';
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
@@ -18,6 +16,7 @@ import { CityCalendarPackCover } from '../../day-plan/ui/CityCalendarPackCover';
 
 const PRO_SCREENS = {
   ko: {
+    reading: require('../../../../assets/pro-introduction/reading.png'),
     photo: require('../../../../assets/pro-introduction/05-ko.webp'),
     colors: require('../../../../assets/pro-introduction/colors.webp'),
     icons: require('../../../../assets/pro-introduction/icons.webp'),
@@ -26,6 +25,7 @@ const PRO_SCREENS = {
     clips: require('../../../../assets/pro-introduction/clips-en.webp'),
   },
   en: {
+    reading: require('../../../../assets/pro-introduction/reading.png'),
     photo: require('../../../../assets/pro-introduction/05-en.webp'),
     colors: require('../../../../assets/pro-introduction/colors.webp'),
     icons: require('../../../../assets/pro-introduction/icons.webp'),
@@ -42,7 +42,7 @@ function ProAppScreens({ screens }: { screens: readonly (keyof typeof PRO_SCREEN
   const sources = PRO_SCREENS[locale === 'ko' ? 'ko' : 'en'];
   return <View style={styles.appScreens}>
     {screens.map((screen, index) => <ProReveal key={screen} delayMs={index * (screens.length === 2 ? 450 : 220)} offsetX={screens.length === 2 ? (index === 0 ? -20 : 20) : 0} style={[styles.appScreen, screens.length === 1 && styles.appScreenSingle, screens.length === 3 && styles.appScreenTrio]}>
-      <Image source={sources[screen]} accessibilityLabel={t(`proPreview.screen.${screen}`)} contentFit="contain" transition={0} style={[styles.appScreenImage, { aspectRatio: screen === 'photo' ? 1100 / 2340 : 1206 / 2160 }]} />
+      <Image source={sources[screen]} accessibilityLabel={t(`proPreview.screen.${screen}`)} contentFit="contain" transition={0} style={[styles.appScreenImage, { aspectRatio: screen === 'reading' ? 644 / 1400 : screen === 'photo' ? 1100 / 2340 : 1206 / 2160 }]} />
     </ProReveal>)}
   </View>;
 }
@@ -282,7 +282,9 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
     if (result !== 'opened') AppAlert.alert(t('proPreview.manage'), t(result === 'test_store' ? 'proPreview.testManage' : result === 'error' ? 'proPreview.failed' : 'alert.manage.unavailable'));
   };
   const canSubmit = !subscription.busy && (subscription.isPro || (subscription.status === 'ready' && !!subscription.packages[selectedPlan]));
-  const accent = BrandColors[isDark ? 'dark' : 'light'].surface;
+  const proColors = isDark
+    ? { crown: '#695624', selectedPlan: '#504427', panel: '#393326' }
+    : { crown: '#E9C568', selectedPlan: '#F5E5AB', panel: '#F6EED4' };
   const submit = async (restore = false) => {
     const result = await subscription.transact(restore ? undefined : selectedPlan);
     if (result === 'cancelled') return;
@@ -292,11 +294,10 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
   const text = { color: p.title };
   const muted = { color: p.desc };
 
-  const appleOnly = FEATURE_FLAGS.googleCalendarFreeDuringReview;
-  const calendarBenefit = t(appleOnly ? 'proPreview.appleCalendarIntegration' : 'proPreview.calendarIntegration');
   const benefits = <>
     {([
       ['proPreview.filterTitle', 'proPreview.filterDetail', ['photo']],
+      ['proPreview.readingTitle', 'proPreview.readingDetail', ['reading']],
       ['proPreview.customizationTitle', 'proPreview.customizationDetail', ['colors', 'icons']],
       ['proPreview.proToolsTitle', 'proPreview.proToolsDetail', ['cameras', 'trash', 'clips']],
     ] as const).map(([title, detail, screens], index) => <View key={title} style={[styles.benefitSection, { borderBottomColor: p.border }]}>
@@ -309,16 +310,6 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
       </ProReveal>
       {screens[0] === 'photo' ? <ProReveal style={{ width: '100%', maxWidth: 300, alignSelf: 'center' }}><FilmFilterPreview /></ProReveal> : <ProAppScreens screens={screens} />}
     </View>)}
-    <ProReveal>
-      <View style={[styles.benefitSection, { borderBottomColor: p.border }]}>
-        <ThemedText style={[styles.showcaseKicker, muted]}>05 / PRO</ThemedText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <SettingsPenIcon name="calendar" size={36} color={p.title} />
-          <ThemedText style={[styles.showcaseTitle, text, { flex: 1 }]}>{calendarBenefit}</ThemedText>
-        </View>
-        <ThemedText style={[styles.showcaseCopy, muted]}>{t(appleOnly ? 'proPreview.appleCalendarIntegrationDetail' : 'proPreview.calendarIntegrationDetail')}</ThemedText>
-      </View>
-    </ProReveal>
     <View style={styles.benefitFootnote}>
       <ThemedText style={[styles.storeBenefit, muted]}>{t('proPreview.futureFeatures')}</ThemedText>
       <ThemedText style={[styles.description, muted]}>{t('proPreview.freeCalendars')}</ThemedText>
@@ -336,7 +327,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
       </View>
       <ProScrollContext.Provider value={scrollY}><Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 16 }]}>
         <View style={styles.hero}>
-          <View style={[styles.emblem, { backgroundColor: accent }]}><SettingsPenIcon name="pro.crown" size={38} color={p.title} /></View>
+          <View style={[styles.emblem, { backgroundColor: proColors.crown }]}><SettingsPenIcon name="pro.crown" size={38} color={p.title} /></View>
           <View style={styles.heroCopy}>
             <ThemedText style={[styles.title, text]}>{t('proPreview.title')}</ThemedText>
             <ThemedText style={[styles.subtitle, muted]}>{t('proPreview.subtitle')}</ThemedText>
@@ -344,7 +335,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
         </View>
         <ThemedText style={[styles.sectionTitle, text]}>{t('proPreview.choose')}</ThemedText>
         {subscription.isPro ? (
-          <View style={[styles.account, { backgroundColor: accent }]}>
+          <View style={[styles.account, { backgroundColor: proColors.panel }]}>
             <SettingsInkFrame color={p.title} />
             <ThemedText style={[styles.sectionTitle, text]}>{t('proPreview.currentPlan')}</ThemedText>
             <ThemedText style={[styles.benefitTitle, text]}>{subscription.entitlement?.productIdentifier.startsWith('rc_promo_') ? t('proPreview.promotionalPlan') : subscription.currentPlan ? t(`proPreview.${subscription.currentPlan}`) : 'Pro'}</ThemedText>
@@ -354,7 +345,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
         ) : null}
         <View style={styles.plans}>
           {(['yearly', 'monthly'] as const).map((value) => (
-            <Pressable key={value} disabled={subscription.busy || !subscription.packages[value]} onPress={() => setPlan(value)} accessibilityRole="radio" accessibilityState={{ checked: selectedPlan === value }} accessibilityLabel={t(`proPreview.${value}`)} style={[styles.plan, selectedPlan === value && { backgroundColor: accent }]}>
+            <Pressable key={value} disabled={subscription.busy || !subscription.packages[value]} onPress={() => setPlan(value)} accessibilityRole="radio" accessibilityState={{ checked: selectedPlan === value }} accessibilityLabel={t(`proPreview.${value}`)} style={[styles.plan, selectedPlan === value && { backgroundColor: proColors.selectedPlan }]}>
               <SettingsInkFrame color={p.title} />
               <View style={styles.planHeading}>
                 <ThemedText style={[styles.benefitTitle, text]}>{t(`proPreview.${value}`)}</ThemedText>
@@ -379,12 +370,12 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
           <ThemedText style={[styles.sectionTitle, text]}>{t('proPreview.table.title')}</ThemedText>
           <ThemedText style={[styles.description, muted]}>{t('proPreview.table.note')}</ThemedText>
           <View style={[styles.benefitTable, { borderColor: p.border }]}>
-            <View style={[styles.benefitTableRow, { backgroundColor: accent }]}>
+            <View style={[styles.benefitTableRow, { backgroundColor: proColors.panel }]}>
               <ThemedText style={[styles.benefitTableName, styles.description, text]}>{t('proPreview.table.feature')}</ThemedText>
               <ThemedText style={[styles.benefitTableValue, styles.description, text]}>Pro</ThemedText>
             </View>
-            {(['calendars', 'films', 'writing', 'tools', 'calendarSync', 'future'] as const).map(key => {
-              const label = appleOnly && key === 'calendarSync' ? calendarBenefit : t(`proPreview.table.${key}`);
+            {(['calendars', 'films', 'reading', 'writing', 'tools', 'future'] as const).map(key => {
+              const label = t(`proPreview.table.${key}`);
               return <View key={key} accessible accessibilityLabel={`${label}, ${t('proPreview.table.included')}`} style={[styles.benefitTableRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }]}>
                 <ThemedText style={[styles.benefitTableName, styles.description, text]}>{label}</ThemedText>
                 <ThemedText style={[styles.benefitTableValue, styles.description, text]}>{t('proPreview.table.included')}</ThemedText>

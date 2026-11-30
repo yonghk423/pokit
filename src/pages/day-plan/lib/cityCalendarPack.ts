@@ -1,5 +1,5 @@
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THEMES, TEXTURED_WATERCOLOR_THEMES, CITY_CALENDAR_THEMES, readHeroCalendarDesign, applyHeroCalendarDesign } from '../model/heroCalendarDesign';
+import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THEMES, TEXTURED_WATERCOLOR_THEMES, CITY_ANIMATION_THEMES, readHeroCalendarDesign, applyHeroCalendarDesign } from '../model/heroCalendarDesign';
 import { isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeIllustrationCalendarDownloads, removeIllustrationCalendarTheme, removeRetiredEverydayFiles } from './illustrationCalendarAssets';
 import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
@@ -7,7 +7,7 @@ export type CalendarPackId = 'season-spring' | 'season-summer' | 'season-autumn'
 /** City Animation remains free; all additional illustration packs are Pro. */
 export const isProCalendarPack = (pack: CalendarPackId) => pack !== 'city';
 export const calendarPackThemes = (pack: CalendarPackId) => pack === 'city'
-  ? CITY_CALENDAR_THEMES.filter(t => !t.themeId.startsWith('season-') && !t.themeId.startsWith('everyday-cinema-') && !t.themeId.startsWith('warm-sepia-open-panel-') && !t.themeId.startsWith('citypop-retro-') && !t.themeId.startsWith('textured-watercolor-'))
+  ? CITY_ANIMATION_THEMES
   : pack === 'season-spring' ? SEASON_COLLECTION_THEMES.spring : pack === 'season-summer' ? SEASON_COLLECTION_THEMES.summer : pack === 'season-autumn' ? SEASON_COLLECTION_THEMES.autumn : pack === 'season-winter' ? SEASON_WINTER_THEMES : pack === 'warm-sepia' ? WARM_SEPIA_OPEN_PANEL_THEMES
     : pack === 'citypop-retro' ? CITYPOP_RETRO_THEMES : pack === 'textured-watercolor' ? TEXTURED_WATERCOLOR_THEMES : EVERYDAY_CINEMA_THEMES;
 const oldEverydayKey = 'pokit:everyday-cinema-pack:20261112-v1';

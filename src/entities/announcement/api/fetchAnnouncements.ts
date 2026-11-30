@@ -24,7 +24,7 @@ function asPriority(value: string): AnnouncementPriority {
 }
 
 function asLocale(value: string): AnnouncementLocale | null {
-  if (value === 'ko' || value === 'en' || value === 'ja') return value;
+  if (value === 'ko' || value === 'en' || value === 'ja' || value === 'zh-TW') return value;
   return null;
 }
 

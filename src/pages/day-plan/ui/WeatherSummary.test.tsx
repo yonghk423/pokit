@@ -1,10 +1,10 @@
 import { DayPlanTabFocusContext } from '../model/dayPlanTabFocus';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import * as Location from 'expo-location';
 
 jest.mock('expo-location', () => ({ requestForegroundPermissionsAsync: jest.fn(), getProviderStatusAsync: jest.fn(), getLastKnownPositionAsync: jest.fn() }));
-jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'ko' }) }));
+jest.mock('@shared/lib/i18n', () => ({ t: (key: string) => key, useTranslation: () => ({ locale: 'ko' }) }));
 jest.mock('@shared/lib/time/useTodayDate', () => ({ useTodayDate: () => new Date(2026, 10, 2) }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 jest.mock('@shared/ui/pen-frame', () => ({ PenFrame: () => null }));
@@ -25,6 +25,7 @@ it('retries hidden weather on tab return, avoids background-tab requests, and re
     active = listener;
     return { remove: jest.fn() };
   });
+  const consent = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
   const originalFetch = global.fetch;
   const fetchWeather = jest.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes('/geo/') ? [{ name: 'Seoul Metropolitan City' }] : ({ main: { temp: 16 }, weather: [{ description: 'clear sky', icon: '01d' }] }) }));
   global.fetch = fetchWeather;
@@ -54,6 +55,7 @@ it('retries hidden weather on tab return, avoids background-tab requests, and re
     act(() => tree?.unmount());
     global.fetch = originalFetch;
     subscription.mockRestore();
+    consent.mockRestore();
     if (previousKey === undefined) delete process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY;
     else process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY = previousKey;
     jest.useRealTimers();

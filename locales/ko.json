@@ -3,7 +3,7 @@
     "CFBundleDisplayName": "Daylight",
     "NSPhotoLibraryUsageDescription": "노트에 첨부할 사진을 앨범에서 선택하려면 사진 접근 권한이 필요해요.",
     "NSPhotoLibraryAddUsageDescription": "완성된 장면을 사진 앱에 저장하려면 사진 추가 권한이 필요해요.",
-    "NSLocationWhenInUseUsageDescription": "현재 날씨를 보여주기 위해 사용 중에만 대략적인 위치를 확인해요. 위치는 저장하지 않아요."
+    "NSLocationWhenInUseUsageDescription": "사용 중에 위치를 허용하면 날씨를 확인하거나 다이어리 비서에서 현재 동네의 식당을 추천받을 수 있어요."
   },
   "android": {
     "app_name": "Daylight"

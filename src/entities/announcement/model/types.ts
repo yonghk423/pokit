@@ -1,4 +1,4 @@
-export type AnnouncementLocale = 'ko' | 'en' | 'ja';
+export type AnnouncementLocale = 'ko' | 'en' | 'ja' | 'zh-TW';
 
 export type AnnouncementPriority = 'info' | 'important' | 'force';
 

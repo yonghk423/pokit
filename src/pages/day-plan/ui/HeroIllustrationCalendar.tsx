@@ -1,3 +1,6 @@
+import { IllustrationPlanner } from './IllustrationPlanner';
+import type { PlannerControls } from '../model/illustrationPlanner';
+import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { DateInk } from './CalendarRangePlans';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
@@ -39,6 +42,9 @@ export function illustrationMonthCells(month: Date) {
 }
 
 type Props = {
+  planner?: PlannerControls;
+  tabAccent?: string;
+  linkedEvents?: DeviceEvent[];
   widget?: boolean;
   bottomInset?: number;
   eventDates?: string[];
@@ -90,6 +96,25 @@ export function HeroIllustrationCalendar(props: Props) {
   const frame = props.widget
     ? { width: widgetWidth, height: widgetHeight, left: widgetInset - left * widgetWidth, top: -top * widgetHeight }
     : fitCalendarArtwork(themeId, props.width, props.height, props.topInset, props.bottomInset);
+  if (props.planner && !props.widget && props.onMoveMonth) {
+    const grid = calendarRegionFrame(layout.grid, frame.width, frame.height);
+    const leftInset = Math.max(10, frame.left + grid.left);
+    const rightInset = Math.max(10, props.width - (frame.left + grid.left + grid.width));
+    const topInset = Math.max(props.topInset ?? 0, frame.top + layout.month[1] * frame.height);
+    // Snow scenes place the characters directly below the calibrated date region.
+    const bottomInset = Math.max((props.bottomInset ?? 0) + 4, themeId.startsWith('season-winter-')
+      ? props.height - (frame.top + grid.top + grid.height) : 0);
+    return <View style={{ width: props.width, height: props.height, overflow: 'hidden' }}>
+      <Image testID="illustration-calendar-artwork" pointerEvents="none" source={{ uri: assets.background }}
+        contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...frame }} />
+      <View style={{ position: 'absolute', top: topInset, bottom: bottomInset, left: leftInset, right: rightInset }}>
+        <IllustrationPlanner tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
+          linkedEvents={props.linkedEvents ?? []} width={props.width - leftInset - rightInset}
+          ink={CALENDAR_CONTRAST[themeId]?.title ?? '#28231D'} onSelectDate={props.onSelectDate}
+          onMove={delta => { tapHaptic('select'); props.onMoveMonth?.(delta); }} />
+      </View>
+    </View>;
+  }
   return <View style={{ width: props.width, height: props.height, backgroundColor: '#F7F6F4', overflow: 'hidden' }}>
     {props.widget ? <Image source={{ uri: assets.background }} contentFit="cover" transition={0} cachePolicy="memory" style={{ position: 'absolute', width: props.width, height: props.height }} /> : null}
     <View testID="illustration-calendar-frame" style={{ position: 'absolute', ...frame }}>

@@ -38,6 +38,10 @@ export async function resetAppLocalData(): Promise<void> {
       }
     }
   }
+  if (Platform.OS !== 'web' && localStorageClient.getItemRaw('pokit:diary-assistant:reminder-time')) {
+    const { cancelReminder } = await import('@features/daily-recommendation/reminder');
+    await cancelReminder();
+  }
   await clearPokitLocalStorage();
   for (const [key, value] of preserved) localStorageClient.setItemRaw(key, value);
   notifyHeroInfoHintReset();

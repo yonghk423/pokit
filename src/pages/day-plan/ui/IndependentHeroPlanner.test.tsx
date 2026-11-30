@@ -54,7 +54,7 @@ jest.mock('react-native-gesture-handler', () => {
   return { ScrollView: jest.requireActual('react-native').ScrollView, GestureDetector: ({ children }: { children: unknown }) => children, Gesture: { Rotation: chain, Race: (...gestures: unknown[]) => ({ gestures }), Pan: chain, LongPress: chain, Native: chain, Simultaneous: (...gestures: unknown[]) => ({ gestures }) } };
 });
 jest.mock('react-native-reanimated', () => {
-  const fade = { duration: () => fade, delay: () => fade, reduceMotion: () => fade, easing: () => fade };
+  const fade = { duration: () => fade, delay: () => fade, withInitialValues: () => fade, reduceMotion: () => fade, easing: () => fade };
   const native = jest.requireActual('react-native');
   return { __esModule: true, default: { View: native.View, FlatList: native.FlatList, ScrollView: native.ScrollView }, Easing: native.Easing,
     useSharedValue: (value: number) => require('react').useRef({ value }).current,
@@ -64,7 +64,7 @@ jest.mock('react-native-reanimated', () => {
       const index = Math.max(0, Math.min(input.length - 2, input.findIndex((stop, i) => i > 0 && value <= stop) - 1));
       return output[index] + (value - input[index]) / (input[index + 1] - input[index]) * (output[index + 1] - output[index]);
     },
-    LinearTransition: fade, FadeIn: fade, FadeOut: fade, ReduceMotion: { System: 'system' }, runOnJS: (fn: (...args: unknown[]) => unknown) => fn };
+    LinearTransition: fade, FadeInDown: fade, FadeIn: fade, FadeOut: fade, ReduceMotion: { System: 'system' }, runOnJS: (fn: (...args: unknown[]) => unknown) => fn };
 });
 jest.mock('../model/useHeroLoopingRail', () => ({ useHeroLoopingRail: (span: number) => ({
   ref: require('react').useRef(null), onScroll: jest.fn(), onTouchStart: jest.fn(), onTouchEnd: jest.fn(), initialOffset: { x: span, y: 0 }, autoPlaying: false,

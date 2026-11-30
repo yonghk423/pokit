@@ -10,6 +10,8 @@ export function useDayPlanHeaderActions() {
 
 /** Controls at the trailing edge of the comic header, alongside weather when visible. */
 export const DayPlanWeatherActionsContext = createContext<Dispatch<SetStateAction<ReactNode>> | null>(null);
+/** Assistant entry control beside the fixed settings button. */
+export const DayPlanSettingsActionsContext = createContext<Dispatch<SetStateAction<ReactNode>> | null>(null);
 
 /** Centered controls independent of the title and weather widths. */
 export const DayPlanHeaderCenterActionsContext = createContext<Dispatch<SetStateAction<ReactNode>> | null>(null);

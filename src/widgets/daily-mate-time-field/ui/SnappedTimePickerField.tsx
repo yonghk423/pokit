@@ -48,6 +48,8 @@ export type SnappedTimePickerFieldProps = {
   emphasized?: boolean;
   /** 목표 상세 슬롯 등 — 라벨·시각 pill을 작게 */
   compact?: boolean;
+  /** 라벨을 왼쪽 끝이 아니라 시각 pill 바로 왼쪽에 붙인다. */
+  labelBesideTime?: boolean;
   disabled?: boolean;
   /** 펼친 시간 입력 박스 안 — 당일/다음 날 등 */
   expandedExtra?: ReactNode;
@@ -91,6 +93,7 @@ export const SnappedTimePickerField = forwardRef<
     dateCaption,
     emphasized = false,
     compact = false,
+    labelBesideTime = false,
     disabled = false,
     expandedExtra,
     onBeforeConfirm,
@@ -128,10 +131,13 @@ export const SnappedTimePickerField = forwardRef<
           styles.timeRow,
           emphasized && styles.timeRowEmphasized,
           compact && styles.timeRowCompact,
+          labelBesideTime && styles.timeRowBeside,
           pressed && !disabled && { transform: [{ translateY: 1 }] },
           disabled && { opacity: 0.45 },
         ]}>
-        <View style={[styles.timeRowLeft, compact && styles.timeRowLeftCompact]}>
+        {!labelBesideTime || hint ? (
+        <View style={[styles.timeRowLeft, compact && styles.timeRowLeftCompact, labelBesideTime && styles.timeRowLeftBeside]}>
+          {!labelBesideTime ? (
           <ThemedText
             style={[
               styles.timeRowLabel,
@@ -143,6 +149,7 @@ export const SnappedTimePickerField = forwardRef<
             darkColor={palette.onSurface}>
             {label}
           </ThemedText>
+          ) : null}
           {hint ? (
             <ThemedText
               style={[
@@ -157,7 +164,21 @@ export const SnappedTimePickerField = forwardRef<
             </ThemedText>
           ) : null}
         </View>
+        ) : null}
         <View style={styles.timeRowRight}>
+          {labelBesideTime ? (
+            <ThemedText
+              style={[
+                styles.timeRowLabel,
+                emphasized && styles.timeRowLabelEmphasized,
+                compact && styles.timeRowLabelCompact,
+                { color: palette.onSurface },
+              ]}
+              lightColor={palette.onSurface}
+              darkColor={palette.onSurface}>
+              {label}
+            </ThemedText>
+          ) : null}
           {dateCaption ? (
             <ThemedText
               style={[
@@ -263,7 +284,11 @@ const styles = StyleSheet.create({
   timeRowCompact: {
     gap: 8,
   },
+  timeRowBeside: {
+    justifyContent: 'flex-end',
+  },
   timeRowLeft: { flex: 1, gap: 2, minWidth: 0 },
+  timeRowLeftBeside: { flex: 0 },
   timeRowLeftCompact: { gap: 1 },
   timeRowLabel: { fontSize: 14, fontWeight: '700' },
   timeRowLabelEmphasized: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },

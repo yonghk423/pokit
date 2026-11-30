@@ -1,6 +1,6 @@
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
-import { canUseGoogleCalendar } from './calendarProAccess';
+import { canUseGoogleCalendar, hasCalendarProAccess } from './calendarProAccess';
 import { googleTasks } from './googleTasks';
 import { t } from '@shared/lib/i18n/model/translate';
 import { googleEvents, useGoogleCalendar } from './googleCalendar';
@@ -10,7 +10,7 @@ import { calendarError, deviceEvents, useAppleCalendar } from './appleCalendar';
 import type { DeviceEvent } from './calendarDates';
 export function useDeviceEvents(year: number, month: number, ko: boolean, enabled = true, nearbyMonths = false) {
   const isPro = useSubscriptionStore(selectIsPro);
-  const canReadApple = enabled && isPro;
+  const canReadApple = enabled && hasCalendarProAccess();
   const canReadGoogle = enabled && canUseGoogleCalendar(isPro);
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey(value => value + 1), []);

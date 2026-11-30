@@ -7,7 +7,7 @@
 
 "NSPhotoLibraryAddUsageDescription" = "請允許新增照片，以將完成的場景儲存至照片 App。";
 
-"NSLocationWhenInUseUsageDescription" = "僅在使用 App 時取得大略位置以顯示當地天氣，不會儲存位置資訊。";
+"NSLocationWhenInUseUsageDescription" = "允許在使用時取得位置，即可查看當地天氣及日記助理的附近餐廳推薦。";
 
 "NSCalendarsUsageDescription" = "將所選日曆的行程與日記一併顯示。";
 

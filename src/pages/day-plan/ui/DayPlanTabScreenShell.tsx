@@ -26,7 +26,7 @@ import { PlanModeSwitch } from './PlanModeSwitch';
 import { InitialDeckSurface } from './InitialDeckSurface';
 import { SettingsTopBarButton } from './SettingsTopBarButton';
 import { WeatherSummary } from './WeatherSummary';
-import { DayPlanComposerKeyboardContext, DayPlanHeaderCenterActionsContext, DayPlanHeaderActionsContext, DayPlanShellBackgroundContext, DayPlanWeatherActionsContext } from '../model/dayPlanHeaderActions';
+import { DayPlanComposerKeyboardContext, DayPlanHeaderCenterActionsContext, DayPlanHeaderActionsContext, DayPlanShellBackgroundContext, DayPlanSettingsActionsContext, DayPlanWeatherActionsContext } from '../model/dayPlanHeaderActions';
 
 
 const WIDGET_PLAN_MODES: readonly PlanMode[] = [
@@ -82,6 +82,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const hasWallpaper = useWallpaperStore(state => !!state.wallpaper) && !cameraTabActive;
   const [centerActions, setCenterActions] = useState<ReactNode>(null);
   const [weatherActions, setWeatherActions] = useState<ReactNode>(null);
+  const [settingsActions, setSettingsActions] = useState<ReactNode>(null);
   const [headerActions, setHeaderActions] = useState<ReactNode>(null);
   const [shellOverride, setShellOverride] = useState<string | null>(null);
   const router = useRouter();
@@ -169,6 +170,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
     <DayPlanShellBackgroundContext.Provider value={setShellOverride}>
     <DayPlanHeaderActionsContext.Provider value={setHeaderActions}>
     <DayPlanWeatherActionsContext.Provider value={setWeatherActions}>
+    <DayPlanSettingsActionsContext.Provider value={setSettingsActions}>
     <DayPlanHeaderCenterActionsContext.Provider value={setCenterActions}>
       <View style={[styles.root, { backgroundColor: hasWallpaper || isComicTab && !isDark && !composerKeyboardOpen && !cameraTabActive ? 'transparent' : shellBg, paddingTop: fullCanvasHeader ? 0 : insets.top }]}>
         {!photoCalendar && shellOverride === '#FAFAF6' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -insets.top, bottom: -200, backgroundColor: '#FAFAF6' }]} />}
@@ -183,14 +185,14 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             fixedMiddle={isComicTab}
             center={isComicTab ? centerActions : undefined}
             trailingAlign={isComicTab ? 'start' : 'center'}
-            leading={<View style={styles.trailingRow}><SettingsTopBarButton c={c} /></View>}
+            leading={<View style={styles.trailingRow}><SettingsTopBarButton c={c} />{isComicTab && !hideComicHeader ? settingsActions : null}</View>}
             trailing={
               <View testID={isComicTab ? 'comic-header-trailing' : undefined} style={isComicTab ? [styles.comicTrailing, { minHeight: shellOverride === '#FAFAF6' ? 44 : comicHeaderHeight }] : styles.trailingRow}>
-                {isComicTab && !hideComicHeader ? weatherActions : null}
+                {isComicTab && !hideComicHeader && !showWeatherInfo ? weatherActions : null}
                 {onClose ? <View style={[styles.trailingRow, isComicTab && styles.comicHeaderButtons]}>
                   {onClose ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => { tapHaptic(); onClose(); }} style={styles.closeButton}><ThemedText style={{ fontSize: 28, color: c.onSurface }}>×</ThemedText></Pressable> : null}
                 </View> : null}
-                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(212, windowWidth - 40), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} /></View></View></View> : null}
+                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} /></View>{weatherActions}</View></View> : null}
               </View>
             }
           />
@@ -207,6 +209,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
         </View> : null}
       </View>
     </DayPlanHeaderCenterActionsContext.Provider>
+    </DayPlanSettingsActionsContext.Provider>
     </DayPlanWeatherActionsContext.Provider>
     </DayPlanHeaderActionsContext.Provider>
     </DayPlanShellBackgroundContext.Provider>
@@ -235,7 +238,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   comicWeather: {
-    maxWidth: 212,
+    maxWidth: 290,
     alignItems: 'flex-end',
     gap: 2,
     marginTop: 0,

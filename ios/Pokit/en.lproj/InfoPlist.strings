@@ -6,7 +6,7 @@
 
 "NSCameraUsageDescription" = "Camera access is needed to take photos for your characters and scenes.";
 
-"NSLocationWhenInUseUsageDescription" = "Your approximate location is used while the app is open to show local weather. It is not stored.";
+"NSLocationWhenInUseUsageDescription" = "Allow location while using the app for local weather and nearby restaurant suggestions in Diary Assistant.";
 
 "NSCalendarsUsageDescription" = "Show events from your selected calendars alongside your diary.";
 

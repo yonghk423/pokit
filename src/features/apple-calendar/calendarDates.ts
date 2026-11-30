@@ -1,4 +1,4 @@
-export type DeviceEvent = { id: string; calendarId: string; title: string; startDate: string | Date; endDate: string | Date; allDay?: boolean; calendarTitle?: string; sourceName?: string; sourceType?: string };
+export type DeviceEvent = { id: string; calendarId: string; title: string; location?: string; startDate: string | Date; endDate: string | Date; allDay?: boolean; occurrenceStart?: string | Date; calendarTitle?: string; sourceName?: string; sourceType?: string };
 /** EventKit end dates are exclusive, including multi-day all-day events. */
 export function eventsOnDay(events: DeviceEvent[], day: Date) {
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate());

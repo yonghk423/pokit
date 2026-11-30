@@ -12,7 +12,7 @@ export class HeroAiError extends Error { constructor(public code: string) { supe
 function config() {
   const url = getSupabaseUrl(), key = getSupabasePublishableKey();
   if (!url || !key) throw new HeroAiError('unavailable');
-  return { url: `${url}/functions/v1/yourday-ai`, key };
+  return { url: `${url}/functions/v1/daylight-ai`, key };
 }
 async function request(path: string, body?: unknown, retry = true) {
   const { url, key } = config();

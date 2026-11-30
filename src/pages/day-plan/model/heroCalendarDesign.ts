@@ -18,13 +18,7 @@ import { TEXTURED_WATERCOLOR_THEMES } from './texturedWatercolorThemes';
 export { TEXTURED_WATERCOLOR_THEMES };
 import { SEASON_WINTER_THEMES } from './seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from './seasonCollectionThemes';
-export const CITY_CALENDAR_THEMES = [
-  ...SEASON_COLLECTION_THEMES.spring, ...SEASON_COLLECTION_THEMES.summer, ...SEASON_COLLECTION_THEMES.autumn,
-  ...SEASON_WINTER_THEMES,
-  ...EVERYDAY_CINEMA_THEMES,
-  ...WARM_SEPIA_OPEN_PANEL_THEMES,
-  ...CITYPOP_RETRO_THEMES,
-  ...TEXTURED_WATERCOLOR_THEMES,
+export const CITY_ANIMATION_THEMES = [
   { design: 'city-animation-01', themeId: '01-rush-hour-commute', get title() { return translateUiText("계단을 내려가는 아침"); }, concept: '출근 계단마다 놓인 오늘의 날짜' },
   { design: 'city-animation-02', themeId: '02-office-presentation', get title() { return translateUiText("나의 발표"); }, concept: '발표 보드에 차곡차곡 적는 한 달' },
   { design: 'city-animation-03', themeId: '03-spilled-coffee-report', get title() { return translateUiText("커피를 쏟은 아침"); }, concept: '보고서 위에 다시 채워가는 하루' },
@@ -76,7 +70,19 @@ export const CITY_CALENDAR_THEMES = [
   { design: 'city-animation-49', themeId: '49-winter-snow-play', get title() { return translateUiText("첫눈의 장난"); }, concept: '눈 내린 길 위에 적는 한 달' },
   { design: 'city-animation-50', themeId: '50-winter-bus-wait', get title() { return translateUiText("겨울 정류장"); }, concept: '목도리의 니트 칸마다 담은 기록' },
 ] as const;
+export const CITY_CALENDAR_THEMES = [
+  ...SEASON_COLLECTION_THEMES.spring, ...SEASON_COLLECTION_THEMES.summer, ...SEASON_COLLECTION_THEMES.autumn,
+  ...SEASON_WINTER_THEMES,
+  ...EVERYDAY_CINEMA_THEMES,
+  ...WARM_SEPIA_OPEN_PANEL_THEMES,
+  ...CITYPOP_RETRO_THEMES,
+  ...TEXTURED_WATERCOLOR_THEMES,
+  ...CITY_ANIMATION_THEMES,
+] as const;
 export type HeroCalendarDesign = FreePhotoCalendar | PremiumPaper | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
+const cityAnimationDesigns = new Set<string>(CITY_ANIMATION_THEMES.map(theme => theme.design));
+export const supportsCalendarPlanner = (design: HeroCalendarDesign) => design !== 'illustration' && !cityAnimationDesigns.has(design);
+
 export function isIllustrationCalendarDesign(design: string): boolean {
   return design === 'illustration' || CITY_CALENDAR_THEMES.some(theme => theme.design === design);
 }

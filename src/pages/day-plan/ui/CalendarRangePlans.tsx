@@ -46,7 +46,7 @@ const moreColorsLabel = {
 };
 export const PlanAccentContext = createContext('#FFFFFF');
 // Keep each stored highlighter recognizable while tinting it toward the active paper's accent.
-function markerColor(base: string, accent: string) {
+export function markerColor(base: string, accent: string) {
   const tintStrength = proColors.includes(base) ? 0.06 : 0.22;
   const channels = [1, 3, 5].map(offset => {
     const original = parseInt(base.slice(offset, offset + 2), 16);

@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Notifications from 'expo-notifications';
 import { useHeroAiNotifications } from './useHeroAiNotifications';
 const mockPush = jest.fn();
-const mockRouter = { push: mockPush };
+const mockRouter = { push: mockPush, navigate: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('expo-notifications', () => ({ setNotificationHandler: jest.fn(), addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })), getLastNotificationResponseAsync: jest.fn().mockResolvedValue(null), clearLastNotificationResponseAsync: jest.fn().mockResolvedValue(undefined) }));
 function Listener() { useHeroAiNotifications(true); return null; }
@@ -19,4 +19,18 @@ it('opens the completed job on cold start and ignores duplicate responses', asyn
   expect(mockPush).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
   expect(jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.results[0].value.remove).toHaveBeenCalled();
+});
+
+it('opens today’s assistant once per delivery, including another day with the same repeating identifier', async () => {
+  const response = (date: number) => ({ notification: { date, request: { identifier: 'diary-assistant-daily', content: { data: { type: 'diary-assistant-daily' } } } } }) as never;
+  jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response(1));
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<Listener />); });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  act(() => { listener(response(1)); listener(response(86401)); });
+  expect(mockRouter.navigate.mock.calls).toEqual([
+    [{ pathname: '/(tabs)', params: { assistantReminder: 'diary-assistant-daily:1' } }],
+    [{ pathname: '/(tabs)', params: { assistantReminder: 'diary-assistant-daily:86401' } }],
+  ]);
+  act(() => tree.unmount());
 });

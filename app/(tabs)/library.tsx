@@ -1,18 +1,25 @@
+import { LibraryReadingSummary, ProLabel } from '@pages/day-plan/ui/LibraryReadingSummary';
+import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
+import { usePremiumPackPaywall } from '@pages/day-plan/ui/usePremiumPackPaywall';
+import { currentBookPage, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
+import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
+import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
 import { getYes24DisplayTitle } from '@features/yes24-book-search/displayTitle';
-import { useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { AppModal } from '@shared/ui/app-modal';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { Animated, Easing, Keyboard, KeyboardAvoidingView, Linking, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
-import Reanimated, { FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Reanimated, { FadeIn, FadeOut, FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { POKIT_STORY_URL } from '@pages/pokit-story/config/pokitStoryUrl';
 import { LibraryPicker, type LibrarySelection } from '@pages/pokit-story/ui/LibraryPicker';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useTranslation } from '@shared/lib/i18n';
@@ -23,6 +30,8 @@ import { controlIllustrationArtwork } from '@shared/ui/icon-symbol/controlIllust
 import { IconSymbol } from '@shared/ui/icon-symbol';
 
 import { libraryBooksKey as key, type Book, type Placement } from '@entities/day-plan/lib/libraryBooks';
+const pageBadgeEnter = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
+const pageBadgeExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 const ink = '#3D3934';
 const paper = '#F7F4EE';
 const bookTilts = [-5, 4, -3, 3, -4, 5];
@@ -196,14 +205,33 @@ function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function importPreviousReadingRecords(current: Book[], save: (next: Book[]) => void) {
+  const marker = 'pokit:library:imported-routine-reading-v1';
+  if (localStorageClient.getItemRaw(marker)) return;
+  const raw = loadGoalDetailCategoryConfig('reading');
+  if (!raw) return;
+  const merged = importRoutineLibrary(current, raw, new Date());
+  if (merged !== current) save(merged);
+  localStorageClient.setItemRaw(marker, '1');
+}
+
 const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
 
 export default function Library() {
   const { t, locale } = useTranslation();
   const router = useRouter();
+  const [hidePageBadges, setHidePageBadges] = useState(() => localStorageClient.getJson<boolean>('pokit:library:hidePageBadges') === true);
+  function togglePageBadges() {
+    localStorageClient.setJson('pokit:library:hidePageBadges', !hidePageBadges);
+    setHidePageBadges(!hidePageBadges);
+  }
   const [period, setPeriod] = useState<'Monthly' | 'Yearly'>('Monthly');
   const [cursor, setCursor] = useState(() => new Date());
   const [books, setBooks] = useState(() => localStorageClient.getJson<Book[]>(key) ?? []);
+  const isPro = useSubscriptionStore(selectIsPro);
+  const paywall = usePremiumPackPaywall();
+  const [logBookId, setLogBookId] = useState<string | null>(null);
+  const openAfterPick = useRef(false);
   const [sharing, setSharing] = useState(false);
   const [deleteIds, setDeleteIds] = useState<Set<string> | null>(null);
   const deleting = deleteIds !== null;
@@ -227,10 +255,11 @@ export default function Library() {
     ]);
   }
   const month = monthKey(cursor);
-  const visibleBooks = books.filter(book => {
+  function belongsToPeriod(book: Book) {
     const added = book.addedMonth ?? monthKey(new Date());
     return period !== 'Yearly' ? added === month : added.slice(0, 4) === month.slice(0, 4);
-  });
+  }
+  const visibleBooks = books.filter(belongsToPeriod);
   function movePeriod(delta: number) {
     setDeleteIds(null);
     setAddedBookId(null);
@@ -238,6 +267,13 @@ export default function Library() {
   }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const {bookId} = useLocalSearchParams<{bookId?:string}>();
+  useEffect(() => {
+    if (!bookId) return;
+    const target=books.find(b=>b.id===bookId);
+    if(target) {setDraft(target.review??'');setSelectedId(target.id);}
+    router.setParams({bookId:undefined});
+  }, [bookId, books, router]);
   const reviewScrollRef = useRef<ScrollView>(null);
   const reviewInputFocused = useRef(false);
   const [picker, setPicker] = useState<'browse' | 'search' | 'categories' | null>(null);
@@ -257,24 +293,84 @@ export default function Library() {
     });
     return () => subscription.remove();
   }, []);
-  function save(next: Book[]) {
+  const save = useCallback((next: Book[]) => {
     booksRef.current = next;
     localStorageClient.setJson(key, next);
     setBooks(next);
-  }
+  }, []);
   useLayoutEffect(() => {
     const stored = booksRef.current;
     if (stored.some(book => !book.addedMonth)) {
       const fallback = monthKey(new Date());
       save(stored.map(book => book.addedMonth ? book : { ...book, addedMonth: fallback }));
     }
-  }, []);
+  }, [save]);
+  useEffect(() => {
+    if (isPro) importPreviousReadingRecords(booksRef.current, save);
+  }, [isPro, save]);
+
+  useEffect(() => useSubscriptionStore.subscribe((state, previous) => {
+    if (selectIsPro(previous) && !selectIsPro(state)) {
+      setLogBookId(null);
+      openAfterPick.current = false;
+    }
+  }), []);
+
+  async function ensureReadingLog() {
+    if (selectIsPro(useSubscriptionStore.getState())) return true;
+    await paywall.present();
+    return selectIsPro(useSubscriptionStore.getState());
+  }
+
+  async function openReadingLog() {
+    tapHaptic('select');
+    if (!await ensureReadingLog()) return;
+    importPreviousReadingRecords(booksRef.current, save);
+    const current = booksRef.current;
+    const inPeriod = current.filter(belongsToPeriod);
+    const candidates = inPeriod.length ? inPeriod : current;
+    const book = candidates.find(item => item.reading?.status === 'reading') ?? candidates[0];
+    if (book) setLogBookId(book.id);
+    else {
+      openAfterPick.current = true;
+      setPicker('search');
+    }
+  }
+
+  const fillPageCount = useCallback(async (id: string, pages?: number) => {
+    // The picker can close before YES24's edition detail finishes loading.
+    if (!pages) {
+      const itemId = id.match(/^yes24:(\d+)$/)?.[1];
+      if (!itemId) return;
+      try {
+        const response = await fetch(POKIT_STORY_URL + '/api/pokitstory-books?operation=detail&query=' + itemId);
+        if (!response.ok) return;
+        const detail = (await response.json())?.items?.[0];
+        if (detail?.itemId !== Number(itemId) || !Number.isSafeInteger(detail.totalPages) || detail.totalPages <= 0) return;
+        pages = detail.totalPages;
+      } catch {
+        return;
+      }
+    }
+    const current = booksRef.current.find(book => book.id === id);
+    if (pages && current && !current.totalPages) {
+      save(booksRef.current.map(book => book.id === id ? { ...book, totalPages: pages, updatedAt: Date.now() } : book));
+    }
+  }, [save]);
+
   function add(selection: LibrarySelection) {
     const { title, author, coverUrl, link, itemId } = selection.book;
     const id = selection.source + ':' + itemId;
-    if (booksRef.current.some(book => book.id === id)) return;
-    setAddedBookId(id);
-    save([...booksRef.current, { id, title, author, cover: coverUrl, link, addedMonth: month, updatedAt: Date.now() }]);
+    if (openAfterPick.current && selectIsPro(useSubscriptionStore.getState())) setLogBookId(id);
+    const existing = booksRef.current.find(book => book.id === id);
+    const pages = selection.book.totalPages;
+    if (!existing) {
+      setAddedBookId(id);
+      save([...booksRef.current, { id, title, author, cover: coverUrl, link, totalPages: pages, addedMonth: month, updatedAt: Date.now() }]);
+      if (pages) return;
+    } else if (existing.totalPages) return;
+
+    void fillPageCount(id, pages);
   }
   const columnWidth = Math.max(0, Math.floor((viewport.width - 2 * (boardPadding + columnGap)) / 3));
   const rowHeight = Math.ceil(columnWidth * shelfCoverPercent / 100 / 0.69 + 26);
@@ -290,6 +386,12 @@ export default function Library() {
       angle: saved?.angle ?? (book.aligned ? 0 : bookTilts[index % bookTilts.length]!),
     };
   }
+  const logBook = isPro ? books.find(book => book.id === logBookId) : undefined;
+  const missingPageCountId = logBook && !logBook.totalPages ? logBook.id : undefined;
+  useEffect(() => {
+    if (missingPageCountId) void fillPageCount(missingPageCountId);
+  }, [missingPageCountId, fillPageCount]);
+
   const selected = books.find(book => book.id === selectedId);
   const mockSearch = selected?.id.startsWith('mock-book:');
   const yes24Url = mockSearch
@@ -321,6 +423,21 @@ export default function Library() {
     <IconSymbol name="magnifyingglass" size={15} color={ink} />
   </Pressable>;
   return <View style={{ flex: 1, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    {logBook ? <LibraryReadingLog book={logBook} titleFor={titleFor} initialMonth={cursor} initialPeriod={period}
+      cover={<LibraryBookArt book={logBook} displayTitle={titleFor(logBook)} share />}
+      onBack={() => setLogBookId(null)}
+      onReview={() => { setDraft(logBook.review ?? ''); setSelectedId(logBook.id); }}
+      onUpdate={change => {
+        if (!selectIsPro(useSubscriptionStore.getState())) return;
+        const current = booksRef.current.find(item => item.id === logBook.id);
+        if (!current) return;
+        const changed = change(current);
+        const now = Date.now();
+        const justFinished = changed.reading?.status === 'done' && current.reading?.status !== 'done';
+        const completedAt = justFinished ? now : changed.reading?.status === 'done' ? current.completedAt : undefined;
+        save(booksRef.current.map(item => item.id === current.id ? { ...changed, updatedAt: now, completedAt } : item));
+        // The persisted completion is retried on the next daily request if quota or connectivity intervenes.
+      }} /> : <>
     <View style={styles.header}>
       <View style={styles.headerSide}><Pressable accessibilityRole="button" accessibilityLabel={t('settings.title')} onPress={() => { tapHaptic('select'); router.push('/settings'); }} style={styles.arrow}>
         <Svg width={22} height={22} viewBox="0 0 22 22"><Path d="M5 11h.1M11 11h.1M17 11h.1" stroke={ink} strokeWidth={2.6} strokeLinecap="round" /></Svg>
@@ -341,6 +458,7 @@ export default function Library() {
       </Pressable>)}
       {bookPicksButton}
     </View>
+    <LibraryReadingSummary hidePageBadges={hidePageBadges} onToggleBadges={togglePageBadges} books={books} period={period} cursor={cursor} isPro={isPro} onOpen={() => void openReadingLog()} />
     <View style={styles.shelfTools}>
       <ThemedText style={styles.count}>{deleteIds?.size ? t('library.selectedCount', { count: deleteIds.size }) : deleting ? t('library.pickDelete') : `${visibleBooks.length} ${visibleBooks.length === 1 ? 'book' : 'books'}`}</ThemedText>
       {!!visibleBooks.length && <View style={{ flexDirection: 'row' }}>
@@ -417,6 +535,11 @@ export default function Library() {
                 ? FadeInDown.duration(250).delay(Platform.OS === 'ios' ? 0 : 280).reduceMotion(ReduceMotion.System)
                 : undefined}>
                 <LibraryBookArt book={book} displayTitle={titleFor(book)} />
+                {isPro && !hidePageBadges && !deleting && <Reanimated.View entering={pageBadgeEnter} exiting={pageBadgeExit} pointerEvents="none" style={styles.pageBadge}>
+                  <ThemedText numberOfLines={1} adjustsFontSizeToFit style={styles.pageBadgeText}>
+                    {currentBookPage(book)}{book.totalPages ? ' / ' + book.totalPages : ''}p
+                  </ThemedText>
+                </Reanimated.View>}
                 {deleteIds?.has(book.id) && <View pointerEvents="none" style={styles.selectedBadge}>
                   <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="m3 8 3 3 7-7" stroke="white" strokeWidth={2} fill="none" /></Svg>
                 </View>}
@@ -426,6 +549,8 @@ export default function Library() {
         </View>
       </ScrollView>
     </GestureDetector>
+    </>}
+    {paywall.modal}
     {sharing && <LibraryShareSheet placementFor={placementFor} bookWidth={columnWidth * shelfCoverPercent / 100} renderBook={(book, onReady) => <LibraryBookArt share onReady={onReady} book={book} displayTitle={titleFor(book)} />} books={visibleBooks} heading={period === 'Yearly' ? String(cursor.getFullYear()) : monthFormatter.format(cursor)} titleFor={titleFor} close={() => setSharing(false)} />}
     {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedId(null)}>
       <SafeAreaView style={styles.page}>
@@ -478,11 +603,23 @@ export default function Library() {
               <ThemedText style={styles.text}>{t('common.save')}</ThemedText>
             </Pressable>
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('library.log.history')} style={styles.historyButton}
+            onPress={() => void (async () => {
+              tapHaptic('select');
+              if (!await ensureReadingLog()) return;
+              importPreviousReadingRecords(booksRef.current, save);
+              setSelectedId(null);
+              setLogBookId(selected.id);
+            })()}>
+            <PaperGrain opacity={0.46} />
+            <ThemedText style={styles.text}>{t('library.log.history')}</ThemedText>
+            {!isPro && <ProLabel />}
+          </Pressable>
         </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </AppModal>}
-    {picker && <LibraryPicker section={picker} onClose={() => setPicker(null)} onSelect={add} />}
+    {picker && <LibraryPicker section={picker} onClose={() => { openAfterPick.current = false; setPicker(null); }} onSelect={add} />}
   </View>;
 }
 const styles = StyleSheet.create({
@@ -498,6 +635,8 @@ const styles = StyleSheet.create({
   activeMode: { borderColor: ink },
   count: { textAlign: 'center', color: '#746D63', fontSize: 14, marginVertical: 6 },
   scroll: { flex: 1 },
+  pageBadge: { position: 'absolute', bottom: 4, alignSelf: 'center', paddingHorizontal: 7, borderRadius: 8, maxWidth: '94%', backgroundColor: '#D9EBD8', borderWidth: StyleSheet.hairlineWidth, borderColor: '#B9CDB8', shadowColor: '#364B36', shadowOpacity: 0.18, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  pageBadgeText: { fontSize: 11, lineHeight: 15, textAlign: 'center', color: '#34513A' },
   selectedBadge: { position: 'absolute', top: 3, right: '11%', borderRadius: 12, padding: 3, backgroundColor: ink },
   shelfTools: { minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bookPicksButton: {
@@ -549,6 +688,7 @@ const styles = StyleSheet.create({
   rule: { position: 'absolute', top: 56, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: '#C8C1B4' },
   reviewInput: { minHeight: 88, color: ink, paddingHorizontal: 4, paddingVertical: 4, fontSize: 17, lineHeight: 24, textAlignVertical: 'top', backgroundColor: 'transparent' },
   reviewActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+  historyButton: { minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, overflow: 'hidden', backgroundColor: '#E7EEE5', borderWidth: 1, borderColor: '#B8CFC1' },
   cancelButton: { backgroundColor: '#ECE8E0', borderWidth: 1, borderColor: '#C8C1B6' },
   saveButton: { paddingHorizontal: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F2ECDF', borderRadius: 4, overflow: 'hidden' },
   coverSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#E8E5DE', paddingHorizontal: '13%', paddingTop: '25%', gap: 5 },

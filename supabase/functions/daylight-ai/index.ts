@@ -101,7 +101,7 @@ async function cleanupResults() {
 Deno.serve(async(req: Request)=>{
  if(req.method==='OPTIONS')return new Response(null,{headers:cors});
  try{
-  const path=new URL(req.url).pathname.replace(/^.*\/yourday-ai/,'');
+  const path=new URL(req.url).pathname.replace(/^.*\/daylight-ai/,'');
   if(req.method==='POST'&&path==='/cleanup'){
    const auth=await admin.rpc('yourday_ai_authorize_cleanup',{p_token:req.headers.get('x-cleanup-token')});
    if(auth.error||!auth.data)return json({error:'unauthorized'},401);

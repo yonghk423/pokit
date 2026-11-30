@@ -94,8 +94,11 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
   } finally { act(() => tree.unmount()); localStorageClient.removeItem(key); localStorageClient.removeItem(plansKey); localStorageClient.removeItem(previousHintKey); }
 });
 
+jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
+  Easing: { inOut: () => undefined, cubic: () => undefined },
   __esModule: true, default: { View: require('react-native').View },
+  FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
   useSharedValue: () => require('react').useMemo(() => ({ value: 0 }), []),
   useAnimatedStyle: (style: () => unknown) => style(),
   withTiming: jest.fn(), withRepeat: jest.fn(), ReduceMotion: { System: 'system' },

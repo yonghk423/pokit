@@ -1,0 +1,100 @@
+import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars';
+import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { CalendarAgendaSummary } from './CalendarAgendaSummary';
+import { saveCanvasEvents } from '../model/heroCanvasEvents';
+
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
+jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
+
+it('opens only starred events in the selected week and navigates to the chosen day', () => {
+  const open = jest.fn();
+  const day = new Date(2026, 10, 29, 12);
+  const controls = { period: 14 as const, selectedDate: '2026-12-01', onPeriodChange: jest.fn(), onOpenEvents: open };
+  saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner', important: true }, { id: 'b', title: 'Shopping' }]);
+  saveCanvasEvents('2026-12-01', [{ id: 'c', title: 'Birthday', important: true }]);
+  saveCanvasEvents('2026-12-09', [{ id: 'd', title: 'Later', important: true }]);
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<CalendarAgendaSummary controls={controls} anchor={day} today={day} bottom={12} accent="#777777" />); });
+  try {
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-b' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-d' })).toHaveLength(0);
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-item-c' }).props.onPress());
+    expect(open).toHaveBeenCalledWith('2026-12-01');
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-c' })).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+    for (const date of ['2026-11-29', '2026-12-01', '2026-12-09']) saveCanvasEvents(date, []);
+  }
+});
+
+it('limits a multi-week calendar summary to the selected week and follows week changes', () => {
+  const open = jest.fn();
+  const anchor = new Date(2026, 10, 29, 12);
+  const controls = (selectedDate: string) => ({ period: 28 as const, selectedDate,
+    onPeriodChange: jest.fn(), onOpenEvents: open });
+  const screen = (selectedDate: string) => <CalendarAgendaSummary controls={controls(selectedDate)} anchor={anchor}
+    today={anchor} accent="#777777" />;
+  let tree!: ReactTestRenderer;
+  try {
+    saveCanvasEvents('2026-11-29', [{ id: 'week-one', title: 'Week one', important: true }]);
+    saveCanvasEvents('2026-12-05', [{ id: 'week-two', title: 'Week two', important: true }]);
+    saveCanvasEvents('2026-12-10', [{ id: 'week-three', title: 'Week three', important: true }]);
+    act(() => { tree = create(screen('2026-11-29')); });
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.children).toBe('11/23–11/29');
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-week-one' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-two' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-three' })).toHaveLength(0);
+
+    act(() => tree.update(screen('2026-12-05')));
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.children).toBe('11/30–12/6');
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-one' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-week-two' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-three' })).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    for (const date of ['2026-11-29', '2026-12-05', '2026-12-10']) saveCanvasEvents(date, []);
+  }
+});
+
+it('merges linked favorites, reflects source edits and removes unstarred or disconnected events', () => {
+  const open = jest.fn();
+  const anchor = new Date(2026, 10, 29, 12);
+  const google = { calendarId: 'google:test', id: 'google:a', title: 'Trip',
+    startDate: new Date(2026, 10, 28), endDate: new Date(2026, 11, 2), allDay: true };
+  const apple = { calendarId: 'icloud', id: 'series', title: 'Meeting', startDate: anchor,
+    endDate: anchor, occurrenceStart: anchor };
+  const later = { ...apple, startDate: google.endDate, endDate: google.endDate, occurrenceStart: google.endDate };
+  const controls = { period: 14 as const, selectedDate: '2026-11-29', onOpenEvents: open, onPeriodChange: jest.fn() };
+  const screen = (linkedEvents: DeviceEvent[]) => <CalendarAgendaSummary controls={controls} anchor={anchor}
+    today={anchor} accent="#777777" linkedEvents={linkedEvents} />;
+  let tree!: ReactTestRenderer;
+  try {
+    saveCanvasEvents('2026-11-29', [{ id: 'diary', title: 'Diary', important: true }]);
+    act(() => { tree = create(screen([google, apple, later])); });
+    act(() => { toggleLinkedEventStar(google); toggleLinkedEventStar(apple); });
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    const item = (event: DeviceEvent) => 'calendar-agenda-item-' + linkedEventKey(event);
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-diary' })).toBeDefined();
+    expect(tree.root.findByProps({ testID: item(google) })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: item(later) })).toHaveLength(0);
+    act(() => tree.update(screen([{ ...google, title: 'Updated trip' }, apple, later])));
+    expect(tree.root.findByProps({ testID: item(google) }).findAllByProps({ children: 'Updated trip' }).length).toBeGreaterThan(0);
+    act(() => tree.root.findByProps({ testID: item(apple) }).props.onPress());
+    expect(open).toHaveBeenCalledWith('2026-11-29', 'calendar');
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    act(() => toggleLinkedEventStar(apple));
+    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
+    act(() => tree.update(screen([])));
+    expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem('pokit:linked-calendar-stars-v1');
+    saveCanvasEvents('2026-11-29', []);
+  }
+});

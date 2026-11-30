@@ -1,3 +1,10 @@
+jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: jest.requireActual('react-native').View },
+  FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
+  ReduceMotion: { System: 'system' },
+}));
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 jest.mock('../lib/illustrationCalendarAssets', () => ({ getLoadedIllustrationCalendarAssets: () => ({ background: 'file:///background.webp', paper: 'file:///paper.webp', leaf: 'file:///leaf.webp' }), loadIllustrationCalendarAssets: jest.fn(async () => ({ background: 'file:///background.webp', paper: 'file:///paper.webp', leaf: 'file:///leaf.webp' })) }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';

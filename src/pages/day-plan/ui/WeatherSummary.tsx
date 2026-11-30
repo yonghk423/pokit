@@ -1,13 +1,13 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { DayPlanTabFocusContext } from '../model/dayPlanTabFocus';
 import { useTodayDate } from '@shared/lib/time/useTodayDate';
-import { useTranslation } from '@shared/lib/i18n';
+import { t, useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PenFrame } from '@shared/ui/pen-frame';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Animated, AppState, Easing, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { syncWeatherToWidget } from '../lib/weatherWidgetSync';
@@ -190,6 +190,27 @@ async function resolveCoords(): Promise<{ lat: number; lon: number } | null> {
   return watchFirstFix(GPS_WATCH_MS);
 }
 
+const weatherConsentKey = 'pokit:weather-location-opt-in';
+let pendingConsent: Promise<boolean> | undefined;
+
+function weatherConsent(askAgain: boolean): Promise<boolean> {
+  const saved = localStorageClient.getJson<boolean>(weatherConsentKey);
+  if (saved === true || (saved === false && !askAgain)) return Promise.resolve(saved);
+  if (!pendingConsent) {
+    pendingConsent = new Promise<boolean>(resolve => {
+      const choose = (allowed: boolean) => {
+        localStorageClient.setJson(weatherConsentKey, allowed);
+        resolve(allowed);
+      };
+      Alert.alert(t('weather.locationTitle'), t('weather.locationPrompt'), [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => choose(false) },
+        { text: t('weather.allowLocation'), onPress: () => choose(true) },
+      ]);
+    }).finally(() => { pendingConsent = undefined; });
+  }
+  return pendingConsent;
+}
+
 export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1 }: { ink: string; muted: string; showUnavailable?: boolean; presentation?: 'summary' | 'calendar'; scale?: number }) {
   const { locale } = useTranslation();
   const focused = useContext(DayPlanTabFocusContext);
@@ -261,12 +282,13 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     refreshRotation.stopAnimation();
   }, [refreshRotation]);
 
-  const loadWeather = useCallback(async (force = false) => {
+  const loadWeather = useCallback(async (force = false, askAgain = false) => {
     if (!OPENWEATHER_KEY || requestInFlight.current) return;
     requestInFlight.current = true;
     setLoading(true);
     clearRetry();
     try {
+      if (!await weatherConsent(askAgain) || !alive.current || !focusedRef.current) return;
       const cachedCity = cachedReport?.report.city ?? '';
       const cachedDescription = cachedReport?.report.description ?? '';
       const cachedInEnglish = !isNeighborhoodName(cachedCity) && !isLocalizedWeatherText(`${cachedCity} ${cachedDescription}`);
@@ -399,7 +421,7 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     if (weatherTutorialActive) useServiceTutorial.getState().advance('comicWeather', 'comicTools');
   }, [weatherTutorialActive]);
 
-  if (!report) return showUnavailable ? <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("날씨 다시 불러오기")} disabled={loading} onPress={() => { if (permissionBlocked) void Linking.openSettings(); else void loadWeather(true); }}>
+  if (!report) return showUnavailable ? <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("날씨 다시 불러오기")} disabled={loading} onPress={() => { if (permissionBlocked) void Linking.openSettings(); else void loadWeather(true, true); }}>
     {presentation === 'calendar' ? <WeatherCalendarHeader scale={scale} statusMessage={loading ? translateUiText("날씨 불러오는 중…") : permissionBlocked ? translateUiText("위치 권한을 허용하면 날씨를 볼 수 있어요") : translateUiText("눌러서 현재 날씨 불러오기")} /> : <ThemedText style={{ color: muted, fontSize: 14 }}>{loading ? translateUiText("날씨 불러오는 중…") : permissionBlocked ? translateUiText("위치 권한을 허용하면 날씨를 볼 수 있어요") : translateUiText("날씨를 불러오려면 눌러주세요")}</ThemedText>}
   </Pressable> : null;
 

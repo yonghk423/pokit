@@ -1,12 +1,23 @@
+import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
+import { premiumCalendarItems } from '../model/premiumCalendarPapers';
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: { DEBUG: 'DEBUG' } }));
 jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => true, useSubscriptionStore: { getState: () => ({}) } }));
-import { EVERYDAY_CINEMA_THEMES } from '../model/heroCalendarDesign';
-import { getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
+import { EVERYDAY_CINEMA_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
+import { calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { downloadIllustrationCalendarAssets, isIllustrationCalendarInstalled } from './illustrationCalendarAssets';
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn(), removeItem: jest.fn() } }));
 jest.mock('./illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn(), isIllustrationCalendarInstalled: jest.fn(), removeRetiredEverydayFiles: jest.fn() }));
 beforeEach(() => jest.resetAllMocks());
+it('enables range views for every calendar except the City Animation pack', () => {
+  expect(calendarPackThemes('city').every(theme => !supportsCalendarPlanner(theme.design))).toBe(true);
+  for (const pack of ['everyday', 'warm-sepia', 'citypop-retro', 'textured-watercolor', 'season-spring', 'season-summer', 'season-autumn', 'season-winter'] as const) {
+    expect(calendarPackThemes(pack).every(theme => supportsCalendarPlanner(theme.design))).toBe(true);
+  }
+  for (const design of ['bold', 'clipboard', 'photo', 'weather', ...PHOTO_CALENDARS.map(theme => theme.id), ...premiumCalendarItems.map(theme => theme.id)] as const) {
+    expect(supportsCalendarPlanner(design)).toBe(true);
+  }
+});
 it('keeps a fresh customer locked even with old preview caches', async () => {
   (isIllustrationCalendarInstalled as jest.Mock).mockResolvedValue(true);
   expect(await isCityCalendarPackReady()).toBe(false);

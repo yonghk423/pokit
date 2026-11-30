@@ -1,3 +1,5 @@
+import type { RenderCalendarRange } from '../model/illustrationPlanner';
+import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
 import { CalendarEventDot } from './CalendarEventDot';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -18,8 +20,8 @@ export const premiumPaperRatios: Record<PremiumPaper, number> = {
 };
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function PremiumCalendarPaper({ viewportHeight, paperCenterProgress, widgetSize, design, month, today, diaries, eventDates, width, height, miniature, onSelectDate, onPreviousMonth, onNextMonth }: {
-  viewportHeight?: number; paperCenterProgress?: Animated.AnimatedInterpolation<number>; widgetSize?: 'small' | 'large'; design: PremiumPaper; month: Date; today: Date; diaries: ComicDiary[]; eventDates: string[];
+export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterProgress, widgetSize, design, month, today, diaries, eventDates, width, height, miniature, onSelectDate, onPreviousMonth, onNextMonth }: {
+  renderRange?: RenderCalendarRange; viewportHeight?: number; paperCenterProgress?: Animated.AnimatedInterpolation<number>; widgetSize?: 'small' | 'large'; design: PremiumPaper; month: Date; today: Date; diaries: ComicDiary[]; eventDates: string[];
   width: number; height?: number; miniature: boolean; onSelectDate?: (date: string) => void;
   onPreviousMonth?: () => void; onNextMonth?: () => void;
 }) {
@@ -28,12 +30,20 @@ export function PremiumCalendarPaper({ viewportHeight, paperCenterProgress, widg
   const vivid = isRaisedCalendar(design);
   const kraft = design === 'kraft-clip';
   const attachmentTopRatio = kraft ? 40 / 330 : 0;
+  const softMintPlanner = design === 'soft-mint' && Boolean(renderRange);
   const compactKraft = design === 'kraft-clip' && !widgetSize;
   const shadowRatio = compactKraft ? 0.06 : 0.14;
   const availableWidth = width * (!miniature && !widgetSize ? compactKraft ? 0.98 : 0.94 : 1 / (1 + 2 * shadowRatio));
-  const paperWidth = Math.min(availableWidth, height ? height / (ratio + 2 * shadowRatio + attachmentTopRatio) : availableWidth);
+  // Soft Mint's shadow can extend into the shell's bottom inset.
+  const verticalShadowRatio = softMintPlanner ? 0 : 2 * shadowRatio;
+  const paperWidth = Math.min(availableWidth, height ? height / (ratio + verticalShadowRatio + attachmentTopRatio) : availableWidth);
   const naturalHeight = paperWidth * ratio;
-  const paperHeight = naturalHeight;
+  // The planner places its summary inside the paper, after the last week.
+  // Soft Mint has room to keep weekly photos legible on the taller planner card.
+  const plannerExtraHeight = softMintPlanner ? 144 : 48;
+  const spareHeight = height == null ? plannerExtraHeight
+    : Math.max(0, height - naturalHeight - paperWidth * (verticalShadowRatio + attachmentTopRatio));
+  const paperHeight = naturalHeight + (renderRange ? Math.min(plannerExtraHeight, spareHeight) : 0);
   const canvasHeight = paperHeight / (paperWidth / 330);
   const s = paperWidth / 330;
   const attachmentTop = paperWidth * attachmentTopRatio;
@@ -112,14 +122,15 @@ export function PremiumCalendarPaper({ viewportHeight, paperCenterProgress, widg
         {spiral && Array.from({ length: 14 }, (_, i) => <Rect key={i} x={17 + i * 22} y="0" width="7" height="25" rx="3" fill="#222825" stroke="#6D726C" />)}
       </Svg>
       {kraft && <Image source={asset?.binding ? { uri: asset.binding } : require('../../../../assets/pro-store-previews/kraft-clip.webp')} resizeMode="contain" style={{ position: 'absolute', top: -36 * s, alignSelf: 'center', width: 68 * s, height: 80 * s }} />}
-      <View style={{ flex: 1, paddingHorizontal: (compactKraft ? 12 : metal || leather ? 25 : 20) * s, paddingTop: (compactKraft ? 44 : kraft ? 54 : spiral ? 40 : 34) * s, paddingBottom: (compactKraft ? 12 : 20) * s }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: (compactKraft ? 12 : 18) * s }}>
+      <View style={{ flex: 1, paddingHorizontal: (compactKraft ? 12 : metal || leather ? 25 : 20) * s, paddingTop: (compactKraft ? 44 : kraft ? 54 : spiral ? 40 : softMintPlanner ? 23 : 34) * s, paddingBottom: (compactKraft || softMintPlanner ? 12 : 20) * s }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: (compactKraft || softMintPlanner ? 12 : 18) * s }}>
           <View style={{ flex: 1 }}>
             {kraft && <Text allowFontScaling={false} style={[font(46), { textAlign: 'center', fontFamily: 'Georgia' }]}>{month.getMonth() + 1}</Text>}
             <Text allowFontScaling={false} style={[font(soft || spiral ? 20 : 15), { fontWeight: soft || spiral ? '700' : '400', textAlign: soft || spiral ? 'left' : 'center', letterSpacing: ivory ? 2 : 0, fontFamily: metal || leather || ivory || kraft ? 'Georgia' : undefined }]}>{months[month.getMonth()]} {month.getFullYear()}</Text>
           </View>
-          {!miniature && <View style={{ flexDirection: 'row', gap: vivid ? 7 * s : 0 }}>{[-1, 1].map(delta => <Pressable key={delta} accessibilityLabel={delta < 0 ? translateUiText("이전 달") : translateUiText("다음 달")} onPress={() => navigate(delta)} style={{ minWidth: vivid ? 32 * s : 32, minHeight: vivid ? 30 * s : 36, alignItems: 'center', justifyContent: 'center', ...(vivid ? { backgroundColor: navigationBackground, borderRadius: 6 * s, boxShadow: `-${2 * s}px -${2 * s}px ${4 * s}px ${emerald ? 'rgba(126,232,188,0.55)' : berryPurple ? 'rgba(255,146,211,0.55)' : 'rgba(100,170,255,0.55)'}, ${3 * s}px ${3 * s}px ${5 * s}px ${emerald ? 'rgba(0,54,38,0.55)' : berryPurple ? 'rgba(82,9,53,0.55)' : 'rgba(0,26,70,0.55)'}` } : {}) }}><Text style={font(22)}>{delta < 0 ? '‹' : '›'}</Text></Pressable>)}</View>}
+          {!miniature && <View style={{ flexDirection: 'row', gap: vivid ? 7 * s : 0 }}>{[-1, 1].map(delta => <Pressable key={delta} accessibilityLabel={renderRange ? t(delta < 0 ? 'calendar.range.previous' : 'calendar.range.next') : delta < 0 ? translateUiText("이전 달") : translateUiText("다음 달")} onPress={() => navigate(delta)} style={{ minWidth: vivid ? 32 * s : 32, minHeight: vivid ? 30 * s : 36, alignItems: 'center', justifyContent: 'center', ...(vivid ? { backgroundColor: navigationBackground, borderRadius: 6 * s, boxShadow: `-${2 * s}px -${2 * s}px ${4 * s}px ${emerald ? 'rgba(126,232,188,0.55)' : berryPurple ? 'rgba(255,146,211,0.55)' : 'rgba(100,170,255,0.55)'}, ${3 * s}px ${3 * s}px ${5 * s}px ${emerald ? 'rgba(0,54,38,0.55)' : berryPurple ? 'rgba(82,9,53,0.55)' : 'rgba(0,26,70,0.55)'}` } : {}) }}><Text style={font(22)}>{delta < 0 ? '‹' : '›'}</Text></Pressable>)}</View>}
         </View>
+        {renderRange ? renderRange(paperWidth - 2 * (compactKraft ? 12 : metal || leather ? 25 : 20) * s, ink) : <>
         <View style={{ flexDirection: 'row', marginBottom: 7 * s }}>{['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map(day => <Text key={day} allowFontScaling={false} style={[font(8), { width: '14.2857%', textAlign: 'center', color: ivory ? '#AE6657' : weekdayInk }]}>{day}</Text>)}</View>
         <View style={{ flex: 1 }}>
           {Array.from({ length: 6 }, (_, row) => <View key={row} style={{ flex: 1, flexDirection: 'row' }}>{days.slice(row * 7, row * 7 + 7).map(day => {
@@ -138,7 +149,7 @@ export function PremiumCalendarPaper({ viewportHeight, paperCenterProgress, widg
               </View>
             </Pressable>;
           })}</View>)}
-        </View>
+        </View></>}
       </View>
     </Animated.View>
   </View>;

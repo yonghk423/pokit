@@ -14,7 +14,9 @@ function toNonNegativeInt(value: unknown, fallback: number): number {
     return Math.max(0, Math.round(value));
   }
   if (typeof value === 'string' && value.trim()) {
-    const n = Number(value.replace(/[^\d.-]/g, '').trim());
+    const digits = value.replace(/[^\d.-]/g, '').trim();
+    if (!digits) return fallback;
+    const n = Number(digits);
     if (Number.isFinite(n)) return Math.max(0, Math.round(n));
   }
   return fallback;

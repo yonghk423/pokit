@@ -2,7 +2,8 @@ import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 
 export function hasCalendarProAccess() {
-  return selectIsPro(useSubscriptionStore.getState());
+  // Apple device calendar access is included in the free tier.
+  return true;
 }
 
 export function canUseGoogleCalendar(isPro: boolean) {
@@ -10,5 +11,5 @@ export function canUseGoogleCalendar(isPro: boolean) {
 }
 
 export function hasGoogleCalendarAccess() {
-  return canUseGoogleCalendar(hasCalendarProAccess());
+  return canUseGoogleCalendar(selectIsPro(useSubscriptionStore.getState()));
 }

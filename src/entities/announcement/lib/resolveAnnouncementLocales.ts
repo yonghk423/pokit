@@ -1,8 +1,8 @@
 import type { AnnouncementLocale } from '../model/types';
 
-/** 공지 테이블에 없는 앱 언어(번체 등)는 영어 공지를 본다. */
+/** 공지 테이블에 등록되지 않은 앱 언어는 영어 공지를 본다. */
 export function toAnnouncementLocale(locale: string): AnnouncementLocale {
-  if (locale === 'ko' || locale === 'ja') return locale;
+  if (locale === 'ko' || locale === 'ja' || locale === 'zh-TW') return locale;
   return 'en';
 }
 

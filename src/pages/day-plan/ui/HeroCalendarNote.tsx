@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppAlert } from '@shared/lib/app-alert';
 import { Keyboard, Pressable, ScrollView, View, StyleSheet } from 'react-native';
-import Animated, { FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
@@ -140,8 +140,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
         </Pressable>
       </View>
     </View>
-    <Animated.View layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)} style={{ flex: 1, overflow: 'hidden' }}>
-    <Animated.View key={listing ? 'list' : 'editor'} entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)} style={{ flex: 1 }}>
+    <View style={{ flex: 1, overflow: 'hidden' }}>
     {!listing && <View style={{ flexDirection: 'row', paddingHorizontal: 20, gap: 24, alignItems: 'center' }}>
       {(['note', 'todo'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`} accessibilityRole="tab" accessibilityState={{ selected: mode === value }} onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setColorOpen(false); setIconsOpen(false); setMode(value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}><ThemedText style={{ color: theme.ink, opacity: mode === value ? 1 : .6 }}>{value === 'note' ? 'Note' : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}</ThemedText></Pressable>)}
     </View>}
@@ -191,8 +190,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
         </View>
       </>}
     </View>
-    </Animated.View>
-    </Animated.View>
+    </View>
     {!listing && keyboardVisible && <View testID="note-writing-toolbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: theme.paper }}>
       {(colorOpen || iconsOpen) && <View style={{ position: 'absolute', bottom: 44, left: 0, right: 0, height: 188, backgroundColor: theme.paper }}>
         {iconsOpen ? <NoteIllustrationPicker onSelect={insertIcon} ink={theme.ink} /> : <ScrollView style={{ flex: 1 }} bounces={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ padding: 0 }}><DiaryNoteColorPalette value={note?.inkHex ?? (getPostItInkColorPreset(note?.inkColorId).hex || undefined)} onChange={updateInk} isDark={false} label={colorLabel} /></ScrollView>}
