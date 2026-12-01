@@ -13,7 +13,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { AppAlert } from '@shared/lib/app-alert';
 import { inlineNoteHtml, type InlineNoteDocument } from '../lib/inlineNoteHtml';
 
-export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void };
+export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
 export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, randomPrompts = false, onContentHeight, testID, completed = false, ruled, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
   storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; randomPrompts?: boolean;
@@ -78,6 +78,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     focus: () => { if (ready.current) send('focus'); else pendingFocus.current = true; },
     blur: () => { restoreFocusAfterLayout.current = false; send('blur'); },
     reportFocus: () => { if (ready.current) send('reportFocus'); },
+    scrollToTop: () => { if (ready.current) send('scrollToTop'); },
   }));
   useEffect(() => {
     if (ready.current) send('style', { ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed });

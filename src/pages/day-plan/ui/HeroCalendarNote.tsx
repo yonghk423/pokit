@@ -25,10 +25,10 @@ const newNoteId = () => `note-${Date.now()}-${Math.random().toString(36).slice(2
 const newTaskId = () => `todo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 const copy = {
-  ko: { deleteNote: '이 노트를 삭제할까요?', taskHint: '어떤 일을 해야 하나요?', hint: '기억하고 싶은 생각을 자유롭게 적어보세요.', add: '새 노트', list: '목록', back: '노트로 돌아가기', done: '완료', empty: '아직 노트가 없어요. 새 노트를 써보세요.', untitled: '새 노트' },
-  en: { deleteNote: 'Delete this note?', taskHint: 'What needs to be done?', hint: 'Write down anything you want to remember.', add: 'New note', list: 'List', back: 'Back to note', done: 'Done', empty: 'No notes yet. Start a new note.', untitled: 'New note' },
-  ja: { deleteNote: 'このノートを削除しますか？', taskHint: '何をする予定ですか？', hint: '覚えておきたいことを自由に書いてみましょう。', add: '新しいノート', list: '一覧', back: 'ノートに戻る', done: '完了', empty: 'ノートはまだありません。新しく書いてみましょう。', untitled: '新しいノート' },
-  zh: { deleteNote: '要刪除這篇筆記嗎？', taskHint: '有什麼待辦事項？', hint: '自由寫下想記住的事。', add: '新增筆記', list: '列表', back: '返回筆記', done: '完成', empty: '還沒有筆記，開始寫一篇吧。', untitled: '新筆記' },
+  ko: { deleteNote: '이 노트를 삭제할까요?', taskHint: '어떤 일을 해야 하나요?', hint: '기억하고 싶은 생각을 자유롭게 적어보세요.', add: '새 노트', list: '목록', back: '노트로 돌아가기', top: '맨 위로', done: '완료', empty: '아직 노트가 없어요. 새 노트를 써보세요.', untitled: '새 노트' },
+  en: { deleteNote: 'Delete this note?', taskHint: 'What needs to be done?', hint: 'Write down anything you want to remember.', add: 'New note', list: 'List', back: 'Back to note', top: 'Back to top', done: 'Done', empty: 'No notes yet. Start a new note.', untitled: 'New note' },
+  ja: { deleteNote: 'このノートを削除しますか？', taskHint: '何をする予定ですか？', hint: '覚えておきたいことを自由に書いてみましょう。', add: '新しいノート', list: '一覧', back: 'ノートに戻る', top: '一番上へ', done: '完了', empty: 'ノートはまだありません。新しく書いてみましょう。', untitled: '新しいノート' },
+  zh: { deleteNote: '要刪除這篇筆記嗎？', taskHint: '有什麼待辦事項？', hint: '自由寫下想記住的事。', add: '新增筆記', list: '列表', back: '返回筆記', top: '回到頂部', done: '完成', empty: '還沒有筆記，開始寫一篇吧。', untitled: '新筆記' },
 };
 
 export function HeroCalendarNote({ design, height, keyboardVisible = false, onFocus }: { design: string; height: number; keyboardVisible?: boolean; onFocus: () => void }) {
@@ -70,6 +70,21 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
   const revealTodo = (id: string) => {
     const row = todoLayouts.current[id];
     if (row && activeTodo.current === id) todoScroll.current?.scrollTo({ y: Math.max(0, row.y - 12), animated: true });
+  };
+  const scrollCurrentToTop = () => {
+    setColorOpen(false);
+    setIconsOpen(false);
+    if (mode === 'todo') {
+      todoInputs.current[activeTodo.current ?? '']?.blur();
+      activeTodo.current = null;
+      Keyboard.dismiss();
+      todoScroll.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    richInput.current?.blur();
+    Keyboard.dismiss();
+    // Let the keyboard resize settle before returning the WebView to its start.
+    setTimeout(() => richInput.current?.scrollToTop(), 280);
   };
   const fontScale = useAppFontSizeScale(useEffectiveAppFontId());
   const lineHeight = Math.round(theme.lineSpacing * fontScale);
@@ -141,8 +156,13 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
       </View>
     </View>
     <View style={{ flex: 1, overflow: 'hidden' }}>
-    {!listing && <View style={{ flexDirection: 'row', paddingHorizontal: 20, gap: 24, alignItems: 'center' }}>
-      {(['note', 'todo'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`} accessibilityRole="tab" accessibilityState={{ selected: mode === value }} onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setColorOpen(false); setIconsOpen(false); setMode(value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}><ThemedText style={{ color: theme.ink, opacity: mode === value ? 1 : .6 }}>{value === 'note' ? 'Note' : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}</ThemedText></Pressable>)}
+    {!listing && <View style={{ flexDirection: 'row', paddingHorizontal: 20, alignItems: 'center' }}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+        {(['note', 'todo'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`} accessibilityRole="tab" accessibilityState={{ selected: mode === value }} onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setColorOpen(false); setIconsOpen(false); setMode(value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}><ThemedText style={{ color: theme.ink, opacity: mode === value ? 1 : .6 }}>{value === 'note' ? 'Note' : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}</ThemedText></Pressable>)}
+      </View>
+      <Pressable testID="calendar-note-scroll-top" accessibilityRole="button" accessibilityLabel={labels.top} onPress={scrollCurrentToTop} style={{ width: 40, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+        <HanddrawnControl name="arrow.up.to.line" size={20} color={theme.ink} />
+      </Pressable>
     </View>}
     <View style={{ flex: 1, backgroundColor: theme.paper, overflow: 'hidden' }}>
 

@@ -83,6 +83,7 @@ window.note={
   if(!range||!editor.contains(range.startContainer)){range=document.createRange();range.selectNodeContents(editor);range.collapse(false);}
   range.deleteContents();const img=image(value.id,value.uri);range.insertNode(img);range.setStartAfter(img);range.collapse(true);selection.removeAllRanges();selection.addRange(range);savedRange=range.cloneRange();img.scrollIntoView({block:'nearest'});serialize();post('inserted',{id:value.id});
  },
- blur(){editor.blur();}
+ blur(){editor.blur();},
+ scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});document.documentElement.scrollTop=0;document.body.scrollTop=0;}
 };post('ready');
 </script></body></html>`;

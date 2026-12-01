@@ -68,7 +68,9 @@ export function CalendarAgendaSummary({ controls, anchor, today, bottom, onAdd, 
 
 const styles = StyleSheet.create({
   summary: { minHeight: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center' },
-  summaryContent: { flex: 1, minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 16 },
+  // Keep the event-add control beside the agenda label/count so it does not
+  // drift to the far edge beneath the floating AI assistant button.
+  summaryContent: { flexShrink: 1, minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 16 },
   range: { flexShrink: 1 },
   count: { fontSize: 14, fontWeight: '600' },
   preview: { flex: 1, fontSize: 15 },
