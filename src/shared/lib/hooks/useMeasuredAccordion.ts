@@ -14,8 +14,9 @@ const EASE = Easing.out(Easing.cubic);
 /**
  * 높이 측정 기반 아코디언 — expand/collapse 시 opacity + height를 부드럽게.
  * (스케일 바운스 없음)
+ * liftPx > 0 이면 열릴 때 살짝 위에서 내려오지만, 아래 레이아웃이 같이 흔들릴 수 있다.
  */
-export function useMeasuredAccordion(expanded: boolean) {
+export function useMeasuredAccordion(expanded: boolean, liftPx = 6) {
   const progress = useSharedValue(expanded ? 1 : 0);
   const contentHeight = useSharedValue(0);
   const [mounted, setMounted] = useState(expanded);
@@ -45,7 +46,7 @@ export function useMeasuredAccordion(expanded: boolean) {
       opacity: progress.value,
       height: progress.value * contentHeight.value,
       overflow: 'hidden' as const,
-      transform: [{ translateY: (1 - progress.value) * -6 }],
+      transform: [{ translateY: (1 - progress.value) * -liftPx }],
     };
   });
 

@@ -7,7 +7,7 @@ import { PHOTO_CALENDARS, freePhotoCalendar } from '../model/freePhotoCalendars'
 import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { installedPaper, installPaper, installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../lib/calendarStoreDownload';
-import { PremiumCalendarPaper, premiumPaperRatios } from './PremiumCalendarPaper';
+import { PremiumCalendarPaper } from './PremiumCalendarPaper';
 import { isPremiumPaper, premiumCalendarItems } from '../model/premiumCalendarPapers';
 import { ThemedText } from '@shared/ui/themed-text';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
@@ -53,7 +53,7 @@ export function CalendarPaper({ renderRange, viewportHeight, paperCenterProgress
   const width = framed ? frameWidth * (miniature ? 1 / 1.28 : 0.94) : frameWidth;
   const frameHeight = layoutHeight;
   if (framed && layoutHeight != null) layoutHeight = layoutHeight * (miniature ? 1 / 1.28 : design === 'weather' ? 1 : 0.94);
-  const frame = (content: React.ReactNode) => framed ? <View style={{ width: frameWidth, height: frameHeight, justifyContent: 'center', alignItems: 'center' }}>
+  const frame = (content: React.ReactNode) => framed ? <View style={{ width: frameWidth, height: frameHeight, justifyContent: 'flex-start', alignItems: 'center' }}>
     <View style={{ width, borderRadius: design === 'weather' ? width * 18 / 330 : 2, boxShadow: `${width * 0.018}px ${width * 0.025}px ${width * 0.034}px rgba(49,43,36,0.28)` }}>{content}</View>
   </View> : content;
   const scale = Math.min(width / 330, layoutHeight != null ? layoutHeight / 540 : Infinity);
@@ -159,7 +159,9 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
   return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
     <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 22, alignItems: 'flex-start', justifyContent: 'flex-start' }}>{CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) && matchesStoreAccess(props.accessFilter ?? 'all', !!(freePhotoCalendar(item.id) as { pro?: boolean } | undefined)?.pro)).map(item => {
       const previewLayoutWidth = previewWidth - 8;
-      const previewLayoutHeight = previewLayoutWidth * (isPremiumPaper(item.id) ? premiumPaperRatios[item.id] : item.id === 'clipboard' ? 1340 / 914 : 540 / 330);
+      // Keep every calendar's preview canvas on the same top and baseline.
+      // Individual paper ratios still control the artwork's own dimensions.
+      const previewLayoutHeight = previewLayoutWidth * (item.id === 'clipboard' ? 1340 / 914 : 540 / 330);
       // The clipboard artwork starts 25 reference pixels below its canvas.
       // Align its visible clip with the paper calendars' top clip edge.
       const previewTop = item.id === 'clipboard' ? -(25 / 1340 * previewLayoutHeight + 3 / 330 * previewLayoutWidth) : 0;
@@ -194,8 +196,8 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
           setDownloading(null);
         }
       }} style={{ width: previewWidth }}>
-      <View pointerEvents="none" style={{ padding: 4, height: isPremiumPaper(item.id) ? previewLayoutHeight + 8 : previewStageHeight, justifyContent: 'flex-start' }}><View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={previewLayoutHeight} /></View></View>
-      <View style={styles.caption}><ThemedText style={styles.label}>{item.name}</ThemedText><ThemedText style={[styles.free, selected === item.id && { color: '#278B77' }]}>{status}</ThemedText></View>
+      <View pointerEvents="none" style={{ padding: 4, height: previewStageHeight, justifyContent: 'flex-start' }}><View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={previewLayoutHeight} /></View></View>
+      <View style={styles.caption}><ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText><ThemedText numberOfLines={1} style={[styles.free, selected === item.id && { color: '#278B77' }]}>{status}</ThemedText></View>
     </Pressable>;
     })}</View>
     {paywall.modal}
@@ -204,7 +206,7 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
 const styles = StyleSheet.create({
   paper: { backgroundColor: '#FAFAF6', shadowColor: '#34362E', shadowOpacity: 0.15, shadowRadius: 5, shadowOffset: { width: 1, height: 4 }, elevation: 3 },
   clip: { position: 'absolute', alignSelf: 'center', borderRadius: 1 },
-  caption: { marginTop: 8, minHeight: 51, gap: 2 },
-  label: { fontSize: 10, lineHeight: 14, color: '#3E4439', textAlign: 'center' },
-  free: { minHeight: 18, lineHeight: 18, fontSize: 11, color: '#73796C', textAlign: 'center' },
+  caption: { marginTop: 8, height: 50, gap: 2, alignItems: 'center' },
+  label: { width: '100%', height: 28, fontSize: 10, lineHeight: 14, color: '#3E4439', textAlign: 'center' },
+  free: { width: '100%', height: 18, lineHeight: 18, fontSize: 11, color: '#73796C', textAlign: 'center' },
 });

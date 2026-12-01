@@ -1,7 +1,7 @@
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { type Book, libraryBooksKey } from '@entities/day-plan/lib/libraryBooks';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import type { AssistantPick } from './requestDailyRecommendation';
+import { cleanAssistantCopy, type AssistantPick } from './requestDailyRecommendation';
 
 const cacheKey = 'pokit:daily-recommendation:cache-v1';
 export const assistantLocationChoiceKey = 'pokit:diary-assistant:location-consent';
@@ -13,7 +13,10 @@ export type CachedDailyRecommendation = {
   area: string;
   savedAt: number;
   placesChecked?: boolean;
+  fallbackVersion?: number;
 };
+
+export const currentRecommendationCacheVersion = 5;
 
 type CacheMap = Record<string, CachedDailyRecommendation>;
 
@@ -35,7 +38,7 @@ export function saveCachedDailyRecommendation(
   recommendations: AssistantPick[],
   area: string,
   locale = getAppLocale(),
-  placesChecked = false,
+  fallbackVersion = 0,
 ): void {
   if (!recommendations.length) return;
   const current = readMap();
@@ -44,7 +47,7 @@ export function saveCachedDailyRecommendation(
     recommendations,
     area,
     savedAt: Date.now(),
-    ...(placesChecked ? { placesChecked: true } : {}),
+    ...(fallbackVersion >= currentRecommendationCacheVersion ? { fallbackVersion } : {}),
   };
   const keepFrom = addDaysKey(kstDayKey(), -1);
   const pruned: CacheMap = {};
@@ -84,7 +87,17 @@ export function readCachedDailyRecommendation(
     return true;
   });
   if (!recommendations.length) return null;
-  return { ...entry, recommendations };
+  return {
+    ...entry,
+    recommendations: recommendations.map((pick) => {
+      if (!('reason' in pick) || typeof pick.reason !== 'string') return pick;
+      return {
+        ...pick,
+        name: typeof pick.name === 'string' ? cleanAssistantCopy(pick.name) : pick.name,
+        reason: cleanAssistantCopy(pick.reason),
+      } as AssistantPick;
+    }),
+  };
 }
 
 export function clearCachedDailyRecommendation(): void {

@@ -1,7 +1,6 @@
 import * as notifications from 'expo-notifications';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { kstDayKey } from './cache';
-import { cancelReminder, ensureDefaultReminder, readReminder, refreshReminder, reminderId, scheduleReminder, upcomingReminderDates } from './reminder';
+import { cancelReminder, ensureDefaultReminder, readReminder, refreshReminder, reminderId, scheduleReminder } from './reminder';
 
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
@@ -37,17 +36,15 @@ it('schedules the next two weeks of alarms, including midnight, and cancels ever
   expect(await readReminder()).toEqual({ enabled: false, time: '00:00', blocked: false });
 });
 
-it('puts the prefetched picks only in that day’s alarm', async () => {
-  const [, second] = upcomingReminderDates('08:30');
-  const day = kstDayKey(second);
-  await scheduleReminder('08:30', { day, names: ['군고구마 먹기', '서울숲'] });
+it('uses the same message for every day instead of the recommendation names', async () => {
+  await scheduleReminder('08:30');
   const bodies = scheduled().map(request => request.content.body);
-  expect(bodies[1]).toBe('assistant.notificationPreviewMore:{"name":"군고구마 먹기","count":1}');
-  expect(bodies.filter(body => body === 'assistant.notificationBody')).toHaveLength(13);
+  expect(bodies).toHaveLength(14);
+  expect(new Set(bodies)).toEqual(new Set(['assistant.notificationBody']));
 });
 
 it('refreshes without asking for permission and skips when the reminder is off', async () => {
-  await refreshReminder({ day: '2026-12-01', names: ['x'] });
+  await refreshReminder();
   expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([{ identifier: `${reminderId}:2026-12-02`, content: { data: { time: '07:10' } } }] as never);
   await refreshReminder();

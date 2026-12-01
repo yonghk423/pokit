@@ -12,8 +12,6 @@ const horizonDays = 14;
 const validTime = (time: unknown): time is string => typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 const isReminder = (id: string) => id === reminderId || id.startsWith(reminderId + ':');
 
-export type ReminderPreview = { day: string; names: string[] };
-
 function nativeNotifications() {
   // Load native notifications only when the native settings section uses them.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -47,13 +45,6 @@ export async function cancelReminder() {
   if (Platform.OS !== 'web') await cancelScheduled(nativeNotifications());
 }
 
-function previewBody(names: string[]) {
-  if (!names.length) return t('assistant.notificationBody');
-  return names.length > 1
-    ? t('assistant.notificationPreviewMore', { name: names[0], count: names.length - 1 })
-    : t('assistant.notificationPreview', { name: names[0] });
-}
-
 export function upcomingReminderDates(time: string, now = new Date(), count = horizonDays) {
   const [hour, minute] = time.split(':').map(Number);
   const first = new Date(now);
@@ -66,7 +57,7 @@ export function upcomingReminderDates(time: string, now = new Date(), count = ho
   });
 }
 
-async function scheduleDates(notifications: Notifications, time: string, preview?: ReminderPreview) {
+async function scheduleDates(notifications: Notifications, time: string) {
   await cancelScheduled(notifications);
   const dates = upcomingReminderDates(time);
   for (const [index, date] of dates.entries()) {
@@ -74,8 +65,8 @@ async function scheduleDates(notifications: Notifications, time: string, preview
     await notifications.scheduleNotificationAsync({
       identifier: index === 0 ? reminderId : `${reminderId}:${day}`,
       content: {
-        title: t('assistant.name'),
-        body: previewBody(preview?.day === day ? preview.names : []),
+        title: t('assistant.notificationTitle'),
+        body: t('assistant.notificationBody'),
         sound: 'default',
         data: { type: reminderId, time },
       },
@@ -84,7 +75,7 @@ async function scheduleDates(notifications: Notifications, time: string, preview
   }
 }
 
-export async function scheduleReminder(time: string, preview?: ReminderPreview) {
+export async function scheduleReminder(time: string) {
   if (!validTime(time)) throw Error('invalid_time');
   const notifications = nativeNotifications();
   if (Platform.OS === 'android') {
@@ -98,7 +89,7 @@ export async function scheduleReminder(time: string, preview?: ReminderPreview) 
   }
   if (!permission.granted) return false;
 
-  const schedule = () => scheduleDates(notifications, time, preview);
+  const schedule = () => scheduleDates(notifications, time);
   try {
     await schedule();
   } catch (error) {
@@ -128,10 +119,10 @@ export async function ensureDefaultReminder() {
   if (!await scheduleReminder(defaultReminderTime)) localStorageClient.setItemRaw(defaultAttemptKey, '1');
 }
 
-/** Re-schedules an enabled reminder without prompting, so the next alarm shows the prefetched picks. */
-export async function refreshReminder(preview?: ReminderPreview) {
+/** Extends an enabled reminder without prompting. The message stays the same so a new recommendation does not send another alert. */
+export async function refreshReminder() {
   if (Platform.OS === 'web') return;
   const reminder = await readReminder();
   if (!reminder.enabled || reminder.blocked) return;
-  await scheduleDates(nativeNotifications(), reminder.time, preview);
+  await scheduleDates(nativeNotifications(), reminder.time);
 }

@@ -82,7 +82,7 @@ export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterP
         ],
       })
     : 0, [paperCenterProgress, height, kraft, paperHeight, viewportHeight, attachmentTop]);
-  return <View style={{ width, height: height ?? (paperHeight + 2 * paperWidth * shadowRatio + attachmentTop), justifyContent: kraft || paperCenterProgress ? 'flex-start' : 'center', alignItems: 'center' }}>
+  return <View style={{ width, height: height ?? (paperHeight + 2 * paperWidth * shadowRatio + attachmentTop), justifyContent: miniature || kraft || paperCenterProgress ? 'flex-start' : 'center', alignItems: 'center' }}>
     <Animated.View style={{ transform: [{ translateY: centerOffset }], width: paperWidth, height: paperHeight, marginTop: attachmentTop, borderRadius: (soft ? 34 : glass ? 27 : 12) * s }}>
       <Svg pointerEvents="none" width={paperWidth * (1 + shadowRatio)} height={paperHeight + paperWidth * shadowRatio} viewBox={`0 0 ${330 * (1 + shadowRatio)} ${canvasHeight + 330 * shadowRatio}`} style={{ position: 'absolute', top: 0, left: 0 }}>
         {Array.from({ length: 24 }, (_, index) => {

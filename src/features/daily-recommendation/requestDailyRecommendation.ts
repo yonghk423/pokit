@@ -78,6 +78,24 @@ export type DailyRecommendationOptions = {
   background?: boolean;
 };
 
+export function cleanAssistantCopy(raw: string) {
+  return raw
+    .replace(/\(\s*\[[^\]]*\]\((?:https?:\/\/[^)\s]+)\)\s*\)/gi, '')
+    .replace(/\[[^\]]*\]\((?:https?:\/\/[^)\s]+)\)/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+([.!?。！？])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function withCleanCopy(pick: AssistantPick): AssistantPick {
+  if (!('reason' in pick) || typeof pick.reason !== 'string') return pick;
+  const reason = cleanAssistantCopy(pick.reason);
+  const name = typeof pick.name === 'string' ? cleanAssistantCopy(pick.name) : pick.name;
+  return { ...pick, name, reason } as AssistantPick;
+}
+
 export async function requestDailyRecommendation(
   events?: CalendarEntry[],
   nearbyArea = '',
@@ -154,7 +172,13 @@ export async function requestDailyRecommendation(
     (data.recommendation ? [data.recommendation] : []);
   const current = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
   const recommendations = picks.filter((pick) => {
-    if ((pick as { category?: string }).category === 'fallback_v2') return false;
+    const category = (pick as { category?: string }).category;
+    if (
+      category === 'fallback_v2' ||
+      category === 'outing_v1' ||
+      category === 'pair_v1' ||
+      category === 'record_v1'
+    ) return false;
     if (pick.category === 'anniversary' || pick.category === 'friend_meal') {
       return agenda.some(event => event.date === pick.event.date && event.title === pick.event.title);
     }
@@ -178,14 +202,14 @@ export async function requestDailyRecommendation(
       ),
     );
     return true;
-  });
+  }).map(withCleanCopy);
   if (recommendations.length > 0) {
     saveCachedDailyRecommendation(
       data.day,
       recommendations,
       nearbyArea,
       locale,
-      (data as { fallbackVersion?: number }).fallbackVersion === 2,
+      (data as { fallbackVersion?: number }).fallbackVersion ?? 0,
     );
   }
   return {

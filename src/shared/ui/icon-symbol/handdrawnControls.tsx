@@ -3,6 +3,11 @@ import Svg, { Path } from 'react-native-svg';
 import type { ColorValue } from 'react-native';
 
 const DRAWINGS: Record<string, string[]> = {
+  'arrow.up.right.square': [
+    'M12.5 5.1 6.3 5q-1.9.2-2 2.1l.1 10.6q.1 1.8 2 1.9l10.8-.1q1.8-.1 1.9-1.8l-.1-4.6',
+    'M10.6 13.5 19.3 5m-6 .2 6.1-.2-.1 6.1',
+    'M10.1 14.1 19.8 4.7m-5.7-.1 5.8-.1-.1 5.8',
+  ],
   'arrow.up.arrow.down': ['M7.3 20q-.3-8 .1-16m-4 4 4-4 3.7 3.8M16.6 4q.3 8-.1 16m-3.8-3.8 3.8 3.8 3.8-4'],
   checklist: ['M9 6h11M9 12h10M9 18h11', 'm3 5 1.4 1.6L7 3.5M3 11h3v3H3ZM3 17h3v3H3Z'],
   'hand.raised.fill': ['M7 12V6q0-2 2-1v5-6q2-2 3 0v6-7q2-2 3 0v7-5q2-1 3 1v8q-1 7-6 7-4 0-6-4l-3-5q1-2 3 0l1 1'],

@@ -4,6 +4,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   addDaysKey,
   assistantLocationChoiceKey,
+  currentRecommendationCacheVersion,
   kstDayKey,
   readCachedDailyRecommendation,
 } from './cache';
@@ -20,12 +21,16 @@ let followUpDay: string | null = null;
 const lastAttempt = new Map<string, number>();
 let lastReminderSync = '';
 
+function freshRecommendationCache(day: string) {
+  const cached = readCachedDailyRecommendation(day);
+  return cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion ? cached : null;
+}
+
 function syncReminder(targetDay: string, time: string) {
-  const names = readCachedDailyRecommendation(targetDay)?.recommendations.map((pick) => pick.name) ?? [];
-  const key = JSON.stringify([kstDayKey(), targetDay, time, names]);
+  const key = JSON.stringify([kstDayKey(), targetDay, time]);
   if (key === lastReminderSync) return;
   lastReminderSync = key;
-  void refreshReminder(names.length ? { day: targetDay, names } : undefined).catch(() => {
+  void refreshReminder().catch(() => {
     lastReminderSync = '';
   });
 }
@@ -56,7 +61,7 @@ function scheduleFollowUp(targetDay: string, area: string, time: string, step = 
   followUpDay = targetDay;
   followUpTimer = setTimeout(() => {
     followUpTimer = undefined;
-    if (followUpDay !== targetDay || readCachedDailyRecommendation(targetDay)) {
+    if (followUpDay !== targetDay || freshRecommendationCache(targetDay)) {
       followUpDay = null;
       return;
     }
@@ -91,7 +96,7 @@ export async function prefetchDailyRecommendation(now = new Date()): Promise<voi
   }
   if (!reminder.enabled || reminder.blocked) return;
   const targetDay = resolvePrefetchTargetDay(reminder.time, now);
-  if (readCachedDailyRecommendation(targetDay)) {
+  if (freshRecommendationCache(targetDay)) {
     syncReminder(targetDay, reminder.time);
     return;
   }

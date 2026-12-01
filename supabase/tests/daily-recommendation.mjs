@@ -43,9 +43,17 @@ test('a single sourced detail for each supported event', () => {
   for (const category of ['anniversary', 'friend_meal']) {
     assert.equal(parse(category, link).url, link);
   }
-  assert.ok(
-    parse('birthday', 'https://smartstore.naver.com/teashop/products/16968'),
-  );
+  for (const url of [
+    'https://shinsegaemall.ssg.com/item/itemView.ssg?itemId=1000012345678',
+    'https://www.thehyundai.com/front/pda/itemPtc.thd?slitmCd=40A1234567',
+    'https://www.lotteon.com/p/product/LO1234567890',
+    'https://www.lotteshopping.com/product/productDetail?prdNo=1',
+    'https://www.galleria.co.kr/goods/initDetailGoods.action?goods_no=1',
+    'https://www.coupang.com/vp/products/123456789',
+    'https://gift.kakao.com/product/12345678',
+  ]) {
+    assert.equal(parse('birthday', url).url, url);
+  }
 });
 test('reject invented URLs, search pages, lookalike hosts and category mismatch', () => {
   assert.equal(parse('anniversary', link, link + '/other'), null);
@@ -58,12 +66,75 @@ test('reject invented URLs, search pages, lookalike hosts and category mismatch'
     assert.equal(parse('anniversary', url), null);
   }
   assert.equal(parse('birthday', link), null);
+  assert.equal(parse('birthday', 'https://www.yes24.com/product/goods/1'), null);
+  assert.equal(parse('birthday', 'https://smartstore.naver.com/teashop/products/16968'), null);
+  assert.equal(parse('birthday', 'https://brand.naver.com/teashop/products/16968'), null);
+  assert.equal(parse('birthday', 'https://www.ssg.com/item/itemView.ssg?itemId=1000012345678'), null);
+  assert.equal(parse('birthday', 'https://department.ssg.com/item/itemView.ssg?itemId=1000012345678'), null);
   assert.equal(parse('none', ''), null);
+});
+test('overseas gifts and meals use local pages instead of Korean shops', () => {
+  const read = (locale, category, url) => readResult({
+    status: 'completed',
+    output: [
+      { type: 'web_search_call', action: { sources: [{ url }] } },
+      { type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ category, eventIndex: 0, name: '예시', reason: '이 일정이 있는 날 준비할 수 있어요.', url }) }] },
+    ],
+  }, events, [], [], locale);
+  const amazon = 'https://www.amazon.com/dp/B0C1234567';
+  const japan = 'https://www.amazon.co.jp/dp/B0C1234567';
+  const opentable = 'https://www.opentable.com/r/example-grill';
+  const tabelog = 'https://tabelog.com/tokyo/A1303/A130301/13201234/';
+  const momo = 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=1';
+  const inlinePage = 'https://inline.app/booking/example-grill';
+  assert.equal(read('en', 'birthday', 'https://www.yes24.com/product/goods/1'), null);
+  assert.equal(read('en', 'birthday', 'https://smartstore.naver.com/teashop/products/16968'), null);
+  assert.equal(read('en', 'anniversary', link), null);
+  assert.equal(read('en', 'birthday', amazon).url, amazon);
+  assert.equal(read('en', 'anniversary', opentable).url, opentable);
+  assert.equal(read('ja', 'birthday', amazon), null);
+  assert.equal(read('ja', 'birthday', japan).url, japan);
+  assert.equal(read('ja', 'friend_meal', tabelog).url, tabelog);
+  assert.equal(read('zh-TW', 'birthday', momo).url, momo);
+  assert.equal(read('zh-TW', 'anniversary', inlinePage).url, inlinePage);
+  assert.equal(read('zh-TW', 'anniversary', link), null);
+  assert.match(requestBody(events, events[0].date, [], [], 'en').instructions, /Amazon\.com/);
+  assert.doesNotMatch(requestBody(events, events[0].date, [], [], 'ja').instructions, /Catchtable shop/);
 });
 test('one search budget and bounded input history sent as data', () => {
   const body = requestBody(events, events[0].date, ['지난 식당']);
-  assert.equal(body.max_tool_calls, 1);
+  assert.equal(body.max_tool_calls, 3);
   assert.deepEqual(JSON.parse(body.input).recent, ['지난 식당']);
+});
+
+test('celebration events keep a gift or place link and reject linkless prep', async () => {
+  const {validateEventPick, celebrationEvent} = await import('../functions/daily-recommendation/recommend.ts');
+  assert.equal(celebrationEvent('엄마 생신 가족 모임'), true);
+  assert.equal(celebrationEvent('케이크 픽업'), false);
+  const prep = {eventIndex: 0, category: 'event_prep', name: '생신 카드 준비', reason: '미리 준비해 두세요.', url: null};
+  const gift = {
+    eventIndex: 0,
+    category: 'birthday',
+    name: '배 향 티백',
+    reason: '배 향이 나요.',
+    url: 'https://shinsegaemall.ssg.com/item/itemView.ssg?itemId=1000012345678',
+  };
+  const dinner = {
+    eventIndex: 0,
+    category: 'anniversary',
+    name: '예시 비스트로',
+    reason: '가족이 모이기 좋아요.',
+    url: link,
+    venueArea: '서울 성수',
+  };
+  const sourced = [{type: 'web_search_call', action: {sources: [{url: gift.url}, {url: link}]}}];
+  const celebration = [{date: '2026-11-29', title: '엄마 생신 가족 모임', important: true, nearbyArea: '서울 성수'}];
+  const ordinary = [{date: '2026-11-29', title: '발표 준비', important: true}];
+  assert.equal(validateEventPick(prep, [], celebration, [], []), null);
+  assert.equal(validateEventPick(gift, sourced, celebration, [], []).url, gift.url);
+  assert.equal(validateEventPick(dinner, sourced, celebration, [], []).url, link);
+  assert.equal(validateEventPick(prep, [], ordinary, [], []).category, 'event_prep');
+  assert.match(requestBody(celebration, '2026-11-29', []).instructions, /BOTH a sourced gift/);
 });
 
 test('structured conditions: reject bad limits, compare per person and group budgets, require evidence for walking and exclusions', () => {
@@ -138,21 +209,24 @@ test('one request returns both important events plus one hobby, ignoring model d
   const {generateDailyBatch,recentDiary}=await import('../functions/daily-recommendation/batch.ts');
   const day='2026-11-29';
   const events=[{date:day,title:'생신',important:true},{date:day,title:'기념일',important:true},{date:day,title:'친구 만남'}];
-  const gift={eventIndex:0,category:'birthday',name:'배 향 티백',reason:'배 향이 나요.',url:'https://smartstore.naver.com/teashop/products/16968'};
-  const dinner={eventIndex:1,category:'anniversary',name:'예시 비스트로',reason:'성수에서 만나요.',url:'https://app.catchtable.co.kr/ct/shop/example_bistro'};
+  const gift={eventIndex:0,category:'birthday',name:'배 향 티백',reason:'배 향이 나요.',url:'https://shinsegaemall.ssg.com/item/itemView.ssg?itemId=1000012345678'};
+  const birthdayMeal={eventIndex:0,category:'anniversary',name:'생신 식당',reason:'가족이 모이기 좋아요.',url:'https://app.catchtable.co.kr/ct/shop/birthday_bistro',venueArea:'성수'};
+  const dinner={eventIndex:1,category:'anniversary',name:'예시 비스트로',reason:'성수에서 만나요.',url:'https://app.catchtable.co.kr/ct/shop/example_bistro',venueArea:'성수'};
+  const anniversaryGift={eventIndex:1,category:'birthday',name:'꽃다발',reason:'기념일에 좋아요.',url:'https://gift.kakao.com/product/123'};
   const friend={...dinner,category:'friend_meal',eventIndex:2};
   let calls=0;
   t.mock.method(globalThis,'fetch',async()=>{
     calls++;
-    return Response.json({status:'completed',output:[{type:'web_search_call',action:{sources:[{url:gift.url},{url:dinner.url}]}},{type:'message',content:[{type:'output_text',text:JSON.stringify({
-      events:[gift,gift,dinner,friend],leisure:{kind:'diary',index:0,name:'공원 산책',reason:'주말에 걸어 보세요.'}
+    return Response.json({status:'completed',output:[{type:'web_search_call',action:{sources:[{url:gift.url},{url:birthdayMeal.url},{url:dinner.url},{url:anniversaryGift.url}]}},{type:'message',content:[{type:'output_text',text:JSON.stringify({
+      events:[gift,gift,birthdayMeal,dinner,anniversaryGift,friend],leisure:{kind:'diary',index:0,name:'공원 산책',reason:'주말에 걸어 보세요.'}
     })}]}]});
   });
   const diaries=recentDiary([{date:day,text:'공원에 가고 싶다'},{date:'2026-10-01',text:'오래된 메모'}],day);
   assert.equal(diaries.length,1);
   const result=await generateDailyBatch(events,day,[],undefined,diaries,'test');
   assert.equal(calls,1);
-  assert.deepEqual(result.map(r=>r.category),['birthday','anniversary','diary']);
+  assert.deepEqual(result.map(r=>r.category),['birthday','anniversary','birthday','anniversary','diary']);
+  assert.deepEqual(result.slice(0,4).map(r=>r.event.title),['생신','생신','기념일','기념일']);
 });
 
 test('meal location uses meeting place before consented area and drops unrelated venues', async () => {
@@ -200,12 +274,12 @@ test('no personal data: prompt, season idea, book, and sourced restaurant, cafe 
         book: {index: 0, reason: '긴 밤에 읽기 좋아요.'},
         restaurant: {name: '성수 국밥', reason: '국물이 진해요.', url: restaurant, venueArea: '성동구 성수동'},
         cafe: {name: '성수 커피', reason: '창가가 좋아요.', url: cafe, venueArea: '성동구 성수동'},
-        performance: {name: '겨울 공연', reason: '이번 주에 해요.', url: performance, venueArea: '성동구 성수동'},
+        place: {name: '서울숲', reason: '산책하기 좋아요.', url: performance, venueArea: '성동구 성수동'},
       })}]},
     ]});
   });
   const picks = await generateFallbackPicks('2026-11-30', '서울특별시 성동구 성수동', ['지난 추천'], 'test', 'user:2026-11-30');
-  assert.deepEqual(picks.map(p => p.category), ['daily_prompt', 'season_idea', 'season_book', 'restaurant', 'cafe', 'performance', 'fallback_v2']);
+  assert.deepEqual(picks.map(p => p.category), ['daily_prompt', 'season_idea', 'season_book', 'restaurant', 'cafe', 'nearby_place', 'fallback_v2']);
   assert.equal(picks[2].name, '겨울 책');
   assert.equal(picks[2].url, 'https://www.yes24.com/product/goods/8');
   assert.equal(body.max_tool_calls, 3);
@@ -214,9 +288,9 @@ test('no personal data: prompt, season idea, book, and sourced restaurant, cafe 
 });
 
 test('no personal data: drop unsourced or out-of-area places, and keep a repeated idea when it is the only one', async () => {
-  const {readFallback, isCurrentFallback} = await import('../functions/daily-recommendation/fallback.ts');
+  const {readFallback, isCurrentFallback, combineDailyPicks, hasPlacePass} = await import('../functions/daily-recommendation/fallback.ts');
   const empty = {name: '', reason: '', url: '', venueArea: ''};
-  const read = (restaurant, sources, recent = [], area = '서울 성동구', performance = empty) => readFallback({status: 'completed', output: [
+  const read = (restaurant, sources, recent = [], area = '서울 성동구', place = empty) => readFallback({status: 'completed', output: [
     {type: 'web_search_call', action: {sources: sources.map(url => ({url}))}},
     {type: 'message', content: [{type: 'output_text', text: JSON.stringify({
       prompt: {name: '창밖 풍경 찍기', reason: '오늘 하늘을 남겨 보세요.'},
@@ -224,7 +298,7 @@ test('no personal data: drop unsourced or out-of-area places, and keep a repeate
       book: {index: -1, reason: ''},
       restaurant: {name: '공원', reason: '걸어 보세요.', venueArea: '성동구', ...restaurant},
       cafe: empty,
-      performance,
+      place,
     })}]},
   ]}, area, recent, []).map(p => p.category);
   const url = 'https://example.com/park';
@@ -236,10 +310,30 @@ test('no personal data: drop unsourced or out-of-area places, and keep a repeate
   assert.deepEqual(read({url}, [url], ['창밖 풍경 찍기', '공원']), ['daily_prompt', 'restaurant']);
   assert.deepEqual(read({url, venueArea: '서울'}, [url], [], ''), ['daily_prompt', 'restaurant']);
   assert.deepEqual(read({url: show}, [show]), ['daily_prompt']);
-  assert.deepEqual(read(empty, [show], [], '서울 성동구', {name: '겨울 공연', reason: '이번 주에 해요.', url: show, venueArea: '성동구'}), ['daily_prompt', 'performance']);
+  assert.deepEqual(read(empty, [show], [], '서울 성동구', {name: '서울숲', reason: '산책하기 좋아요.', url: show, venueArea: '성동구'}), ['daily_prompt', 'nearby_place']);
   assert.equal(isCurrentFallback([{category: 'daily_prompt', name: '글감'}]), false);
   assert.equal(isCurrentFallback([{category: 'daily_prompt'}, {category: 'fallback_v2'}]), true);
   assert.equal(isCurrentFallback([{category: 'birthday', name: '차'}]), true);
+  const personal = [{category: 'birthday', name: '케이크'}];
+  const fallback = [
+    {category: 'daily_prompt', name: '글'},
+    {category: 'restaurant', name: '국밥'},
+    {category: 'cafe', name: '커피'},
+    {category: 'nearby_place', name: '서울숲'},
+    {category: 'fallback_v2', name: ''},
+  ];
+  assert.deepEqual(combineDailyPicks(personal, fallback, true).map(p => p.category), ['birthday', 'daily_prompt', 'restaurant', 'cafe', 'nearby_place', 'outing_v1', 'pair_v1', 'record_v1']);
+  assert.deepEqual(combineDailyPicks([], fallback, true).map(p => p.category), ['daily_prompt', 'restaurant', 'cafe', 'nearby_place', 'fallback_v2', 'outing_v1', 'pair_v1', 'record_v1']);
+  assert.equal(hasPlacePass(personal), false);
+  assert.equal(hasPlacePass(combineDailyPicks(personal, [], false)), true);
+  assert.deepEqual(
+    combineDailyPicks(
+      [{category: 'next_book', name: '이어서'}],
+      [...fallback, {category: 'season_book', name: '계절 책'}],
+      false,
+    ).map(p => p.category),
+    ['next_book', 'daily_prompt', 'restaurant', 'cafe', 'nearby_place', 'pair_v1', 'record_v1'],
+  );
 });
 
 test('general book candidates: five charts merged, shuffled per user and day, recent skipped', async t => {
@@ -302,6 +396,25 @@ test('no hardcoded picks: request carries no catalog and unsourced brand pages a
   assert.equal('catalog' in JSON.parse(body.input), false);
   assert.doesNotMatch(body.instructions, /osulloc|오설록|팩피|옥스라이브/i);
   assert.equal(parse('birthday', 'https://www.osulloc.com/kr/ko/shop/item/teashop/16968'), null);
+});
+
+test('reason copy drops markdown and bare citation links', async () => {
+  const {cleanCopy, validateEventPick} = await import('../functions/daily-recommendation/recommend.ts');
+  assert.equal(
+    cleanCopy('창가가 밝아요. ([aubrey-house.com](https://aubrey-house.com/Ko/pages/shibuya-jinnan?utm_source=openai))'),
+    '창가가 밝아요.',
+  );
+  assert.equal(cleanCopy('자리 여유가 있어요 https://example.com/cafe'), '자리 여유가 있어요');
+  const pick = {
+    eventIndex: 0,
+    category: 'friend_meal',
+    name: '오드리 하우스',
+    reason: '조용한 시간에 들러 보기 좋아요. ([aubrey-house.com](https://aubrey-house.com/Ko/pages/shibuya-jinnan?utm_source=openai))',
+    url: link,
+    venueArea: '성수',
+  };
+  const sourced = [{type: 'web_search_call', action: {sources: [{url: link}]}}];
+  assert.equal(validateEventPick(pick, sourced, events, [], []).reason, '조용한 시간에 들러 보기 좋아요.');
 });
 
 test('a sourced pick is kept when its name repeats a recent recommendation', async () => {

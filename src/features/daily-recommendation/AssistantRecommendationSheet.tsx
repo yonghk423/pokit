@@ -1,16 +1,19 @@
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { assistantLocationChoiceKey, readCachedDailyRecommendation } from './cache';
+import { assistantLocationChoiceKey, currentRecommendationCacheVersion, readCachedDailyRecommendation } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { AssistantMark } from './AssistantMark';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccordionBody, AccordionToggle } from './AccordionBody';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
+import { scaleTypeSize, useAppFontSizeScale } from '@shared/lib/ui-font';
 import { useTranslation } from '@shared/lib/i18n';
 import { openWebLink } from '@shared/lib/url/openWebLink';
 import { AppModal } from '@shared/ui/app-modal';
+import { IconSymbol } from '@shared/ui/icon-symbol';
 import { ThemedText } from '@shared/ui/themed-text';
 import { AppAlert } from '@shared/lib/app-alert';
 import { requestDailyRecommendation, type AssistantPick } from './requestDailyRecommendation';
@@ -27,17 +30,38 @@ const sourceLabels = {
   performance: 'assistant.performance',
 } as const;
 
+const sections = [
+  { key: 'plans', title: 'assistant.sectionPlans' },
+  { key: 'outing', title: 'assistant.sectionOuting' },
+  { key: 'writing', title: 'assistant.sectionWriting' },
+  { key: 'reading', title: 'assistant.sectionReading' },
+] as const;
+type SectionKey = typeof sections[number]['key'];
+
+function sectionOf(pick: AssistantPick): SectionKey {
+  if ('event' in pick) return 'plans';
+  if (pick.category === 'restaurant' || pick.category === 'cafe' || pick.category === 'nearby_place' || pick.category === 'performance') {
+    return 'outing';
+  }
+  if (pick.category === 'next_book' || pick.category === 'season_book') return 'reading';
+  return 'writing';
+}
+
 export function AssistantRecommendationSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const dark = useColorScheme() === 'dark';
   const ink = dark ? '#FAF5E7' : '#45332E';
+  const heading = dark ? '#FAF5E7' : '#1F1A17';
+  const muted = dark ? '#D0C3B7' : '#6B5D51';
+  const rule = dark ? '#FAF5E755' : '#1F1A1766';
+  const mintMarker = dark ? '#7FCBB088' : '#B9E4CD';
+  const toggleSize = scaleTypeSize(18, useAppFontSizeScale());
   const [locationChoice, setLocationChoice] = useState<boolean | null>(() => localStorageClient.getJson<boolean>(assistantLocationChoiceKey));
   const [initialCache] = useState(() => {
     const cached = readCachedDailyRecommendation();
-    const kinds = cached?.recommendations.map((pick) => pick.category) ?? [];
-    if (cached && kinds.includes('daily_prompt') && !cached.placesChecked) return null;
+    if (cached && (cached.fallbackVersion ?? 0) < currentRecommendationCacheVersion) return null;
     return cached;
   });
   const [state, setState] = useState<'loading' | 'ready' | 'error'>(initialCache ? 'ready' : 'loading');
@@ -47,6 +71,14 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [area, setArea] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState<SectionKey | null | undefined>(undefined);
+  const grouped = sections
+    .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
+    .filter(section => section.picks.length > 0);
+  const openSection = expanded === undefined ? grouped[0]?.key ?? null : expanded;
+  function toggleSection(key: SectionKey) {
+    setExpanded(openSection === key ? null : key);
+  }
   const effectiveArea = area ?? initialCache?.area ?? '';
   useEffect(() => {
     if (!presented || locationChoice === null || area === null || initialCache) return;
@@ -125,7 +157,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           </Pressable>
           </View>
         </View>
-        <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 14, paddingBottom: 12 }}>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: state === 'ready' && items.length > 0 ? 0 : 14, paddingBottom: 12 }}>
           {(locationChoice === null || askingLocation) && <View style={styles.item}>
             <ThemedText style={{ color: ink }}>{t('assistant.locationPrompt')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(true)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.useArea')}</ThemedText></Pressable>
@@ -138,23 +170,49 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           </>}
           {state === 'ready' && items.length === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
           {state === 'ready' && items.length > 0 && <ThemedText accessibilityRole="header"
-            style={[styles.recommendations, { color: dark ? '#D0C3B7' : '#6B5D51' }]}>
+            style={[styles.recommendations, { color: muted }]}>
             {t('assistant.todayRecommendations', { count: items.length })}
           </ThemedText>}
-          {state === 'ready' && items.map((pick, index) => {
-            const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
-            const link = pick.category === 'season_book' ? 'assistant.viewBook'
-              : pick.category === 'next_book'
-              ? pick.source === 'shelf' ? 'assistant.openShelf' : 'assistant.viewBook'
-              : pick.category === 'anniversary' || pick.category === 'friend_meal' || pick.category === 'restaurant' ? 'assistant.viewRestaurant'
-              : 'assistant.details';
-            return <View key={index} style={styles.recommendation}>
-              <ThemedText style={[styles.context, { color: dark ? '#D0C3B7' : '#6B5D51' }]}>{source}</ThemedText>
-              <ThemedText style={[styles.pickName, { color: dark ? ink : '#29241F' }]}>{pick.name}</ThemedText>
-              <ThemedText style={[styles.reason, { color: dark ? ink : '#443A33' }]}>{pick.reason}</ThemedText>
-              {!!pick.url && <Pressable testID={'qa-'+pick.category} accessibilityRole="link" onPress={() => open(pick)} style={styles.detail}>
-                <ThemedText style={[styles.detailText, { color: dark ? '#F3D1A9' : '#694A2E' }]}>{t(link)}</ThemedText>
-              </Pressable>}
+          {state === 'ready' && grouped.map(section => {
+            const isOpen = openSection === section.key;
+            const title = t(section.title);
+            return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
+                accessibilityLabel={title + ' ' + section.picks.length}
+                onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
+                <View style={styles.sectionTitleRow}>
+                  <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
+                  <ThemedText style={[styles.sectionCount, { color: heading }]}>{'(+' + section.picks.length + ')'}</ThemedText>
+                </View>
+                <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
+              </Pressable>
+              <AccordionBody open={isOpen}><View style={styles.sectionBody}>
+                {section.picks.map((pick, index) => {
+                  const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
+                  const link = pick.category === 'season_book' ? 'assistant.viewBook'
+                    : pick.category === 'next_book'
+                    ? pick.source === 'shelf' ? 'assistant.openShelf' : 'assistant.viewBook'
+                    : pick.category === 'anniversary' || pick.category === 'friend_meal' || pick.category === 'restaurant' ? 'assistant.viewRestaurant'
+                    : 'assistant.details';
+                  const fromEvent = 'event' in pick;
+                  const title = fromEvent ? source : pick.name;
+                  const subtitle = fromEvent ? pick.name : source;
+                  return <View key={index} style={[styles.recommendation, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
+                    <View style={styles.titleWrap}>
+                      <View pointerEvents="none" style={[styles.titleMarker, { backgroundColor: mintMarker }]} />
+                      <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading }]}>{title}</ThemedText>
+                    </View>
+                    <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>
+                    <ThemedText style={[styles.reason, { color: dark ? '#E4D9CC' : '#5E534A' }]}>{pick.reason}</ThemedText>
+                    {!!pick.url && <Pressable testID={'qa-'+pick.category} accessibilityRole="link" onPress={() => open(pick)} style={styles.detail}>
+                      <View style={styles.detailContent}>
+                        <ThemedText style={[styles.detailText, { color: dark ? '#F3D1A9' : '#694A2E' }]}>{t(link)}</ThemedText>
+                        <IconSymbol name="arrow.up.right.square" size={14} color={dark ? '#F3D1A9' : '#694A2E'} />
+                      </View>
+                    </Pressable>}
+                  </View>;
+                })}
+              </View></AccordionBody>
             </View>;
           })}
         </ScrollView>
@@ -170,12 +228,30 @@ const styles = StyleSheet.create({
   headerActions: { marginLeft: 'auto', flexDirection: 'row' },
   close: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44 },
   item: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#AC83774A' },
-  recommendations: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
-  recommendation: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#AC83774A', paddingTop: 17, paddingBottom: 6, gap: 6 },
+  recommendations: { fontSize: 13, fontWeight: '600', lineHeight: 19, paddingBottom: 10 },
+  section: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
+  sectionHeader: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14 },
+  sectionTitleRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'flex-start' },
+  sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
+  sectionCount: { fontSize: 12, lineHeight: 16, marginLeft: 4, marginTop: 2 },
+  sectionBody: { paddingTop: 2, paddingBottom: 8 },
+  recommendation: { gap: 4, paddingTop: 14, paddingBottom: 14 },
+  titleWrap: { alignSelf: 'flex-start', marginBottom: 2 },
+  titleMarker: {
+    position: 'absolute',
+    left: -3,
+    right: -3,
+    bottom: 3,
+    height: 8,
+    borderRadius: 2,
+  },
+  eventTitle: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
   context: { fontSize: 13, lineHeight: 19 },
-  pickName: { fontSize: 19, lineHeight: 26, fontWeight: '700' },
-  reason: { fontSize: 15, lineHeight: 25 },
+  placeName: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
+  pickName: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
+  reason: { fontSize: 14, lineHeight: 22 },
   detail: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  detailContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailText: { fontSize: 14, fontWeight: '700' },
   action: { marginTop: 6, backgroundColor: '#E8E2D866', borderColor: '#D8D0C488', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, alignItems: 'center' },
   actionText: { color: '#554B43', fontWeight: '600' },

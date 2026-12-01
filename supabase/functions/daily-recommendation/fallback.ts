@@ -1,6 +1,6 @@
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import { chartBooks } from './books.ts';
-import { model } from './recommend.ts';
+import { cleanCopy, model } from './recommend.ts';
 import { seededShuffle } from './seed.ts';
 
 type Output = {
@@ -30,8 +30,8 @@ Use themes as today's angles so suggestions vary from day to day.
 prompt: one photo or writing prompt for today's diary entry built around themes.prompt, e.g. a specific thing to photograph or a question to write about.
 season: one small activity of the kind themes.season that suits this date or season in Korea.
 book: pick one candidate by zero-based index that suits the season or mood; index -1 if none fit. Use only the provided metadata.
-restaurant, cafe and performance: three different real places for going out, even though the user has no personal records. restaurant is one restaurant, cafe is one cafe, and performance is one concert, play, screening or exhibition happening around this date. Search the web and choose only places you can verify. The URL must be that exact venue's official website page, its individual Google Maps place listing at a /maps/place/ URL, or for performance an individual event page rather than a roundup. Never link to articles, blogs, directories, search results, or pages that merely mention the place. If nearbyArea is provided, every place must be there and venueArea must contain that district, spelled the same way. If nearbyArea is empty, choose places in Korea for Korean, Japan for Japanese, and Taiwan for Traditional Chinese; for English, choose places a web search can verify without assuming one famous neighborhood. Set venueArea to the verified city or district. If a place cannot be verified, return empty strings for that place only.
-Prefer ideas that are not in recent, including reworded versions. If a suitable new idea cannot be found, reuse a recent one instead of leaving it empty. Names are short; each reason is one or two brief sentences, naming one concrete characteristic. Do not use 적합합니다 or 제공합니다.`;
+restaurant, cafe and place: three different real places for going out. These are always included, whether or not the user has a calendar plan. restaurant is one restaurant, cafe is one cafe, and place is one place worth visiting, such as a park, market, exhibition, viewpoint or a show, and not another restaurant or cafe. Search the web and choose only places you can verify. The URL must be that exact venue's official website page, its individual Google Maps place listing at a /maps/place/ URL, or for place an individual event page rather than a roundup. Never link to articles, blogs, directories, search results, or pages that merely mention the place. If nearbyArea is provided, every place must be there and venueArea must contain that district, spelled the same way. If nearbyArea is empty, choose places in Korea for Korean, Japan for Japanese, and Taiwan for Traditional Chinese; for English, choose places a web search can verify without assuming one famous neighborhood. Set venueArea to the verified city or district. If a place cannot be verified, return empty strings for that place only.
+Prefer ideas that are not in recent, including reworded versions. If a suitable new idea cannot be found, reuse a recent one instead of leaving it empty. Names are short; each reason is one or two brief sentences, naming one concrete characteristic. Do not use 적합합니다 or 제공합니다. Never put URLs, markdown links, or site citations in name or reason; only the url field may contain a link.`;
 
 const idea = {
   type: 'object',
@@ -90,7 +90,7 @@ export function fallbackRequestBody(
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['prompt', 'season', 'book', 'restaurant', 'cafe', 'performance'],
+          required: ['prompt', 'season', 'book', 'restaurant', 'cafe', 'place'],
           properties: {
             prompt: idea,
             season: idea,
@@ -105,7 +105,7 @@ export function fallbackRequestBody(
             },
             restaurant: place,
             cafe: place,
-            performance: place,
+            place,
           },
         },
       },
@@ -154,45 +154,95 @@ export function readFallback(
   const raw = payload.output.find((o) => o.type === 'message')?.content
     ?.find((c) => c.type === 'output_text')?.text;
   const out = JSON.parse(raw ?? 'null');
-  if (!out?.prompt || !out.season || !out.book || !out.restaurant || !out.cafe || !out.performance) {
+  if (!out?.prompt || !out.season || !out.book || !out.restaurant || !out.cafe || !out.place) {
     throw Error('invalid_fallback');
   }
   const picks = [];
   for (const [category, value] of [['daily_prompt', out.prompt], ['season_idea', out.season]] as [string, Idea][]) {
-    if (text(value.name) && text(value.reason)) {
-      picks.push({ category, name: value.name, reason: value.reason, url: null });
+    const name = cleanCopy(value.name);
+    const reason = cleanCopy(value.reason);
+    if (text(name) && text(reason)) {
+      picks.push({ category, name, reason, url: null });
     }
   }
   const book = Number.isInteger(out.book.index) ? books[out.book.index] : undefined;
-  if (book && text(out.book.reason)) {
+  const bookReason = cleanCopy(out.book.reason ?? '');
+  if (book && text(bookReason)) {
     picks.push({
       category: 'season_book',
       name: book.title,
       author: book.author,
-      reason: out.book.reason,
+      reason: bookReason,
       url: book.url,
     });
   }
   const district = nearbyArea.split(/\s+/).filter(Boolean).at(-1);
-  for (const category of ['restaurant', 'cafe', 'performance'] as const) {
+  for (const category of ['restaurant', 'cafe', 'place'] as const) {
     const venue = out[category];
+    const name = cleanCopy(venue.name ?? '');
+    const reason = cleanCopy(venue.reason ?? '');
     const areaMatches = district
       ? typeof venue.venueArea === 'string' && normalize(venue.venueArea).includes(normalize(district))
       : text(venue.venueArea);
     if (
-      text(venue.name) && text(venue.reason) && areaMatches &&
-      sourcedPlaceUrl(venue.url, payload.output, category === 'performance')
+      text(name) && text(reason) && areaMatches &&
+      sourcedPlaceUrl(venue.url, payload.output, category === 'place')
     ) {
       picks.push({
-        category,
-        name: venue.name,
-        reason: venue.reason,
+        category: category === 'place' ? 'nearby_place' : category,
+        name,
+        reason,
         url: venue.url,
         nearbyArea: nearbyArea || venue.venueArea,
       });
     }
   }
   return picks;
+}
+
+const generalCategories = new Set([
+  'daily_prompt',
+  'season_idea',
+  'season_book',
+  'restaurant',
+  'cafe',
+  'nearby_place',
+  'performance',
+]);
+
+export function combineDailyPicks<T extends { category: string }>(
+  personal: T[],
+  fallback: T[],
+  placesReady: boolean,
+) {
+  const hasPersonalBook = personal.some((pick) =>
+    pick.category === 'next_book' || pick.category === 'season_book'
+  );
+  const general = fallback.filter((pick) => {
+    if (!generalCategories.has(pick.category)) return false;
+    if (hasPersonalBook && pick.category === 'season_book') return false;
+    return true;
+  });
+  const picks = personal.length
+    ? [...personal, ...general]
+    : fallback.filter((pick) =>
+      pick.category !== 'outing_v1' && pick.category !== 'pair_v1' && pick.category !== 'record_v1'
+    );
+  if (placesReady && !picks.some((pick) => pick.category === 'outing_v1')) {
+    picks.push({ category: 'outing_v1', name: '', reason: '', url: null } as T);
+  }
+  if (!picks.some((pick) => pick.category === 'pair_v1')) {
+    picks.push({ category: 'pair_v1', name: '', reason: '', url: null } as T);
+  }
+  if (!picks.some((pick) => pick.category === 'record_v1')) {
+    picks.push({ category: 'record_v1', name: '', reason: '', url: null } as T);
+  }
+  return picks;
+}
+
+export function hasPlacePass(result: unknown) {
+  const picks = Array.isArray(result) ? result : [];
+  return picks.some((pick) => pick?.category === 'record_v1');
 }
 
 export function isCurrentFallback(result: unknown) {

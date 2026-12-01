@@ -1,7 +1,7 @@
 import { parseLocale, type RecommendationLocale } from './locale.ts';
 import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
 import { generateDailyBatch, recentDiary } from './batch.ts';
-import { generateFallbackPicks, isCurrentFallback } from './fallback.ts';
+import { combineDailyPicks, generateFallbackPicks, hasPlacePass, isCurrentFallback } from './fallback.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolveTargetDay, upcoming } from './recommend.ts';
 
@@ -56,7 +56,12 @@ Deno.serve(async (req) => {
       : result
       ? [result]
       : [];
-    const visible = picks.filter(pick => pick?.category !== 'fallback_v2');
+    const visible = picks.filter(pick =>
+      pick?.category !== 'fallback_v2' &&
+      pick?.category !== 'outing_v1' &&
+      pick?.category !== 'pair_v1' &&
+      pick?.category !== 'record_v1'
+    );
     const recommendations = locale === 'zh-TW' ? visible.filter(pick =>
       (pick?.category !== 'next_book' && pick?.category !== 'season_book') ||
       isTaiwanAppleBookLink(pick?.url)
@@ -64,7 +69,7 @@ Deno.serve(async (req) => {
     return json({
       day,
       locale,
-      fallbackVersion: 2,
+      fallbackVersion: hasPlacePass(result) ? 5 : 2,
       recommendations,
       recommendation: recommendations[0] ?? null,
     });
@@ -77,7 +82,7 @@ Deno.serve(async (req) => {
     if (error) return json({ error: 'storage_error' }, 503);
     if (!data) return null;
     if (data.status === 'ready') {
-      if (!isCurrentFallback(data.result)) {
+      if (!isCurrentFallback(data.result) || !hasPlacePass(data.result)) {
         await rows().delete().eq('user_id', user).eq('day', day).eq('locale', locale);
         return null;
       }
@@ -114,12 +119,27 @@ Deno.serve(async (req) => {
         (Array.isArray(row.result) ? row.result : [row.result]).map((p) => p.name)
           .filter(Boolean)
       );
-      const personal = events.length || shelf || diaries.length
-        ? await generateDailyBatch(events, day, recent, shelf, diaries, key, locale)
-        : [];
-      const result = personal.length
-        ? personal
-        : await generateFallbackPicks(day, area, recent, key, user + day, locale);
+      const personalTask = events.length || shelf || diaries.length
+        ? generateDailyBatch(events, day, recent, shelf, diaries, key, locale)
+        : Promise.resolve([]);
+      const [personalResult, fallbackResult] = await Promise.allSettled([
+        personalTask,
+        generateFallbackPicks(day, area, recent, key, user + day, locale),
+      ]);
+      if (personalResult.status === 'rejected' && fallbackResult.status === 'rejected') {
+        throw personalResult.reason;
+      }
+      const personal = personalResult.status === 'fulfilled' ? personalResult.value : [];
+      const fallback = fallbackResult.status === 'fulfilled' ? fallbackResult.value : [];
+      const result = combineDailyPicks(personal, fallback, fallbackResult.status === 'fulfilled');
+      if (!result.some((pick) =>
+        pick.category !== 'outing_v1' &&
+        pick.category !== 'pair_v1' &&
+        pick.category !== 'record_v1' &&
+        pick.category !== 'fallback_v2'
+      )) {
+        throw Error('empty_recommendation');
+      }
       const saved = await rows().update({ status: 'ready', result }).eq(
         'user_id',
         user,

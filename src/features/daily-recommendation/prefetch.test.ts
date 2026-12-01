@@ -2,6 +2,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   assistantLocationChoiceKey,
   clearCachedDailyRecommendation,
+  currentRecommendationCacheVersion,
   kstDayKey,
   saveCachedDailyRecommendation,
 } from './cache';
@@ -56,10 +57,10 @@ it('skips prefetch when reminder is disabled, consent is unset, or cache already
 
   saveCachedDailyRecommendation('2026-12-01', [
     { category: 'birthday', event: { date: '2026-12-01', title: '생일' }, name: '차', reason: '향이 좋아요.', url: 'https://smartstore.naver.com/tea/products/1' },
-  ], '');
+  ], '', 'ko', currentRecommendationCacheVersion);
   await prefetchDailyRecommendation(now);
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
-  expect(refreshReminder).toHaveBeenCalledWith({ day: '2026-12-01', names: ['차'] });
+  expect(refreshReminder).toHaveBeenCalledWith();
   await prefetchDailyRecommendation(now);
   expect(refreshReminder).toHaveBeenCalledTimes(1);
 });
