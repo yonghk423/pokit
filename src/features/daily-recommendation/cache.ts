@@ -1,3 +1,4 @@
+import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { type Book, libraryBooksKey } from '@entities/day-plan/lib/libraryBooks';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -70,6 +71,7 @@ export function readCachedDailyRecommendation(
   const books = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
   const allowDiary = localStorageClient.getJson<boolean>(diaryRecommendationPreferenceKey) === true;
   const recommendations = entry.recommendations.filter((pick) => {
+    if (isExcludedBookRecommendation(pick)) return false;
     if (pick.category === 'diary') return allowDiary;
     if (pick.category !== 'next_book') return true;
     if (

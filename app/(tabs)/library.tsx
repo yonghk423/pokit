@@ -20,6 +20,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { POKIT_STORY_URL } from '@pages/pokit-story/config/pokitStoryUrl';
+import { AppleBookPicker, type RecommendedAppleBook } from '@pages/pokit-story/ui/AppleBookPicker';
+import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { LibraryPicker, type LibrarySelection } from '@pages/pokit-story/ui/LibraryPicker';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useTranslation } from '@shared/lib/i18n';
@@ -160,8 +162,10 @@ function MovableBook({ children, placement, arrangeVersion, locked, selected, wi
 }
 
 function BookCover({ book, displayTitle, onReady }: { book: Book; displayTitle?: string; onReady?: () => void }) {
-  const [failedUrl, setFailedUrl] = useState<string>();
-  if (!book.cover || failedUrl === book.cover) {
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const preferred = book.id.startsWith('apple-books:') ? preferredAppleBookCover(book.cover) : book.cover;
+  const cover = [preferred, book.cover].find(url => url && !failedUrls.includes(url));
+  if (!cover) {
     return displayTitle
       ? <ThemedText style={styles.coverTitle} numberOfLines={4}>{displayTitle}</ThemedText>
       : <IconSymbol name="book.closed.fill" size={18} color={ink} />;
@@ -171,9 +175,12 @@ function BookCover({ book, displayTitle, onReady }: { book: Book; displayTitle?:
       <View style={styles.skeletonTitle} />
       <View style={styles.skeletonAuthor} />
     </View>
-    <Image source={{ uri: book.cover }} style={StyleSheet.absoluteFill} contentFit="cover"
-      recyclingKey={book.cover} cachePolicy="memory-disk" transition={onReady ? 0 : 140} onDisplay={onReady}
-      onError={() => { setFailedUrl(book.cover); onReady?.(); }} />
+    <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover"
+      recyclingKey={cover} cachePolicy="memory-disk" transition={onReady ? 0 : 140} onDisplay={onReady}
+      onError={() => {
+        setFailedUrls(urls => urls.includes(cover) ? urls : [...urls, cover]);
+        if (cover === book.cover || failedUrls.includes(book.cover)) onReady?.();
+      }} />
   </>;
 }
 
@@ -267,7 +274,9 @@ export default function Library() {
   }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const {bookId} = useLocalSearchParams<{bookId?:string}>();
+  const { bookId, recommendedBookTitle, recommendedBookAuthor, recommendedAppleBook } = useLocalSearchParams<{
+    bookId?: string; recommendedBookTitle?: string; recommendedBookAuthor?: string; recommendedAppleBook?: string;
+  }>();
   useEffect(() => {
     if (!bookId) return;
     const target=books.find(b=>b.id===bookId);
@@ -277,6 +286,22 @@ export default function Library() {
   const reviewScrollRef = useRef<ScrollView>(null);
   const reviewInputFocused = useRef(false);
   const [picker, setPicker] = useState<'browse' | 'search' | 'categories' | null>(null);
+  const [pickerQuery, setPickerQuery] = useState<string>();
+  const [appleBook, setAppleBook] = useState<RecommendedAppleBook | null>(null);
+  useEffect(() => {
+    if (!recommendedBookTitle) return;
+    const edition = parseAppleBookEdition(recommendedAppleBook);
+    if (edition) {
+      setPicker(null);
+      setPickerQuery(undefined);
+      setAppleBook({ ...edition, title: recommendedBookTitle.slice(0, 500), author: (recommendedBookAuthor ?? '').slice(0, 300) });
+    } else {
+      setAppleBook(null);
+      setPickerQuery(recommendedBookTitle);
+      setPicker('search');
+    }
+    router.setParams({ recommendedBookTitle: undefined, recommendedBookAuthor: undefined, recommendedAppleBook: undefined });
+  }, [recommendedAppleBook, recommendedBookAuthor, recommendedBookTitle, router]);
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [viewport, setViewport] = useState(() => ({
@@ -619,7 +644,10 @@ export default function Library() {
         </KeyboardAvoidingView>
       </SafeAreaView>
     </AppModal>}
-    {picker && <LibraryPicker section={picker} onClose={() => { openAfterPick.current = false; setPicker(null); }} onSelect={add} />}
+    {appleBook && <AppleBookPicker key={appleBook.link} book={appleBook}
+      alreadyAdded={books.some(book => book.id === 'apple-books:' + appleBook.itemId)}
+      onClose={() => setAppleBook(null)} onAdd={selection => { add(selection); setAppleBook(null); }} />}
+    {picker && <LibraryPicker section={picker} initialQuery={pickerQuery} onClose={() => { openAfterPick.current = false; setPickerQuery(undefined); setPicker(null); }} onSelect={add} />}
   </View>;
 }
 const styles = StyleSheet.create({

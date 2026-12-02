@@ -171,6 +171,7 @@ Return ONE leisure choice overall across books, ordinary events and diary intent
       author: candidate.author,
       reason: leisureReason,
       url: candidate.url,
+      imageUrl: candidate.imageUrl,
       bookId: candidate.id,
     }];
   }

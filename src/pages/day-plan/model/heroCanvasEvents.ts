@@ -3,18 +3,21 @@ import { useFocusEffect } from 'expo-router';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 
-export type CanvasEvent = { id: string; title: string; time?: string; important?: boolean; pen?: string; paper?: string; inlineTitle?: string; illustrations?: string[]; illustration?: string };
+import type { I18nKey } from '@shared/lib/i18n';
+
+export type SavedRecommendation = { name: string; url: string; description: string; linkLabel: I18nKey };
+export type CanvasEvent = { recommendation?: SavedRecommendation; id: string; title: string; time?: string; important?: boolean; pen?: string; paper?: string; inlineTitle?: string; illustrations?: string[]; illustration?: string };
 const monthSnapshots = new Map<string, string>();
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const notify = () => listeners.forEach(listener => listener());
+const listeners = new Set<(date?: string) => void>();
+export const subscribeCanvasEvents = (listener: (date?: string) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const notify = (date?: string) => listeners.forEach(listener => listener(date));
 export function readCanvasEvents(date: string): CanvasEvent[] {
   const saved = localStorageClient.getJson<CanvasEvent[]>(`pokit:canvas-events:${date}`);
   return Array.isArray(saved) ? saved : [];
 }
 export function useRangeCanvasEvents(keys: string[]) {
   const snapshot = useCallback(() => JSON.stringify(keys.map(date => localStorageClient.getItemRaw(`pokit:canvas-events:${date}`))), [keys]);
-  const serialized = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const serialized = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
   return useMemo(() => {
     const days = JSON.parse(serialized) as (string | null)[];
     return days.flatMap((raw, index) => {
@@ -29,12 +32,18 @@ export function useRangeCanvasEvents(keys: string[]) {
 export function saveCanvasEvents(date: string, events: CanvasEvent[]) {
   localStorageClient.setJson(`pokit:canvas-events:${date}`, events);
   monthSnapshots.delete(date.slice(0, 7));
-  notify();
+  notify(date);
 }
 export function appendCanvasEvent(date: string, event: Omit<CanvasEvent, 'id'>) {
   const next = [...readCanvasEvents(date), { ...event, id: `${Date.now()}:${Math.random().toString(36).slice(2)}` }];
   saveCanvasEvents(date, next);
   return next;
+}
+
+export function saveRecommendationEvent(date: string, recommendation: SavedRecommendation) {
+  const exists = readCanvasEvents(date).some(event =>
+    event.recommendation?.url === recommendation.url && event.recommendation.name === recommendation.name);
+  if (!exists) appendCanvasEvent(date, { title: recommendation.name, recommendation });
 }
 
 export function canvasEventDates(year: number, month: number): string[] {
@@ -51,6 +60,6 @@ export function useCanvasEventDates(year: number, month: number) {
     monthSnapshots.set(monthKey, value);
     return value;
   };
-  const dates = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const dates = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
   return dates ? dates.split(',') : [];
 }

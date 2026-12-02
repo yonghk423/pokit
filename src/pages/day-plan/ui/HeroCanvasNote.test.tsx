@@ -211,3 +211,26 @@ it('edits a date event in place while keeping its star and identity', () => {
     act(() => tree.unmount());
   }
 });
+
+it('opens the original product link from a saved calendar recommendation', async () => {
+  const day = '2027-02-14';
+  const saved = { name: '차 세트', description: '생일 선물', url: 'https://example.com/tea', linkLabel: 'assistant.viewProduct' };
+  const event = { id: 'gift', title: saved.name, recommendation: saved };
+  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-events:' + day ? [event] : null);
+  const alert = jest.spyOn(require('@shared/lib/app-alert').AppAlert, 'alert');
+  const open = jest.spyOn(require('@shared/lib/url/openWebLink'), 'openWebLink').mockResolvedValue(true);
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date={day} ink="#222222" openEvents />); });
+  try {
+    const label = tree.root.findAll(node => node.props.children?.includes?.(saved.name) && node.props.children?.includes?.(' ›'))[0];
+    let button = label;
+    while (button && typeof button.props.onPress !== 'function') button = button.parent!;
+    act(() => button.props.onPress());
+    const [title, description, actions] = alert.mock.lastCall as [string, string, { onPress?: () => Promise<void> }[]];
+    expect([title, description]).toEqual([saved.name, saved.description]);
+    await actions[1].onPress!();
+    expect(open).toHaveBeenCalledWith(saved.url);
+  } finally {
+    act(() => tree.unmount());
+  }
+});

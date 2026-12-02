@@ -34,9 +34,35 @@ function parseSelection(data: unknown): LibrarySelection | null {
   } };
 }
 
+function initialSearchScript(query: string) {
+  return `(() => {
+    if (location.origin !== ${JSON.stringify(POKIT_STORY_URL)} ||
+        !/^\\/(ko|en|ja|zh-TW)\\/app\\/library\\/?$/.test(location.pathname)) return;
+    const query = ${JSON.stringify(query.trim().slice(0, 100))};
+    if (!query) return;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    let attempts = 0;
+    function start() {
+      const input = document.getElementById('library-search');
+      if (input instanceof HTMLInputElement && input.form && setValue) {
+        if (input.value && input.value !== query) return;
+        const submit = input.form.querySelector('button[type="submit"]');
+        if (submit && !submit.disabled) {
+          input.form.requestSubmit(submit);
+          return;
+        }
+        setValue.call(input, query);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (++attempts < 25) setTimeout(start, 120);
+    }
+    start();
+  })(); true;`;
+}
+
 // Mount one picker per presentation so duplicate selection events are consumed only once.
-export function LibraryPicker({ section, onSelect, onClose }: {
-  section: 'search' | 'categories' | 'browse'; onSelect: (selection: LibrarySelection) => void; onClose: () => void;
+export function LibraryPicker({ section, initialQuery, onSelect, onClose }: {
+  section: 'search' | 'categories' | 'browse'; initialQuery?: string; onSelect: (selection: LibrarySelection) => void; onClose: () => void;
 }) {
   const { locale } = useTranslation();
   const consumed = useRef(false);
@@ -45,6 +71,7 @@ export function LibraryPicker({ section, onSelect, onClose }: {
     <View style={{ flex: 1 }}>
       {Platform.OS === 'ios' && <View accessible={false} style={{ alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: '#C9C5BF', marginVertical: 4 }} />}
       <WebViewScreen
+      injectedJavaScript={initialQuery ? initialSearchScript(initialQuery) : undefined}
       renderInitialLoading={progress => <PokitStoryWebViewProgressLoader library progress={progress} />} uri={uri} topInset={Platform.OS !== 'ios'} pullToRefreshEnabled={false} allowedHostSuffixes={['www.pokitstory.com']} onMessage={(data, sender) => {
         if (consumed.current) return;
         const url = new URL(sender);

@@ -21,7 +21,7 @@ jest.mock('./reminder', () => ({
   refreshReminder: jest.fn().mockResolvedValue(undefined),
   ensureDefaultReminder: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn() }));
+jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn(), cleanAssistantCopy: (value: string) => value }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -45,16 +45,12 @@ it('targets today before the alarm time and tomorrow once the alarm time has pas
   expect(resolvePrefetchTargetDay('08:00', after)).toBe('2026-12-01');
 });
 
-it('skips prefetch when reminder is disabled, consent is unset, or cache already exists', async () => {
+it('skips prefetch when consent is unset or cache already exists', async () => {
   const now = new Date(2026, 10, 30, 14, 0, 0);
   await prefetchDailyRecommendation(now);
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
 
   localStorageClient.setJson(assistantLocationChoiceKey, false);
-  jest.mocked(readReminder).mockResolvedValueOnce({ enabled: false, blocked: false, time: '08:00' });
-  await prefetchDailyRecommendation(now);
-  expect(requestDailyRecommendation).not.toHaveBeenCalled();
-
   saveCachedDailyRecommendation('2026-12-01', [
     { category: 'birthday', event: { date: '2026-12-01', title: '생일' }, name: '차', reason: '향이 좋아요.', url: 'https://smartstore.naver.com/tea/products/1' },
   ], '', 'ko', currentRecommendationCacheVersion);
@@ -74,8 +70,8 @@ it('prefetches tomorrow in background after alarm time and follows up once pendi
     .mockResolvedValueOnce({ day: '2026-12-01', recommendation: null, recommendations: [] });
 
   await prefetchDailyRecommendation(now);
-  expect(readNearbyArea).toHaveBeenCalledWith(false);
-  expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '서울 강남구', {
+  expect(readNearbyArea).not.toHaveBeenCalled();
+  expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', {
     day: '2026-12-01',
     background: true,
   });
@@ -85,3 +81,17 @@ it('prefetches tomorrow in background after alarm time and follows up once pendi
   await jest.advanceTimersByTimeAsync(30_000);
   expect(requestDailyRecommendation).toHaveBeenCalledTimes(2);
 });
+
+it.each([{ enabled: false, blocked: false }, { enabled: true, blocked: true }])(
+  'prefetches today without syncing an unavailable reminder (%o)', async settings => {
+    const now = new Date(2026, 10, 30, 14);
+    const day = kstDayKey(now);
+    localStorageClient.setJson(assistantLocationChoiceKey, false);
+    jest.mocked(readReminder).mockResolvedValue({ ...settings, time: '08:00' });
+    jest.mocked(requestDailyRecommendation).mockResolvedValue({ day, recommendation: null, recommendations: [] });
+    await prefetchDailyRecommendation(now);
+    expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day, background: true });
+    expect(readNearbyArea).not.toHaveBeenCalled();
+    expect(refreshReminder).not.toHaveBeenCalled();
+  },
+);

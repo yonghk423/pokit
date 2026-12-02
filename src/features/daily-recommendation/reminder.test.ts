@@ -2,6 +2,7 @@ import * as notifications from 'expo-notifications';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { cancelReminder, ensureDefaultReminder, readReminder, refreshReminder, reminderId, scheduleReminder } from './reminder';
 
+jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn() }));
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(), scheduleNotificationAsync: jest.fn(),

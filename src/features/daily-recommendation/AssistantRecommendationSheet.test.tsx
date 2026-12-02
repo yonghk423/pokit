@@ -3,7 +3,7 @@ import { clearCachedDailyRecommendation, currentRecommendationCacheVersion, kstD
 import { readNearbyArea } from './nearbyArea';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AssistantRecommendationSheet } from './AssistantRecommendationSheet';
-import { requestDailyRecommendation } from './requestDailyRecommendation';
+import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
 import { openWebLink } from '@shared/lib/url/openWebLink';
 
 const mockNavigate = jest.fn();
@@ -17,6 +17,8 @@ jest.mock('react-native-reanimated', () => {
     default: { View: native.View },
     Easing: native.Easing,
     ReduceMotion: { System: 'system' },
+    FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
+    FadeIn: { duration: () => ({ reduceMotion: () => undefined }) },
     runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
     useSharedValue: (value: number) => react.useRef({ value }).current,
     useAnimatedStyle: (style: () => object) => style(),
@@ -33,12 +35,14 @@ jest.mock('@shared/lib/hooks', () => ({
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 jest.mock('@shared/lib/hooks/use-color-scheme', () => ({ useColorScheme: () => 'light' }));
-jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key, locale: 'ko' }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: 'Modal' }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: 'Text' }));
 jest.mock('@shared/lib/url/openWebLink', () => ({ openWebLink: jest.fn().mockResolvedValue(true) }));
 jest.mock('./requestDailyRecommendation', () => ({
   requestDailyRecommendation: jest.fn(),
+  requestNeighborhoodFood: jest.fn(),
+  isFoodPick: (pick: { category: string }) => ['restaurant', 'cafe'].includes(pick.category),
   cleanAssistantCopy: (value: string) => value,
 }));
 
@@ -53,6 +57,7 @@ function pressable(tree: ReactTestRenderer, label: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   localStorageClient.removeItem('pokit:diary-assistant:location-consent');
+  localStorageClient.removeItem('pokit:diary-assistant:recommendation-neighborhood:ko');
   clearCachedDailyRecommendation();
 });
 
@@ -74,6 +79,8 @@ it('retries a failed load and opens the matching detail for each recommendation'
   await act(async () => { pressable(tree, 'assistant.skipArea').props.onPress(); });
   await act(async () => { pressable(tree, 'common.retry').props.onPress(); });
   expect(tree.root.findAll(node => node.props.children === 'assistant.todayRecommendations').length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ children: 'assistant.details' })).toHaveLength(0);
+  act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
   await act(async () => { pressable(tree, 'assistant.details').props.onPress(); });
   expect(openWebLink).toHaveBeenCalledWith(url);
   expect(tree.root.findAll(node => node.props.children === 'assistant.openShelf')).toHaveLength(0);
@@ -89,6 +96,7 @@ it('retries a failed load and opens the matching detail for each recommendation'
 it('remembers skipping location and lets the header enable it for later visits', async () => {
   jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: '2026-11-29', recommendation: null, recommendations: [] });
   jest.mocked(readNearbyArea).mockResolvedValue('부산 해운대구');
+  jest.mocked(requestNeighborhoodFood).mockResolvedValue([{ category: 'cafe', name: '동네 카페', reason: '커피', url: 'https://example.com', nearbyArea: '부산 해운대구' }]);
   let tree!: ReactTestRenderer;
   async function show() {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
@@ -112,13 +120,14 @@ it('remembers skipping location and lets the header enable it for later visits',
   await act(async () => {
     tree.root.find(node => typeof node.props.onPress === 'function' && node.props.children?.props?.children === 'assistant.useArea').props.onPress();
   });
-  expect(readNearbyArea).toHaveBeenLastCalledWith(true);
-  expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '부산 해운대구');
+  expect(readNearbyArea).toHaveBeenLastCalledWith(true, true);
+  expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구');
   act(() => tree.unmount());
 
   await show();
   expect(prompt()).toHaveLength(0);
-  expect(readNearbyArea).toHaveBeenLastCalledWith(false);
+  expect(readNearbyArea).toHaveBeenCalledTimes(1);
+  expect(tree.root.findAll(node => node.props.children === 'assistant.neighborhoodBasis').length).toBeGreaterThan(0);
   act(() => tree.unmount());
 });
 
@@ -133,6 +142,7 @@ it('renders a cached recommendation immediately without waiting for location or 
   await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
   expect(readNearbyArea).not.toHaveBeenCalled();
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
+  act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
   expect(tree.root.findAll(node => node.props.children === '배 향 티백 세트').length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'assistant-enable-location' })).toHaveLength(0);
   act(() => tree.unmount());
@@ -154,9 +164,13 @@ it('labels general picks shown when there are no personal records', async () => 
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   const shown = (text: string) => tree.root.findAll(node => node.props.children === text).length > 0;
+  act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
   for (const label of ['assistant.nearbyPlace', 'assistant.restaurant', 'assistant.cafe', 'assistant.performance']) {
     expect(shown(label)).toBe(true);
   }
+  await act(async () => { pressable(tree, 'assistant.viewVenueSource').props.onPress(); });
+  expect(openWebLink).toHaveBeenCalledWith('https://example.com/cafe');
+  jest.mocked(openWebLink).mockClear();
   expect(shown('assistant.sectionPlans')).toBe(false);
   expect(shown('assistant.dailyPrompt')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionWriting').props.onPress(); });
@@ -167,6 +181,111 @@ it('labels general picks shown when there are no personal records', async () => 
   act(() => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
   expect(shown('assistant.seasonBook')).toBe(true);
   await act(async () => { pressable(tree, 'assistant.viewBook').props.onPress(); });
-  expect(openWebLink).toHaveBeenCalledWith(book);
+  expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/library', params: { recommendedBookTitle: '겨울 책' } });
+  expect(openWebLink).not.toHaveBeenCalled();
   act(() => tree.unmount());
+});
+
+it.each(['jp', 'tw', 'us'])('opens the exact Apple Books edition in the %s storefront', async country => {
+  const today = kstDayKey();
+  const title = 'Recommended edition';
+  const url = `https://books.apple.com/${country}/book/recommended-edition/id123456`;
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  saveCachedDailyRecommendation(today, [
+    { category: 'season_book', name: title, author: 'Author', reason: 'Recommended', url: url + '?uo=4' },
+  ], '', 'ko', currentRecommendationCacheVersion);
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+  act(() => { pressable(tree, 'assistant.viewBook').props.onPress(); });
+  expect(mockNavigate).toHaveBeenCalledWith({
+    pathname: '/(tabs)/library',
+    params: { recommendedBookTitle: title, recommendedBookAuthor: 'Author', recommendedAppleBook: url },
+  });
+  expect(openWebLink).not.toHaveBeenCalled();
+  act(() => tree.unmount());
+});
+
+it('saves the selected recommendation and original URL only after confirming a date', async () => {
+  const day = kstDayKey();
+  const gift = { category: 'birthday' as const, event: { date: day, title: '생일' }, name: '차 세트',
+    reason: '생일 선물', url: 'https://example.com/tea' };
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  saveCachedDailyRecommendation(day, [gift], '', 'ko', currentRecommendationCacheVersion);
+  let target = '';
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    act(() => pressable(tree, 'assistant.saveToCalendar').props.onPress());
+    act(() => tree.root.findAllByProps({ testID: 'polaroid-date-next' })[0].props.onPress());
+    const cell = tree.root.findAllByProps({ testID: 'polaroid-date-day-14' })[0];
+    target = 'pokit:canvas-events:' + cell.props.accessibilityLabel.replace(/\.\s*/g, '-');
+    act(() => cell.props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'polaroid-date-day-14' })[0].props.accessibilityState.selected).toBe(true);
+    if (attempt === 0) expect(localStorageClient.getJson(target)).toBeNull();
+    act(() => tree.root.findAllByProps({ testID: 'confirm-recommendation-date' })[0].props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'recommendation-saved' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'polaroid-date-day-14' })[0].props.accessibilityState.selected).toBe(true);
+    act(() => pressable(tree, 'common.confirm').props.onPress());
+  }
+  clearCachedDailyRecommendation();
+  expect(localStorageClient.getJson(target)).toEqual([expect.objectContaining({
+    title: gift.name, recommendation: { name: gift.name, description: gift.reason, url: gift.url, linkLabel: 'assistant.viewProduct' },
+  })]);
+  act(() => tree.unmount());
+  localStorageClient.removeItem(target);
+});
+
+it('uses the saved user area and updates the exhibition city even when food refresh returns nothing', async () => {
+  const regionKey = 'pokit:diary-assistant:exhibition-region';
+  const detectedKey = 'pokit:diary-assistant:detected-exhibition-region';
+  localStorageClient.removeItem(detectedKey);
+  localStorageClient.setJson(regionKey, '부산');
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', true);
+  localStorageClient.setJson('pokit:diary-assistant:recommendation-neighborhood:ko', { area: '서울특별시 성동구', picks: [] });
+  jest.mocked(readNearbyArea).mockResolvedValue('인천광역시 연수구');
+  jest.mocked(requestNeighborhoodFood).mockResolvedValue([]);
+  const exhibitionClient = require('./exhibitions') as typeof import('./exhibitions');
+  const load = jest.spyOn(exhibitionClient, 'loadExhibitions').mockImplementation(async (city, day = kstDayKey()) => ({
+    city, day, exhibitions: [{ title: city + ' 전시', venue: '갤러리', area: city, start: day, end: day, admission: '', url: null, source: 'culture' }],
+  }));
+  const prefetch = jest.spyOn(exhibitionClient, 'prefetchExhibitions').mockImplementation(() => undefined);
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    expect(load).toHaveBeenLastCalledWith('서울', kstDayKey());
+    expect(readNearbyArea).not.toHaveBeenCalled();
+    await act(async () => { pressable(tree, 'assistant.useCurrentLocation').props.onPress(); });
+    expect(load).toHaveBeenLastCalledWith('인천', kstDayKey());
+    expect(localStorageClient.getJson(detectedKey)).toBe('인천');
+    act(() => pressable(tree, 'assistant.exhibitionHeading').props.onPress());
+    expect(tree.root.findAllByProps({ children: '인천 전시' }).length).toBeGreaterThan(0);
+  } finally {
+    if (tree) act(() => tree.unmount());
+    load.mockRestore();
+    prefetch.mockRestore();
+    localStorageClient.removeItem(regionKey);
+    localStorageClient.removeItem(detectedKey);
+  }
+});
+
+it('keeps a placeholder in the book cover slot until the cover loads', async () => {
+  const day = kstDayKey();
+  const cover = 'https://image.yes24.com/sample.jpg';
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  saveCachedDailyRecommendation(day, [
+    { category: 'season_book', name: '겨울 산책', author: '작가', reason: '산책에 어울려요.',
+      url: 'https://www.yes24.com/product/goods/8', imageUrl: cover },
+  ], '', 'ko', currentRecommendationCacheVersion);
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+  try {
+    expect(tree.root.findAllByProps({ testID: 'recommendation-cover-skeleton' }).length).toBeGreaterThan(0);
+    const { Image } = require('expo-image');
+    const image = tree.root.findByType(Image);
+    expect(image.props.source.uri).toBe(cover);
+    act(() => image.props.onLoad());
+    expect(tree.root.findAllByProps({ testID: 'recommendation-cover-skeleton' })).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+  }
 });

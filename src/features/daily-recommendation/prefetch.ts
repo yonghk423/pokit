@@ -1,3 +1,5 @@
+import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
+import { prefetchExhibitions } from './exhibitions';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -8,7 +10,6 @@ import {
   kstDayKey,
   readCachedDailyRecommendation,
 } from './cache';
-import { readNearbyArea } from './nearbyArea';
 import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
@@ -26,7 +27,8 @@ function freshRecommendationCache(day: string) {
   return cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion ? cached : null;
 }
 
-function syncReminder(targetDay: string, time: string) {
+function syncReminder(targetDay: string, time: string | undefined) {
+  if (!time) return;
   const key = JSON.stringify([kstDayKey(), targetDay, time]);
   if (key === lastReminderSync) return;
   lastReminderSync = key;
@@ -52,7 +54,7 @@ function clearFollowUp() {
   followUpDay = null;
 }
 
-function scheduleFollowUp(targetDay: string, area: string, time: string, step = 0) {
+function scheduleFollowUp(targetDay: string, area: string, time: string | undefined, step = 0) {
   if (step >= followUpDelaysMs.length) {
     clearFollowUp();
     return;
@@ -85,19 +87,15 @@ function scheduleFollowUp(targetDay: string, area: string, time: string, step = 
 
 export async function prefetchDailyRecommendation(now = new Date()): Promise<void> {
   if (Platform.OS === 'web') return;
-  await ensureDefaultReminder();
+  prefetchExhibitions(getAppLocale(), now);
+  await ensureDefaultReminder().catch(() => undefined);
   const locationChoice = localStorageClient.getJson<boolean>(assistantLocationChoiceKey);
   if (locationChoice === null) return;
-  let reminder;
-  try {
-    reminder = await readReminder();
-  } catch {
-    return;
-  }
-  if (!reminder.enabled || reminder.blocked) return;
-  const targetDay = resolvePrefetchTargetDay(reminder.time, now);
+  const reminder = await readReminder().catch(() => undefined);
+  const time = reminder?.enabled && !reminder.blocked ? reminder.time : undefined;
+  const targetDay = time ? resolvePrefetchTargetDay(time, now) : kstDayKey(now);
   if (freshRecommendationCache(targetDay)) {
-    syncReminder(targetDay, reminder.time);
+    syncReminder(targetDay, time);
     return;
   }
   if (inFlightDay === targetDay || followUpDay === targetDay) return;
@@ -106,20 +104,20 @@ export async function prefetchDailyRecommendation(now = new Date()): Promise<voi
 
   inFlightDay = targetDay;
   try {
-    const area = locationChoice ? await readNearbyArea(false) : '';
+    const area = '';
     const result = await requestDailyRecommendation(undefined, area, {
       day: targetDay,
       background: true,
     });
     if ('status' in result) {
-      scheduleFollowUp(targetDay, area, reminder.time, 0);
+      scheduleFollowUp(targetDay, area, time, 0);
     } else {
       lastAttempt.set(targetDay, now.getTime());
-      syncReminder(targetDay, reminder.time);
+      syncReminder(targetDay, time);
     }
   } catch {
     lastAttempt.set(targetDay, now.getTime());
-    syncReminder(targetDay, reminder.time);
+    syncReminder(targetDay, time);
   } finally {
     if (inFlightDay === targetDay) inFlightDay = null;
   }

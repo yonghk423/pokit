@@ -2,6 +2,8 @@ import { useWritingPromptsEnabled } from '@shared/lib/writingPromptPreferences';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
 import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
+import { openWebLink } from '@shared/lib/url/openWebLink';
+import { isPublicRecommendationUrl } from '../../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
 import { noteColorIllustrationSources } from '@shared/ui/icon-symbol/noteColorIllustrationSources';
@@ -23,7 +25,7 @@ import { AppModal } from '@shared/ui/app-modal';
 import { AppAlert } from '@shared/lib/app-alert';
 import { DIARY_CLIP_IMAGES, useHeroDiaryClip } from '../model/heroDiaryClip';
 import { Image } from 'expo-image';
-import { appendCanvasEvent, readCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
+import { appendCanvasEvent, readCanvasEvents, subscribeCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
 import { calendarSourceLabel } from '@features/apple-calendar/calendarSourceLabel';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { eventsOnDay } from '@features/apple-calendar/calendarDates';
@@ -71,13 +73,23 @@ const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete, onEd
 }) {
   const { t } = useTranslation();
   return <View style={{ paddingVertical: 8, flexDirection: 'row', gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: `${ink}33` }}>
-    <ThemedText style={{ flex: 1, color: ink, fontSize: 17, lineHeight: 31 }}>
+    {event.recommendation ? <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 44, justifyContent: 'center' }} onPress={() => {
+      const saved = event.recommendation!;
+      AppAlert.alert(saved.name, saved.description, [
+        { text: t('common.close'), style: 'cancel' },
+        { text: t(saved.linkLabel), onPress: async () => {
+          if (!isPublicRecommendationUrl(saved.url) || !await openWebLink(saved.url)) AppAlert.alert(t('assistant.name'), t('alert.retry'));
+        } },
+      ]);
+    }}>
+      <ThemedText style={{ color: ink, fontSize: 17 }}>{event.time ? event.time + '  ' : ''}{event.title} ›</ThemedText>
+    </Pressable> : <ThemedText style={{ flex: 1, color: ink, fontSize: 17, lineHeight: 31 }}>
       {event.time ? event.time + '  ' : ''}
       {(event.inlineTitle ?? ('\uFFFC'.repeat(event.illustrations?.length ?? (event.illustration ? 1 : 0)) + event.title)).split('\uFFFC').map((part,index)=>{
         const id = index ? (event.illustrations ?? [event.illustration])[index-1] : undefined;
         return <Text key={index}>{id && noteIllustrationSources[id] ? <NativeImage source={noteIllustrationSources[id]} style={{width:28,height:28}} /> : null}{part}</Text>;
       })}
-    </ThemedText>
+    </ThemedText>}
     {onToggleImportant && <ImportantEventStar active={event.important === true} ink={ink} onPress={() => onToggleImportant(event.id)} />}
     <Pressable testID={`hero-event-edit-${event.id}`} accessibilityRole="button" accessibilityLabel={t('canvas.event.edit')}
       onPress={() => onEdit(event)} style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -124,11 +136,14 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   useEffect(() => {
     setEventToEdit(null);
     setDraftImportant(false); setEventIcons([]); setEventTitle(''); setEventTime(localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined); setShowTime(false);
-    const task = scheduleIdleTask(() => {
+
+    const reload = () => {
       setOwnEvents(readCanvasEvents(date));
       setLoadedEventKey(eventKey);
-    });
-    return () => task.cancel();
+    };
+    const task = scheduleIdleTask(reload);
+    const unsubscribe = subscribeCanvasEvents(changedDate => { if (changedDate === date) reload(); });
+    return () => { task.cancel(); unsubscribe(); };
   }, [date, eventKey]);
   const deleteEvent = useCallback((id: string) => AppAlert.alert(t('canvas.event.deleteTitle'), t('canvas.event.deleteMessage'), [
     { text: t('common.cancel'), style: 'cancel' },

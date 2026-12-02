@@ -1,3 +1,7 @@
+import { recommendationPhoto } from './recommendationPhotos.ts';
+import { isExcludedBookRecommendation } from './bookRecommendationPolicy.ts';
+import { findExhibitions } from './exhibitions.ts';
+import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 import { parseLocale, type RecommendationLocale } from './locale.ts';
 import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
 import { generateDailyBatch, recentDiary } from './batch.ts';
@@ -38,6 +42,32 @@ Deno.serve(async (req) => {
     locale = parseLocale(input.locale);
     day = resolveTargetDay(input.day);
     background = input.background === true;
+    if (input.mode === 'recommendation_photo') {
+      const photo = await recommendationPhoto(input, locale, Deno.env.get('GOOGLE_PLACES_API_KEY')).catch(() => null);
+      return json({ photo });
+    }
+    if (input.mode === 'exhibitions') {
+      const basis = typeof input.nearbyArea === 'string' ? input.nearbyArea.trim() : '';
+      if (!basis || basis.length > 120) return json({ error: 'invalid_area' }, 400);
+      try {
+        const result = await findExhibitions(basis, day, Deno.env.get('CULTURE_PORTAL_API_KEY'));
+        return json({ day, ...result });
+      } catch {
+        return json({ error: 'exhibitions_unavailable' }, 503);
+      }
+    }
+    if (input.mode === 'neighborhood_food') {
+      area = typeof input.nearbyArea === 'string' ? input.nearbyArea.trim() : '';
+      if (!area || area.length > 120) return json({ error: 'invalid_area' }, 400);
+      const key = Deno.env.get('OPENAI_API_KEY');
+      if (!key) return json({ error: 'not_configured' }, 503);
+      try {
+        const picks = await generateFallbackPicks(day, area, [], key, user + day, locale);
+        return json({ area, recommendations: picks.filter(pick => pick.category === 'restaurant' || pick.category === 'cafe') });
+      } catch {
+        return json({ error: 'neighborhood_food_unavailable' }, 503);
+      }
+    }
     events = upcoming(input.events, day);
     if (input.nearbyArea !== undefined) {
       if (typeof input.nearbyArea !== 'string' || input.nearbyArea.length > 120) throw Error('invalid_area');
@@ -60,8 +90,11 @@ Deno.serve(async (req) => {
       pick?.category !== 'fallback_v2' &&
       pick?.category !== 'outing_v1' &&
       pick?.category !== 'pair_v1' &&
-      pick?.category !== 'record_v1'
-    );
+      pick?.category !== 'record_v1' &&
+      !isExcludedBookRecommendation(pick)
+    ).map(pick => pick?.url && !isPublicRecommendationUrl(pick.url)
+      ? { ...pick, url: null }
+      : pick);
     const recommendations = locale === 'zh-TW' ? visible.filter(pick =>
       (pick?.category !== 'next_book' && pick?.category !== 'season_book') ||
       isTaiwanAppleBookLink(pick?.url)

@@ -136,6 +136,10 @@ function detail(raw: string, gift: boolean, locale: RecommendationLocale = 'ko')
   );
 }
 
+export function isMerchantProductLink(raw: string, locale: RecommendationLocale) {
+  return detail(raw, true, locale);
+}
+
 export function celebrationEvent(title: string) {
   return /생신|생일|기념일|anniversary|birthday|バースデ|誕生日|母親節|父親節|生日/i.test(title);
 }

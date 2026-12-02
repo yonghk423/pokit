@@ -25,6 +25,8 @@ type Props = {
   topInset?: boolean;
   allowedHostSuffixes?: readonly string[];
   onMessage?: (data: unknown, senderUrl: string) => void;
+  injectedJavaScript?: string;
+  canNavigateWithinHost?: (url: string) => boolean;
   /** 기본 true — 스토리 WebView 등에서 당겨서 새로고침 */
   pullToRefreshEnabled?: boolean;
   /** 첫 로딩 중 표시 UI — progress 0~100 */
@@ -54,6 +56,8 @@ export function WebViewScreen({
   topInset = true,
   allowedHostSuffixes = [],
   onMessage,
+  injectedJavaScript,
+  canNavigateWithinHost,
   pullToRefreshEnabled = true,
   renderInitialLoading,
   onInitialLoadingChange,
@@ -88,13 +92,13 @@ export function WebViewScreen({
       }
 
       if (allowedHostSuffixes.length === 0 || isAllowedHost(url, allowedHostSuffixes)) {
-        return true;
+        if (!canNavigateWithinHost || canNavigateWithinHost(url)) return true;
       }
 
       void openBrowserAsync(url);
       return false;
     },
-    [allowedHostSuffixes],
+    [allowedHostSuffixes, canNavigateWithinHost],
   );
 
   const initialLoading = isLoading && !hasError && !hasLoadedOnce;
@@ -164,6 +168,7 @@ export function WebViewScreen({
             }}
             onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
             onMessage={onMessage ? handleMessage : undefined}
+            injectedJavaScript={injectedJavaScript}
             startInLoadingState={!renderInitialLoading}
             allowsBackForwardNavigationGestures
             sharedCookiesEnabled

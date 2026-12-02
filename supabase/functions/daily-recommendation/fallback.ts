@@ -1,3 +1,6 @@
+import { isFoodReservationUrl } from './foodReservationUrl.ts';
+import { isTabelogRestaurantUrl } from './japanFoodUrl.ts';
+import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import { chartBooks } from './books.ts';
 import { cleanCopy, model } from './recommend.ts';
@@ -9,7 +12,7 @@ type Output = {
   content?: { type: string; text?: string; annotations?: { url?: string }[] }[];
 };
 type Idea = { name: string; reason: string };
-type Book = { title: string; author: string; url: string; description?: string };
+type Book = { title: string; author: string; url: string; description?: string; imageUrl?: string };
 
 // Angles only; the model still chooses the actual idea, book and place.
 const themeChoices = {
@@ -30,8 +33,8 @@ Use themes as today's angles so suggestions vary from day to day.
 prompt: one photo or writing prompt for today's diary entry built around themes.prompt, e.g. a specific thing to photograph or a question to write about.
 season: one small activity of the kind themes.season that suits this date or season in Korea.
 book: pick one candidate by zero-based index that suits the season or mood; index -1 if none fit. Use only the provided metadata.
-restaurant, cafe and place: three different real places for going out. These are always included, whether or not the user has a calendar plan. restaurant is one restaurant, cafe is one cafe, and place is one place worth visiting, such as a park, market, exhibition, viewpoint or a show, and not another restaurant or cafe. Search the web and choose only places you can verify. The URL must be that exact venue's official website page, its individual Google Maps place listing at a /maps/place/ URL, or for place an individual event page rather than a roundup. Never link to articles, blogs, directories, search results, or pages that merely mention the place. If nearbyArea is provided, every place must be there and venueArea must contain that district, spelled the same way. If nearbyArea is empty, choose places in Korea for Korean, Japan for Japanese, and Taiwan for Traditional Chinese; for English, choose places a web search can verify without assuming one famous neighborhood. Set venueArea to the verified city or district. If a place cannot be verified, return empty strings for that place only.
-Prefer ideas that are not in recent, including reworded versions. If a suitable new idea cannot be found, reuse a recent one instead of leaving it empty. Names are short; each reason is one or two brief sentences, naming one concrete characteristic. Do not use 적합합니다 or 제공합니다. Never put URLs, markdown links, or site citations in name or reason; only the url field may contain a link.`;
+restaurant, cafe and place: three different real places for going out. These are always included, whether or not the user has a calendar plan. restaurant is one restaurant, cafe is one cafe, and place is one place worth visiting, such as a park, market, exhibition, viewpoint or a show, and not another restaurant or cafe. Search the web and choose only places you can verify. Use public visitor-facing pages and exclude development, staging, test, and preview hosts. The URL must be that exact venue's official website page, its individual Google Maps place listing at a /maps/place/ URL, or for place an individual event page rather than a roundup. For a restaurant or cafe in Korea, prefer an exact Naver Place listing (m.place.naver.com/restaurant/{id}, place.naver.com/restaurant/{id}, or map.naver.com/p/entry/place/{id}) found in the search sources and matching the venue name and address. If unavailable, use the verified venue detail source as specified above. For a restaurant or cafe in Japan, prefer its exact Tabelog restaurant detail page when available. For restaurants or cafes in Taiwan, include a verified individual inline booking page in bookingUrl if available. For restaurants or cafes in English-speaking destinations, include a verified individual OpenTable restaurant page in bookingUrl if available. Otherwise, including for non-food places, leave bookingUrl empty. Never link to articles, blogs, directories, search results, or pages that merely mention the place. If nearbyArea is provided, every place must be there and venueArea must contain that district, spelled the same way. If nearbyArea is empty, choose places in Korea for Korean, Japan for Japanese, and Taiwan for Traditional Chinese; for English, choose places a web search can verify without assuming one famous neighborhood. Set venueArea to the verified city or district. If a place cannot be verified, return empty strings for that place only.
+Prefer ideas that are not in recent, including reworded versions. If a suitable new idea cannot be found, reuse a recent one instead of leaving it empty. Names are short; each reason is one or two brief sentences, naming one concrete characteristic. Do not use 적합합니다 or 제공합니다. Never put URLs, markdown links, or site citations in name or reason; only the url and bookingUrl fields may contain links.`;
 
 const idea = {
   type: 'object',
@@ -42,12 +45,13 @@ const idea = {
 const place = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'reason', 'url', 'venueArea'],
+  required: ['name', 'reason', 'url', 'venueArea', 'bookingUrl'],
   properties: {
     name: { type: 'string' },
     reason: { type: 'string' },
     url: { type: 'string' },
     venueArea: { type: 'string' },
+    bookingUrl: { type: 'string' },
   },
 };
 
@@ -119,7 +123,7 @@ const normalize = (s: string) =>
   s.normalize('NFKC').toLowerCase().replace(/특별자치시|특별자치도|특별시|광역시|\s/g, '');
 
 function sourcedPlaceUrl(raw: unknown, output: Output[], performance = false) {
-  if (typeof raw !== 'string' || !URL.canParse(raw)) return false;
+  if (!isPublicRecommendationUrl(raw)) return false;
   const url = new URL(raw);
   if (
     url.protocol !== 'https:' || url.username || url.password ||
@@ -135,7 +139,8 @@ function sourcedPlaceUrl(raw: unknown, output: Output[], performance = false) {
     /(^|\.)(note\.com|ameblo\.jp|tabelog\.com|jalan\.net|tripadvisor\.[a-z.]+|timeout\.com|tokyocheapo\.com|tokyoweekender\.com)$/.test(url.hostname) ||
     /\/(?:news|article|articles|blog|blogs|feature|features|list|lists|ranking|rankings)(?:\/|$)/i.test(url.pathname) ||
     (performance ? /\/events?\/?$/i.test(url.pathname) : /\/events?(?:\/|$)/i.test(url.pathname));
-  if (isGoogleMapsSearch || isEditorialOrDirectory) return false;
+  const isTabelogFood = !performance && isTabelogRestaurantUrl(raw);
+  if (isGoogleMapsSearch || (isEditorialOrDirectory && !isTabelogFood)) return false;
   if (!isGoogleMapsPlace && /(^|\.)google\.com$/.test(url.hostname)) return false;
   const sources = output.filter((o) => o.type === 'web_search_call')
     .flatMap((o) => o.action?.sources ?? []);
@@ -174,6 +179,7 @@ export function readFallback(
       author: book.author,
       reason: bookReason,
       url: book.url,
+      imageUrl: book.imageUrl,
     });
   }
   const district = nearbyArea.split(/\s+/).filter(Boolean).at(-1);
@@ -194,6 +200,8 @@ export function readFallback(
         reason,
         url: venue.url,
         nearbyArea: nearbyArea || venue.venueArea,
+        ...(category !== 'place' && isFoodReservationUrl(venue.bookingUrl) &&
+          sourcedPlaceUrl(venue.bookingUrl, payload.output) ? { bookingUrl: venue.bookingUrl } : {}),
       });
     }
   }

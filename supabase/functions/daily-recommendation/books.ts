@@ -1,3 +1,4 @@
+import { isExamPrepBook } from './bookRecommendationPolicy.ts';
 import { seededShuffle } from './seed.ts';
 import type { RecommendationLocale } from './locale.ts';
 
@@ -35,6 +36,7 @@ type Candidate = {
   author: string;
   url: string;
   description?: string;
+  imageUrl?: string;
   id?: string;
 };
 export function isTaiwanAppleBookLink(link: unknown): boolean {
@@ -83,26 +85,28 @@ async function searchBooks(
     author?: string;
     description?: string;
     link?: string;
+    coverUrl?: string;
   };
   const data = await response.json() as {
     items?: Item[];
-    results?: { trackId: number; trackName: string; artistName?: string; trackViewUrl?: string }[];
+    results?: { trackId: number; trackName: string; artistName?: string; trackViewUrl?: string; artworkUrl100?: string }[];
   };
   if (searchTaiwan && Array.isArray(data.results)) {
     data.items = data.results.map(book => ({
-      itemId: book.trackId, title: book.trackName, author: book.artistName, link: book.trackViewUrl,
+      itemId: book.trackId, title: book.trackName, author: book.artistName, link: book.trackViewUrl, coverUrl: book.artworkUrl100,
     }));
   }
   if (!Array.isArray(data.items)) throw Error('invalid_book_search');
   return data.items.filter((b) =>
     Number.isSafeInteger(b.itemId) && b.itemId > 0 &&
-    typeof b.title === 'string' && b.title.trim() &&
+    typeof b.title === 'string' && b.title.trim() && !isExamPrepBook(b.title) &&
     (useYes24 || typeof b.link === 'string' && /^https:\/\/books\.apple\.com\/[a-z]{2}\/book\/(?:[^/?#]+\/)?id\d+(?:[/?#]|$)/i.test(b.link) &&
       (locale !== 'zh-TW' || isTaiwanAppleBookLink(b.link)))
   ).map((b) => ({
     title: b.title,
     author: b.author ?? '',
     description: b.description?.slice(0, 240),
+    imageUrl: typeof b.coverUrl === 'string' && b.coverUrl.startsWith('https://') ? b.coverUrl : undefined,
     url: useYes24 ? 'https://www.yes24.com/product/goods/' + b.itemId : b.link!,
   }));
 }

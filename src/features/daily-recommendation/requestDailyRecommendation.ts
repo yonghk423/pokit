@@ -1,3 +1,4 @@
+import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import {
   diaryRecommendationEnabled,
@@ -43,7 +44,7 @@ type NextBook = {
   url: string;
   bookId?: string;
 };
-export type AssistantPick = DailyPick | NextBook | {
+export type AssistantPick = (DailyPick | NextBook | {
   category: 'diary';
   date: string;
   name: string;
@@ -66,7 +67,8 @@ export type AssistantPick = DailyPick | NextBook | {
   reason: string;
   url: string;
   nearbyArea: string;
-};
+  bookingUrl?: string;
+}) & { imageUrl?: string };
 type DailyResult =
   | { day: string; locale?: string; recommendation: AssistantPick | null; recommendations: AssistantPick[] }
   | {
@@ -94,6 +96,26 @@ function withCleanCopy(pick: AssistantPick): AssistantPick {
   const reason = cleanAssistantCopy(pick.reason);
   const name = typeof pick.name === 'string' ? cleanAssistantCopy(pick.name) : pick.name;
   return { ...pick, name, reason } as AssistantPick;
+}
+
+export function isFoodPick(pick: AssistantPick) {
+  return pick.category === 'restaurant' || pick.category === 'cafe';
+}
+
+export async function requestNeighborhoodFood(area: string, day = kstDayKey()) {
+  const locale = getAppLocale();
+  const token = await getHeroAiAccessToken();
+  const { data, error } = await getHeroAiAuthClient().functions.invoke<{
+    area: string;
+    recommendations: AssistantPick[];
+  }>('daily-recommendation', {
+    headers: { Authorization: `Bearer ${token}` },
+    body: { mode: 'neighborhood_food', day, locale, nearbyArea: area },
+  });
+  if (error || data?.area !== area || !Array.isArray(data.recommendations)) {
+    throw error ?? new Error('neighborhood_food_unavailable');
+  }
+  return data.recommendations.filter(isFoodPick).map(withCleanCopy);
 }
 
 export async function requestDailyRecommendation(
@@ -172,6 +194,7 @@ export async function requestDailyRecommendation(
     (data.recommendation ? [data.recommendation] : []);
   const current = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
   const recommendations = picks.filter((pick) => {
+    if (isExcludedBookRecommendation(pick)) return false;
     const category = (pick as { category?: string }).category;
     if (
       category === 'fallback_v2' ||

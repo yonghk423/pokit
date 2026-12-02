@@ -28,7 +28,7 @@ function withTimeout<T>(task: Promise<T>, ms: number, fallback: T): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
-export async function readNearbyArea(requestPermission = false): Promise<string> {
+export async function readNearbyArea(requestPermission = false, requireFreshLocation = false): Promise<string> {
   try {
     let permission = await Location.getForegroundPermissionsAsync();
     if (requestPermission && !permission.granted) {
@@ -39,19 +39,19 @@ export async function readNearbyArea(requestPermission = false): Promise<string>
       permission = await Location.requestForegroundPermissionsAsync();
     }
     if (!permission.granted) return '';
-    const cached = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5000 });
+    const cached = requireFreshLocation ? null : await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5000 });
     const fix = cached ?? await withTimeout(
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
       3500,
       null,
     );
-    if (!fix) return readRecentArea();
+    if (!fix) return requireFreshLocation ? '' : readRecentArea();
     const places = await withTimeout(Location.reverseGeocodeAsync(fix.coords), 2500, []);
     const [place] = places;
-    if (!place) return readRecentArea();
+    if (!place) return requireFreshLocation ? '' : readRecentArea();
     const area = [...new Set([place.region, place.city, place.district].filter(Boolean))].join(' ').slice(0, 120);
     if (area) saveRecentArea(area);
-    return area || readRecentArea();
+    return area || (requireFreshLocation ? '' : readRecentArea());
   } catch {
     return '';
   }
