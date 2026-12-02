@@ -144,7 +144,7 @@ it('renders a cached recommendation immediately without waiting for location or 
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
   expect(tree.root.findAll(node => node.props.children === '배 향 티백 세트').length).toBeGreaterThan(0);
-  expect(tree.root.findAllByProps({ testID: 'assistant-enable-location' })).toHaveLength(0);
+  expect(tree.root.findAllByProps({ testID: 'assistant-enable-location' }).length).toBeGreaterThan(0);
   act(() => tree.unmount());
 });
 

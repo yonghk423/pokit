@@ -5,7 +5,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Rect, Circle, Path } from 'react-native-svg';
 import { assistantLocationChoiceKey, currentRecommendationCacheVersion, kstDayKey, readCachedDailyRecommendation } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
@@ -77,6 +77,15 @@ function sectionOf(pick: AssistantPick): SectionKey {
   return 'writing';
 }
 
+function SketchOutline({ ink }: { ink: string }) {
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Svg accessible={false} width="100%" height="100%" viewBox="0 0 110 44" preserveAspectRatio="none">
+      <Path d="M6 3 Q48 1.7 103 2.8 Q107.5 2.6 107.8 6.5 L107.1 37.5 Q107.4 41 103 41.2 Q55 42.2 6 40.9 Q2.4 41 2.5 37 L2 7 Q1.9 3.4 6 3 Z"
+        fill="none" stroke={ink} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+    </Svg>
+  </View>;
+}
+
 function ExhibitionPoster({ url, title }: { url?: string; title: string }) {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
 
@@ -98,7 +107,12 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const heading = dark ? '#F2EFE7' : '#171815';
   const muted = dark ? '#C4C4BA' : '#50514B';
   const rule = dark ? '#F2EFE755' : '#171815A8';
-  const mintInk = dark ? galleryMint : '#27624D';
+  const listScroll = useRef<ScrollView>(null);
+  function showLocationSettings() {
+    listScroll.current?.scrollTo({ y: 0, animated: false });
+    setAskingLocation(true);
+  }
+  const mintInk = dark ? '#B3DAD3' : '#385F5A';
   const mintMarker = dark ? '#7FCBB088' : '#B9E4CD';
   const toggleSize = scaleTypeSize(18, useAppFontSizeScale());
   const [pending, setPending] = useState<SavedRecommendation | null>(null);
@@ -106,11 +120,18 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [saveDate, setSaveDate] = useState(getLocalDateKey());
   const dateLabel = (key: string) => parseLocalDateKeyToDate(key)!.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
   function saveButton(recommendation: SavedRecommendation) {
-    return <Pressable accessibilityRole="button" style={styles.detail} onPress={() => {
+    return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={styles.cardAction} onPress={() => {
       setSaved(false);
       setSaveDate(getLocalDateKey());
       setPending(recommendation);
-    }}><ThemedText style={[styles.detailText, { color: mintInk }]}>{t('assistant.saveToCalendar')}</ThemedText></Pressable>;
+    }}>
+      <SketchOutline ink="#EEE8AA" />
+      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.compactSave')}</ThemedText>
+      <Svg accessible={false} width={14} height={14} viewBox="0 0 20 20" fill="none" stroke={ink} strokeWidth={1.6}>
+        <Rect x={2.5} y={4} width={15} height={13} rx={2} />
+        <Path d="M6 2v4m8-4v4M3 8h14m-7 2v5m-2.5-2.5h5" />
+      </Svg>
+    </Pressable>;
   }
 
   const [locationChoice, setLocationChoice] = useState<boolean | null>(() => localStorageClient.getJson<boolean>(assistantLocationChoiceKey));
@@ -127,7 +148,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [neighborhood, setNeighborhood] = useState(() => localStorageClient.getJson<Neighborhood>(storageKey));
   const [exhibitionArea, setExhibitionArea] = useState(() => readExhibitionRegion(locale));
   const [exhibitionAttempt, setExhibitionAttempt] = useState(0);
-  const showExhibitionControls = locationChoice === true && !askingLocation && !!exhibitionArea;
+  const showExhibitionControls = locationChoice !== null && !askingLocation && !!exhibitionArea;
   const exhibitionDay = kstDayKey();
   const [exhibitionRequest, setExhibitionRequest] = useState<{
     area: string; day: string; attempt: number; result: Awaited<ReturnType<typeof loadExhibitions>>;
@@ -165,7 +186,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const items = neighborhood && locationChoice === true
     ? [...dailyItems.filter(pick => !isFoodPick(pick)), ...neighborhood.picks]
     : dailyItems;
-  const showFoodControls = locationChoice === true && !askingLocation;
+  const showFoodControls = locationChoice !== null && !askingLocation;
   const grouped = sections
     .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
     .filter(section => section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
@@ -201,7 +222,10 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
     setLocationChoice(allowed);
     if (allowed) void refreshNeighborhood();
-    else setExhibitionArea('');
+    else {
+      setExhibitionArea(readExhibitionRegion(locale));
+      prefetchExhibitions(locale, new Date());
+    }
   }
 
   async function refreshNeighborhood() {
@@ -214,6 +238,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         setLocationError('assistant.locationUnavailable');
         return;
       }
+      if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
       setExhibitionArea(rememberExhibitionRegion(area));
       prefetchExhibitions(locale, new Date());
       const picks = await requestNeighborhoodFood(area);
@@ -292,22 +317,22 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             : portrait && !shelfBook && isPublicRecommendationUrl(pick.url)
               ? { kind: 'book', url: pick.url, name: pick.name } : undefined} />
       </View>
-      {(shelfBook || isPublicRecommendationUrl(url)) && <Pressable testID={'qa-'+pick.category} accessibilityRole="link" onPress={() => open(pick, url ?? '')} style={styles.detail}>
-        <View style={styles.detailContent}>
-          <ThemedText style={[styles.detailText, { color: mintInk }]}>{t(link)}</ThemedText>
-          <IconSymbol name="arrow.up.right.square" size={14} color={mintInk} />
-        </View>
-      </Pressable>}
-      {venueSource && <Pressable accessibilityRole="link" style={styles.detail} onPress={() => open(pick, venueSource)}>
-        <View style={styles.detailContent}>
-          <ThemedText style={[styles.detailText, { color: mintInk }]}>{t('assistant.viewVenueSource')}</ThemedText>
-          <IconSymbol name="arrow.up.right.square" size={14} color={mintInk} />
-        </View>
-      </Pressable>}
-      {sectionOf(pick) !== 'reading' && isPublicRecommendationUrl(url) && saveButton({
-        name: pick.name, description: pick.reason, url: venueSource ?? url,
-        linkLabel: venueSource ? 'assistant.viewVenueSource' : pick.category === 'birthday' ? 'assistant.viewProduct' : link,
-      })}
+      {(shelfBook || isPublicRecommendationUrl(url)) && <View style={styles.actionRow}>
+        <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(link)} onPress={() => open(pick, url ?? '')} style={styles.cardAction}>
+          <SketchOutline ink="#B1A0CD" />
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(naverUrl ? 'assistant.compactMap' : link)}</ThemedText>
+          <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
+        </Pressable>
+        {venueSource && <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.viewVenueSource')} style={styles.cardAction} onPress={() => open(pick, venueSource)}>
+          <SketchOutline ink="#A7C4BC" />
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.compactVenue')}</ThemedText>
+          <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
+        </Pressable>}
+        {sectionOf(pick) !== 'reading' && isPublicRecommendationUrl(url) && saveButton({
+          name: pick.name, description: pick.reason, url: venueSource ?? url,
+          linkLabel: venueSource ? 'assistant.viewVenueSource' : pick.category === 'birthday' ? 'assistant.viewProduct' : link,
+        })}
+      </View>}
       {bookingUrl && <Pressable testID={'qa-reserve-' + pick.category} accessibilityRole="link"
         onPress={() => open(pick, bookingUrl)} style={styles.detail}>
         <View style={styles.detailContent}>
@@ -355,7 +380,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             <View style={styles.header}><AssistantMark badge color="#fff" />
               <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} style={[styles.close, styles.headerActions]} onPress={closePanel}><ThemedText style={{ color: 'white', fontSize: 26 }}>×</ThemedText></Pressable>
             </View>
-            <ThemedText accessibilityRole="header" style={styles.galleryHeading}>{t('assistant.exhibitionHeading', { city: exhibitionArea })}</ThemedText>
+            <ThemedText accessibilityRole="header" style={styles.galleryHeading}>{t('assistant.exhibitionHeading')}</ThemedText>
+            <ThemedText style={styles.galleryText}>{t('assistant.neighborhoodBasis', { area: exhibitionArea })}</ThemedText>
             {exhibit ? <>
               <View>
                 <ScrollView horizontal ref={posters} snapToInterval={step} decelerationRate="fast" showsHorizontalScrollIndicator={false}
@@ -391,9 +417,9 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         <View style={styles.header}>
           <AssistantMark badge color={heading} />
           <View style={styles.headerActions}>
-            {locationChoice === false && !askingLocation && (
+            {locationChoice !== null && !askingLocation && (
               <Pressable testID="assistant-enable-location" accessibilityRole="button" accessibilityLabel={t('assistant.useArea')}
-                onPress={() => setAskingLocation(true)} style={styles.close}>
+                onPress={showLocationSettings} style={styles.close}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.7}>
                   <Path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" />
                   <Circle cx={12} cy={10} r={2.5} />
@@ -405,7 +431,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           </Pressable>
           </View>
         </View>
-        <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: state === 'ready' && items.length > 0 ? 0 : 14, paddingBottom: 12 }}>
+        <ScrollView ref={listScroll} showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: state === 'ready' && items.length > 0 ? 0 : 14, paddingBottom: 12 }}>
           {(locationChoice === null || askingLocation) && <View style={[styles.item, state === 'ready' && items.length > 0 && styles.locationPromptSpacing]}>
             <ThemedText style={{ color: ink }}>{t('assistant.locationPrompt')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(true)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.useArea')}</ThemedText></Pressable>
@@ -430,7 +456,6 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                 accessibilityLabel={title + ' ' + count}
                 onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
                 <RecommendationSectionIcon section={section.key} color={ink} />
-                <View style={[styles.sectionDash, { backgroundColor: muted }]} />
                 <View style={styles.sectionTitleRow}>
                   <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
                 </View>
@@ -441,21 +466,21 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                 {section.key === 'outing' && (showFoodControls || showExhibitionControls) ? <>
                   {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
                   {showFoodControls && <View style={[styles.neighborhood, { borderColor: rule }]}>
-                    <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>
-                      {t('assistant.foodHeading')}
-                    </ThemedText>
                     <View style={styles.locationRow}>
-                      {neighborhood && <ThemedText style={{ color: muted }}>
-                        {t('assistant.neighborhoodBasis', { area: neighborhood.area })}
-                      </ThemedText>}
-                      <Pressable accessibilityRole="button" disabled={locating} accessibilityState={{ busy: locating }} onPress={() => void refreshNeighborhood()}
-                        style={({ pressed }) => [styles.locationRefreshButton, { borderColor: dark ? galleryMint : '#628A76' }, pressed && styles.locationRefreshPressed]}>
+                      <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>
+                        {t('assistant.foodHeading')}
+                      </ThemedText>
+                      <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} disabled={locating} accessibilityState={{ busy: locating }} onPress={() => locationChoice ? void refreshNeighborhood() : showLocationSettings()}
+                        style={({ pressed }) => [styles.locationRefreshButton, { borderColor: dark ? ink : '#000' }, pressed && styles.locationRefreshPressed]}>
                         <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
-                          <Path d="M2 9.5 17 3l-6 15-1.9-6.9Z" fill={mintInk} />
+                          <Path d="M2 9.5 17 3l-6 15-1.9-6.9Z" fill={dark ? ink : '#000'} />
                         </Svg>
-                        <ThemedText style={[styles.detailText, { color: mintInk, flexShrink: 1 }]}>{t(locating ? 'assistant.refreshingFood' : 'assistant.useCurrentLocation')}</ThemedText>
+                        <ThemedText style={[styles.detailText, { color: dark ? ink : '#000', flexShrink: 1 }]}>{t(locating ? 'assistant.refreshingFood' : 'assistant.useCurrentLocation')}</ThemedText>
                       </Pressable>
                     </View>
+                    {locationChoice && neighborhood && <ThemedText style={{ color: muted }}>
+                      {t('assistant.neighborhoodBasis', { area: neighborhood.area })}
+                    </ThemedText>}
                     {locationError && <ThemedText accessibilityLiveRegion="polite" style={{ color: muted }}>
                       {t(locationError)}
                     </ThemedText>}
@@ -466,8 +491,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             </View>;
           })}
           {showExhibitionControls && <Pressable accessibilityRole="button" style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => { setPage(0); setGallery(true); }}>
-            <RecommendationSectionIcon section="exhibitions" color={ink} /><View style={[styles.sectionDash, { backgroundColor: muted }]} />
-            <ThemedText style={[styles.sectionTitleRow, styles.sectionTitle, { color: heading }]}>{t('assistant.exhibitionHeading', { city: exhibitionArea })}</ThemedText>
+            <RecommendationSectionIcon section="exhibitions" color={ink} />
+            <ThemedText style={[styles.sectionTitleRow, styles.sectionTitle, { color: heading }]}>{t('assistant.exhibitionHeading')}</ThemedText>
             <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(exhibitions.length).padStart(2, '0')}</ThemedText>
             <Svg accessible={false} width={toggleSize} height={toggleSize} viewBox="0 0 18 18">
               <Path d="M6 3 L12 9 L6 15" fill="none" stroke={muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
@@ -481,7 +506,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
 }
 const styles = StyleSheet.create({
   galleryPoster: { width: '94%', height: '100%' },
-  galleryPosterSkeleton: { ...StyleSheet.absoluteFillObject, backgroundColor: '#29292B', borderRadius: 6 },
+  galleryPosterSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#29292B', borderRadius: 6 },
   galleryArrowLabel: { color: '#fff', fontSize: 24, lineHeight: 32 },
   galleryHeading: { color: '#fff', fontWeight: '700', fontSize: 18, lineHeight: 25 },
   galleryText: { color: '#ddd', fontSize: 13, lineHeight: 19 },
@@ -506,15 +531,14 @@ const styles = StyleSheet.create({
   close: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44 },
   item: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#AC83774A' },
   neighborhood: { gap: 6, paddingTop: 12, paddingBottom: 2, borderTopWidth: StyleSheet.hairlineWidth },
-  locationRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  locationRefreshButton: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 24, borderWidth: 1 },
+  locationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  locationRefreshButton: { flexShrink: 1, marginLeft: 'auto', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 24, borderWidth: 1 },
   locationRefreshPressed: { opacity: 0.75 },
   foodHeading: { fontSize: 16, fontWeight: '700' },
   locationPromptSpacing: { marginBottom: 16 },
   recommendations: { fontSize: 19, fontWeight: '600', lineHeight: 27, paddingVertical: 14 },
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
   sectionHeader: { minHeight: 69, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14 },
-  sectionDash: { width: 12, height: 1 },
   sectionTitleRow: { flex: 1, minWidth: 0 },
   sectionTitle: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3 },
   sectionCount: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
@@ -530,6 +554,9 @@ const styles = StyleSheet.create({
   pickName: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
   reason: { fontSize: 14, lineHeight: 22 },
   detail: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  actionRow: { flexDirection: 'row', gap: 6 },
+  cardAction: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 6 },
+  actionLabel: { fontSize: 13, flexShrink: 1, textAlign: 'center' },
   detailContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailText: { fontSize: 14, fontWeight: '700' },
   action: { marginTop: 6, backgroundColor: '#E8E2D866', borderColor: '#D8D0C488', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, alignItems: 'center' },

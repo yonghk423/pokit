@@ -23,7 +23,7 @@ import { getClockNow } from '@shared/lib/time/appClock';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { RetroFlatColors } from '@shared/config/retroFlat';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 
 import {
@@ -31,7 +31,7 @@ import {
   useAnnouncementHomeNudge,
 } from '@features/announcement-home-nudge';
 
-import { DayPlanHeaderCenterActionsContext, DayPlanShellBackgroundContext, DayPlanWeatherActionsContext, useDayPlanHeaderActions } from '../model/dayPlanHeaderActions';
+import { DayPlanHeaderCenterActionsContext, DayPlanShellBackgroundContext, DayPlanSettingsActionsContext, DayPlanWeatherActionsContext, useDayPlanHeaderActions } from '../model/dayPlanHeaderActions';
 import { useDayPlanTabBridge } from '../model/dayPlanTabBridge';
 import { IndependentComicPlanner, type ComicDiaryHandle } from './IndependentHeroPlanner';
 
@@ -138,6 +138,7 @@ export function ComicDayPage() {
   useLayoutEffect(() => { setPhotoTabActive?.(photoActive); return () => setPhotoTabActive?.(false); }, [photoActive, setPhotoTabActive]);
   const announcementHome = useAnnouncementHomeNudge();
   const registerHeaderActions = useDayPlanHeaderActions();
+  const registerSettingsActions = useContext(DayPlanSettingsActionsContext);
   const registerCenterActions = useContext(DayPlanHeaderCenterActionsContext);
   const registerWeatherActions = useContext(DayPlanWeatherActionsContext);
   const setShellBackground = useContext(DayPlanShellBackgroundContext);
@@ -176,13 +177,20 @@ export function ComicDayPage() {
     <Pressable testID="comic-next-day" accessibilityRole="button" accessibilityLabel={translateUiText("다음 날짜")} onPress={() => movePhotoDate(1)} style={styles.monthArrow}><Text style={{ color: ink, fontSize: 28 }}>›</Text></Pressable>
   </View>, [ink, selectedDate, calendarVisible, photoActive, movePhotoDate, diaryFocused]);
   useLayoutEffect(() => { registerCenterActions?.(todayButton); return () => registerCenterActions?.(null); }, [registerCenterActions, todayButton, calendarVisible]);
+  const assistantScale = useRef(new Animated.Value(1)).current;
   const assistantAction = useMemo(() => calendarVisible && !photoActive ? (
       <Pressable testID="open-diary-assistant" accessibilityRole="button" accessibilityLabel={t('assistant.name')}
         onPress={() => { tapHaptic('select'); setAssistantOpen('calendar'); }}
-        style={[styles.assistantButton, { right: 20, bottom: Math.max(tabBarHeight, insets.bottom + 16) + 16 }]}>
-        <View style={styles.assistantPill}><View style={styles.assistantMark}><AssistantMark /></View></View>
+        onPressIn={() => Animated.timing(assistantScale, { toValue: 0.9, duration: 80, useNativeDriver: true }).start()}
+        onPressOut={() => Animated.spring(assistantScale, { toValue: 1, speed: 24, bounciness: 3, useNativeDriver: true }).start()}
+        style={styles.assistantButton}>
+        <Animated.View style={[styles.assistantPill, { transform: [{ scale: assistantScale }] }]}><AssistantMark /></Animated.View>
       </Pressable>
-    ) : null, [calendarVisible, photoActive, t, tabBarHeight, insets.bottom]);
+    ) : null, [assistantScale, calendarVisible, photoActive, t]);
+  useLayoutEffect(() => {
+    registerSettingsActions?.(assistantAction);
+    return () => registerSettingsActions?.(null);
+  }, [assistantAction, registerSettingsActions]);
   const leadingActions = useMemo(() => <View style={{ flexDirection: 'row', alignItems: 'center' }}>
     <Pressable disabled={photoActive || calendarVisible} pointerEvents={photoActive || calendarVisible ? "none" : "auto"} accessibilityElementsHidden={photoActive || calendarVisible} importantForAccessibility={photoActive || calendarVisible ? "no-hide-descendants" : "auto"} testID="comic-return-calendar" accessibilityRole="button" accessibilityLabel={t('comicCalendar.open')} accessibilityHint={t('comicCalendar.returnHint')} onPress={() => { tapHaptic('select'); Keyboard.dismiss(); setCalendarVisible(true); }} style={{ position: photoActive || calendarVisible ? "absolute" : "relative", opacity: photoActive || calendarVisible ? 0 : 1, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: -8 }] }}>
       <HeroAppliedCalendarIcon />
@@ -213,7 +221,7 @@ export function ComicDayPage() {
         onDismiss={announcementHome.dismiss}
         onUpdatePress={() => { void announcementHome.openStore(); }}
       />
-      {assistantAction}
+      {!registerSettingsActions ? assistantAction : null}
       {!registerHeaderActions ? header : null}
       <IndependentComicPlanner
         ref={plannerRef}
@@ -247,16 +255,15 @@ export function ComicDayPage() {
         isDark={isDark}
       />
       {assistantOpen && diaryFocused && <AssistantRecommendationSheet key={assistantOpen + locale} onClose={() => setAssistantOpen(null)} />}
-      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant={hasPlanner} openEvents={hasPlanner && eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
+      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant openEvents={hasPlanner && eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  assistantButton: { position: 'absolute', zIndex: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 56, minWidth: 56 },
-  assistantPill: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 22,
+  assistantButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
+  assistantPill: { paddingHorizontal: 3, paddingVertical: 1, borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFF88', backgroundColor: '#FFFFFF66' },
-  assistantMark: { transform: [{ scale: 1.08 }] },
   monthArrow: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1, minHeight: 0 },
   header: { minHeight: 44 },

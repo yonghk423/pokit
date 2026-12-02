@@ -16,7 +16,7 @@ function readMap() {
 }
 
 export function readExhibitions(area: string, day = kstDayKey()): DailyExhibitions | null {
-  if (!koreanExhibitionRegion(area)) return null;
+  if (area !== '전국' && !koreanExhibitionRegion(area)) return null;
   const result = readMap()[JSON.stringify([area, day])];
   if (!result) return null;
   if (result.exhibitions.some(item => item.source === 'culture' &&
@@ -26,7 +26,7 @@ export function readExhibitions(area: string, day = kstDayKey()): DailyExhibitio
 }
 
 export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyExhibitions | null> {
-  if (!koreanExhibitionRegion(area)) return Promise.resolve(null);
+  if (area !== '전국' && !koreanExhibitionRegion(area)) return Promise.resolve(null);
   const cached = readExhibitions(area, day);
   if (cached) return Promise.resolve(cached);
   const key = JSON.stringify([area, day]);
@@ -39,7 +39,7 @@ export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyE
         headers: { Authorization: `Bearer ${token}` },
         body: { mode: 'exhibitions', day, nearbyArea: area },
       });
-      if (error || !data || data.day !== day || !Array.isArray(data.exhibitions)) return null;
+      if (error || !data || data.city !== area || data.day !== day || !Array.isArray(data.exhibitions)) return null;
       const today = kstDayKey();
       const entries = Object.entries(readMap()).filter(([, entry]) => entry.day >= today).slice(-15);
       localStorageClient.setJson(cacheKey, { ...Object.fromEntries(entries), [key]: { ...data, fetchedAt: Date.now() } });
@@ -53,7 +53,8 @@ export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyE
 }
 
 export function readExhibitionRegion(locale: string) {
-  if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return '';
+  const choice = localStorageClient.getJson<boolean>(assistantLocationChoiceKey);
+  if (choice !== true) return choice === false && locale.startsWith('ko') ? '전국' : '';
   const confirmed = localStorageClient.getJson<string>(regionKey);
   const existingArea = localStorageClient.getJson<{ area: string }>(neighborhoodKey + ':' + locale)?.area;
   return confirmed ?? koreanExhibitionRegion(existingArea ?? '') ?? '';

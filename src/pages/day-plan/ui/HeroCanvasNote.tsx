@@ -1,3 +1,4 @@
+import { EventStar } from './EventStar';
 import { useWritingPromptsEnabled } from '@shared/lib/writingPromptPreferences';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
@@ -25,7 +26,7 @@ import { AppModal } from '@shared/ui/app-modal';
 import { AppAlert } from '@shared/lib/app-alert';
 import { DIARY_CLIP_IMAGES, useHeroDiaryClip } from '../model/heroDiaryClip';
 import { Image } from 'expo-image';
-import { appendCanvasEvent, readCanvasEvents, subscribeCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
+import { createCanvasEventId, appendCanvasEvent, readCanvasEvents, subscribeCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
 import { calendarSourceLabel } from '@features/apple-calendar/calendarSourceLabel';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { eventsOnDay } from '@features/apple-calendar/calendarDates';
@@ -59,12 +60,12 @@ function paperInk(paper: string) {
 }
 
 type CanvasColors = Partial<Record<NoteColor, string>>;
-function ImportantEventStar({ active, ink, onPress }: { active: boolean; ink: string; onPress: () => void }) {
+function ImportantEventStar({ active, ink, eventId, onPress }: { active: boolean; ink: string; eventId?: string; onPress: () => void }) {
   const { t } = useTranslation();
   return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: active }}
     accessibilityLabel={t('canvas.event.important')} onPress={onPress}
     style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-    <Text style={{ color: ink, fontSize: 21 }}>{active ? '★' : '☆'}</Text>
+    <EventStar eventId={eventId} ink={ink} important={active} />
   </Pressable>;
 }
 
@@ -90,7 +91,7 @@ const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete, onEd
         return <Text key={index}>{id && noteIllustrationSources[id] ? <NativeImage source={noteIllustrationSources[id]} style={{width:28,height:28}} /> : null}{part}</Text>;
       })}
     </ThemedText>}
-    {onToggleImportant && <ImportantEventStar active={event.important === true} ink={ink} onPress={() => onToggleImportant(event.id)} />}
+    {onToggleImportant && <ImportantEventStar eventId={event.id} active={event.important === true} ink={ink} onPress={() => onToggleImportant(event.id)} />}
     <Pressable testID={`hero-event-edit-${event.id}`} accessibilityRole="button" accessibilityLabel={t('canvas.event.edit')}
       onPress={() => onEdit(event)} style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
       <HanddrawnControl name="pencil" size={21} color={ink} />
@@ -128,6 +129,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   const eventsReady = loadedEventKey === eventKey;
   const [eventToEdit, setEventToEdit] = useState<OwnCanvasEvent | null>(null);
   const [eventTitle, setEventTitle] = useState('');
+  const [draftEventId, setDraftEventId] = useState(createCanvasEventId);
   const [draftImportant, setDraftImportant] = useState(false);
   const [eventIcons, setEventIcons] = useState<string[]>([]);
   const eventInput = useRef<WebView>(null);
@@ -158,7 +160,8 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
     const title = eventTitle.replace(/\uFFFC/g, '').trim();
     if (!title || !eventsReady) return;
     const next = appendCanvasEvent(date, { title, ...(enableImportant && draftImportant ? { important: true } : {}),
-      inlineTitle: eventTitle, illustrations: eventIcons, time: eventTime });
+      inlineTitle: eventTitle, illustrations: eventIcons, time: eventTime }, draftEventId);
+    setDraftEventId(createCanvasEventId());
     localStorageClient.removeItem(`${eventKey}:draft-time`);
     setOwnEvents(next); setDraftImportant(false); setEventIcons([]); setEventTitle(''); setEventTime(undefined); setShowTime(false); setEditing(false); Keyboard.dismiss();
   };
@@ -325,7 +328,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
             <ThemedText style={{ color: noteInk, opacity: 0.65, fontSize: 13, maxWidth: '32%', textAlign: 'right' }}>
               {provider}{event.calendarId?.startsWith('google-task:') ? ' · ' + translateUiText("할 일") : ''}
             </ThemedText>
-            {enableImportant && <ImportantEventStar active={linkedStars.has(linkedEventKey(event))} ink={noteInk} onPress={() => toggleLinkedEventStar(event)} />}
+            {enableImportant && <ImportantEventStar eventId={linkedEventKey(event)} active={linkedStars.has(linkedEventKey(event))} ink={noteInk} onPress={() => toggleLinkedEventStar(event)} />}
           </View>
         ))}
       </ScrollView> : null}
@@ -334,9 +337,14 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
           ink={eventInk} hint={t('canvas.event.placeholder')} label={translateUiText("이벤트 이름")} enabled={eventsReady}
           onFocus={() => { setEditing(true); setShowTime(false); }} onText={doc => { setEventTitle(doc.text); setEventIcons(doc.icons); }} />
         {editing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-            {enableImportant && <ImportantEventStar active={draftImportant} ink={eventInk} onPress={() => setDraftImportant(value => !value)} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
+            {enableImportant && <ImportantEventStar eventId={draftEventId} active={draftImportant} ink={eventInk} onPress={() => setDraftImportant(value => !value)} />}
             <Pressable testID="hero-event-time" accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setEditing(true); setEventTime(value => value ?? '09:00'); setShowTime(value => !value); }} style={{ minHeight: 44, justifyContent: 'center' }}><ThemedText style={{ color: eventInk, fontSize: 17 }}>{eventTime ?? (translateUiText("+ 시간 추가"))}</ThemedText></Pressable>
+            {enableImportant && <Pressable accessibilityRole="button" accessibilityLabel={t('canvas.event.starHelpTitle')}
+              onPress={() => AppAlert.alert(t('canvas.event.starHelpTitle'), t('canvas.event.starHelpMessage'))}
+              style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: eventInk, fontSize: 19 }}>ⓘ</Text>
+            </Pressable>}
             {eventTime ? <Pressable accessibilityRole="button" onPress={() => { setEventTime(undefined); localStorageClient.removeItem(`${eventKey}:draft-time`); setShowTime(false); }} style={{ minHeight: 44, justifyContent: 'center' }}><ThemedText style={{ color: eventInk, opacity: 0.6 }}>{translateUiText("시간 없이")}</ThemedText></Pressable> : null}
           </View>
           {showTime ? <NativeHhmmWheelPicker valueHhmm={eventTime ?? '09:00'} onChangeHhmm={setEventTime} isDark={dark} ink={eventInk} textColor={eventInk} surface={panelPaper ?? canvasPaper} accessibilityLabelPrefix={translateUiText("이벤트 시간")} /> : null}

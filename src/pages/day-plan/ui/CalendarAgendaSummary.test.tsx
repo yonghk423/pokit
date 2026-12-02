@@ -2,16 +2,17 @@ import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { EventStar } from './EventStar';
 import { CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { saveCanvasEvents } from '../model/heroCanvasEvents';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
 
-it('opens only starred events in the selected week and navigates to the chosen day', () => {
+it('opens events with or without stars in the selected week and navigates to the chosen day', () => {
   const open = jest.fn();
   const day = new Date(2026, 10, 29, 12);
-  const controls = { period: 14 as const, selectedDate: '2026-12-01', onPeriodChange: jest.fn(), onOpenEvents: open };
+  const controls = { period: 14 as const, selectedDate: '2026-11-29', onPeriodChange: jest.fn(), onOpenEvents: open };
   saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner', important: true }, { id: 'b', title: 'Shopping' }]);
   saveCanvasEvents('2026-12-01', [{ id: 'c', title: 'Birthday', important: true }]);
   saveCanvasEvents('2026-12-09', [{ id: 'd', title: 'Later', important: true }]);
@@ -20,11 +21,15 @@ it('opens only starred events in the selected week and navigates to the chosen d
   try {
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
-    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
-    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-b' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' })).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-b' })).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' }).findAllByType(EventStar)).toHaveLength(1);
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-b' }).findAllByType(EventStar)).toHaveLength(0);
+    act(() => saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner' }, { id: 'b', title: 'Shopping' }, { id: 'new', title: 'New event' }]));
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-new' })).toBeDefined();
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-d' })).toHaveLength(0);
-    act(() => tree.root.findByProps({ testID: 'calendar-agenda-item-c' }).props.onPress());
-    expect(open).toHaveBeenCalledWith('2026-12-01');
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-item-a' }).props.onPress());
+    expect(open).toHaveBeenCalledWith('2026-11-29');
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-c' })).toHaveLength(0);
   } finally {
     act(() => tree.unmount());
@@ -62,7 +67,7 @@ it('limits a multi-week calendar summary to the selected week and follows week c
   }
 });
 
-it('merges linked favorites, reflects source edits and removes unstarred or disconnected events', () => {
+it('merges linked events, keeps unstarred events and removes disconnected events', () => {
   const open = jest.fn();
   const anchor = new Date(2026, 10, 29, 12);
   const google = { calendarId: 'google:test', id: 'google:a', title: 'Trip',
@@ -89,7 +94,7 @@ it('merges linked favorites, reflects source edits and removes unstarred or disc
     expect(open).toHaveBeenCalledWith('2026-11-29', 'calendar');
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
     act(() => toggleLinkedEventStar(apple));
-    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: item(apple) })).toBeDefined();
     act(() => tree.update(screen([])));
     expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
   } finally {

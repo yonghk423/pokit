@@ -30,7 +30,7 @@ export function MonthDateGrid({ date, showDate = true, onSelect, ink = '#292D28'
         if (day < 1 || day > count) return <View key={index} style={{ width: '14.2857%', height: 44 }} />;
         const value = formatHeroPolaroidDate(new Date(year, m, day));
         const active = showDate && selected.getFullYear() === year && selected.getMonth() === m && selected.getDate() === day;
-        return <Pressable key={index} testID={`polaroid-date-day-${day}`} accessibilityRole="button" accessibilityLabel={value} accessibilityState={{ selected: active }} onPress={() => onSelect(value)} style={{ ...action, width: '14.2857%', borderRadius: 22, backgroundColor: active ? highlight : 'transparent' }}><ThemedText style={{ color: active ? selectedInk : ink }}>{day}</ThemedText></Pressable>;
+        return <Pressable key={index} testID={`polaroid-date-day-${day}`} accessibilityRole="button" accessibilityLabel={value} accessibilityState={{ selected: active }} onPress={() => onSelect(value)} style={{ ...action, width: '14.2857%' }}>{active && <View pointerEvents="none" style={{ position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: highlight }} />}<ThemedText style={{ color: active ? selectedInk : ink }}>{day}</ThemedText></Pressable>;
       })}
     </View>
   </>;
@@ -45,7 +45,7 @@ export function HeroPolaroidDatePicker({ date, showDate, onSelect, onHide, onClo
       <Pressable accessibilityLabel={t('polaroid.editor.close_date_picker')} onPress={onClose} style={{ position: 'absolute', inset: 0 }} />
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 380, alignSelf: 'center', backgroundColor: '#F9F9F6', borderRadius: 20, padding: 16 }}>
         <ThemedText style={{ fontSize: 20, textAlign: 'center', marginBottom: 8 }}>{title ?? t('polaroid.editor.date_on_photo')}</ThemedText>
-        <MonthDateGrid date={date} showDate={showDate} onSelect={onSelect} />
+        <MonthDateGrid date={date} showDate={showDate} onSelect={onSelect} highlight="#B9E4CD" selectedInk="#292D28" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 8 }}>
           <Pressable testID="polaroid-date-today" accessibilityRole="button" onPress={() => onSelect(formatHeroPolaroidDate())} style={action}><ThemedText>{t('polaroid.editor.today')}</ThemedText></Pressable>
           {onHide && <Pressable testID="polaroid-date-hide" accessibilityRole="button" onPress={onHide} style={action}><ThemedText>{t('polaroid.editor.hide_date')}</ThemedText></Pressable>}

@@ -13,6 +13,7 @@ jest.mock('./HeroMiniMemo', () => ({ HeroMiniMemo: () => null }));
 jest.mock('./HeroMovablePocket', () => ({ HeroMovablePocket: () => null }));
 jest.mock('./HeroTrashIcon', () => ({ HeroTrashIcon: () => null }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Path } from 'react-native-svg';
 import { Animated, PanResponder, View, type PanResponderCallbacks } from 'react-native';
 import { PostItColorGrid } from '@shared/ui/post-it-color-palette';
 import { router } from 'expo-router';
@@ -45,7 +46,10 @@ it('opens the requested event day and stars an existing event without losing its
     expect(tree.root.findByProps({ testID: 'hero-canvas-clip-handle' }).props.accessibilityState.expanded).toBe(true);
     const star = () => tree.root.findAll(node => node.props.accessibilityRole === 'checkbox' && typeof node.props.onPress === 'function')[0];
     expect(star().props.accessibilityState.checked).toBe(false);
+    expect(star().findByType(Path).props.fill).toBe('none');
     act(() => star().props.onPress());
+    expect(star().findByType(Path).props.fill).toMatch(/^#[A-F0-9]{6}$/);
+    expect(star().findByType(Path).props.fill).not.toBe('#222222');
     expect(saveCanvasEvents).toHaveBeenLastCalledWith(day, [{ ...event, important: true }]);
     expect(star().props.accessibilityState.checked).toBe(true);
   } finally {

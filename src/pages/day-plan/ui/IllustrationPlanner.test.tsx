@@ -27,7 +27,7 @@ jest.mock('./CalendarRangePlans', () => ({
 jest.mock('./HeroCalendarPhoto', () => ({ HeroCalendarPhoto: () => null }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 
-it('reads starred events across months, updates on unstar and opens the selected event day', () => {
+it('reads events across months, keeps events after unstar and opens the selected event day', () => {
   const birthday = { id: 'birthday', title: 'Birthday', important: true };
   const open = jest.fn();
   const selectPeriod = jest.fn();
@@ -39,7 +39,7 @@ it('reads starred events across months, updates on unstar and opens the selected
     agendaSurface={{ paper: '#E8F3FAEF', ink: '#345B70' }} anchor={anchor} today={anchor} width={350} diaries={[]} linkedEvents={[]} ink="#28231D" onMove={jest.fn()} onSelectDate={jest.fn()} />); });
   try {
     const labels = (title: string) => tree.root.findAllByType(Text).filter(node => node.props.children === title);
-    expect(labels('Shopping')).toHaveLength(0);
+    expect(labels('Shopping')).toHaveLength(1);
     expect(labels('Outside range')).toHaveLength(0);
     expect(labels('Birthday')).toHaveLength(1);
     expect(StyleSheet.flatten(labels('Birthday')[0].props.style).color).toBe('#28231D');
@@ -52,7 +52,7 @@ it('reads starred events across months, updates on unstar and opens the selected
     act(() => oneDay.props.onPress());
     expect(selectPeriod).toHaveBeenCalledWith(1, '2026-12-01');
     act(() => saveCanvasEvents('2026-12-01', [{ ...birthday, important: false }]));
-    expect(labels('Birthday')).toHaveLength(0);
+    expect(labels('Birthday')).toHaveLength(1);
   } finally {
     act(() => tree.unmount());
     saveCanvasEvents('2026-12-01', []);
@@ -145,7 +145,7 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
     act(() => node('calendar-event-save').props.onPress());
     expect(readCanvasEvents('2026-11-29')).toEqual([]);
     const [event] = readCanvasEvents('2026-12-05');
-    expect(event).toMatchObject({ title: 'Family dinner', important: true, time: '09:00' });
+    expect(event).toMatchObject({ title: 'Family dinner', time: '09:00' });
     expect(open).not.toHaveBeenCalled();
     act(() => tree.update(screen('2026-12-05')));
     expect(node('planner-scroll').findAllByProps({ testID: 'calendar-agenda-summary' })).toHaveLength(0);

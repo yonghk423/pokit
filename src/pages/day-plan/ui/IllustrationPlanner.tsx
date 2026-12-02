@@ -1,5 +1,6 @@
+import { EventStar } from './EventStar';
 import { CalendarEventEditor } from './CalendarEventEditor';
-import { appendCanvasEvent } from '../model/heroCanvasEvents';
+import { appendCanvasEvent, useRangeCanvasEvents } from '../model/heroCanvasEvents';
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
 import { CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -61,9 +62,8 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
   const keys = days.map(getLocalDateKey);
   const focusKey = keys.includes(controls.selectedDate) ? controls.selectedDate : getLocalDateKey(anchor);
   const agendaDays = useMemo(() => plannerAgendaDays(anchor, period, focusKey), [anchor, period, focusKey]);
-  const agendaWeekKeys = new Set(agendaDays.map(getLocalDateKey));
-  const { own: ownEvents, agenda: rangeAgenda } = usePlannerEvents(days, linkedEvents);
-  const agenda = rangeAgenda.filter(item => agendaWeekKeys.has(item.date));
+  const ownEvents = useRangeCanvasEvents(keys);
+  const { agenda } = usePlannerEvents(agendaDays, linkedEvents);
   const agendaColors = agendaSurface ?? controls.agendaTheme;
   const agendaInk = ink;
   const marked = new Set(ownEvents.map(({ date }) => date));
@@ -175,7 +175,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
           onLayout={() => scroll.current?.scrollToEnd({ animated: true })}
           onCancel={() => setAdding(false)}
           onSave={(date, event) => {
-            appendCanvasEvent(date, { ...event, important: true });
+            appendCanvasEvent(date, event);
             setAdding(false);
           }} />}
         <View testID="planner-agenda-container" style={!showInline && styles.hiddenAgenda} pointerEvents={showInline ? 'auto' : 'none'}
@@ -187,14 +187,14 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
 
             <ThemedText accessibilityRole="header" style={[styles.agendaTitle, { color: agendaInk }]}>{periodTitle}</ThemedText>
             <Pressable testID={showInline ? "calendar-quick-add" : undefined} accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={openEditor} style={styles.add}>
-              <ThemedText style={{ color: ink, fontSize: 19 }}>+</ThemedText>
+              <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: ink, alignItems: 'center', justifyContent: 'center' }}><ThemedText style={{ color: ink, fontSize: 19 }}>+</ThemedText></View>
             </Pressable>
         </View>
         {agenda.length === 0 && <ThemedText style={[styles.empty, { color: agendaInk }]}>{t('calendar.range.empty')}</ThemedText>}
         {agenda.map(({ date, event, linked }) => <Pressable key={date + ':' + event.id} accessibilityRole="button" testID={`illustration-planner-event-${date}-${event.id}`}
           onPress={() => linked ? onOpenEvents(date, 'calendar') : onOpenEvents(date)} style={[styles.agendaRow, controls.agendaTheme && { borderColor: controls.agendaTheme.rule }]}>
           <ThemedText style={[styles.agendaDate, { color: agendaInk }]}>{Number(date.slice(5, 7))}/{Number(date.slice(8))}</ThemedText>
-          <ThemedText style={[styles.star, { color: controls.agendaTheme?.accent ?? tabAccent }]}>★</ThemedText>
+          {event.important && <EventStar eventId={event.id} ink={agendaInk} important size={16} />}
           <ThemedText style={[styles.agendaLabel, { color: agendaInk }]}>{event.title}</ThemedText>
           {!!event.time && <ThemedText style={{ color: agendaInk, fontSize: 12 }}>{event.time}</ThemedText>}
         </Pressable>)}
@@ -240,6 +240,5 @@ const styles = StyleSheet.create({
   empty: { opacity: .84, fontSize: 14, lineHeight: 21 },
   agendaRow: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#92796A55', paddingVertical: 5 },
   agendaDate: { minWidth: 38, fontSize: 13, fontVariant: ['tabular-nums'] },
-  star: { color: '#985940', fontSize: 14 },
   agendaLabel: { flex: 1, fontSize: 15 },
 });

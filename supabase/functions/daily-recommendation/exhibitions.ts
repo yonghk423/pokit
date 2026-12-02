@@ -47,7 +47,7 @@ async function cultureExhibitions(key: string, city: string, day: string) {
   const pageSize = 100;
   async function readPage(page: number) {
     const body = await cultureRequest('area2', key, {
-      PageNo: String(page), numOfrows: String(pageSize), sido: city, from: date, to: date,
+      PageNo: String(page), numOfrows: String(pageSize), ...(city === '전국' ? {} : { sido: city }), from: date, to: date,
     });
     const entries = body.perforList?.item ?? body.perforList ?? body.items?.item ?? [];
     const rows: Record<string, unknown>[] = Array.isArray(entries) ? entries : [entries];
@@ -59,8 +59,18 @@ async function cultureExhibitions(key: string, city: string, day: string) {
     rows.push(...(await readPage(page)).rows);
   }
   const candidates = [...new Map(rows.filter(row => text(row.realmName).includes('전시') &&
-    /^\d+$/.test(text(row.seq)) && koreanExhibitionRegion(text(row.area)) === city &&
+    /^\d+$/.test(text(row.seq)) && (city === '전국' ? !!koreanExhibitionRegion(text(row.area)) : koreanExhibitionRegion(text(row.area)) === city) &&
     dayKey(row.startDate) <= day && dayKey(row.endDate) >= day).map(row => [text(row.seq), row])).values()];
+  if (city === '전국') {
+    const counts = new Map<string, number>();
+    const ranked = candidates.map(row => {
+      const region = text(row.area);
+      const rank = counts.get(region) ?? 0;
+      counts.set(region, rank + 1);
+      return { row, rank };
+    });
+    candidates.splice(0, candidates.length, ...ranked.sort((a, b) => a.rank - b.rank).slice(0, 12).map(item => item.row));
+  }
   const exhibitions: Exhibition[] = [];
   for (let index = 0; index < candidates.length; index += 8) {
     const batch = await Promise.all(candidates.slice(index, index + 8).map(async row => {
@@ -70,7 +80,7 @@ async function cultureExhibitions(key: string, city: string, day: string) {
         .then(body => body.perforInfo?.item ?? body.perforInfo ?? body.items?.item)
         .catch(() => null);
       const district = text(detail?.placeAddr).split(/\s+/).find(part => /[가-힣]+(?:구|군)$/.test(part));
-      return exhibition(row.title, row.place, [city, district].filter(Boolean).join(' '),
+      return exhibition(row.title, row.place, [text(row.area), district].filter(Boolean).join(' '),
         row.startDate, row.endDate, detail?.price, detailsUrl, culturePoster(detail?.imgUrl) ?? row.thumbnail ?? row.imgUrl);
     }));
     exhibitions.push(...batch.filter(item => item !== null));
@@ -79,7 +89,7 @@ async function cultureExhibitions(key: string, city: string, day: string) {
 }
 
 export async function findExhibitions(area: string, day: string, cultureKey?: string) {
-  const city = koreanExhibitionRegion(area);
+  const city = area === '전국' ? area : koreanExhibitionRegion(area);
   if (!city) return { city: '', exhibitions: [] };
   if (!cultureKey) throw Error('exhibitions_not_configured');
   return { city, exhibitions: await cultureExhibitions(cultureKey, city, day) };
