@@ -1,6 +1,7 @@
 import { readGeneralPlaceRegion } from './placeRegion';
 import { planSearchUrl, planSignature, usePreparedPlans } from './planRefresh';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
+import { RecommendationSkeleton } from './RecommendationSkeleton';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -96,7 +97,7 @@ function ExhibitionPoster({ url, title }: { url?: string; title: string }) {
   if (!url || status === 'error') return <ThemedText style={styles.galleryText}>{title}</ThemedText>;
 
   return <View style={styles.galleryPoster}>
-    {status === 'loading' && <View testID="exhibition-poster-skeleton" accessible={false} style={styles.galleryPosterSkeleton} />}
+    {status === 'loading' && <RecommendationSkeleton testID="exhibition-poster-skeleton" style={styles.galleryPosterSkeleton} />}
     <Image resizeMode="contain" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: status === 'loaded' ? 1 : 0 }]}
       source={{ uri: url }} onLoad={() => setStatus('loaded')} onError={() => setStatus('error')} />
   </View>;
@@ -567,7 +568,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
 }
 const styles = StyleSheet.create({
   galleryPoster: { width: '94%', height: '100%' },
-  galleryPosterSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#29292B', borderRadius: 6 },
+  galleryPosterSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#3B3B3E', borderRadius: 6 },
   galleryArrowLabel: { color: '#fff', fontSize: 24, lineHeight: 32 },
   galleryHeading: { color: '#fff', fontWeight: '700', fontSize: 18, lineHeight: 25 },
   galleryText: { color: '#ddd', fontSize: 13, lineHeight: 19 },

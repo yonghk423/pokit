@@ -27,6 +27,8 @@ jest.mock('react-native-reanimated', () => {
     runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
     useSharedValue: (value: number) => react.useRef({ value }).current,
     useAnimatedStyle: (style: () => object) => style(),
+    withRepeat: (value: number) => value,
+    cancelAnimation: jest.fn(),
     withTiming: (value: number, _config: unknown, done?: (finished: boolean) => void) => { done?.(true); return value; },
   };
 });
@@ -258,8 +260,9 @@ it('uses the saved user area and updates the exhibition city even when food refr
   localStorageClient.setJson('pokit:diary-assistant:recommendation-neighborhood:ko', { area: '서울특별시 성동구', picks: [] });
   jest.mocked(readNearbyArea).mockResolvedValue('인천광역시 연수구');
   jest.mocked(requestNeighborhoodFood).mockResolvedValue([]);
+  const poster = 'https://example.com/exhibition.jpg';
   const load = jest.spyOn(exhibitionClient, 'loadExhibitions').mockImplementation(async (city, day = kstDayKey()) => ({
-    city, day, exhibitions: [{ title: city + ' 전시', venue: '갤러리', area: city, start: day, end: day, admission: '', url: null, source: 'culture' }],
+    city, day, exhibitions: [{ title: city + ' 전시', venue: '갤러리', area: city, start: day, end: day, admission: '', url: null, source: 'culture', imageUrl: poster }],
   }));
   const prefetch = jest.spyOn(exhibitionClient, 'prefetchExhibitions').mockImplementation(() => undefined);
   let tree!: ReactTestRenderer;
@@ -272,6 +275,10 @@ it('uses the saved user area and updates the exhibition city even when food refr
     expect(localStorageClient.getJson(detectedKey)).toBe('인천');
     act(() => pressable(tree, 'assistant.exhibitionHeading').props.onPress());
     expect(tree.root.findAllByProps({ children: '인천 전시' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'exhibition-poster-skeleton' }).length).toBeGreaterThan(0);
+    const image = tree.root.findAll(node => node.props.source?.uri === poster && typeof node.props.onLoad === 'function')[0];
+    act(() => image.props.onLoad());
+    expect(tree.root.findAllByProps({ testID: 'exhibition-poster-skeleton' })).toHaveLength(0);
   } finally {
     if (tree) act(() => tree.unmount());
     load.mockRestore();

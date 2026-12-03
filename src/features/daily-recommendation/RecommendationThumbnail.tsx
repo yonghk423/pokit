@@ -5,6 +5,7 @@ import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/
 import { openWebLink } from '@shared/lib/url/openWebLink';
 import { ThemedText } from '@shared/ui/themed-text';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
+import { RecommendationSkeleton } from './RecommendationSkeleton';
 
 type PhotoRequest = { kind: 'product'; url: string } | { kind: 'place'; name: string; area: string } | { kind: 'book'; url: string; name: string };
 type Photo = { imageUrl: string; sourceUrl?: string; authors?: { name: string; url?: string }[] };
@@ -56,11 +57,12 @@ export function RecommendationThumbnail({ url, fallbackUrl, request, portrait, s
   if (!hasImage && !loading) return null;
 
   return <View style={styles.container}>
-    <View style={[styles.image, portrait && styles.portrait, loading && { backgroundColor: ink + '18' }]}>
-      {loading && <View testID="recommendation-cover-skeleton" accessible={false} style={styles.placeholder}>
-        <View style={[styles.placeholderLine, { backgroundColor: ink + '22' }]} />
-        <View style={[styles.placeholderLine, { backgroundColor: ink + '18', width: '60%' }]} />
-      </View>}
+    <View style={[styles.image, portrait && styles.portrait]}>
+      {loading && <RecommendationSkeleton testID="recommendation-cover-skeleton"
+        style={[styles.placeholder, { backgroundColor: ink + '26' }]}>
+        <View style={[styles.placeholderLine, { backgroundColor: ink + '30' }]} />
+        <View style={[styles.placeholderLine, { backgroundColor: ink + '24', width: '60%' }]} />
+      </RecommendationSkeleton>}
       {hasImage && <Image key={uri} accessible={false} source={{ uri }} contentFit={portrait ? 'contain' : 'cover'}
         cachePolicy={kind === 'place' || kind === 'product' ? 'none' : 'memory-disk'} transition={160}
         onLoad={() => setDisplayed(uri)} onError={() => setFailed(uri)}
@@ -78,7 +80,7 @@ export function RecommendationThumbnail({ url, fallbackUrl, request, portrait, s
 const styles = StyleSheet.create({
   container: { width: 76, flexShrink: 0, alignItems: 'flex-end', gap: 4 },
   image: { width: 76, height: 76, borderRadius: 8, overflow: 'hidden' },
-  placeholder: { position: 'absolute', left: 12, right: 12, top: 26, gap: 7 },
+  placeholder: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 12, paddingTop: 26, gap: 7 },
   placeholderLine: { height: 5, borderRadius: 3 },
   portrait: { height: 100 },
   credit: { fontSize: 10, lineHeight: 14, textAlign: 'right', textDecorationLine: 'underline' },
