@@ -36,8 +36,9 @@ export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterP
   const compactKraft = design === 'kraft-clip' && !widgetSize;
   const shadowRatio = compactKraft ? 0.06 : 0.14;
   const availableWidth = width * (!miniature && !widgetSize ? compactKraft ? 0.98 : 0.94 : 1 / (1 + 2 * shadowRatio));
-  // Soft Mint's shadow can extend into the shell's bottom inset.
-  const verticalShadowRatio = softMintPlanner ? 0 : 2 * shadowRatio;
+  // On the home screen, the paper must fit above the tabs. Its decorative
+  // shadow can extend past the paper, so it does not reduce the usable width.
+  const verticalShadowRatio = paperCenterProgress || softMintPlanner ? 0 : 2 * shadowRatio;
   const paperWidth = Math.min(availableWidth, height ? height / (ratio + verticalShadowRatio + attachmentTopRatio) : availableWidth);
   const naturalHeight = paperWidth * ratio;
   // The planner places its summary inside the paper, after the last week.
@@ -74,16 +75,17 @@ export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterP
   const navigationBackground = emerald ? '#005C43' : berryPurple ? '#891E60' : '#003A87';
   const font = (size: number) => ({ fontSize: size * s, color: ink });
   const navigate = (delta: number) => { tapHaptic('select'); (delta < 0 ? onPreviousMonth : onNextMonth)?.(); };
+  const plannerCenterBias = renderRange ? 44 * s : 0;
   const centerOffset = useMemo(() => paperCenterProgress && height
     ? paperCenterProgress.interpolate({
         inputRange: [0, 1, 2],
         outputRange: [
           0,
-          kraft ? 0 : Math.max(0, (height - paperHeight) / 2),
+          kraft ? 0 : Math.max(0, (height - paperHeight) / 2 - plannerCenterBias),
           Math.max(0, (viewportHeight ?? height) - paperHeight - attachmentTop - 8),
         ],
       })
-    : 0, [paperCenterProgress, height, kraft, paperHeight, viewportHeight, attachmentTop]);
+    : 0, [paperCenterProgress, height, kraft, paperHeight, viewportHeight, attachmentTop, plannerCenterBias]);
   return <View style={{ width, height: height ?? (paperHeight + 2 * paperWidth * shadowRatio + attachmentTop), justifyContent: miniature || kraft || paperCenterProgress ? 'flex-start' : 'center', alignItems: 'center' }}>
     <Animated.View style={{ transform: [{ translateY: centerOffset }], width: paperWidth, height: paperHeight, marginTop: attachmentTop, borderRadius: (soft ? 34 : glass ? 27 : 12) * s }}>
       <Svg pointerEvents="none" width={paperWidth * (1 + shadowRatio)} height={paperHeight + paperWidth * shadowRatio} viewBox={`0 0 ${330 * (1 + shadowRatio)} ${canvasHeight + 330 * shadowRatio}`} style={{ position: 'absolute', top: 0, left: 0 }}>
