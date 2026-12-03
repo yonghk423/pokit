@@ -1,3 +1,5 @@
+import { PosterCalendarDateMark } from './PosterCalendarDateMark';
+import { posterCollectionTheme } from '../model/posterCollectionThemes';
 import { IllustrationPlanner } from './IllustrationPlanner';
 import type { PlannerControls } from '../model/illustrationPlanner';
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
@@ -65,6 +67,7 @@ type Props = {
 export function HeroIllustrationCalendar(props: Props) {
   const selectedDesign = useHeroCalendarDesign();
   const themeId = props.themeId ?? CITY_CALENDAR_THEMES.find(theme => theme.design === selectedDesign)?.themeId ?? DEFAULT_THEME;
+  const poster = posterCollectionTheme(themeId);
   const [loaded, setLoaded] = useState(() => ({ themeId, assets: getLoadedIllustrationCalendarAssets(themeId) }));
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -106,9 +109,9 @@ export function HeroIllustrationCalendar(props: Props) {
       ? props.height - (frame.top + grid.top + grid.height) : 0);
     return <View style={{ width: props.width, height: props.height, overflow: 'hidden' }}>
       <Image testID="illustration-calendar-artwork" pointerEvents="none" source={{ uri: assets.background }}
-        contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...frame }} />
+        contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...(poster ? { width: props.width, height: props.height } : frame) }} />
       <View style={{ position: 'absolute', top: topInset, bottom: bottomInset, left: leftInset, right: rightInset }}>
-        <IllustrationPlanner tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
+        <IllustrationPlanner posterDateStyle={poster} tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
           linkedEvents={props.linkedEvents ?? []} width={props.width - leftInset - rightInset}
           ink={CALENDAR_CONTRAST[themeId]?.title ?? '#28231D'} onSelectDate={props.onSelectDate}
           onMove={delta => { tapHaptic('select'); props.onMoveMonth?.(delta); }} />
@@ -116,19 +119,20 @@ export function HeroIllustrationCalendar(props: Props) {
     </View>;
   }
   return <View style={{ width: props.width, height: props.height, backgroundColor: '#F7F6F4', overflow: 'hidden' }}>
-    {props.widget ? <Image source={{ uri: assets.background }} contentFit="cover" transition={0} cachePolicy="memory" style={{ position: 'absolute', width: props.width, height: props.height }} /> : null}
+    {props.widget || poster ? <Image testID={poster && !props.widget ? 'illustration-calendar-artwork' : undefined} source={{ uri: assets.background }} contentFit={props.widget ? 'cover' : 'fill'} transition={0} cachePolicy="memory" style={{ position: 'absolute', width: props.width, height: props.height }} /> : null}
     <View testID="illustration-calendar-frame" style={{ position: 'absolute', ...frame }}>
-      <ArtworkCalendar {...props} themeId={themeId} assets={assets} width={frame.width} height={frame.height} />
+      <ArtworkCalendar {...props} themeId={themeId} assets={assets} hideArtwork={!!poster && !props.widget} width={frame.width} height={frame.height} />
     </View>
   </View>;
 }
 
 /** Artwork, headers, dates, photos and hit areas share the same calibrated source coordinates. */
-function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME }: Props & { assets: CalendarAssets }) {
+function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME, hideArtwork = false }: Props & { assets: CalendarAssets; hideArtwork?: boolean }) {
   const layout = CALENDAR_ARTWORK_LAYOUTS[themeId] ?? CALENDAR_ARTWORK_LAYOUTS[DEFAULT_THEME];
   const title = calendarRegionFrame(layout.month, width, height);
   const weekdays = calendarRegionFrame(layout.weekdays, width, height);
   const contrast = CALENDAR_CONTRAST[themeId];
+  const poster = posterCollectionTheme(themeId);
   const titleInk = contrast?.title ?? '#28231D';
   const textContrast = (color: string) => ({ color, textShadowColor: color === '#FFF8E8' ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.35)', textShadowRadius: 1, textShadowOffset: { width: 0, height: 0 } });
   const titleFontSize = Math.min(26, title.height * .72, title.width * .075);
@@ -139,7 +143,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
   const background = { uri: assets.background };
 
   return <View testID="illustration-calendar-test" style={{ width, height, overflow: 'hidden' }}>
-    <Image onLoad={widgetImageReady} testID="illustration-calendar-artwork" pointerEvents="none" source={background} cachePolicy="memory" transition={0} priority="high" contentFit={themeId.startsWith('season-winter-') ? "cover" : "fill"} style={{ position: 'absolute', width, height }} />
+    {!hideArtwork && <Image onLoad={widgetImageReady} testID="illustration-calendar-artwork" pointerEvents="none" source={background} cachePolicy="memory" transition={0} priority="high" contentFit={themeId.startsWith('season-winter-') ? "cover" : "fill"} style={{ position: 'absolute', width, height }} />}
     {!hideMonthHeading && <View testID="illustration-calendar-heading" style={{ position: 'absolute', ...title, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("이전 달")} onPress={() => { tapHaptic('select'); onMoveMonth?.(-1); }} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} style={{ minWidth: 30, height: '100%', justifyContent: 'center', alignItems: 'center' }}><Text allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize }}>‹</Text></Pressable>
       <Text allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize, lineHeight: title.height, letterSpacing: .3, includeFontPadding: false }}>{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</Text>
@@ -159,8 +163,10 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
       const selected = key === getLocalDateKey(today);
       return <Pressable key={slot} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={`${key}${records.length ? translateUiText(", 기록 있음") : ''}${events.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : ''}`} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); onSelectDate(key); }} style={({ pressed }) => ({ position: 'absolute', ...frame, opacity: pressed ? .7 : 1 })}>
         <DateInk date={key} top={content.numberTop} height={content.numberHeight}/>
+        {selected && poster && <PosterCalendarDateMark appearance={poster} size={content.numberSize} top={content.numberTop - content.numberSize * .22} />}
         <Text testID={`illustration-calendar-number-${key}`} pointerEvents="none" allowFontScaling={false} style={{ ...textContrast(ink), ...(artwork ? { textShadowColor: ink === '#FFF8E8' ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)', textShadowRadius: 2 } : {}), zIndex: 2, position: 'absolute', left: 0, top: content.numberTop, width: '100%', height: content.numberHeight, fontFamily: SERIF, textAlign: 'center', fontSize: content.numberSize, lineHeight: content.numberHeight, includeFontPadding: false, fontWeight: selected ? '700' : '400' }}>{day.getDate()}</Text>
-        {events.has(key) ? <View pointerEvents="none" testID={`illustration-event-ring-${key}`} style={{ position: 'absolute', zIndex: 3, top: content.numberTop - content.numberSize * .06, left: (frame.width - content.numberSize * 1.6) / 2, width: content.numberSize * 1.6, height: content.numberHeight + content.numberSize * .12, borderRadius: 50, borderWidth: 1.3, borderColor: ink === '#FFF8E8' ? '#FFD294' : '#9B3E25', transform: [{ rotate: '-8deg' }] }} /> : null}
+        {events.has(key) && poster ? <View pointerEvents="none" testID={`illustration-event-dot-${key}`} style={{ position: 'absolute', zIndex: 3, top: content.numberTop + content.numberHeight + 3, left: (frame.width - 3) / 2, width: 3, height: 3, borderRadius: 1.5, backgroundColor: poster.accent }} />
+          : events.has(key) ? <View pointerEvents="none" testID={`illustration-event-ring-${key}`} style={{ position: 'absolute', zIndex: 3, top: content.numberTop - content.numberSize * .06, left: (frame.width - content.numberSize * 1.6) / 2, width: content.numberSize * 1.6, height: content.numberHeight + content.numberSize * .12, borderRadius: 50, borderWidth: 1.3, borderColor: ink === '#FFF8E8' ? '#FFD294' : '#9B3E25', transform: [{ rotate: '-8deg' }] }} /> : null}
         {artwork ? <View pointerEvents="none" testID={`illustration-calendar-polaroid-${key}`} style={{ position: 'absolute', left: (frame.width - content.photoWidth) / 2, top: content.photoTop, width: content.photoWidth, height: content.photoHeight, zIndex: 0, padding: 0.75, backgroundColor: '#fff9e9', shadowColor: '#251c14', shadowOpacity: .20, shadowRadius: 1, shadowOffset: { width: 0, height: 1 } }}>
           <HeroCalendarPhoto key={artwork} uri={resolveHeroArtworkUri(artwork)} />
         </View> : null}

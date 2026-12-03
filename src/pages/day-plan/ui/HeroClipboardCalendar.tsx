@@ -1,3 +1,4 @@
+import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
 import type { RenderCalendarRange } from '../model/illustrationPlanner';
 import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
@@ -12,8 +13,8 @@ import { Pressable, Text, View } from 'react-native';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 
 /** All overlay coordinates share the artwork's 1024 × 1536 reference frame. */
-export function HeroClipboardCalendar({ renderRange, width, height, month, today, miniature, eventDates, recordDates, photos = {}, onSelectDate, onPreviousMonth, onNextMonth }: {
-  renderRange?: RenderCalendarRange; photos?: Record<string, string>; width: number; height?: number; month: Date; today: Date; miniature: boolean; eventDates: string[]; recordDates: string[]; onSelectDate?: (date: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void;
+export function HeroClipboardCalendar({ agendaControl, renderRange, width, height, month, today, miniature, eventDates, recordDates, photos = {}, onSelectDate, onPreviousMonth, onNextMonth }: {
+  agendaControl?: CalendarAgendaControl; renderRange?: RenderCalendarRange; photos?: Record<string, string>; width: number; height?: number; month: Date; today: Date; miniature: boolean; eventDates: string[]; recordDates: string[]; onSelectDate?: (date: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void;
 }) {
   const { artwork } = useStoreArtwork();
   const widgetImageReady = useCalendarWidgetImageReady();
@@ -34,6 +35,7 @@ export function HeroClipboardCalendar({ renderRange, width, height, month, today
       <View style={{ position: 'absolute', left: 115 * s, top: 280 * s, width: 792 * s, height: 155 * s, flexDirection: 'row', alignItems: 'center' }}>
         <Pressable disabled={miniature} accessibilityLabel={renderRange ? t('calendar.range.previous') : translateUiText("이전 달")} accessibilityRole="button" onPress={() => { tapHaptic('select'); onPreviousMonth?.(); }} style={{ padding: 12 * s }}><Text style={{ color: blue, fontSize: 40 * s }}>‹</Text></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: blue, fontWeight: '800', fontSize: 78 * s }}>{month.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</Text><Text style={{ color: blue, fontSize: 26 * s }}>{month.getFullYear()}</Text></View>
+        {renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color={blue} />}
         <Pressable disabled={miniature} accessibilityLabel={renderRange ? t('calendar.range.next') : translateUiText("다음 달")} accessibilityRole="button" onPress={() => { tapHaptic('select'); onNextMonth?.(); }} style={{ padding: 12 * s }}><Text style={{ color: blue, fontSize: 40 * s }}>›</Text></Pressable>
       </View>
       {renderRange ? <View style={{ position: 'absolute', left: 111 * s, top: 450 * s, width: 802 * s, height: 900 * s, backgroundColor: '#FCFAF4', paddingHorizontal: 5 * s }}>

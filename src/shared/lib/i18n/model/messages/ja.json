@@ -3881,5 +3881,16 @@
   "archive.notes.deleteTitle": "月別ノートを削除しますか？",
   "archive.notes.deleteManyMessage": "選択した{count}か月の月別・日別ノートの本文と装飾をすべて削除します。写真と予定は残ります。削除したノートは復元できません。",
   "settings.writingPrompts.title": "書くヒント",
-  "settings.writingPrompts.description": "空の日記に質問とサイコロを表示します。オフにすると通常の入力案内に戻ります。"
+  "settings.writingPrompts.description": "空の日記に質問とサイコロを表示します。オフにすると通常の入力案内に戻ります。",
+  "comicCalendar.posterCollection00": "ポスターコレクション",
+  "comicCalendar.posterCollection01": "夜のレコード店",
+  "comicCalendar.posterCollection02": "ガラス温室",
+  "comicCalendar.posterCollection03": "朝のパン屋",
+  "comicCalendar.posterCollection04": "海辺の郵便局",
+  "comicCalendar.posterCollection05": "真夜中の天文台",
+  "comicCalendar.posterCollection06": "雨の京都路地",
+  "comicCalendar.posterCollection07": "陶芸工房",
+  "comicCalendar.posterCollection08": "フィルム写真館",
+  "comicCalendar.posterCollection09": "北の森の小屋",
+  "comicCalendar.posterCollection10": "チェリーソーダ・ダイナー"
 }

@@ -3881,5 +3881,16 @@
   "archive.notes.deleteTitle": "要刪除此月的筆記嗎？",
   "archive.notes.deleteManyMessage": "將刪除所選 {count} 個月的所有月筆記與每日筆記內容及裝飾。照片和行程會保留。刪除後無法復原。",
   "settings.writingPrompts.title": "寫作靈感",
-  "settings.writingPrompts.description": "在空白日記中顯示問題和骰子。關閉後會顯示預設的書寫提示。"
+  "settings.writingPrompts.description": "在空白日記中顯示問題和骰子。關閉後會顯示預設的書寫提示。",
+  "comicCalendar.posterCollection00": "海報系列",
+  "comicCalendar.posterCollection01": "夜間唱片行",
+  "comicCalendar.posterCollection02": "玻璃溫室",
+  "comicCalendar.posterCollection03": "清晨麵包店",
+  "comicCalendar.posterCollection04": "海邊郵局",
+  "comicCalendar.posterCollection05": "午夜天文台",
+  "comicCalendar.posterCollection06": "雨中的京都小巷",
+  "comicCalendar.posterCollection07": "陶藝工作室",
+  "comicCalendar.posterCollection08": "底片照相館",
+  "comicCalendar.posterCollection09": "北方森林小屋",
+  "comicCalendar.posterCollection10": "櫻桃汽水餐廳"
 }

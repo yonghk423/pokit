@@ -30,19 +30,20 @@ export function useLinkedEventStars() {
   return useMemo(() => new Set<string>(JSON.parse(raw)), [raw]);
 }
 
-export function usePlannerEvents(days: Date[], linked: DeviceEvent[]) {
+export function usePlannerEvents(days: Date[], linked: DeviceEvent[], repeatAcrossDays = false) {
   const keys = useMemo(() => days.map(getLocalDateKey), [days]);
   const own = useRangeCanvasEvents(keys);
   const stars = useLinkedEventStars();
   const agenda: { date: string; event: CanvasEvent; linked?: boolean }[] = [...own];
   const seen = new Set<string>();
   for (const day of days) {
+    const date = getLocalDateKey(day);
     for (const event of eventsOnDay(linked, day)) {
       const id = linkedEventKey(event);
-      if (seen.has(id)) continue;
-      seen.add(id);
+      const occurrence = repeatAcrossDays ? `${date}:${id}` : id;
+      if (seen.has(occurrence)) continue;
+      seen.add(occurrence);
       const start = new Date(event.startDate);
-      const date = getLocalDateKey(day);
       const time = !event.allDay && getLocalDateKey(start) === date
         ? [start.getHours(), start.getMinutes()].map(n => String(n).padStart(2, '0')).join(':') : undefined;
       agenda.push({ date, linked: true, event: { id, title: event.title?.trim() || translateUiText("제목 없는 일정"), time, important: stars.has(id) } });

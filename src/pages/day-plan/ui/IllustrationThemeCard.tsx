@@ -26,7 +26,7 @@ function ThemeCardContent({ theme, width, height, dark, selected, error, pro = f
   // date overlay so their coordinates remain aligned with the original art.
   const artwork = CALENDAR_ARTWORK_LAYOUTS[theme.themeId];
   const isCityAnimation = /^city-animation-\d+$/.test(theme.design);
-  const visibleHeight = artwork && !isCityAnimation && !theme.themeId.startsWith('season-winter-')
+  const visibleHeight = artwork && !isCityAnimation && !theme.themeId.startsWith('season-winter-') && !theme.themeId.startsWith('poster-collection-')
     ? Math.min(height, height * (artwork.grid[1] + artwork.grid[3] + 36 / artwork.size[1]))
     : height;
   return <Pressable testID={`illustration-theme-${theme.themeId}`} accessibilityRole="button" accessibilityLabel={translateUiText("{title} 캘린더 적용", { title: theme.title }) + (pro ? ", Pro" : "")} accessibilityState={{ selected }} onPress={apply} style={{ width }}>

@@ -6,10 +6,10 @@ import { getSupabasePublishableKey, getSupabaseUrl } from '@shared/config/supaba
 
 type ProofModule = { getSignedTransactions(): Promise<string[]> };
 /** Production sends Apple proofs without Supabase Auth; registered local test devices use isolated test credentials. */
-export async function invokeDownload(name: string, options: { body: Record<string, unknown> }) {
+export async function invokeDownload(name: string, options: { body: Record<string, unknown>; includePurchaseProof?: boolean }) {
   const url = getSupabaseUrl(), key = getSupabasePublishableKey();
   if (!url || !key) throw new Error('download_unavailable');
-  const native = Platform.OS === 'ios' ? requireOptionalNativeModule<ProofModule>('DaylightPurchaseProof') : null;
+  const native = options.includePurchaseProof !== false && Platform.OS === 'ios' ? requireOptionalNativeModule<ProofModule>('DaylightPurchaseProof') : null;
   const signedTransactions = native ? await native.getSignedTransactions() : [];
   const localToken = __DEV__ && Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_SIMULATOR_DOWNLOAD_TOKEN : undefined;
   const customer = localToken ? await Purchases.getAppUserID() : undefined;

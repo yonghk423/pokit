@@ -50,6 +50,8 @@ export type SnappedTimePickerFieldProps = {
   compact?: boolean;
   /** 라벨을 왼쪽 끝이 아니라 시각 pill 바로 왼쪽에 붙인다. */
   labelBesideTime?: boolean;
+  /** 시간 버튼 왼쪽에 둘 별도의 컨트롤. */
+  leadingControl?: ReactNode;
   disabled?: boolean;
   /** 펼친 시간 입력 박스 안 — 당일/다음 날 등 */
   expandedExtra?: ReactNode;
@@ -94,6 +96,7 @@ export const SnappedTimePickerField = forwardRef<
     emphasized = false,
     compact = false,
     labelBesideTime = false,
+    leadingControl,
     disabled = false,
     expandedExtra,
     onBeforeConfirm,
@@ -118,8 +121,7 @@ export const SnappedTimePickerField = forwardRef<
   const accordion = useMeasuredAccordion(expanded);
   const minuteInterval = toNativeMinuteInterval(snapStepMinutes);
 
-  return (
-    <View>
+  const timeTrigger = (
       <Pressable
         disabled={disabled}
         onPress={() => {
@@ -232,6 +234,16 @@ export const SnappedTimePickerField = forwardRef<
           </View>
         </View>
       </Pressable>
+  );
+
+  return (
+    <View>
+      {leadingControl ? (
+        <View style={styles.timeControlRow}>
+          {leadingControl}
+          {timeTrigger}
+        </View>
+      ) : timeTrigger}
       {accordion.mounted ? (
         <Animated.View style={[styles.inputBlockPanel, accordion.panelStyle]}>
           <View
@@ -271,6 +283,12 @@ export const SnappedTimePickerField = forwardRef<
 });
 
 const styles = StyleSheet.create({
+  timeControlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',

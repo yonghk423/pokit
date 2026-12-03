@@ -1,3 +1,5 @@
+import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
+
 export type CalendarNoteStyle = { id?: string; paper: string; ink: string; rule: string; accent: string; binding: 'linen' | 'stripe' | 'spiral' | 'clip' | 'stitch' | 'plain'; titleSize: number; titleTracking: number; titleWeight: '400' | '600'; lineSpacing: number; headingRuleWidth: number; pattern?: 'ruled' | 'dotted' | 'grid'; headerPaper?: string; headerInk?: string };
 const style = (paper: string, ink: string, rule: string, accent: string, binding: CalendarNoteStyle['binding']): CalendarNoteStyle => ({
   paper, ink, rule, accent, binding,
@@ -7,7 +9,26 @@ const style = (paper: string, ink: string, rule: string, accent: string, binding
   lineSpacing: binding === 'stitch' || binding === 'plain' ? 36 : binding === 'linen' ? 34 : 32,
   headingRuleWidth: binding === 'clip' ? 1.5 : binding === 'stripe' ? 1 : .5,
 });
+const posterNoteColors = {
+  'poster-collection-01': { paper: '#F4E8EB', headerPaper: '#E9D6DF', rule: '#D9BEC9' },
+  'poster-collection-02': { paper: '#EDF1DE', headerPaper: '#DFE8CE', rule: '#C6D3B2' },
+  'poster-collection-03': { paper: '#FFF0D7', headerPaper: '#F8E0BA', rule: '#E3C6A0' },
+  'poster-collection-04': { paper: '#E7F2EF', headerPaper: '#D4E9E4', rule: '#B4D4CF' },
+  'poster-collection-05': { paper: '#ECEBF7', headerPaper: '#E0DFF1', rule: '#C9C7E0' },
+  'poster-collection-06': { paper: '#F6E7EF', headerPaper: '#EFD9E6', rule: '#D9BBCF' },
+  'poster-collection-07': { paper: '#F7E9DE', headerPaper: '#EED8C7', rule: '#DEC0AF' },
+  'poster-collection-08': { paper: '#F0EEDF', headerPaper: '#E5E1CC', rule: '#D0CAAF' },
+  'poster-collection-09': { paper: '#E8F1F7', headerPaper: '#DCEAF2', rule: '#BDD4E1' },
+  'poster-collection-10': { paper: '#FCEAE1', headerPaper: '#F7DCD3', rule: '#E6BEB5' },
+} satisfies Record<typeof POSTER_COLLECTION_THEMES[number]['design'], Pick<CalendarNoteStyle, 'paper' | 'headerPaper' | 'rule'>>;
+
+const posterNoteStyles = Object.fromEntries(POSTER_COLLECTION_THEMES.map(({ design, ink, accent }) => {
+  const { paper, headerPaper, rule } = posterNoteColors[design];
+  return [design, { ...style(paper, ink, rule, accent, 'plain'), headerPaper }];
+}));
+
 const themes: Record<string, CalendarNoteStyle> = {
+  ...posterNoteStyles,
   city: style('#FFF0D8', '#624428', '#DCC6A5', '#BD8A48', 'linen'),
   everyday: style('#F7F2E8', '#33312E', '#D3CCC0', '#AC5636', 'stripe'),
   sepia: style('#F2E4CC', '#534838', '#CFC0A3', '#7A7B48', 'linen'),

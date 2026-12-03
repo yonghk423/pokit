@@ -493,28 +493,92 @@ private struct ComicSceneWidgetEntryView: View {
   }
 }
 
+private struct CompactCalendarSnapshot: Decodable {
+  struct Event: Decodable {
+    let id: String
+    let date: String
+    let title: String
+    let time: String?
+    let important: Bool
+  }
+  let design: String
+  let presentation: String?
+  let focusY: Double?
+  let paper: String
+  let ink: String
+  let accent: String
+  let rule: String
+  let locale: String
+  let events: [Event]
+
+  static var calendar: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.firstWeekday = 2
+    return calendar
+  }
+
+  static func key(_ date: Date) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  static func week(_ date: Date) -> [Date] {
+    let calendar = self.calendar
+    let monday = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+    return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: monday) }
+  }
+}
+
 private struct CalendarDesignEntry: TimelineEntry {
   let date: Date
   let imageData: Data?
+  var compact: CompactCalendarSnapshot?
+  var weather: ComicWeatherBadge?
 }
 
 private struct CalendarDesignProvider: TimelineProvider {
   func placeholder(in context: Context) -> CalendarDesignEntry { entry(family: context.family) }
+
   private func entry(family: WidgetFamily) -> CalendarDesignEntry {
     let defaults = UserDefaults(suiteName: PokitAppGroup.identifier)
+    let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: PokitAppGroup.identifier)
+    if family != .systemLarge {
+      let compact = defaults?.string(forKey: PokitAppGroup.compactCalendarKey)
+        .flatMap { try? JSONDecoder().decode(CompactCalendarSnapshot.self, from: Data($0.utf8)) }
+      let hasArtwork = !(defaults?.string(forKey: PokitAppGroup.compactCalendarKey + ".artwork") ?? "").isEmpty
+      let data = hasArtwork ? container.flatMap {
+        try? Data(contentsOf: $0.appendingPathComponent(PokitAppGroup.compactCalendarArtwork))
+      } : nil
+      return CalendarDesignEntry(date: .now, imageData: data, compact: compact,
+        weather: compact?.design == "weather" ? loadComicWeatherBadge() : nil)
+    }
     var data: Data?
-    let size = family == .systemLarge ? "large" : "small"
-    if let name = defaults?.string(forKey: "pokit.calendar-widget.image.\(size)") ?? defaults?.string(forKey: "pokit.calendar-widget.image"),
-       name.hasPrefix("calendar-"),
-       let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: PokitAppGroup.identifier) {
+    if let name = defaults?.string(forKey: "pokit.calendar-widget.image.large") ?? defaults?.string(forKey: "pokit.calendar-widget.image"),
+       name.hasPrefix("calendar-"), let container {
       data = try? Data(contentsOf: container.appendingPathComponent(name))
     }
     return CalendarDesignEntry(date: .now, imageData: data)
   }
-  func getSnapshot(in context: Context, completion: @escaping (CalendarDesignEntry) -> Void) { completion(entry(family: context.family)) }
+
+  func getSnapshot(in context: Context, completion: @escaping (CalendarDesignEntry) -> Void) {
+    completion(entry(family: context.family))
+  }
+
   func getTimeline(in context: Context, completion: @escaping (Timeline<CalendarDesignEntry>) -> Void) {
-    // Recover if iOS coalesces an explicit reload while the app is active.
-    completion(Timeline(entries: [entry(family: context.family)], policy: .after(Date().addingTimeInterval(15 * 60))))
+    let current = entry(family: context.family)
+    if context.family == .systemLarge {
+      // Recover if iOS coalesces an explicit reload while the app is active.
+      completion(Timeline(entries: [current], policy: .after(current.date.addingTimeInterval(15 * 60))))
+      return
+    }
+    let calendar = CompactCalendarSnapshot.calendar
+    let start = calendar.startOfDay(for: current.date)
+    let upcoming = (1...7).compactMap { offset in
+      calendar.date(byAdding: .day, value: offset, to: start).map {
+        CalendarDesignEntry(date: $0, imageData: current.imageData, compact: current.compact)
+      }
+    }
+    completion(Timeline(entries: [current] + upcoming, policy: .after(current.date.addingTimeInterval(30 * 60))))
   }
 }
 
@@ -528,6 +592,235 @@ private func calendarThumbnail(_ data: Data) -> UIImage? {
           kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary) else { return nil }
   return UIImage(cgImage: image)
+}
+
+@available(iOS 17.0, *)
+private struct CompactCalendarWidgetView: View {
+  let entry: CalendarDesignEntry
+  let weekly: Bool
+
+  private var snapshot: CompactCalendarSnapshot? { entry.compact }
+  private var paper: Color { color(snapshot?.paper, fallback: 0xf6f1e8) }
+  private var ink: Color { color(snapshot?.ink, fallback: 0x302820) }
+  private var rule: Color { color(snapshot?.rule, fallback: 0xd5c7b6) }
+  private var accent: Color { color(snapshot?.accent, fallback: 0x996b52) }
+  private var locale: Locale { snapshot.map { Locale(identifier: $0.locale) } ?? .current }
+  private var todayKey: String { CompactCalendarSnapshot.key(entry.date) }
+
+  private func color(_ hex: String?, fallback: UInt64) -> Color {
+    let value = hex.flatMap { UInt64($0.dropFirst(), radix: 16) } ?? fallback
+    return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
+  }
+
+  private func label(_ english: String, _ korean: String, _ japanese: String, _ chinese: String) -> String {
+    switch locale.language.languageCode?.identifier {
+    case "ko": return korean
+    case "ja": return japanese
+    case "zh": return chinese
+    default: return english
+    }
+  }
+
+  private func dayNumber(_ date: Date) -> Int { CompactCalendarSnapshot.calendar.component(.day, from: date) }
+
+  private func monthDay(_ date: Date) -> String {
+    date.formatted(.dateTime.month(.defaultDigits).day().locale(locale))
+  }
+
+  private func recordedDate(_ event: CompactCalendarSnapshot.Event) -> String {
+    let parts = event.date.split(separator: "-")
+    guard parts.count == 3, let month = Int(parts[1]), let day = Int(parts[2]) else { return "" }
+    return "\(month)/\(day)"
+  }
+
+  private var design: String { snapshot?.design ?? "bold" }
+  private var presentation: String { snapshot?.presentation ?? (entry.imageData == nil ? "paper" : "scene") }
+
+  private func scene(_ image: UIImage, width: CGFloat, height: CGFloat) -> some View {
+    let scale = max(width / image.size.width, height / image.size.height)
+    let scaledHeight = image.size.height * scale
+    let center = CGFloat(snapshot?.focusY ?? 0.14) * scaledHeight
+    let offset = min(max(0, center - height / 2), max(0, scaledHeight - height))
+    return Image(uiImage: image).resizable()
+      .frame(width: image.size.width * scale, height: scaledHeight)
+      .offset(y: -offset)
+      .frame(width: width, height: height, alignment: .top)
+      .clipped()
+      .overlay(alignment: .bottom) {
+        LinearGradient(colors: [paper.opacity(0), paper], startPoint: .top, endPoint: .bottom)
+          .frame(height: 11)
+      }
+  }
+
+  @ViewBuilder private func decoration(_ image: UIImage?, size: CGSize, inset: CGFloat) -> some View {
+    switch presentation {
+    case "scene":
+      if let image { scene(image, width: size.width, height: inset + 5) }
+    case "clip":
+      LinearGradient(colors: [accent.opacity(0.22), paper, paper], startPoint: .top, endPoint: .bottom)
+      if let image {
+        Image(uiImage: image).resizable().scaledToFit().frame(width: 33, height: 29)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      }
+    case "photo":
+      Rectangle().strokeBorder(rule, lineWidth: 1).padding(5)
+      if let image {
+        scene(image, width: size.width, height: inset + 5)
+      } else {
+        Capsule().fill(accent).frame(width: 20, height: 4).padding(.top, 3)
+      }
+    default:
+      if let image {
+        Image(uiImage: image).resizable()
+          .frame(width: size.width, height: size.height)
+          .overlay {
+            LinearGradient(colors: [.clear, paper.opacity(0.60), paper.opacity(0.72)],
+                           startPoint: .top, endPoint: .bottom)
+          }
+      } else {
+        RoundedRectangle(cornerRadius: 14).strokeBorder(accent.opacity(0.28), lineWidth: 1).padding(5)
+      }
+    }
+  }
+
+  private func artworkInset(height: CGFloat, hasImage: Bool) -> CGFloat {
+    if presentation == "scene" || (presentation == "photo" && hasImage) { return height * 0.245 }
+    if presentation == "clip" { return 25 }
+    if design == "spiral-plan" { return height * 0.18 + 5 }
+    if design == "bold" { return height * 0.16 + 4 }
+    return 12
+  }
+
+  private func ranked(_ events: [CompactCalendarSnapshot.Event]) -> [CompactCalendarSnapshot.Event] {
+    events.enumerated().sorted { lhs, rhs in
+      let a = lhs.element, b = rhs.element
+      if a.important != b.important { return a.important }
+      if (a.date >= todayKey) != (b.date >= todayKey) { return a.date >= todayKey }
+      return lhs.offset < rhs.offset
+    }.map(\.element)
+  }
+
+  @ViewBuilder private var weatherLabel: some View {
+    if let weather = entry.weather {
+      Label("\(weather.temperature)°", systemImage: "cloud.sun")
+        .font(.caption2.weight(.semibold))
+        .lineLimit(1)
+    }
+  }
+
+  private func eventRows(_ events: [CompactCalendarSnapshot.Event], limit: Int, showDate: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Rectangle().fill(rule).frame(height: 1)
+      if events.isEmpty {
+        Text(label("No events", "이벤트 없음", "予定なし", "沒有行程"))
+          .font(.caption).foregroundStyle(ink.opacity(0.8)).lineLimit(1)
+      } else {
+        ForEach(Array(events.prefix(limit).enumerated()), id: \.offset) { _, event in
+          HStack(spacing: 5) {
+            if showDate {
+              Text(recordedDate(event)).font(.caption2.monospacedDigit()).foregroundStyle(ink.opacity(0.85))
+            }
+            if event.important {
+              Image(systemName: "star.fill").font(.system(size: 9))
+                .foregroundStyle(ink.opacity(0.85))
+                .accessibilityLabel(label("Important", "중요", "重要", "重要"))
+            }
+            Text(event.title).font(.caption).lineLimit(1)
+            Spacer(minLength: 0)
+            if let time = event.time {
+              Text(time).font(.caption2.monospacedDigit())
+                .foregroundStyle(ink.opacity(0.85))
+            }
+          }
+        }
+        if events.count > limit {
+          let count = events.count - limit
+          Text(label("+\(count) more", "+\(count)개", "ほか\(count)件", "+\(count)項"))
+            .font(.caption2).foregroundStyle(ink.opacity(0.85))
+        }
+      }
+    }
+  }
+
+  private var daily: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(alignment: .firstTextBaseline, spacing: 5) {
+        Text(label("Today", "오늘", "今日", "今天")).font(.caption2.bold())
+        Text(entry.date, format: .dateTime.month(.abbreviated).locale(locale)).font(.caption2).lineLimit(1)
+        Spacer(minLength: 0)
+        weatherLabel
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(dayNumber(entry.date), format: .number).font(.system(size: 30, design: .serif)).monospacedDigit()
+        Text(entry.date, format: .dateTime.weekday(.abbreviated).locale(locale)).font(.caption)
+      }
+      .accessibilityElement(children: .combine)
+      Spacer(minLength: 2)
+      eventRows(ranked((snapshot?.events ?? []).filter { $0.date == todayKey }), limit: 1, showDate: false)
+    }
+  }
+
+  private var week: some View {
+    let days = CompactCalendarSnapshot.week(entry.date)
+    let keys = Set(days.map(CompactCalendarSnapshot.key))
+    let events = (snapshot?.events ?? []).filter { keys.contains($0.date) }
+    var seen = Set<String>()
+    let agenda = events.filter { seen.insert($0.id).inserted }
+    let marked = Set(events.map(\.date))
+
+    return VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 6) {
+        Text(label("This week", "이번 주", "今週", "本週")).font(.caption.bold()).lineLimit(1)
+        weatherLabel
+        Spacer(minLength: 0)
+        if let first = days.first, let last = days.last {
+          Text("\(monthDay(first))–\(monthDay(last))").font(.caption2).lineLimit(1)
+        }
+      }
+      HStack(spacing: 0) {
+        ForEach(days, id: \.self) { day in
+          let key = CompactCalendarSnapshot.key(day)
+          let selected = key == todayKey
+          VStack(spacing: 1) {
+            Text(day, format: .dateTime.weekday(.abbreviated).locale(locale))
+              .font(.caption2).lineLimit(1).minimumScaleFactor(0.75)
+            Text(dayNumber(day), format: .number).font(.system(size: 14, design: .serif))
+              .frame(width: 21, height: 18)
+              .overlay { if selected { Capsule().strokeBorder(accent, lineWidth: 1.5) } }
+            Circle().fill(marked.contains(key) ? ink : .clear).frame(width: 3, height: 3).accessibilityHidden(true)
+          }
+          .frame(maxWidth: .infinity)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(day.formatted(.dateTime.month().day().weekday().locale(locale)))
+          .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+      }
+      Spacer(minLength: 0)
+      eventRows(ranked(agenda), limit: 2, showDate: true)
+    }
+  }
+
+  var body: some View {
+    GeometryReader { geometry in
+      let image = entry.imageData.flatMap(calendarThumbnail)
+      let inset = artworkInset(height: geometry.size.height, hasImage: image != nil)
+      ZStack(alignment: .top) {
+        decoration(image, size: geometry.size, inset: inset).accessibilityHidden(true)
+        Group {
+          if weekly { week } else { daily }
+        }
+        .padding(.top, inset)
+        .padding(.horizontal, 11)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(ink)
+      }
+      .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+      .clipped()
+    }
+    .containerBackground(paper, for: .widget)
+  }
+
 }
 
 @available(iOS 17.0, *)
@@ -558,15 +851,30 @@ private struct CalendarDesignWidgetView: View {
 }
 
 @available(iOS 17.0, *)
+private struct CalendarWidgetFamilyView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: CalendarDesignEntry
+
+  var body: some View {
+    if family == .systemLarge {
+      CalendarDesignWidgetView(entry: entry)
+    } else {
+      CompactCalendarWidgetView(entry: entry, weekly: family == .systemMedium)
+        .widgetURL(URL(string: "pokit://comic-day?calendarWidget=1"))
+    }
+  }
+}
+
+@available(iOS 17.0, *)
 struct ComicSceneWidget: Widget {
   private let kind = "PokitComicSceneWidget"
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: CalendarDesignProvider()) { entry in
-      CalendarDesignWidgetView(entry: entry)
+      CalendarWidgetFamilyView(entry: entry)
     }
     .configurationDisplayName("My Calendar")
     .description("View dates in your selected calendar design.")
-    .supportedFamilies([.systemLarge])
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()
   }
 }

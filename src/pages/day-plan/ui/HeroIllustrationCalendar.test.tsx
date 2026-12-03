@@ -1,3 +1,6 @@
+jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
+jest.mock('../ui/CalendarRangePlans', () => ({ DateInk: () => null }));
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -93,7 +96,7 @@ it.each(['01-rush-hour-commute', '04-lunch-rooftop'])('marks linked event dates 
   act(() => tree.unmount());
 });
 
-it('renders and opens event dates across all 50 themes with a photo present', async () => {
+it('renders and opens event dates across all illustration themes with a photo present', async () => {
   const { CALENDAR_ARTWORK_SIZES } = require('../lib/illustrationCalendarGeometry');
   for (const themeId of Object.keys(CALENDAR_ARTWORK_SIZES)) {
     const select = jest.fn();
@@ -101,7 +104,8 @@ it('renders and opens event dates across all 50 themes with a photo present', as
     const diaries = [{ id: 'test', title: 'test', date: '2026-11-09', characterId: 'test', createdAt: 0, updatedAt: 0, scenes: [{ id: 'scene', artworkUri: 'file:///test-photo.jpg' }] }] as any;
     await act(async () => { tree = create(<HeroIllustrationCalendar themeId={themeId} width={375} height={667} topInset={20} bottomInset={90} month={new Date(2026,10,1)} today={new Date(2026,10,9)} diaries={diaries} eventDates={['2026-11-09']} onSelectDate={select} />); });
     try {
-      expect(tree.root.findAllByProps({ testID: 'illustration-event-ring-2026-11-09' }).length).toBeGreaterThan(0);
+      const eventMarker = themeId.startsWith('poster-collection-') ? 'dot' : 'ring';
+      expect(tree.root.findAllByProps({ testID: `illustration-event-${eventMarker}-2026-11-09` }).length).toBeGreaterThan(0);
       expect(tree.root.findAllByProps({ testID: 'illustration-calendar-polaroid-2026-11-09' }).length).toBeGreaterThan(0);
       act(() => tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-09' })[0].props.onPress());
       expect(select).toHaveBeenCalledWith('2026-11-09');
@@ -130,6 +134,24 @@ it('renders diary polaroids only in the app, excluding them from widget snapshot
     expect(tree.root.findAllByProps({ testID: 'illustration-calendar-polaroid-2026-11-09' }).length > 0).toBe(!widget);
     expect(tree.root.findAllByProps({ testID: 'illustration-event-ring-2026-11-09' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-09' })[0].props.accessibilityLabel).toContain('기록 있음');
+    act(() => tree.unmount());
+  }
+});
+
+it('renders a poster date mark and an event dot on the same tappable date', () => {
+  let tree!: ReactTestRenderer;
+  const select = jest.fn();
+  act(() => {
+    tree = create(<HeroIllustrationCalendar themeId="poster-collection-02-greenhouse" width={320} height={568}
+      bottomInset={100} month={new Date(2026, 11, 1)} today={new Date(2026, 11, 3)} diaries={[]}
+      eventDates={['2026-12-03']} onSelectDate={select} />);
+  });
+  try {
+    expect(tree.root.findAllByProps({ testID: 'poster-calendar-selected-date' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'illustration-event-dot-2026-12-03' }).length).toBeGreaterThan(0);
+    act(() => tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-12-03' })[0].props.onPress());
+    expect(select).toHaveBeenCalledWith('2026-12-03');
+  } finally {
     act(() => tree.unmount());
   }
 });

@@ -3219,5 +3219,16 @@
   "Bookbinding Workshop": "ui.cinema.50fe77e814",
   "Indoor Surfing": "ui.cinema.14b6ce3aba",
   "Badminton Court": "ui.cinema.e05e06a8a8",
-  "City Ferry Deck": "ui.cinema.c267617451"
+  "City Ferry Deck": "ui.cinema.c267617451",
+  "포스터 컬렉션": "comicCalendar.posterCollection00",
+  "밤의 레코드 숍": "comicCalendar.posterCollection01",
+  "유리 온실": "comicCalendar.posterCollection02",
+  "아침 베이커리": "comicCalendar.posterCollection03",
+  "바닷가 우체국": "comicCalendar.posterCollection04",
+  "자정 천문대": "comicCalendar.posterCollection05",
+  "비 오는 교토 골목": "comicCalendar.posterCollection06",
+  "도자기 작업실": "comicCalendar.posterCollection07",
+  "필름 사진관": "comicCalendar.posterCollection08",
+  "북쪽 숲의 오두막": "comicCalendar.posterCollection09",
+  "체리 소다 다이너": "comicCalendar.posterCollection10"
 }

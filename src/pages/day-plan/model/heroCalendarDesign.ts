@@ -16,6 +16,7 @@ export { WARM_SEPIA_OPEN_PANEL_THEMES };
 export { CITYPOP_RETRO_THEMES };
 import { TEXTURED_WATERCOLOR_THEMES } from './texturedWatercolorThemes';
 export { TEXTURED_WATERCOLOR_THEMES };
+import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
 import { SEASON_WINTER_THEMES } from './seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from './seasonCollectionThemes';
 export const CITY_ANIMATION_THEMES = [
@@ -78,10 +79,11 @@ export const CITY_CALENDAR_THEMES = [
   ...CITYPOP_RETRO_THEMES,
   ...TEXTURED_WATERCOLOR_THEMES,
   ...CITY_ANIMATION_THEMES,
+  ...POSTER_COLLECTION_THEMES,
 ] as const;
 export type HeroCalendarDesign = FreePhotoCalendar | PremiumPaper | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
-const cityAnimationDesigns = new Set<string>(CITY_ANIMATION_THEMES.map(theme => theme.design));
-export const supportsCalendarPlanner = (design: HeroCalendarDesign) => design !== 'illustration' && !cityAnimationDesigns.has(design);
+const monthOnlyIllustrationDesigns = new Set<string>(CITY_ANIMATION_THEMES.map(theme => theme.design));
+export const supportsCalendarPlanner = (design: HeroCalendarDesign) => design !== 'illustration' && !monthOnlyIllustrationDesigns.has(design);
 
 export function isIllustrationCalendarDesign(design: string): boolean {
   return design === 'illustration' || CITY_CALENDAR_THEMES.some(theme => theme.design === design);

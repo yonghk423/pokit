@@ -1,3 +1,4 @@
+jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 import { CALENDAR_ARTWORK_LAYOUTS, CALENDAR_GRID_LAYOUTS } from './illustrationCalendarLayouts';
 import { CALENDAR_ARTWORK_SIZES, fitCalendarArtwork, calendarCellContents } from './illustrationCalendarGeometry';
@@ -17,10 +18,13 @@ it('uses the registered artwork size and date grid for every selectable illustra
     expect(CALENDAR_GRID_LAYOUTS[id]).toEqual(CALENDAR_ARTWORK_LAYOUTS[id].grid);
   }
 });
-it.each([[320,568,20,90],[375,667,20,90],[390,844,59,110],[430,932,59,110],[440,956,62,110]])('fills the screen while keeping all downloaded calendar grids above the tab bar: %s × %s', (width,height,top,bottom) => {
+it.each([[320,568,20,90],[375,667,20,90],[375,812,44,110],[390,844,59,110],[393,852,59,110],[430,932,59,110],[440,956,62,110]])('fills the screen while keeping all downloaded calendar grids above the tab bar: %s × %s', (width,height,top,bottom) => {
   for (const [theme, [sw,sh]] of Object.entries(CALENDAR_ARTWORK_SIZES)) {
     const frame = fitCalendarArtwork(theme,width,height,top,bottom);
-    if (theme.startsWith('season-winter-')) {
+    if (theme.startsWith('poster-collection-')) {
+      expect(frame).toMatchObject({ width, left: 0, top: 0 });
+      expect(frame.height).toBeLessThanOrEqual(height);
+    } else if (theme.startsWith('season-winter-')) {
       expect(frame).toEqual({ width, height, left: 0, top: 0 });
     } else {
       expect(frame.width / frame.height).toBeCloseTo(sw / sh, 8);
@@ -28,7 +32,7 @@ it.each([[320,568,20,90],[375,667,20,90],[390,844,59,110],[430,932,59,110],[440,
     expect(frame.left).toBeLessThanOrEqual(.001);
     expect(frame.left+frame.width).toBeGreaterThanOrEqual(width-.001);
     expect(frame.top).toBeLessThanOrEqual(.001);
-    expect(frame.top+frame.height).toBeGreaterThanOrEqual(height-.001);
+    if (!theme.startsWith('poster-collection-')) expect(frame.top+frame.height).toBeGreaterThanOrEqual(height-.001);
     for (const region of ['month', 'weekdays', 'grid'] as const) {
       const [x,y,w,h] = CALENDAR_ARTWORK_LAYOUTS[theme][region];
       expect(frame.left+x*frame.width).toBeGreaterThanOrEqual(-.05);
@@ -62,10 +66,15 @@ it('keeps every date in its correct Monday-first column for all months, includin
 it('defines a text color for every heading, weekday and date on every artwork', () => {
   const { CALENDAR_CONTRAST } = require('./illustrationCalendarContrast');
   expect(Object.keys(CALENDAR_CONTRAST).sort()).toEqual(Object.keys(CALENDAR_ARTWORK_SIZES).sort());
-  for (const palette of Object.values(CALENDAR_CONTRAST) as any[]) {
+  for (const [id, palette] of Object.entries(CALENDAR_CONTRAST) as [string, { dates: string[]; weekdays: string[]; title: string }][]) {
     expect(palette.dates).toHaveLength(42);
     expect(palette.weekdays).toHaveLength(7);
-    expect([...palette.dates, ...palette.weekdays, palette.title].every(c => ['#28231D','#FFF8E8','#000000'].includes(c))).toBe(true);
+    const colors = [...palette.dates, ...palette.weekdays, palette.title];
+    if (id.startsWith('poster-collection-')) {
+      expect(colors.every(color => /^#[0-9A-Fa-f]{6}$/.test(color))).toBe(true);
+    } else {
+      expect(colors.every(color => ['#28231D', '#FFF8E8', '#000000'].includes(color))).toBe(true);
+    }
   }
   expect(CALENDAR_CONTRAST['49-winter-snow-play'].dates).toContain('#28231D');
   expect(CALENDAR_CONTRAST['33-exam-results-joy'].dates).toContain('#FFF8E8');

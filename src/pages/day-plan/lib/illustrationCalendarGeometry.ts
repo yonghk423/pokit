@@ -1,3 +1,4 @@
+import { POSTER_COLLECTION_LAYOUTS } from './posterCollectionLayouts';
 import { CALENDAR_ARTWORK_LAYOUTS, CALENDAR_ARTWORK_SIZES, type CalendarRegion } from './illustrationCalendarLayouts';
 export { CALENDAR_ARTWORK_SIZES };
 const ARTWORK_SIZES: Record<string, readonly [number, number]> = CALENDAR_ARTWORK_SIZES;
@@ -8,6 +9,11 @@ export function calendarRegionFrame([left, top, width, height]: CalendarRegion, 
 
 /** Fill the screen with one aspect-preserving image; overlay coordinates use this same frame. */
 export function fitCalendarArtwork(themeId: string, width: number, height: number, topInset = 0, bottomInset = 0) {
+  const layout = CALENDAR_ARTWORK_LAYOUTS[themeId];
+  if (Object.hasOwn(POSTER_COLLECTION_LAYOUTS, themeId)) {
+    const gridBottom = layout.grid[1] + layout.grid[3];
+    return { width, height: Math.max(1, Math.min(height, (height - bottomInset - 8) / gridBottom)), left: 0, top: 0 };
+  }
   const [sourceWidth, sourceHeight] = ARTWORK_SIZES[themeId] ?? [852, 1846];
   // Snow is an unframed background: cover the complete screen, while dates use
   // viewport coordinates so narrow devices never crop a calendar column.
@@ -16,7 +22,6 @@ export function fitCalendarArtwork(themeId: string, width: number, height: numbe
   }
   const scale = Math.max(width / sourceWidth, height / sourceHeight);
   const frameWidth = sourceWidth * scale, frameHeight = sourceHeight * scale;
-  const layout = CALENDAR_ARTWORK_LAYOUTS[themeId];
   const minTop = Math.max(height - frameHeight, topInset + 8 - (layout?.month[1] ?? .43) * frameHeight);
   const gridBottom = layout ? layout.grid[1] + layout.grid[3] : .86;
   const maxTop = Math.min(0, height - bottomInset - 8 - gridBottom * frameHeight);

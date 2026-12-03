@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { CALENDAR_DESIGNS, CalendarPaper } from './HeroCalendarDesigns';
 import { HeroIllustrationCalendar } from './HeroIllustrationCalendar';
 import { IllustrationPlanner } from './IllustrationPlanner';
+import { CalendarAgendaReveal } from './CalendarAgendaReveal';
 import { CALENDAR_GRID_LAYOUTS } from '../lib/illustrationCalendarLayouts';
 import { CITY_CALENDAR_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
 import { RETIRED_CALENDAR_DESIGNS } from '../model/retiredCalendarDesigns';
-import { type PlannerPeriod } from '../model/illustrationPlanner';
+import { type PlannerControls, type PlannerPeriod } from '../model/illustrationPlanner';
 
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
@@ -13,6 +15,10 @@ jest.mock('react-native-reanimated', () => ({
   default: { View: jest.requireActual('react-native').View },
   FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
   ReduceMotion: { System: 'system' },
+  Easing: { inOut: (easing: unknown) => easing, cubic: jest.fn() },
+  useSharedValue: (value: number) => jest.requireActual('react').useRef({ value }).current,
+  useAnimatedStyle: (style: () => object) => style(),
+  withTiming: (value: number) => value,
 }));
 
 jest.mock('./CalendarRangePlans', () => ({
@@ -37,15 +43,21 @@ const themes = [
   ...CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id)).map(item => ({ paper: item.id, themeId: '' })),
   ...CITY_CALENDAR_THEMES.filter(item => supportsCalendarPlanner(item.design)).map(item => ({ paper: null, themeId: item.themeId })),
 ];
+function PaperWithAgenda({ design, controls }: { design: typeof CALENDAR_DESIGNS[number]['id']; controls: PlannerControls }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const onToggle = () => setCollapsed(value => !value);
+  return <CalendarPaper {...common} design={design} agendaControl={{ collapsed, onToggle }} wallpaper layoutWidth={375} layoutHeight={605}
+    renderRange={(width, ink) => <IllustrationPlanner {...common} controls={{ ...controls, agendaCollapsed: collapsed }}
+      anchor={anchor} width={width} ink={ink} linkedEvents={[]} />} />;
+}
+
 it.each(themes)('switches all periods in $paper $themeId', async ({ paper, themeId }) => {
   let tree: ReactTestRenderer | undefined;
   const selectPeriod = jest.fn();
   try {
     for (const period of [7, 14, 21, 28, 1] as PlannerPeriod[]) {
       const controls = { period, selectedDate: '2026-11-29', onOpenEvents: jest.fn(), onPeriodChange: selectPeriod };
-      const renderRange = (width: number, ink: string) => <IllustrationPlanner {...common} controls={controls} anchor={anchor}
-        width={width} ink={ink} linkedEvents={[]} />;
-      const screen = paper ? <CalendarPaper {...common} design={paper} renderRange={renderRange} wallpaper layoutWidth={375} layoutHeight={605} />
+      const screen = paper ? <PaperWithAgenda design={paper} controls={controls} />
         : <HeroIllustrationCalendar {...common} themeId={themeId} planner={controls} width={375} height={720} bottomInset={100} onMoveMonth={jest.fn()} />;
       await act(async () => { if (tree) tree.update(screen); else tree = create(screen); });
       const root = tree!.root;
@@ -59,6 +71,13 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
       expect(new Set(dates.map(node => node.props.testID)).size).toBe(period);
       const active = period === 1 ? '1D' : period / 7 + 'W';
       expect(root.findByProps({ testID: 'illustration-planner-period-' + active }).props.accessibilityState.selected).toBe(true);
+      const agendaButton = () => root.findAll(node => node.props.testID === 'planner-agenda-toggle' && typeof node.props.onPress === 'function')[0];
+      expect(agendaButton().props.accessibilityState.expanded).toBe(period === 7);
+      if (period === 7 || period === 1) {
+        act(() => agendaButton().props.onPress());
+        expect(agendaButton().props.accessibilityState.expanded).toBe(period === 1);
+        expect(root.findAllByType(CalendarAgendaReveal).every(reveal => reveal.props.collapsed === (period === 7))).toBe(true);
+      }
       const target = period === 1 ? '1W' : '1D';
       act(() => root.findByProps({ testID: 'illustration-planner-period-' + target }).props.onPress());
       expect(selectPeriod).toHaveBeenLastCalledWith(period === 1 ? 7 : 1, '2026-11-29');
@@ -79,5 +98,29 @@ it('leaves room for four weeks below the Photo Paper cover on iPhone 17e', () =>
     // The 488pt viewport includes the paper frame. Above 120pt the cover
     // displaced the final date row on the 17e simulator.
     expect(height).toBeLessThanOrEqual(120);
+  } finally { act(() => tree.unmount()); }
+});
+
+
+it('shows a linked event on the poster calendar date and in its collapsible agenda', async () => {
+  let tree!: ReactTestRenderer;
+  const controls = { period: 7 as const, selectedDate: '2026-11-29', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() };
+  const event = {
+    id: 'poster-fixture', calendarId: 'test', title: 'Record shop visit',
+    startDate: new Date(2026, 10, 29, 13), endDate: new Date(2026, 10, 29, 14),
+  };
+  await act(async () => {
+    tree = create(<HeroIllustrationCalendar {...common} themeId="poster-collection-01-record-shop"
+      planner={controls} linkedEvents={[event]} width={375} height={720} bottomInset={100} onMoveMonth={jest.fn()} />);
+  });
+  try {
+    const date = tree.root.findAll(node => node.props.testID === 'illustration-calendar-day-2026-11-29' && typeof node.props.onPress === 'function')[0];
+    expect(date.props.accessibilityLabel).toContain('이벤트');
+    expect(date.findAllByProps({ testID: 'poster-calendar-selected-date' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAll(node => node.props.testID?.startsWith('illustration-planner-event-') && typeof node.props.onPress === 'function')).toHaveLength(1);
+    const agenda = tree.root.findByType(CalendarAgendaReveal);
+    expect(agenda.props.collapsed).toBe(false);
+    act(() => tree.root.findAll(node => node.props.testID === 'planner-agenda-toggle' && typeof node.props.onPress === 'function')[0].props.onPress());
+    expect(agenda.props.collapsed).toBe(true);
   } finally { act(() => tree.unmount()); }
 });

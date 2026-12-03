@@ -6,6 +6,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { EVERYDAY_CINEMA_FILES } from './everydayCinemaFiles.ts';
 import { WARM_SEPIA_OPEN_PANEL_FILES } from './warmSepiaFiles.ts';
 import { CITYPOP_RETRO_FILES } from './citypopRetroFiles.ts';
+import { POSTER_COLLECTION_FILES } from './posterCollectionFiles.ts';
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Content-Type': 'application/json' };
 export function createDownloadHandler(checkAccess = checkApplePurchaseAccess) {
 return async (request: Request) => {
@@ -19,6 +20,15 @@ return async (request: Request) => {
       '06-angry-email', '07-after-work-run', '08-missed-deadline', '09-boxing-bag', '10-basketball-shot', '11-swimming-laps', '12-cycling-hill', '13-yoga-balance', '14-tennis-serve', '15-soccer-dribble', '16-dance-practice', '17-climbing-wall', '18-jump-rope', '19-rain-run', '20-badminton-rally', '21-couch-after-work', '22-window-tea', '23-laundry-day', '24-home-cooking', '25-lazy-morning', '26-couch-nap', '27-houseplant-care', '28-movie-night', '29-bathroom-skincare', '30-cat-on-lap', '31-frustrated-phone-call', '32-sad-bus-stop', '33-exam-results-joy', '34-interview-nerves', '35-breakup-evening', '36-concert-happiness', '37-embarrassed-spill', '38-holiday-loneliness', '39-birthday-surprise', '40-relief-after-cry', '41-spring-blossom-bicycle', '42-spring-rain-puddle', '43-spring-garden-planting', '44-summer-beach-walk', '45-summer-hill-hike', '46-autumn-leaves', '47-autumn-market', '48-autumn-bus-shelter', '49-winter-snow-play', '50-winter-bus-wait',
     ];
     const themeId = body.themeId;
+    if (typeof themeId === 'string' && Object.hasOwn(POSTER_COLLECTION_FILES, themeId)) {
+      const revision = 'poster-collection-v1';
+      if (body.revision !== revision) return new Response(JSON.stringify({ error: 'calendar_update_required' }), { status: 409, headers });
+      const file = POSTER_COLLECTION_FILES[themeId];
+      const { data: signed, error } = await admin.storage.from('character-illustrations')
+        .createSignedUrl(`calendar-themes/poster-collection/20261203-v1/${file}`, 3600);
+      if (error || !signed?.signedUrl) throw error;
+      return new Response(JSON.stringify({ themeId, revision, files: [{ name: 'background.webp', url: signed.signedUrl }] }), { headers });
+    }
     const knownProTheme = typeof themeId === 'string' && [SEASON_COLLECTION_FILES, SEASON_WINTER_FILES, TEXTURED_WATERCOLOR_FILES, EVERYDAY_CINEMA_FILES, WARM_SEPIA_OPEN_PANEL_FILES, CITYPOP_RETRO_FILES].some(files => Object.hasOwn(files, themeId));
     if (!allowed.includes(themeId) && !knownProTheme) return new Response(JSON.stringify({ error: 'invalid_theme' }), { status: 400, headers });
     // City Animation stays free. Check every paid pack before signing any file URL.

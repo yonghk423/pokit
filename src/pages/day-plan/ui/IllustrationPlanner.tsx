@@ -1,3 +1,4 @@
+import { PosterCalendarDateMark, type PosterDateStyle } from './PosterCalendarDateMark';
 import { EventStar } from './EventStar';
 import { CalendarEventEditor } from './CalendarEventEditor';
 import { appendCanvasEvent, useRangeCanvasEvents } from '../model/heroCanvasEvents';
@@ -6,7 +7,7 @@ import { CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CalendarAgendaToggle } from './CalendarAgendaToggle';
+import { CalendarAgendaToggleButton } from './CalendarAgendaToggle';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { type DeviceEvent, eventsOnDay } from '@features/apple-calendar/calendarDates';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -32,6 +33,7 @@ type Props = {
   width: number;
   ink: string;
   tabAccent?: string;
+  posterDateStyle?: PosterDateStyle;
   agendaSurface?: { paper: string; ink: string };
   onSelectDate: (date: string) => void;
   onMove?: (delta: number) => void;
@@ -51,10 +53,16 @@ function WeekBands({ days, height }: { days: Date[]; height: number }) {
 }
 
 export function IllustrationPlanner(props: Props) {
-  return <PlannerPage key={props.controls.layoutKey ?? props.controls.period} {...props} />;
+  const [localCollapsed, setLocalCollapsed] = useState(false);
+  const controls = {
+    ...props.controls,
+    agendaCollapsed: props.controls.agendaCollapsed ?? localCollapsed,
+    onToggleAgenda: props.controls.onToggleAgenda ?? (() => setLocalCollapsed(value => !value)),
+  };
+  return <PlannerPage key={controls.layoutKey ?? controls.period} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, ink, tabAccent = ink, agendaSurface, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
@@ -73,8 +81,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
   const photos = useMemo(() => groupCalendarDiaries(diaries), [diaries]);
   const scroll = useRef<ScrollView>(null);
   const [adding, setAdding] = useState(false);
-  const [localCollapsed, setAgendaCollapsed] = useState(false);
-  const agendaCollapsed = controls.agendaCollapsed ?? localCollapsed;
+  const agendaCollapsed = controls.agendaCollapsed ?? false;
   const { onQuickEditorActive } = controls;
   useEffect(() => {
     if (!adding) {
@@ -89,8 +96,10 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
     };
   }, [adding, onQuickEditorActive]);
   const openEditor = () => setAdding(true);
+  const dateInk = (day: Date) => day.getDay() === 0 || day.getDay() === 6 ? posterDateStyle?.accent ?? ink : ink;
   const single = period === 1;
   const numberHeight = single ? 34 : 23;
+  const dateSize = single ? 28 : 17;
   const [bodyHeight, setBodyHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [weekdayHeight, setWeekdayHeight] = useState(0);
@@ -121,10 +130,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
         <Text style={[styles.arrowText, { color: ink }]}>‹</Text>
       </Pressable>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</Text>
-      <Pressable testID="planner-agenda-toggle" accessibilityRole="button" accessibilityLabel={t(agendaCollapsed ? 'common.expand' : 'common.collapse')}
-        accessibilityState={{ expanded: !agendaCollapsed }} onPress={() => setAgendaCollapsed(value => !value)} style={styles.headingToggle}>
-        <CalendarAgendaToggle expanded={!agendaCollapsed} color={ink} />
-      </Pressable>
+      {controls.onToggleAgenda && <CalendarAgendaToggleButton control={{ collapsed: agendaCollapsed, onToggle: controls.onToggleAgenda }} color={ink} />}
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.next')} onPress={() => onMove(1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>›</Text>
       </Pressable>
@@ -146,7 +152,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
         <View key={photoSize} testID="planner-date-grid" style={{ paddingBottom: 6 }}
           onLayout={e => setGridLayout({ photoSize, height: e.nativeEvent.layout.height })}>
         <View testID="planner-weekdays" onLayout={e => setWeekdayHeight(e.nativeEvent.layout.height)} style={styles.row}>
-          {weeks[0].map(day => <Text key={day.getDay()} style={[styles.weekday, { color: ink }]}>{weekdays[day.getDay()]}</Text>)}
+          {weeks[0].map(day => <Text key={day.getDay()} style={[styles.weekday, { color: dateInk(day) }]}>{weekdays[day.getDay()]}</Text>)}
         </View>
         {weeks.map(week => <View key={getLocalDateKey(week[0])} style={[styles.week, single && styles.singleWeek]}>
           <WeekBands days={week} height={numberHeight} />
@@ -159,12 +165,13 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
             const dateLabel = key + (records.length ? translateUiText(", 기록 있음") : '') + (marked.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : '');
             return <Pressable key={key} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected }}
               onPress={() => openDate(key)} style={styles.day}>
-              <View style={[styles.dateSurface, { height: numberHeight }, selected && styles.selectedDate]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: ink, fontFamily: serif, fontSize: single ? 28 : 17 }}>
+              <View style={[styles.dateSurface, { height: numberHeight }, selected && !posterDateStyle && styles.selectedDate]}>
+                {selected && posterDateStyle && <PosterCalendarDateMark appearance={posterDateStyle} size={dateSize} top={(numberHeight - dateSize * 1.6) / 2} />}
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: dateInk(day), fontFamily: serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
                   {showMonth && <Text style={styles.monthMarker}>{months[day.getMonth()].slice(0, 3).toUpperCase()} </Text>}{day.getDate()}
                 </Text>
               </View>
-              <View style={styles.dotSpace}>{marked.has(key) && <View style={styles.dot} />}</View>
+              <View style={styles.dotSpace}>{marked.has(key) && <View style={[styles.dot, posterDateStyle && { backgroundColor: posterDateStyle.accent }]} />}</View>
               {photo && <View style={[styles.photo, { width: photoSize, height: photoSize }]}><HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} /></View>}
             </Pressable>;
           })}
@@ -212,7 +219,6 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center' },
   arrow: { width: 36, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  headingToggle: { width: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontFamily: serif, fontSize: 27 },
   month: { flex: 1, textAlign: 'center', fontFamily: serif, fontSize: 22 },
   row: { flexDirection: 'row' },

@@ -3,13 +3,13 @@ import { premiumCalendarItems } from '../model/premiumCalendarPapers';
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: { DEBUG: 'DEBUG' } }));
 jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => true, useSubscriptionStore: { getState: () => ({}) } }));
 import { EVERYDAY_CINEMA_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
-import { calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
+import { isProCalendarPack, calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { downloadIllustrationCalendarAssets, isIllustrationCalendarInstalled } from './illustrationCalendarAssets';
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn(), removeItem: jest.fn() } }));
 jest.mock('./illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn(), isIllustrationCalendarInstalled: jest.fn(), removeRetiredEverydayFiles: jest.fn() }));
 beforeEach(() => jest.resetAllMocks());
-it('enables range views for every calendar except the City Animation pack', () => {
+it('uses monthly street illustrations as full-page calendars', () => {
   expect(calendarPackThemes('city').every(theme => !supportsCalendarPlanner(theme.design))).toBe(true);
   for (const pack of ['everyday', 'warm-sepia', 'citypop-retro', 'textured-watercolor', 'season-spring', 'season-summer', 'season-autumn', 'season-winter'] as const) {
     expect(calendarPackThemes(pack).every(theme => supportsCalendarPlanner(theme.design))).toBe(true);
@@ -80,4 +80,17 @@ it('retains progress across subscriber remounts and deduplicates the same pack',
   expect(getCalendarPackDownload('city')).toEqual({ status: 'ready', count: 50 });
   expect(newScreen).toHaveBeenCalled();
   unsubscribeNew();
+});
+
+it('downloads all ten poster themes for free with unique date marks', async () => {
+  const posters = calendarPackThemes('poster-collection');
+  expect(isProCalendarPack('poster-collection')).toBe(false);
+  expect(isProCalendarPack('season-winter')).toBe(true);
+  expect(posters).toHaveLength(10);
+  expect(posters.every(theme => supportsCalendarPlanner(theme.design))).toBe(true);
+  expect(new Set(posters.map(theme => 'mark' in theme ? theme.mark : undefined)).size).toBe(10);
+  jest.mocked(downloadIllustrationCalendarAssets).mockResolvedValue({ background: 'fixture' });
+  await downloadCityCalendarPack(jest.fn(), 'poster-collection');
+  expect(jest.mocked(downloadIllustrationCalendarAssets).mock.calls.flat()).toEqual(posters.map(theme => theme.themeId));
+  expect(getCalendarPackDownload('poster-collection')).toEqual({ status: 'ready', count: 10 });
 });

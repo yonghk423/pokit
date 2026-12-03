@@ -1,3 +1,4 @@
+jest.mock('./CalendarRangePlans', () => ({ DateInk: () => null }));
 import { act, create } from 'react-test-renderer';
 import { Text, StyleSheet } from 'react-native';
 import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
@@ -63,5 +64,20 @@ it('leaves neighbouring months empty and only opens dates in the displayed month
     expect(empty.every(node => !node.props.onPress && node.props.pointerEvents === 'none')).toBe(true);
     act(() => dates.find(node => node.props.accessibilityLabel === '2026-11-03')!.props.onPress());
     expect(select).toHaveBeenCalledWith('2026-11-03');
+  } finally { act(() => tree.unmount()); }
+});
+
+it.each(PHOTO_CALENDARS.map(theme => theme.id))('keeps %s below the home toolbar and within the canvas', design => {
+  let tree!: ReturnType<typeof create>;
+  act(() => { tree = create(<FreePhotoCalendarPaper {...props} design={design} height={600} minimumHeadingTop={132} />); });
+  try {
+    const heading = tree.root.findByProps({ testID: 'photo-calendar-heading-region' }).props.style;
+    const weekdays = tree.root.findByProps({ testID: 'photo-calendar-weekday-region' }).props.style;
+    const grid = tree.root.findByProps({ testID: 'photo-calendar-grid-region' }).props.style;
+    expect(heading.top).toBeGreaterThanOrEqual(132);
+    expect(heading.top + heading.height).toBeLessThanOrEqual(weekdays.top);
+    expect(weekdays.top + weekdays.height).toBeLessThanOrEqual(grid.top);
+    expect(grid.height).toBeGreaterThan(0);
+    expect(grid.top + grid.height).toBeLessThanOrEqual(600);
   } finally { act(() => tree.unmount()); }
 });

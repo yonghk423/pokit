@@ -77,6 +77,56 @@ class PokitWidgetSync: NSObject {
     }
   }
 
+  @objc func syncCompactCalendarWidget(_ json: String, artworkUri: String) {
+    comicImageQueue.async {
+      guard let defaults = UserDefaults(suiteName: PokitAppGroup.identifier),
+            let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: PokitAppGroup.identifier)
+      else { return }
+      let key = PokitAppGroup.compactCalendarKey
+      let artworkKey = key + ".artwork"
+      let target = container.appendingPathComponent(PokitAppGroup.compactCalendarArtwork)
+      let hasArtwork = FileManager.default.fileExists(atPath: target.path)
+      let sameArtwork = defaults.string(forKey: artworkKey) == artworkUri && (artworkUri.isEmpty || hasArtwork)
+      if sameArtwork && defaults.string(forKey: key) == json { return }
+      if !sameArtwork {
+        if !artworkUri.isEmpty,
+           let url = self.resolveArtworkSourceURL(artworkUri),
+           let image = self.calendarWidgetThumbnail(at: url, maxPixelSize: 780),
+           let data = self.encodeCompactCalendarArtwork(image),
+           (try? data.write(to: target, options: .atomic)) != nil {
+          defaults.set(artworkUri, forKey: artworkKey)
+        } else {
+          try? FileManager.default.removeItem(at: target)
+          defaults.set("", forKey: artworkKey)
+        }
+      }
+      defaults.set(json, forKey: key)
+      WidgetCenter.shared.reloadTimelines(ofKind: "PokitComicSceneWidget")
+    }
+  }
+
+  private func calendarWidgetThumbnail(at url: URL, maxPixelSize: Int) -> CGImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, [
+      kCGImageSourceShouldCache: false
+    ] as CFDictionary) else { return nil }
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceShouldCacheImmediately: true
+    ] as CFDictionary)
+  }
+
+  private func encodeCompactCalendarArtwork(_ image: CGImage) -> Data? {
+    let thumbnail = UIImage(cgImage: image)
+    switch image.alphaInfo {
+    case .none, .noneSkipFirst, .noneSkipLast:
+      return thumbnail.jpegData(compressionQuality: 0.88)
+    default:
+      return thumbnail.pngData()
+    }
+  }
+
   /// Copy the rendered calendar into App Group storage before releasing the JS temporary file.
   @objc func syncCalendarWidgetImage(_ uri: String, month: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
     syncCalendarWidgetImageForFamily(uri, month: month, family: "large", resolver: resolve, rejecter: reject)
@@ -87,21 +137,12 @@ class PokitWidgetSync: NSObject {
     let widgetFamily = family
     comicImageQueue.async {
       guard let source = self.resolveArtworkSourceURL(uri),
-            let image = UIImage(contentsOfFile: source.path),
+            let image = self.calendarWidgetThumbnail(at: source, maxPixelSize: PokitAppGroup.calendarMaxPixelSize),
             let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: PokitAppGroup.identifier),
             let defaults = UserDefaults(suiteName: PokitAppGroup.identifier)
       else { reject("calendar_image_unavailable", "Calendar render unavailable", nil); return }
-      // View-shot dimensions can be multiplied by the device display scale.
-      // Store a bounded pixel image, not a 1980px snapshot that WidgetKit rejects.
-      let scale = min(1, CGFloat(PokitAppGroup.calendarMaxPixelSize) / max(image.size.width, image.size.height))
-      let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-      let format = UIGraphicsImageRendererFormat()
-      format.scale = 1
-      format.opaque = true
-      let thumbnail = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-        image.draw(in: CGRect(origin: .zero, size: size))
-      }
-      guard let data = thumbnail.jpegData(compressionQuality: 0.97) else {
+      // Decode directly into the WidgetKit-sized pixel buffer.
+      guard let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.94) else {
         reject("calendar_image_encode", "Calendar render could not be encoded", nil)
         return
       }

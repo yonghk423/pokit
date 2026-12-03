@@ -15,3 +15,12 @@ for (const theme of [...EVERYDAY_CINEMA_THEMES, ...WARM_SEPIA_OPEN_PANEL_THEMES,
 
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
 for (const themes of Object.values(SEASON_COLLECTION_THEMES)) for (const theme of themes) CALENDAR_CONTRAST[theme.themeId] = { title: '#000000', weekdays: Array(7).fill('#000000'), dates: Array(42).fill('#000000') };
+
+import { POSTER_COLLECTION_THEMES } from '../model/posterCollectionThemes';
+for (const theme of POSTER_COLLECTION_THEMES) {
+  CALENDAR_CONTRAST[theme.themeId] = {
+    title: theme.ink,
+    weekdays: Array.from({ length: 7 }, (_, col) => col >= 5 ? theme.accent : theme.ink),
+    dates: Array.from({ length: 42 }, (_, slot) => slot % 7 >= 5 ? theme.accent : theme.ink),
+  };
+}

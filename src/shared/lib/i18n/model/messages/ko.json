@@ -3881,5 +3881,16 @@
   "archive.notes.deleteTitle": "월간 노트를 삭제할까요?",
   "archive.notes.deleteManyMessage": "선택한 {count}개월의 월간·일별 노트 본문과 장식이 모두 삭제돼요. 사진과 일정은 유지되며, 삭제한 노트는 복구할 수 없어요.",
   "settings.writingPrompts.title": "글감 질문",
-  "settings.writingPrompts.description": "빈 일기에 질문과 주사위를 표시해요. 끄면 기본 글쓰기 안내가 보여요."
+  "settings.writingPrompts.description": "빈 일기에 질문과 주사위를 표시해요. 끄면 기본 글쓰기 안내가 보여요.",
+  "comicCalendar.posterCollection00": "포스터 컬렉션",
+  "comicCalendar.posterCollection01": "밤의 레코드 숍",
+  "comicCalendar.posterCollection02": "유리 온실",
+  "comicCalendar.posterCollection03": "아침 베이커리",
+  "comicCalendar.posterCollection04": "바닷가 우체국",
+  "comicCalendar.posterCollection05": "자정 천문대",
+  "comicCalendar.posterCollection06": "비 오는 교토 골목",
+  "comicCalendar.posterCollection07": "도자기 작업실",
+  "comicCalendar.posterCollection08": "필름 사진관",
+  "comicCalendar.posterCollection09": "북쪽 숲의 오두막",
+  "comicCalendar.posterCollection10": "체리 소다 다이너"
 }

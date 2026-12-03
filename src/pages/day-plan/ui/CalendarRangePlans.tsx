@@ -108,14 +108,24 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   const l = labels[language];
   const paywall = usePremiumPackPaywall();
   const planScroll = useRef<ScrollView>(null);
+  const editVersion = useRef(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [draft,setDraft]=useState<CalendarPlan|null>(null);
   const [field,setField]=useState<'start'|'end'|null>(null);
   const [error,setError]=useState('');
-  useEffect(()=>{if(!open){setDraft(null);setField(null);setError('');setPaletteOpen(false)}},[open]);
+  useEffect(() => {
+    if (!open) {
+      setDraft(null);
+      setField(null);
+      setError('');
+      setPaletteOpen(false);
+    }
+    return () => { editVersion.current++; };
+  }, [open]);
   const first=getLocalDateKey(new Date(month.getFullYear(),month.getMonth(),1));
   const last=getLocalDateKey(new Date(month.getFullYear(),month.getMonth()+1,0));
   function edit(plan: CalendarPlan | null) {
+    editVersion.current++;
     Keyboard.dismiss();
     setField(null);
     setError('');
@@ -123,18 +133,18 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     setPaletteOpen(!!plan && proColors.includes(plan.color));
     if (plan) planScroll.current?.scrollTo({ y: 0, animated: true });
   }
-  async function chooseProColor(color: string, draftId: string) {
-    if (!selectIsPro(useSubscriptionStore.getState())) {
+  async function chooseColor(color: string, plan: CalendarPlan) {
+    const version = editVersion.current;
+    if (proColors.includes(color) && !selectIsPro(useSubscriptionStore.getState())) {
       Keyboard.dismiss();
       await paywall.present();
       if (!selectIsPro(useSubscriptionStore.getState())) return;
     }
-    setDraft(current => {
-      if (current?.id !== draftId) return current;
-      const stored = readPlans();
-      if (current.visibleOnCalendar !== false && !reachesPlanLimit(stored, current) && usedPlanColors(stored, current).has(color)) return current;
-      return { ...current, color };
-    });
+    if (editVersion.current !== version) return;
+    const stored = readPlans();
+    if (plan.visibleOnCalendar !== false && !reachesPlanLimit(stored, plan) && usedPlanColors(stored, plan).has(color)) return;
+    setDraft(current => current?.id === plan.id ? { ...current, color } : current);
+    setPaletteOpen(false);
     setError('');
   }
 
@@ -274,7 +284,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
                 accessibilityLabel={l[5] + ' ' + (index + 1)}
                 accessibilityState={{ checked: draft.color === color, disabled: unavailableColors.has(color) }}
                 disabled={unavailableColors.has(color)}
-                onPress={() => { setDraft({ ...draft, color }); setError(''); }}
+                onPress={() => void chooseColor(color, draft)}
                 style={[s.basicSwatchButton, unavailableColors.has(color) && s.disabledSwatch]}
               >
                 <View style={[
@@ -319,7 +329,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
                             accessibilityLabel={moreColorsLabel[language] + ' ' + (rowIndex * paletteColumns + columnIndex + 1)}
                             accessibilityState={{ checked: selected, disabled: unavailable }}
                             disabled={unavailable}
-                            onPress={() => void chooseProColor(color, draft.id)}
+                            onPress={() => void chooseColor(color, draft)}
                             style={[s.swatchButton, unavailable && s.disabledSwatch]}
                           >
                             <View style={[
@@ -342,6 +352,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
         <Animated.View entering={planEnter} exiting={planExit} layout={planLayout}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={l[1]}
             style={({ pressed }) => [s.newPlan, pressed && s.pressed]}
             onPress={() => {
               const today = getLocalDateKey(new Date());

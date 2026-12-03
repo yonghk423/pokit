@@ -136,3 +136,17 @@ it('does not report an outdated current cache as ready when restoration is offli
   expect(await isIllustrationCalendarInstalled(themeId)).toBe(false);
   expect(fs.deleteAsync).not.toHaveBeenCalled();
 });
+
+it('installs a verified poster WebP without requesting purchase proof', async () => {
+  const id = 'poster-collection-02-greenhouse';
+  const revision = 'poster-collection-v1';
+  const url = 'https://example.com/calendar-themes/poster-collection/20261203-v1/02-greenhouse.webp';
+  (fs.getInfoAsync as jest.Mock).mockImplementation(async (uri: string) => ({
+    exists: uri.endsWith('.part'), isDirectory: false, size: 100, md5: CALENDAR_ARTWORK_LAYOUTS[id].md5,
+  }));
+  mockInvoke.mockResolvedValue({ data: { themeId: id, revision, files: [{ name: 'background.webp', url }] } });
+  const { background } = await downloadIllustrationCalendarAssets(id);
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision }, includePurchaseProof: false });
+  expect(background).toBe(`file:///docs/calendar-themes/${revision}/${id}/background.webp`);
+  expect(fs.moveAsync).toHaveBeenCalledWith({ from: background + '.part', to: background });
+});

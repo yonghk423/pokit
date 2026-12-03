@@ -1,4 +1,4 @@
-import { CalendarAgendaToggle } from './CalendarAgendaToggle';
+import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
 import type { RenderCalendarRange } from '../model/illustrationPlanner';
 import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
@@ -12,7 +12,7 @@ import { HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 const template = require('../../../../docs/design/photo-diary/city-calendar-template.json');
-export function FreePhotoCalendarPaper({ agendaCollapsed = false, onToggleAgenda, renderRange, bottomInset = 0, eventDates = [], widgetSize, design, width, height, month, today, diaries, miniature, onSelectDate, onPreviousMonth, onNextMonth, background = true }: { agendaCollapsed?: boolean; onToggleAgenda?: () => void; renderRange?: RenderCalendarRange; bottomInset?: number; eventDates?: string[]; widgetSize?: 'small' | 'large'; design: string; width: number; height: number; month: Date; today: Date; diaries: ComicDiary[]; miniature?: boolean; background?: boolean; onSelectDate?: (key: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
+export function FreePhotoCalendarPaper({ agendaControl, renderRange, minimumHeadingTop = 0, bottomInset = 0, eventDates = [], widgetSize, design, width, height, month, today, diaries, miniature, onSelectDate, onPreviousMonth, onNextMonth, background = true }: { agendaControl?: CalendarAgendaControl; renderRange?: RenderCalendarRange; minimumHeadingTop?: number; bottomInset?: number; eventDates?: string[]; widgetSize?: 'small' | 'large'; design: string; width: number; height: number; month: Date; today: Date; diaries: ComicDiary[]; miniature?: boolean; background?: boolean; onSelectDate?: (key: string) => void; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
  const imageReady = useCalendarWidgetImageReady();
  const theme = freePhotoCalendar(design)!;
  const records = groupCalendarDiaries(diaries);
@@ -22,7 +22,12 @@ export function FreePhotoCalendarPaper({ agendaCollapsed = false, onToggleAgenda
  const heading = region(template.month), weekdays = region(template.weekdays), grid = region(template.grid);
  // Keep the same template columns while lifting this photo collection below its subject.
  const lift = height * ('calendarLift' in theme ? theme.calendarLift : 0.13);
- heading.top -= lift; weekdays.top -= lift; grid.top -= lift;
+ const preferredHeadingTop = heading.top - lift;
+ const headingTop = widgetSize || miniature ? preferredHeadingTop : Math.max(preferredHeadingTop, minimumHeadingTop);
+ const shift = headingTop - heading.top;
+ heading.top = headingTop;
+ weekdays.top += shift;
+ grid.top += shift;
  grid.height = Math.min(height * 0.52, height * 0.85 - grid.top);
  if (widgetSize) {
    // Phone artwork coordinates compress vertically on widgets; reserve explicit
@@ -48,9 +53,7 @@ export function FreePhotoCalendarPaper({ agendaCollapsed = false, onToggleAgenda
  <View testID="photo-calendar-heading-region" style={{ position:'absolute', ...heading, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
  <Pressable accessibilityLabel={renderRange ? t('calendar.range.previous') : 'Previous month'} onPress={onPreviousMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>‹</Text></Pressable>
  <Text testID="photo-calendar-heading" allowFontScaling={false} numberOfLines={1} style={{ color:ink, fontFamily:font, fontSize:headingSize, lineHeight:heading.height }}>{month.toLocaleString('en-US',{month:'long'})} {month.getFullYear()}</Text>
- {renderRange && onToggleAgenda && <Pressable accessibilityRole="button" accessibilityState={{ expanded: !agendaCollapsed }} accessibilityLabel={t(agendaCollapsed ? 'common.expand' : 'common.collapse')} onPress={onToggleAgenda} style={{ position: 'absolute', right: 26, width: 36, height: heading.height, alignItems: 'center', justifyContent: 'center' }}>
-   <CalendarAgendaToggle expanded={!agendaCollapsed} color={ink} />
- </Pressable>}
+ {renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color={ink} style={{ position: 'absolute', right: 26 }} />}
  <Pressable accessibilityLabel={renderRange ? t('calendar.range.next') : 'Next month'} onPress={onNextMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>›</Text></Pressable>
  </View>
  {renderRange ? <View style={{ position: 'absolute', left: grid.left, width: grid.width, top: heading.top + heading.height, bottom: bottomInset }}>

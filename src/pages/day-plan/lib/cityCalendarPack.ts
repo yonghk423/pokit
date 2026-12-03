@@ -3,15 +3,16 @@ import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THE
 import { isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeIllustrationCalendarDownloads, removeIllustrationCalendarTheme, removeRetiredEverydayFiles } from './illustrationCalendarAssets';
 import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
-export type CalendarPackId = 'season-spring' | 'season-summer' | 'season-autumn' | 'season-winter' | 'everyday' | 'city' | 'warm-sepia' | 'citypop-retro' | 'textured-watercolor';
-/** City Animation remains free; all additional illustration packs are Pro. */
-export const isProCalendarPack = (pack: CalendarPackId) => pack !== 'city';
+import { POSTER_COLLECTION_ID, POSTER_COLLECTION_REVISION, POSTER_COLLECTION_THEMES } from '../model/posterCollectionThemes';
+export type CalendarPackId = typeof POSTER_COLLECTION_ID | 'season-spring' | 'season-summer' | 'season-autumn' | 'season-winter' | 'everyday' | 'city' | 'warm-sepia' | 'citypop-retro' | 'textured-watercolor';
+export const isProCalendarPack = (pack: CalendarPackId) => pack !== 'city' && pack !== POSTER_COLLECTION_ID;
 export const calendarPackThemes = (pack: CalendarPackId) => pack === 'city'
   ? CITY_ANIMATION_THEMES
+  : pack === POSTER_COLLECTION_ID ? POSTER_COLLECTION_THEMES
   : pack === 'season-spring' ? SEASON_COLLECTION_THEMES.spring : pack === 'season-summer' ? SEASON_COLLECTION_THEMES.summer : pack === 'season-autumn' ? SEASON_COLLECTION_THEMES.autumn : pack === 'season-winter' ? SEASON_WINTER_THEMES : pack === 'warm-sepia' ? WARM_SEPIA_OPEN_PANEL_THEMES
     : pack === 'citypop-retro' ? CITYPOP_RETRO_THEMES : pack === 'textured-watercolor' ? TEXTURED_WATERCOLOR_THEMES : EVERYDAY_CINEMA_THEMES;
 const oldEverydayKey = 'pokit:everyday-cinema-pack:20261112-v1';
-const key = (pack: CalendarPackId) => ['season-spring', 'season-summer', 'season-autumn'].includes(pack) ? `pokit:${pack}-pack:20261115-v1` : pack === 'season-winter' ? 'pokit:season-winter-pack:20261114-v2' : pack === 'city' ? 'pokit:city-calendar-pack:completed-v2'
+const key = (pack: CalendarPackId) => pack === POSTER_COLLECTION_ID ? `pokit:${POSTER_COLLECTION_REVISION}` : ['season-spring', 'season-summer', 'season-autumn'].includes(pack) ? `pokit:${pack}-pack:20261115-v1` : pack === 'season-winter' ? 'pokit:season-winter-pack:20261114-v2' : pack === 'city' ? 'pokit:city-calendar-pack:completed-v2'
   : pack === 'warm-sepia' ? 'pokit:warm-sepia-open-panel-pack:20261113-100-v2'
     : pack === 'citypop-retro' ? 'pokit:citypop-retro-pack:20261112-v1'
     : pack === 'textured-watercolor' ? 'pokit:textured-watercolor-pack:20261112-v1'

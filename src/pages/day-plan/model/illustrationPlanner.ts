@@ -14,6 +14,7 @@ export type PlannerControls = {
   layoutKey?: string;
   onQuickEditorActive?: (active: boolean) => void;
   agendaCollapsed?: boolean;
+  onToggleAgenda?: () => void;
   period: PlannerPeriod;
   selectedDate: string;
   onPeriodChange: (period: PlannerPeriod, focusDate: string) => void;
