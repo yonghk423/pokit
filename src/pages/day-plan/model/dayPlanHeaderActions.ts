@@ -20,4 +20,4 @@ export const DayPlanHeaderCenterActionsContext = createContext<Dispatch<SetState
 export const DayPlanComposerKeyboardContext = createContext<((open: boolean) => void) | null>(null);
 
 /** Gives the scattered board real touch bounds beneath the header. */
-export const DayPlanCanvasContext = createContext<{ setExpanded: (expanded: boolean) => void; headerHeight: number } | null>(null);
+export const DayPlanCanvasContext = createContext<{ setExpanded: (expanded: boolean) => void; headerHeight: number; calendarHeaderHeight?: number } | null>(null);

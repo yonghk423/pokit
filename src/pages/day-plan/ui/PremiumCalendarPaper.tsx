@@ -1,6 +1,6 @@
+import { ThemedText } from '@shared/ui/themed-text';
 import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
 import type { RenderCalendarRange } from '../model/illustrationPlanner';
-import { t } from '@shared/lib/i18n';
 import { DateInk } from './CalendarRangePlans';
 import { CalendarEventDot } from './CalendarEventDot';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -66,6 +66,7 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
   const ivory = design === 'ivory-paper';
   const [rangeStart, setRangeStart] = useState<string | null>(null);
   const grouped = groupCalendarDiaries(diaries);
+  const MonthText = miniature || widgetSize ? Text : ThemedText;
   const offset = (new Date(month.getFullYear(), month.getMonth(), 1, 12).getDay() + 6) % 7;
   const days = Array.from({ length: 42 }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - offset + 1, 12));
   const ink = navy ? '#F0F3F8' : vivid ? '#FFF8FC' : glass ? '#315844' : '#252C31';
@@ -76,6 +77,7 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
   const navigationBackground = emerald ? '#005C43' : berryPurple ? '#891E60' : '#003A87';
   const font = (size: number) => ({ fontSize: size * s, color: ink });
   const navigate = (delta: number) => { tapHaptic('select'); (delta < 0 ? onPreviousMonth : onNextMonth)?.(); };
+  const monthArrow = (delta: -1 | 1) => <Pressable accessibilityRole="button" accessibilityLabel={delta < 0 ? translateUiText("이전 달") : translateUiText("다음 달")} onPress={() => navigate(delta)} style={{ minWidth: vivid ? 32 * s : 32, minHeight: vivid ? 30 * s : 36, alignItems: 'center', justifyContent: 'center', ...(vivid ? { backgroundColor: navigationBackground, borderRadius: 6 * s, boxShadow: `-${2 * s}px -${2 * s}px ${4 * s}px ${emerald ? 'rgba(126,232,188,0.55)' : berryPurple ? 'rgba(255,146,211,0.55)' : 'rgba(100,170,255,0.55)'}, ${3 * s}px ${3 * s}px ${5 * s}px ${emerald ? 'rgba(0,54,38,0.55)' : berryPurple ? 'rgba(82,9,53,0.55)' : 'rgba(0,26,70,0.55)'}` } : {}) }}><Text style={font(22)}>{delta < 0 ? '‹' : '›'}</Text></Pressable>;
   const plannerCenterBias = renderRange ? 44 * s : 0;
   const centerOffset = useMemo(() => paperCenterProgress && height
     ? paperCenterProgress.interpolate({
@@ -129,11 +131,13 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
       {kraft && <Image source={asset?.binding ? { uri: asset.binding } : require('../../../../assets/pro-store-previews/kraft-clip.webp')} resizeMode="contain" style={{ position: 'absolute', top: -paperWidth * kraftClipLiftRatio, alignSelf: 'center', width: 68 * s, height: 80 * s }} />}
       <View style={{ flex: 1, paddingHorizontal: (compactKraft ? 12 : metal || leather ? 25 : 20) * s, paddingTop: (compactKraft ? 44 : kraft ? 54 : spiral ? 40 : softMintPlanner ? 23 : 34) * s, paddingBottom: (compactKraft || softMintPlanner ? 12 : 20) * s }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: (compactKraft || softMintPlanner ? 12 : 18) * s }}>
-          <View style={{ flex: 1 }}>
-            {kraft && <Text allowFontScaling={false} style={[font(46), { textAlign: 'center', fontFamily: 'Georgia' }]}>{month.getMonth() + 1}</Text>}
-            <Text allowFontScaling={false} numberOfLines={agendaControl ? 1 : undefined} adjustsFontSizeToFit={!!agendaControl} style={[font(soft || spiral ? 20 : 15), { fontWeight: soft || spiral ? '700' : '400', textAlign: soft || spiral ? 'left' : 'center', letterSpacing: ivory ? 2 : 0, fontFamily: metal || leather || ivory || kraft ? 'Georgia' : undefined }]}>{months[month.getMonth()]} {month.getFullYear()}</Text>
+          {!miniature && monthArrow(-1)}
+          <View style={{ flex: 1, marginLeft: !miniature && renderRange && agendaControl && !soft && !spiral ? Math.min(44, Math.max(0, paperWidth - 320)) : 0 }}>
+            {kraft && <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} allowFontScaling={false} style={[font(46), { lineHeight: Math.ceil(55 * s), textAlign: 'center', fontFamily: 'Georgia' }]}>{month.getMonth() + 1}</MonthText>}
+            <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} allowFontScaling={false} numberOfLines={agendaControl ? 1 : undefined} adjustsFontSizeToFit={!!agendaControl} minimumFontScale={0.8} style={[font(soft || spiral ? 20 : 15), { lineHeight: Math.ceil((soft || spiral ? 25 : 19) * s), fontWeight: soft || spiral ? '700' : '400', textAlign: soft || spiral ? 'left' : 'center', letterSpacing: ivory ? 2 : 0, fontFamily: metal || leather || ivory || kraft ? 'Georgia' : undefined }]}>{months[month.getMonth()]} {month.getFullYear()}</MonthText>
           </View>
-          {!miniature && <View style={{ flexDirection: 'row', gap: vivid ? 7 * s : 0 }}>{renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color={ink} />}{[-1, 1].map(delta => <Pressable key={delta} accessibilityLabel={renderRange ? t(delta < 0 ? 'calendar.range.previous' : 'calendar.range.next') : delta < 0 ? translateUiText("이전 달") : translateUiText("다음 달")} onPress={() => navigate(delta)} style={{ minWidth: vivid ? 32 * s : 32, minHeight: vivid ? 30 * s : 36, alignItems: 'center', justifyContent: 'center', ...(vivid ? { backgroundColor: navigationBackground, borderRadius: 6 * s, boxShadow: `-${2 * s}px -${2 * s}px ${4 * s}px ${emerald ? 'rgba(126,232,188,0.55)' : berryPurple ? 'rgba(255,146,211,0.55)' : 'rgba(100,170,255,0.55)'}, ${3 * s}px ${3 * s}px ${5 * s}px ${emerald ? 'rgba(0,54,38,0.55)' : berryPurple ? 'rgba(82,9,53,0.55)' : 'rgba(0,26,70,0.55)'}` } : {}) }}><Text style={font(22)}>{delta < 0 ? '‹' : '›'}</Text></Pressable>)}</View>}
+          {!miniature && renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color={ink} />}
+          {!miniature && monthArrow(1)}
         </View>
         {renderRange ? renderRange(paperWidth - 2 * (compactKraft ? 12 : metal || leather ? 25 : 20) * s, ink) : <>
         <View style={{ flexDirection: 'row', marginBottom: 7 * s }}>{['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map(day => <Text key={day} allowFontScaling={false} style={[font(8), { width: '14.2857%', textAlign: 'center', color: ivory ? '#AE6657' : weekdayInk }]}>{day}</Text>)}</View>

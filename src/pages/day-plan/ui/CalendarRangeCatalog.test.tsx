@@ -6,6 +6,8 @@ import { IllustrationPlanner } from './IllustrationPlanner';
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
 import { CALENDAR_GRID_LAYOUTS } from '../lib/illustrationCalendarLayouts';
 import { CITY_CALENDAR_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
+import { calendarPackThemes, type CalendarPackId } from '../lib/cityCalendarPack';
+import { POSTER_COLLECTION_ID } from '../model/posterCollectionThemes';
 import { RETIRED_CALENDAR_DESIGNS } from '../model/retiredCalendarDesigns';
 import { type PlannerControls, type PlannerPeriod } from '../model/illustrationPlanner';
 
@@ -123,4 +125,40 @@ it('shows a linked event on the poster calendar date and in its collapsible agen
     act(() => tree.root.findAll(node => node.props.testID === 'planner-agenda-toggle' && typeof node.props.onPress === 'function')[0].props.onPress());
     expect(agenda.props.collapsed).toBe(true);
   } finally { act(() => tree.unmount()); }
+});
+
+const packs: CalendarPackId[] = ['city', 'everyday', 'warm-sepia', 'citypop-retro', 'textured-watercolor',
+  'season-spring', 'season-summer', 'season-autumn', 'season-winter', POSTER_COLLECTION_ID];
+const representatives = packs.map(pack => calendarPackThemes(pack)[0]);
+const fontAuditDesigns = [
+  ...themes.filter(item => item.paper),
+  ...representatives.map(item => ({ paper: null, themeId: item.themeId })),
+];
+
+it.each(fontAuditDesigns)('follows every font without following the size setting in $paper $themeId', async ({ paper, themeId }) => {
+  const { APP_FONT_IDS, APP_FONT_SIZE_IDS, resolveAppFontFamily, useAppFontStore } = jest.requireActual('@shared/lib/ui-font');
+  const { Text, StyleSheet } = jest.requireActual('react-native');
+  const initial = useAppFontStore.getState();
+  const controls = { period: 7 as const, selectedDate: '2026-11-29', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() };
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(paper ? <PaperWithAgenda design={paper} controls={controls} />
+    : <HeroIllustrationCalendar {...common} themeId={themeId} planner={controls} width={375} height={720} onMoveMonth={jest.fn()} />); });
+  const typography = () => tree.root.findAllByType(Text).filter(node => {
+    const label = [node.props.children].flat().join('');
+    return /^(NOV|Nov|November|2026|11|1D|[1-4]W)/.test(label) &&
+      node.props.allowFontScaling === false &&
+      (node.props.testID === 'photo-calendar-heading' || /2026|^NOV$|^Nov$|^[1-4][DW]$/.test(label));
+  }).map(node => StyleSheet.flatten(node.props.style));
+  try {
+    const baseline = typography().map(style => style.fontSize);
+    expect(baseline.length).toBeGreaterThanOrEqual(themeId === representatives[0].themeId ? 1 : 6);
+    for (const fontId of APP_FONT_IDS) for (const sizeId of APP_FONT_SIZE_IDS) {
+      act(() => { useAppFontStore.getState().setFontId(fontId); useAppFontStore.getState().setSizeId(sizeId); });
+      const styles = typography();
+      expect(styles.map(style => style.fontSize)).toEqual(baseline);
+      expect(styles.every(style => style.fontFamily === resolveAppFontFamily(fontId, '400'))).toBe(true);
+    }
+  } finally {
+    act(() => { tree.unmount(); initial.setFontId(initial.fontId); initial.setSizeId(initial.sizeId); });
+  }
 });

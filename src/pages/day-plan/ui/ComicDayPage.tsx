@@ -7,8 +7,8 @@ import { ThemedText as Text } from '@shared/ui/themed-text';
 import { CAMERA_PRINT_DURATION } from './HeroCameraPrintAnimation';
 import { HeroCanvasNote } from './HeroCanvasNote';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { shiftPlannerDate, type PlannerPeriod } from '../model/illustrationPlanner';
-import { parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
+import { shiftPlannerMonth, type PlannerPeriod } from '../model/illustrationPlanner';
+import { addDaysToLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { setCalendarBackdropVisible, supportsCalendarPlanner, useHeroCalendarDesign } from '../model/heroCalendarDesign';
 import { calendarHeaderInk } from '../model/calendarHeaderInk';
 import { HeroAppliedCalendarIcon } from './HeroAppliedCalendarIcon';
@@ -20,7 +20,6 @@ import { DIARY_DATE_FONT_SIZE } from '@shared/lib/ui-font';
 import { HeroCharacterPickerActionContext } from '../model/heroCharacterPickerAction';
 import { getLocalDateKey } from '@entities/day-plan';
 import { useTodayDate } from '@shared/lib/time/useTodayDate';
-import { getClockNow } from '@shared/lib/time/appClock';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { RetroFlatColors } from '@shared/config/retroFlat';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -56,19 +55,32 @@ export function ComicDayPage() {
   const todayKey = getLocalDateKey(today);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const selectedDate = chosenDate ?? todayKey;
-  const [calendarAnchor, setCalendarAnchor] = useState(today);
+  const [gridAnchor, setGridAnchor] = useState<string | null>(null);
+  const anchorDate = gridAnchor ?? selectedDate;
+  const calendarMonth = useMemo(() => parseLocalDateKeyToDate(anchorDate)!, [anchorDate]);
   const calendarDesign = useHeroCalendarDesign();
   const hasPlanner = supportsCalendarPlanner(calendarDesign);
-  const calendarMonth = useMemo(() => hasPlanner ? calendarAnchor : new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth(), 1, 12),
-    [hasPlanner, calendarAnchor]);
   const [period, setPeriod] = useState<PlannerPeriod>(7);
   const [eventsDate, setEventsDate] = useState<{ date: string; tab: true | 'calendar' } | null>(null);
-  const moveCalendar = (delta: number) => setCalendarAnchor(value => hasPlanner
-    ? shiftPlannerDate(value, period * delta)
-    : new Date(value.getFullYear(), value.getMonth() + delta, 1, 12));
+  const moveMonth = (delta: number) => {
+    setGridAnchor(null);
+    setChosenDate(current =>
+    getLocalDateKey(shiftPlannerMonth(parseLocalDateKeyToDate(current ?? todayKey)!, delta)));
+  };
+  const movePeriod = (delta: number) => {
+    setGridAnchor(null);
+    setChosenDate(current =>
+    addDaysToLocalDateKey(current ?? todayKey, delta * period));
+  };
   const calendarSize = useRef({ width: 0, height: 0 });
-  const [calendarVisible, setCalendarVisible] = useState(true);
-  useLayoutEffect(() => { setCalendarBackdropVisible(calendarVisible); }, [calendarVisible]);
+  const setShellBackground = useContext(DayPlanShellBackgroundContext);
+  const [calendarVisible, updateCalendarVisible] = useState(true);
+  useLayoutEffect(() => { setCalendarBackdropVisible(true); }, []);
+  const setCalendarVisible = useCallback((visible: boolean) => {
+    setShellBackground?.(visible ? '#FAFAF6' : isDark ? null : '#F7F6F4');
+    setCalendarBackdropVisible(visible);
+    updateCalendarVisible(visible);
+  }, [isDark, setShellBackground]);
   const [photoActive, setPhotoActive] = useState(false);
   const [headerCharacterList, setHeaderCharacterList] = useState<ReactNode>(null);
   const plannerRef = useRef<ComicDiaryHandle>(null);
@@ -87,8 +99,8 @@ export function ComicDayPage() {
     if (!assistantReminder || photoActive) return;
     Keyboard.dismiss();
     setCalendarVisible(true);
+    setGridAnchor(null);
     setChosenDate(null);
-    setCalendarAnchor(getClockNow());
     setEventsDate(null);
     setAssistantOpen(assistantReminder);
     router.setParams({ assistantReminder: undefined });
@@ -108,16 +120,12 @@ export function ComicDayPage() {
   useFocusEffect(useCallback(() => {
     if (!diaryDate || !/^\d{4}-\d{2}-\d{2}$/.test(diaryDate)) return;
     selectCalendarDate(diaryDate);
-    const [year, month, day] = diaryDate.split('-').map(Number);
-    setCalendarAnchor(new Date(year, month - 1, day, 12));
     router.setParams({ diaryDate: undefined });
   }, [diaryDate, router, selectCalendarDate]));
   useFocusEffect(useCallback(() => {
-    if (!historyPhotoDate) return;
+    if (!historyPhotoDate || !parseLocalDateKeyToDate(historyPhotoDate)) return;
     if (calendarVisible || selectedDate !== historyPhotoDate) {
       selectCalendarDate(historyPhotoDate);
-      const [year, month, day] = historyPhotoDate.split('-').map(Number);
-      setCalendarAnchor(new Date(year, month - 1, day, 12));
       return;
     }
     // The planner is keyed by date. Open the album after the target day's planner mounts.
@@ -143,7 +151,6 @@ export function ComicDayPage() {
   const registerSettingsActions = useContext(DayPlanSettingsActionsContext);
   const registerCenterActions = useContext(DayPlanHeaderCenterActionsContext);
   const registerWeatherActions = useContext(DayPlanWeatherActionsContext);
-  const setShellBackground = useContext(DayPlanShellBackgroundContext);
   const { registerComicDiaryLight, tabBarHeight } = useDayPlanTabBridge();
 
   const tone = isDark ? RetroFlatColors.dark : RetroFlatColors.light;
@@ -166,8 +173,8 @@ export function ComicDayPage() {
     tapHaptic('select');
     const [year, month, day] = selectedDate.split('-').map(Number);
     const next = new Date(year, month - 1, day + delta, 12);
+    setGridAnchor(null);
     setChosenDate(getLocalDateKey(next));
-    setCalendarAnchor(next);
     setEventsDate(null);
     setOverviewOpen(true);
   }, [selectedDate]);
@@ -232,16 +239,12 @@ export function ComicDayPage() {
         homeCalendar={diaries => <HeroCalendarBackground
           focused={diaryFocused && !photoActive} lastVisibleSize={calendarSize} visible={calendarVisible}
           bottomInset={Math.max(tabBarHeight, 56 + Math.max(insets.bottom, 34) + 8) + 12}
-          date={today} month={calendarMonth} isDark={isDark} diaries={diaries}
+          date={today} month={calendarMonth} selectedDate={selectedDate} isDark={isDark} diaries={diaries}
           planner={hasPlanner ? {
             period, selectedDate, onOpenEvents: (date, tab) => selectCalendarDate(date, tab ?? true),
-            onPeriodChange: (next, focusDate) => {
-              setPeriod(next);
-              const focus = parseLocalDateKeyToDate(focusDate);
-              if (focus) setCalendarAnchor(focus);
-            },
+            onPeriodChange: next => { setGridAnchor(null); setPeriod(next); }, onMovePeriod: movePeriod,
           } : undefined}
-          onSelectDate={selectCalendarDate} onPreviousMonth={() => moveCalendar(-1)} onNextMonth={() => moveCalendar(1)} />}
+          onSelectDate={date => { setGridAnchor(anchorDate); selectCalendarDate(date); }} onPreviousMonth={() => moveMonth(-1)} onNextMonth={() => moveMonth(1)} />}
         overviewOpen={overviewOpen}
         onOverviewChange={setOverviewOpen}
         onDiarySaved={uri => { setCalendarVisible(false); setOverviewOpen(true); setPrintingUri(uri); }}

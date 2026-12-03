@@ -8,6 +8,9 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
+import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
+import { formatPlannerAgendaRange } from '@pages/day-plan/model/illustrationPlanner';
+import { useTodayDate } from '@shared/lib/time/useTodayDate';
 import Svg, { Rect, Circle, Path } from 'react-native-svg';
 import { assistantLocationChoiceKey, currentRecommendationCacheVersion, kstDayKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
@@ -185,19 +188,15 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [locating, setLocating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState<SectionKey | null | undefined>(undefined);
-  const today = getLocalDateKey();
-  const days = useMemo(() => Array.from({ length: 8 }, (_, offset) => {
-    const day = parseLocalDateKeyToDate(today)!;
-    day.setDate(day.getDate() + offset);
-    return day;
-  }), [today]);
+  const today = getLocalDateKey(useTodayDate());
+  const days = useMemo(() => buildWeekCalendarRow(parseLocalDateKeyToDate(today)!), [today]);
   const linked = useDeviceEvents(days[0].getFullYear(), days[0].getMonth(), locale === 'ko', true, true);
   const { agenda } = usePlannerEvents(days, linked.events);
   const prepared = usePreparedPlans(locale);
   const plans: AssistantPick[] = agenda.flatMap(({ date, event }): AssistantPick[] => {
     const suggestions = dailyItems.filter(pick => 'event' in pick && pick.event.date === date && pick.event.title === event.title);
     const plan = prepared[event.id];
-    if (plan?.signature === planSignature(date, event.title, event.time)) {
+    if (plan?.signature === planSignature(date, event.title, event.time, today)) {
       const links = suggestions.filter(pick => isPublicRecommendationUrl(pick.url));
       return [{
         category: 'event_prep', event: { date, title: event.title }, name: plan.name, reason: plan.reason,
@@ -224,22 +223,26 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }
   useEffect(() => {
     function showCached(day: string, language: string) {
-      if (language !== locale || day !== kstDayKey()) return;
+      if (language !== locale || day !== today) return;
       const cached = readCachedDailyRecommendation(day, locale);
-      if (!cached) return;
+      if (!cached) {
+        setItems([]);
+        setState('loading');
+        return;
+      }
       setItems(cached.recommendations.filter(pick =>
         pick.category !== 'nearby_place' || !generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion
       ));
       setState('ready');
     }
     const unsubscribe = subscribeDailyRecommendationCache(showCached);
-    showCached(kstDayKey(), locale);
+    showCached(today, locale);
     return unsubscribe;
-  }, [locale, generalPlaceRegion, exhibitionDay]);
+  }, [locale, generalPlaceRegion, today]);
 
   useEffect(() => {
     if (!presented || locationChoice === null) return;
-    const cached = readCachedDailyRecommendation(exhibitionDay, locale);
+    const cached = readCachedDailyRecommendation(today, locale);
     if (cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion &&
         (!generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion)) return;
     let active = true;
@@ -251,7 +254,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         if (!active) return;
         if ('status' in result) {
           if (Date.now() >= deadline) {
-            if (!readCachedDailyRecommendation(exhibitionDay, locale)) setState('error');
+            if (!readCachedDailyRecommendation(today, locale)) setState('error');
           }
           else timer = setTimeout(load, 2000);
         } else {
@@ -259,12 +262,12 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           setState('ready');
         }
       } catch {
-        if (active && !readCachedDailyRecommendation(exhibitionDay, locale)) setState('error');
+        if (active && !readCachedDailyRecommendation(today, locale)) setState('error');
       }
     }
     void load();
     return () => { active = false; clearTimeout(timer); };
-  }, [attempt, presented, locationChoice, locale, exhibitionDay, generalPlaceRegion]);
+  }, [attempt, presented, locationChoice, locale, today, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
@@ -500,7 +503,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           {state === 'ready' && items.length === 0 && exhibitions.length === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
           {state === 'ready' && items.length + exhibitions.length > 0 && <ThemedText accessibilityRole="header"
             style={[styles.recommendations, { color: heading }]}>
-            {t('assistant.todayRecommendations', { count: items.length + exhibitions.length })}
+            {`${t('assistant.todayRecommendations', { count: items.length + exhibitions.length })} · ${formatPlannerAgendaRange(days)}`}
           </ThemedText>}
           {grouped.filter(section => section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
             (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {

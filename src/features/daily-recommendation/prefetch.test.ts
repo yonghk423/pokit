@@ -1,9 +1,9 @@
+import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   assistantLocationChoiceKey,
   clearCachedDailyRecommendation,
   currentRecommendationCacheVersion,
-  kstDayKey,
   readCachedDailyRecommendation,
   saveCachedDailyRecommendation,
   subscribeDailyRecommendationCache,
@@ -66,7 +66,7 @@ it('prefetches both days and retries only the pending day', async () => {
   const now = new Date(2026, 10, 30, 14, 0, 0);
   localStorageClient.setJson(assistantLocationChoiceKey, true);
   jest.mocked(requestDailyRecommendation)
-    .mockResolvedValueOnce({ day: kstDayKey(now), recommendation: null, recommendations: [] })
+    .mockResolvedValueOnce({ day: getLocalDateKey(now), recommendation: null, recommendations: [] })
     .mockResolvedValueOnce({ day: '2026-12-01', status: 'pending' })
     .mockResolvedValueOnce({ day: '2026-12-01', recommendation: null, recommendations: [] });
 
@@ -86,7 +86,7 @@ it('prefetches both days and retries only the pending day', async () => {
 it.each([{ enabled: false, blocked: false }, { enabled: true, blocked: true }])(
   'prefetches both days without syncing an unavailable reminder (%o)', async settings => {
     const now = new Date(2026, 10, 30, 14);
-    const day = kstDayKey(now);
+    const day = getLocalDateKey(now);
     localStorageClient.setJson(assistantLocationChoiceKey, false);
     jest.mocked(readReminder).mockResolvedValue({ ...settings, time: '08:00' });
     jest.mocked(requestDailyRecommendation).mockResolvedValue({ day, recommendation: null, recommendations: [] });
@@ -99,7 +99,7 @@ it.each([{ enabled: false, blocked: false }, { enabled: true, blocked: true }])(
 );
 
 it('keeps an existing list offline, refreshes both days once per new revision and ignores late writes', async () => {
-  const now = new Date('2026-12-03T08:00:00+09:00');
+  const now = new Date(2026, 11, 3, 8);
   jest.useFakeTimers().setSystemTime(now);
   localStorageClient.setJson(assistantLocationChoiceKey, false);
   jest.mocked(readReminder).mockResolvedValue({ enabled: false, blocked: false, time: '08:00' });

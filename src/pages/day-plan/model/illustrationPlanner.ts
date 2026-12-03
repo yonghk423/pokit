@@ -17,6 +17,7 @@ export type PlannerControls = {
   onToggleAgenda?: () => void;
   period: PlannerPeriod;
   selectedDate: string;
+  onMovePeriod?: (delta: number) => void;
   onPeriodChange: (period: PlannerPeriod, focusDate: string) => void;
   onOpenEvents: (date: string, tab?: 'calendar') => void;
 };
@@ -25,16 +26,15 @@ export function shiftPlannerDate(date: Date, days: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
 }
 
+export function shiftPlannerMonth(date: Date, months: number) {
+  const month = date.getMonth() + months;
+  const lastDay = new Date(date.getFullYear(), month + 1, 0).getDate();
+  return new Date(date.getFullYear(), month, Math.min(date.getDate(), lastDay), 12);
+}
+
 export function plannerWeeks(anchor: Date, period: PlannerPeriod) {
   if (period === 1) return [[anchor]];
   return Array.from({ length: period / 7 }, (_, index) => buildWeekCalendarRow(shiftPlannerDate(anchor, index * 7)));
-}
-
-/** Return one focused week for agenda summaries, even when the calendar shows several weeks. */
-export function plannerAgendaDays(anchor: Date, period: PlannerPeriod, selectedDate: string) {
-  const weeks = plannerWeeks(anchor, period);
-  if (period === 1) return weeks[0];
-  return weeks.find(week => week.some(day => getLocalDateKey(day) === selectedDate)) ?? weeks[0];
 }
 
 export function formatPlannerAgendaRange(days: Date[]) {

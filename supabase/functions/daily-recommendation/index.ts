@@ -10,7 +10,7 @@ import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
 import { generateDailyBatch } from './batch.ts';
 import { combineDailyPicks, generateFallbackPicks, hasPlacePass, isCurrentFallback } from './fallback.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { resolveTargetDay, upcoming } from './recommend.ts';
+import { resolveTargetDay, eventsInWeek } from './recommend.ts';
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void } | undefined;
 
@@ -43,11 +43,11 @@ Deno.serve(async (req) => {
   try {
     const input = await req.json();
     locale = parseLocale(input.locale);
-    day = resolveTargetDay(input.day);
+    day = resolveTargetDay(input.day, Date.now(), input.utcOffsetMinutes);
     background = input.background === true;
     if (input.mode === 'plan_refresh') {
       try {
-        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '') });
+        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '', day) });
       } catch (error) {
         return error instanceof Error && error.message === 'invalid_events'
           ? json({ error: 'invalid_events' }, 400) : json({ error: 'plans_unavailable' }, 503);
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
         return json({ error: 'neighborhood_food_unavailable' }, 503);
       }
     }
-    events = upcoming(input.events, day);
+    events = eventsInWeek(input.events, day);
     if (input.nearbyArea !== undefined) {
       if (typeof input.nearbyArea !== 'string' || input.nearbyArea.length > 120) throw Error('invalid_area');
       area = input.nearbyArea.trim();

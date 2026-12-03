@@ -88,7 +88,9 @@ it.each(['06-angry-email', '50-winter-bus-wait'])('renders downloaded theme %s w
 it.each(['01-rush-hour-commute', '04-lunch-rooftop'])('marks linked event dates on %s without marking empty days', async themeId => {
   let tree!: ReactTestRenderer;
   const select = jest.fn();
-  await act(async () => { tree = create(<HeroIllustrationCalendar themeId={themeId} width={390} height={844} month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={[]} eventDates={['2026-11-09']} onSelectDate={select} />); });
+  await act(async () => { tree = create(<HeroIllustrationCalendar themeId={themeId} width={390} height={844} month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} selectedDate="2026-11-10" diaries={[]} eventDates={['2026-11-09']} onSelectDate={select} />); });
+  expect(tree.root.findByProps({ testID: 'illustration-calendar-day-2026-11-09' }).props.accessibilityState.selected).toBe(false);
+  expect(tree.root.findByProps({ testID: 'illustration-calendar-day-2026-11-10' }).props.accessibilityState.selected).toBe(true);
   expect(tree.root.findAllByProps({ testID: 'illustration-event-ring-2026-11-09' }).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'illustration-event-ring-2026-11-10' })).toHaveLength(0);
   act(() => tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-09' })[0].props.onPress());

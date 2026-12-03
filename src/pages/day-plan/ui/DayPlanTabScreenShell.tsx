@@ -77,7 +77,9 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const immersiveIllustration = tabName === 'comic-day' && illustrationSelected && calendarBackdrop;
   const { t } = useTranslation();
   const [canvasExpanded, setCanvasExpanded] = useState(false);
-  const [measuredHeaderHeight, setMeasuredHeaderHeight] = useState(0);
+  const [headerHeights, setHeaderHeights] = useState({ calendar: 0, diary: 0 });
+  const headerMode = calendarBackdrop ? 'calendar' : 'diary';
+  const measuredHeaderHeight = headerHeights[headerMode];
   const [composerKeyboardOpen, setComposerKeyboardOpen] = useState(false);
   const cameraTabActive = !!useContext(HeroCharacterPickerActionContext)?.photoActive && tabName !== 'calendar';
   const hasWallpaper = useWallpaperStore(state => !!state.wallpaper) && !cameraTabActive;
@@ -177,7 +179,8 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
     <DayPlanHeaderCenterActionsContext.Provider value={setCenterActions}>
       <View style={[styles.root, { backgroundColor: hasWallpaper || isComicTab && !isDark && !composerKeyboardOpen && !cameraTabActive ? 'transparent' : shellBg, paddingTop: fullCanvasHeader ? 0 : insets.top }]}>
         {!photoCalendar && shellOverride === '#FAFAF6' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -insets.top, bottom: -200, backgroundColor: '#FAFAF6' }]} />}
-        <View pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => { if (layout.height > 0) setMeasuredHeaderHeight(previous => previous === Math.round(layout.height) ? previous : Math.round(layout.height)); }} testID="day-plan-shell-header" style={[styles.stickyTopBar, shellOverride === '#FAFAF6' && { paddingTop: 0 }, fullCanvasHeader && { position: 'absolute', top: insets.top, left: 0, right: 0 }, hideComicHeader && { display: 'none' }]} accessibilityElementsHidden={hideComicHeader} importantForAccessibility={hideComicHeader ? 'no-hide-descendants' : 'auto'}>
+        <View pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => { const height = Math.round(layout.height);
+          if (height > 0) setHeaderHeights(previous => previous[headerMode] === height ? previous : { ...previous, [headerMode]: height }); }} testID="day-plan-shell-header" style={[styles.stickyTopBar, shellOverride === '#FAFAF6' && { paddingTop: 0 }, fullCanvasHeader && { position: 'absolute', top: insets.top, left: 0, right: 0 }, hideComicHeader && { display: 'none' }]} accessibilityElementsHidden={hideComicHeader} importantForAccessibility={hideComicHeader ? 'no-hide-descendants' : 'auto'}>
           <PlanModeSwitch
             planMode={planMode}
             onSelectMode={handleSelectMode}
@@ -200,7 +203,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             }
           />
         </View>
-        <View style={[styles.body, immersiveIllustration && { paddingTop: 0 }]}><DayPlanCanvasContext.Provider value={{ setExpanded: setCanvasExpanded, headerHeight: measuredHeaderHeight }}>
+        <View style={[styles.body, immersiveIllustration && { paddingTop: 0 }]}><DayPlanCanvasContext.Provider value={{ setExpanded: setCanvasExpanded, headerHeight: measuredHeaderHeight, calendarHeaderHeight: headerHeights.calendar }}>
           {tabName === 'day-plan' ? (
             <InitialDeckSurface kind={isComicTab ? 'hero' : 'mate'} backgroundColor={shellBg} isDark={isDark}>
               {children}

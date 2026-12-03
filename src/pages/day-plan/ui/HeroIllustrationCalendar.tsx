@@ -1,3 +1,4 @@
+import { ThemedText } from '@shared/ui/themed-text';
 import { PosterCalendarDateMark } from './PosterCalendarDateMark';
 import { posterCollectionTheme } from '../model/posterCollectionThemes';
 import { IllustrationPlanner } from './IllustrationPlanner';
@@ -47,6 +48,7 @@ type Props = {
   planner?: PlannerControls;
   tabAccent?: string;
   linkedEvents?: DeviceEvent[];
+  agendaLinkedEvents?: DeviceEvent[];
   widget?: boolean;
   bottomInset?: number;
   eventDates?: string[];
@@ -54,6 +56,7 @@ type Props = {
   height: number;
   month: Date;
   today: Date;
+  selectedDate?: string;
   diaries: ComicDiary[];
   hideMonthHeading?: boolean;
   themeId?: string;
@@ -112,7 +115,7 @@ export function HeroIllustrationCalendar(props: Props) {
         contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...(poster ? { width: props.width, height: props.height } : frame) }} />
       <View style={{ position: 'absolute', top: topInset, bottom: bottomInset, left: leftInset, right: rightInset }}>
         <IllustrationPlanner posterDateStyle={poster} tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
-          linkedEvents={props.linkedEvents ?? []} width={props.width - leftInset - rightInset}
+          linkedEvents={props.linkedEvents ?? []} agendaLinkedEvents={props.agendaLinkedEvents} width={props.width - leftInset - rightInset}
           ink={CALENDAR_CONTRAST[themeId]?.title ?? '#28231D'} onSelectDate={props.onSelectDate}
           onMove={delta => { tapHaptic('select'); props.onMoveMonth?.(delta); }} />
       </View>
@@ -127,7 +130,7 @@ export function HeroIllustrationCalendar(props: Props) {
 }
 
 /** Artwork, headers, dates, photos and hit areas share the same calibrated source coordinates. */
-function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME, hideArtwork = false }: Props & { assets: CalendarAssets; hideArtwork?: boolean }) {
+function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, selectedDate = getLocalDateKey(today), diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME, hideArtwork = false, widget }: Props & { assets: CalendarAssets; hideArtwork?: boolean }) {
   const layout = CALENDAR_ARTWORK_LAYOUTS[themeId] ?? CALENDAR_ARTWORK_LAYOUTS[DEFAULT_THEME];
   const title = calendarRegionFrame(layout.month, width, height);
   const weekdays = calendarRegionFrame(layout.weekdays, width, height);
@@ -135,6 +138,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
   const poster = posterCollectionTheme(themeId);
   const titleInk = contrast?.title ?? '#28231D';
   const textContrast = (color: string) => ({ color, textShadowColor: color === '#FFF8E8' ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.35)', textShadowRadius: 1, textShadowOffset: { width: 0, height: 0 } });
+  const MonthText = widget ? Text : ThemedText;
   const titleFontSize = Math.min(26, title.height * .72, title.width * .075);
   const weekdaySize = Math.min(13, weekdays.height * .74, weekdays.width / 7 * .28);
   const grouped = groupCalendarDiaries(diaries);
@@ -146,7 +150,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
     {!hideArtwork && <Image onLoad={widgetImageReady} testID="illustration-calendar-artwork" pointerEvents="none" source={background} cachePolicy="memory" transition={0} priority="high" contentFit={themeId.startsWith('season-winter-') ? "cover" : "fill"} style={{ position: 'absolute', width, height }} />}
     {!hideMonthHeading && <View testID="illustration-calendar-heading" style={{ position: 'absolute', ...title, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("이전 달")} onPress={() => { tapHaptic('select'); onMoveMonth?.(-1); }} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} style={{ minWidth: 30, height: '100%', justifyContent: 'center', alignItems: 'center' }}><Text allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize }}>‹</Text></Pressable>
-      <Text allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize, lineHeight: title.height, letterSpacing: .3, includeFontPadding: false }}>{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</Text>
+      <MonthText {...(!widget ? { useAppFontSize: false } : {})} allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize, lineHeight: widget ? title.height : Math.ceil(titleFontSize * 1.2), letterSpacing: .3, includeFontPadding: false }}>{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</MonthText>
       <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("다음 달")} onPress={() => { tapHaptic('select'); onMoveMonth?.(1); }} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} style={{ minWidth: 30, height: '100%', justifyContent: 'center', alignItems: 'center' }}><Text allowFontScaling={false} style={{ ...textContrast(titleInk), fontFamily: SERIF, fontSize: titleFontSize }}>›</Text></Pressable>
     </View>}
     <View testID="illustration-calendar-weekdays" pointerEvents="none" style={{ position: 'absolute', ...weekdays, flexDirection: 'row', alignItems: 'center' }}>
@@ -160,7 +164,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
       const key = getLocalDateKey(day);
       const records = grouped.get(key) ?? [];
       const artwork = records.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri;
-      const selected = key === getLocalDateKey(today);
+      const selected = key === selectedDate;
       return <Pressable key={slot} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={`${key}${records.length ? translateUiText(", 기록 있음") : ''}${events.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : ''}`} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); onSelectDate(key); }} style={({ pressed }) => ({ position: 'absolute', ...frame, opacity: pressed ? .7 : 1 })}>
         <DateInk date={key} top={content.numberTop} height={content.numberHeight}/>
         {selected && poster && <PosterCalendarDateMark appearance={poster} size={content.numberSize} top={content.numberTop - content.numberSize * .22} />}

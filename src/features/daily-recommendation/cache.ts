@@ -1,5 +1,6 @@
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
+import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { type Book, libraryBooksKey } from '@entities/day-plan/lib/libraryBooks';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { cleanAssistantCopy, type AssistantPick } from './requestDailyRecommendation';
@@ -64,7 +65,7 @@ export function saveCachedDailyRecommendation(
     cacheRevision,
     ...(fallbackVersion >= currentRecommendationCacheVersion ? { fallbackVersion } : {}),
   };
-  const keepFrom = addDaysKey(kstDayKey(), -1);
+  const keepFrom = addDaysKey(getLocalDateKey(), -1);
   const pruned: CacheMap = {};
   for (const [entryDay, entry] of Object.entries(current)) {
     if (entryDay >= keepFrom && entry?.recommendations?.length) {
@@ -77,7 +78,7 @@ export function saveCachedDailyRecommendation(
 }
 
 export function readCachedDailyRecommendation(
-  day = kstDayKey(),
+  day = getLocalDateKey(),
   locale = getAppLocale(),
 ): CachedDailyRecommendation | null {
   const entry = readMap()[locale === 'ko' ? day : day + ':' + locale];

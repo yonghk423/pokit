@@ -1,16 +1,20 @@
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { readCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
+import { overlapsCalendarRange } from '@features/apple-calendar/calendarDates';
 import {
   deviceEvents,
   useAppleCalendar,
 } from '@features/apple-calendar/appleCalendar';
-export async function localCalendarEntries(now: Date) {
-  const cursor = new Date(now);
-  cursor.setHours(0, 0, 0, 0);
-  const start = new Date(cursor);
+export async function localCalendarEntries(anchor: Date) {
+  const days = buildWeekCalendarRow(anchor);
+  const start = new Date(days[0]);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
   const entries = [];
-  for (let i = 0; i < 8; i++, cursor.setDate(cursor.getDate() + 1)) {
-    const date = getLocalDateKey(cursor);
+  for (const day of days) {
+    const date = getLocalDateKey(day);
     for (const event of readCanvasEvents(date)) {
       entries.push({
         date,
@@ -18,8 +22,9 @@ export async function localCalendarEntries(now: Date) {
       });
     }
   }
-  const linked = await deviceEvents(useAppleCalendar.getState().ids, start, cursor).catch(() => []);
+  const linked = await deviceEvents(useAppleCalendar.getState().ids, start, end).catch(() => []);
   for (const event of linked) {
+    if (!overlapsCalendarRange(event, start, end)) continue;
     entries.push({
       date: getLocalDateKey(new Date(Math.max(+start, +new Date(event.startDate)))),
       title: event.title.slice(0, 180),

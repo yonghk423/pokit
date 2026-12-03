@@ -1,18 +1,19 @@
-import { EventStar } from './EventStar';
+import { EventStar, randomEventStarPastel } from './EventStar';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppModal } from '@shared/ui/app-modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@shared/lib/i18n';
+import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { usePlannerEvents } from '../model/linkedEventStars';
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
-import { formatPlannerAgendaRange, plannerAgendaDays, type PlannerControls } from '../model/illustrationPlanner';
+import { formatPlannerAgendaRange, type PlannerControls } from '../model/illustrationPlanner';
 
-type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; anchor: Date; today: Date; bottom?: number; accent: string; onAdd?: () => void };
+type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; today: Date; bottom?: number; accent: string; onAdd?: () => void };
 
-export function CalendarAgendaSummary({ controls, anchor, today, bottom, onAdd, linkedEvents = [] }: Props) {
+export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEvents = [] }: Props) {
   const { t } = useTranslation();
   const palette = { paper: '#FFFFFF', ink: '#574E43', rule: '#E5E2DE', accent: '#8B6A54' };
   const buttonPalette = palette;
@@ -20,9 +21,9 @@ export function CalendarAgendaSummary({ controls, anchor, today, bottom, onAdd, 
   const textColor = { color: palette.ink };
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const [starColor] = useState(randomEventStarPastel);
 
-  const focusKey = controls.period === 1 ? getLocalDateKey(anchor) : controls.selectedDate;
-  const days = useMemo(() => plannerAgendaDays(anchor, controls.period, focusKey), [anchor, controls.period, focusKey]);
+  const days = useMemo(() => buildWeekCalendarRow(today), [today]);
   const { agenda: events } = usePlannerEvents(days, linkedEvents);
   const todayKey = getLocalDateKey(today);
   const next = events.find(item => item.date >= todayKey) ?? events[events.length - 1];
@@ -39,8 +40,8 @@ export function CalendarAgendaSummary({ controls, anchor, today, bottom, onAdd, 
       style={[styles.summary, { borderColor: buttonPalette.rule }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
 
         <Pressable testID="calendar-agenda-summary" accessibilityRole="button" accessibilityState={{ expanded: open }}
-          accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => next ? setOpen(true) : openDay(focusKey)}>
-          <ThemedText style={{ color: buttonPalette.accent }}>★</ThemedText>
+          accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => next ? setOpen(true) : openDay(todayKey)}>
+          <EventStar ink={starColor} important size={18} />
           <ThemedText testID="calendar-agenda-range" numberOfLines={1} adjustsFontSizeToFit style={[styles.count, styles.range, buttonText]}>{range}</ThemedText>
           <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{t('calendar.range.compactCount', { count: events.length })}</ThemedText>
         </Pressable>

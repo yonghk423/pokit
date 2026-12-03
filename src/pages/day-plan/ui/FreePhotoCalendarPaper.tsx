@@ -1,3 +1,4 @@
+import { ThemedText } from '@shared/ui/themed-text';
 import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
 import type { RenderCalendarRange } from '../model/illustrationPlanner';
 import { t } from '@shared/lib/i18n';
@@ -16,6 +17,8 @@ export function FreePhotoCalendarPaper({ agendaControl, renderRange, minimumHead
  const imageReady = useCalendarWidgetImageReady();
  const theme = freePhotoCalendar(design)!;
  const records = groupCalendarDiaries(diaries);
+ const liveHeading = !miniature && !widgetSize;
+ const MonthText = liveHeading ? ThemedText : Text;
  const offset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
  const ink = theme.ink;
  const region = (values: number[]) => ({ left: values[0]/template.size[0]*width, top: values[1]/template.size[1]*height, width: values[2]/template.size[0]*width, height: values[3]/template.size[1]*height });
@@ -40,6 +43,7 @@ export function FreePhotoCalendarPaper({ agendaControl, renderRange, minimumHead
  }
  // Text must fit the calibrated vertical regions even on a square widget.
  const headingSize = Math.min(width * .065, heading.height * .72);
+ const headingInset = renderRange && agendaControl ? 70 : 24;
  const weekdaySize = Math.min(width * .026, weekdays.height * .74);
  const rowHeight = grid.height / 6;
  const dateSize = Math.min(width * .037, rowHeight * .42);
@@ -52,7 +56,11 @@ export function FreePhotoCalendarPaper({ agendaControl, renderRange, minimumHead
  {background && <Image onLoad={imageReady} source={miniature ? theme.thumbnail : theme.background} resizeMode="cover" style={{ position:'absolute', width:'100%', height:'100%' }} />}
  <View testID="photo-calendar-heading-region" style={{ position:'absolute', ...heading, flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
  <Pressable accessibilityLabel={renderRange ? t('calendar.range.previous') : 'Previous month'} onPress={onPreviousMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>‹</Text></Pressable>
- <Text testID="photo-calendar-heading" allowFontScaling={false} numberOfLines={1} style={{ color:ink, fontFamily:font, fontSize:headingSize, lineHeight:heading.height }}>{month.toLocaleString('en-US',{month:'long'})} {month.getFullYear()}</Text>
+ <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} testID="photo-calendar-heading" allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit={liveHeading} minimumFontScale={0.8}
+   style={[{ color: ink, fontFamily: font, fontSize: headingSize, lineHeight: liveHeading ? Math.ceil(headingSize * 1.2) : heading.height },
+     liveHeading && { position: 'absolute', left: headingInset, right: headingInset, textAlign: 'center' }]}>
+   {`${month.toLocaleString('en-US', { month: 'long' })} ${month.getFullYear()}`}
+ </MonthText>
  {renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color={ink} style={{ position: 'absolute', right: 26 }} />}
  <Pressable accessibilityLabel={renderRange ? t('calendar.range.next') : 'Next month'} onPress={onNextMonth}><Text allowFontScaling={false} style={{ color:ink, fontSize:headingSize, lineHeight:heading.height }}>›</Text></Pressable>
  </View>

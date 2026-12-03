@@ -80,7 +80,7 @@ export function RecommendationThumbnail({ url, fallbackUrl, request, portrait, s
 const styles = StyleSheet.create({
   container: { width: 76, flexShrink: 0, alignItems: 'flex-end', gap: 4 },
   image: { width: 76, height: 76, borderRadius: 8, overflow: 'hidden' },
-  placeholder: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 12, paddingTop: 26, gap: 7 },
+  placeholder: { ...StyleSheet.absoluteFill, paddingHorizontal: 12, paddingTop: 26, gap: 7 },
   placeholderLine: { height: 5, borderRadius: 3 },
   portrait: { height: 100 },
   credit: { fontSize: 10, lineHeight: 14, textAlign: 'right', textDecorationLine: 'underline' },

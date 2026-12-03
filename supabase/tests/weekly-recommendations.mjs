@@ -4,7 +4,7 @@ import { weeklyPicks } from '../functions/daily-recommendation/weekly.ts';
 
 test('regional weekly recommendations reuse one batch, exclude out-of-region places and fetch eight Korean chart feeds', async t => {
   let days, aiCalls = 0, chartCalls = 0;
-  const start = '2026-12-03';
+  const start = '2026-11-30';
   const db = {
     rpc: (_, args) => { assert.equal(args.p_locale, 'ko:서울'); return {single: async () => ({data:{ start_day:start, days, owned:!days, lease:'lease' }})}; },
     from: () => ({update: value => {
@@ -42,17 +42,17 @@ test('daily requests and next-week prefetch read the same revision of regional w
   const db = {
     rpc: (_, args) => {
       scopes.push([args.p_locale, args.p_day]);
-      const start = args.p_day === '2026-12-09' ? args.p_day : '2026-12-02';
+      const start = args.p_day === '2026-12-07' ? args.p_day : '2026-11-30';
       return {single: async () => ({data: {start_day: start, days: Array.from({length:7}, () => [{name:args.p_locale}])}})};
     },
   };
   for (const revision of [1, 2]) {
-    const picks = await weeklyPicks(db, 'user', 'ko', '2026-12-08', [], 'test', task => jobs.push(task), '서울', revision);
+    const picks = await weeklyPicks(db, 'user', 'ko', '2026-12-06', [], 'test', task => jobs.push(task), '서울', revision);
     assert.equal(picks[0].name, 'ko:서울:v' + revision);
   }
   await Promise.all(jobs);
   assert.deepEqual(scopes, [
-    ['ko:서울:v1','2026-12-08'], ['ko:서울:v1','2026-12-09'],
-    ['ko:서울:v2','2026-12-08'], ['ko:서울:v2','2026-12-09'],
+    ['ko:서울:v1','2026-12-06'], ['ko:서울:v1','2026-12-07'],
+    ['ko:서울:v2','2026-12-06'], ['ko:서울:v2','2026-12-07'],
   ]);
 });

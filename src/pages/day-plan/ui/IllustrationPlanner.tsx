@@ -5,9 +5,11 @@ import { appendCanvasEvent, useRangeCanvasEvents } from '../model/heroCanvasEven
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
 import { CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { ThemedText } from '@shared/ui/themed-text';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { CalendarAgendaToggleButton } from './CalendarAgendaToggle';
+import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { type DeviceEvent, eventsOnDay } from '@features/apple-calendar/calendarDates';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -17,9 +19,11 @@ import { groupCalendarDiaries } from '../lib/heroCalendar';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import { usePlannerEvents } from '../model/linkedEventStars';
-import { fitPlannerPhoto, formatPlannerAgendaRange, plannerAgendaDays, plannerPeriods, plannerWeeks, weekPlanBands, type PlannerControls } from '../model/illustrationPlanner';
+import { fitPlannerPhoto, formatPlannerAgendaRange, plannerPeriods, plannerWeeks, weekPlanBands, type PlannerControls } from '../model/illustrationPlanner';
 import { markerColor, PlanAccentContext, PlanContext } from './CalendarRangePlans';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
+
+const periodMotion = { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System };
 
 const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -30,6 +34,7 @@ type Props = {
   today: Date;
   diaries: ComicDiary[];
   linkedEvents: DeviceEvent[];
+  agendaLinkedEvents?: DeviceEvent[];
   width: number;
   ink: string;
   tabAccent?: string;
@@ -59,19 +64,19 @@ export function IllustrationPlanner(props: Props) {
     agendaCollapsed: props.controls.agendaCollapsed ?? localCollapsed,
     onToggleAgenda: props.controls.onToggleAgenda ?? (() => setLocalCollapsed(value => !value)),
   };
-  return <PlannerPage key={controls.layoutKey ?? controls.period} {...props} controls={controls} />;
+  return <PlannerPage key={controls.layoutKey} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
   const days = useMemo(() => weeks.flat(), [weeks]);
   const keys = days.map(getLocalDateKey);
-  const focusKey = keys.includes(controls.selectedDate) ? controls.selectedDate : getLocalDateKey(anchor);
-  const agendaDays = useMemo(() => plannerAgendaDays(anchor, period, focusKey), [anchor, period, focusKey]);
+  const focusKey = controls.selectedDate;
+  const agendaDays = useMemo(() => buildWeekCalendarRow(today), [today]);
   const ownEvents = useRangeCanvasEvents(keys);
-  const { agenda } = usePlannerEvents(agendaDays, linkedEvents);
+  const { agenda } = usePlannerEvents(agendaDays, agendaLinkedEvents);
   const agendaColors = agendaSurface ?? controls.agendaTheme;
   const agendaInk = ink;
   const marked = new Set(ownEvents.map(({ date }) => date));
@@ -81,6 +86,19 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
   const photos = useMemo(() => groupCalendarDiaries(diaries), [diaries]);
   const scroll = useRef<ScrollView>(null);
   const [adding, setAdding] = useState(false);
+  const periodIndex = plannerPeriods.findIndex(option => option.days === period);
+  const tabPosition = useSharedValue(periodIndex);
+  const gridHeight = useSharedValue(-1);
+  const [tabWidth, setTabWidth] = useState(width / plannerPeriods.length);
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (tabPosition.value + 0.5) * tabWidth - 19 }],
+  }));
+  const gridStyle = useAnimatedStyle(() => ({
+    height: gridHeight.value < 0 ? undefined : gridHeight.value,
+  }));
+  useLayoutEffect(() => {
+    tabPosition.value = withTiming(periodIndex, periodMotion);
+  }, [periodIndex, tabPosition]);
   const agendaCollapsed = controls.agendaCollapsed ?? false;
   const { onQuickEditorActive } = controls;
   useEffect(() => {
@@ -117,10 +135,10 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
   const periodTitle = formatPlannerAgendaRange(agendaDays) + ' · ' + t('calendar.range.agendaTitle');
   const openDate = (key: string) => { tapHaptic('select'); onSelectDate(key); };
 
-  const [gridLayout, setGridLayout] = useState<{ photoSize: number; height: number }>();
+  const [gridLayout, setGridLayout] = useState<{ period: number; photoSize: number; height: number }>();
   const [agendaHeight, setAgendaHeight] = useState(0);
   // Wait for the grid measured with its final thumbnail size.
-  const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.photoSize === photoSize && agendaHeight > 0;
+  const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
   const showSummary = !adding && layoutReady && gridLayout.height + agendaHeight > bodyHeight + 1;
   const showInline = !adding && layoutReady && !showSummary;
 
@@ -129,19 +147,21 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.previous')} onPress={() => onMove(-1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>‹</Text>
       </Pressable>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</Text>
+      <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</ThemedText>
       {controls.onToggleAgenda && <CalendarAgendaToggleButton control={{ collapsed: agendaCollapsed, onToggle: controls.onToggleAgenda }} color={ink} />}
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.next')} onPress={() => onMove(1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>›</Text>
       </Pressable>
     </View>}
-    <View accessibilityRole="tablist" style={styles.row}>
+    <View accessibilityRole="tablist" style={styles.row} onLayout={event => setTabWidth(event.nativeEvent.layout.width / plannerPeriods.length)}>
+      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: tabAccent + '38' }, indicatorStyle]}>
+        <View style={[styles.underline, { backgroundColor: tabAccent }]} />
+      </Animated.View>
       {plannerPeriods.map(({ days, label }) => <Pressable key={label} accessibilityRole="tab" testID={`illustration-planner-period-${label}`}
-        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) onPeriodChange(days, focusKey); }}
+        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
         style={styles.periodTab}>
-        <View style={[styles.tabSurface, days === period && { backgroundColor: tabAccent + '38' }]}>
-          <Text style={[styles.tabText, { color: ink }]}>{label}</Text>
-          {days === period && <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
+        <View style={styles.tabSurface}>
+          <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }]}>{label}</ThemedText>
         </View>
       </Pressable>)}
     </View>
@@ -149,8 +169,14 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
       <ScrollView ref={scroll} testID="planner-scroll" scrollEnabled={adding || contentHeight > bodyHeight + 1}
         onContentSizeChange={(_, height) => setContentHeight(height)} automaticallyAdjustKeyboardInsets nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={styles.body}
         contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View key={photoSize} testID="planner-date-grid" style={{ paddingBottom: 6 }}
-          onLayout={e => setGridLayout({ photoSize, height: e.nativeEvent.layout.height })}>
+        <Animated.View style={[styles.gridClip, gridStyle]}>
+        <View key={`${period}:${photoSize}`} testID="planner-date-grid" style={{ paddingBottom: 6 }}
+          onLayout={e => {
+            const height = e.nativeEvent.layout.height;
+            if (height <= 0) return;
+            gridHeight.value = gridHeight.value < 0 ? height : withTiming(height, periodMotion);
+            setGridLayout({ period, photoSize, height });
+          }}>
         <View testID="planner-weekdays" onLayout={e => setWeekdayHeight(e.nativeEvent.layout.height)} style={styles.row}>
           {weeks[0].map(day => <Text key={day.getDay()} style={[styles.weekday, { color: dateInk(day) }]}>{weekdays[day.getDay()]}</Text>)}
         </View>
@@ -177,7 +203,8 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
           })}
         </View>)}
         </View>
-        {adding && <CalendarEventEditor date={focusKey}
+        </Animated.View>
+        {adding && <CalendarEventEditor date={getLocalDateKey(today)}
           colors={{ paper: (controls.agendaActionsTheme?.paper ?? '#FCFAF6') + 'CC', ink: controls.agendaActionsTheme?.ink ?? ink, rule: controls.agendaActionsTheme?.rule ?? '#B8C4BA' }}
           onLayout={() => scroll.current?.scrollToEnd({ animated: true })}
           onCancel={() => setAdding(false)}
@@ -210,7 +237,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, width, in
         </View>
       </ScrollView>
         {showSummary && <CalendarAgendaReveal collapsed={agendaCollapsed}><View style={styles.compactActions}>
-          <CalendarAgendaSummary controls={controls} anchor={anchor} today={today} linkedEvents={linkedEvents} accent={tabAccent} onAdd={openEditor} />
+          <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} />
         </View></CalendarAgendaReveal>}
     </View>
   </>;
@@ -220,11 +247,13 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center' },
   arrow: { width: 36, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontFamily: serif, fontSize: 27 },
-  month: { flex: 1, textAlign: 'center', fontFamily: serif, fontSize: 22 },
+  month: { flex: 1, minWidth: 0, textAlign: 'center', fontSize: 22, lineHeight: 28 },
   row: { flexDirection: 'row' },
+  gridClip: { overflow: 'hidden' },
+  indicator: { position: 'absolute', left: 0, top: 6, width: 38, height: 28, borderRadius: 14, alignItems: 'center' },
   periodTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   tabSurface: { minWidth: 38, paddingHorizontal: 8, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: serif, fontSize: 15 },
+  tabText: { fontSize: 15, lineHeight: 20 },
   underline: { position: 'absolute', bottom: 2, width: 13, height: 1.5 },
   body: { flex: 1, minHeight: 0 },
   scrollContent: { paddingBottom: 12 },

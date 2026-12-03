@@ -63,6 +63,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
   const hasCalendarPhotos = [...grouped.values()].some(records => records.some(diary => diary.scenes.some(scene => !!scene.artworkUri)));
   const weatherLayout = design === 'weather' && !miniature && !widgetSize && layoutHeight != null ? weatherCalendarLayout(width, layoutHeight, dates.length / 7, scale, hasCalendarPhotos) : null;
   const weatherScale = weatherLayout?.headerScale ?? scale;
+  const MonthText = miniature || widgetSize ? Text : ThemedText;
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
   const savedPhoto = useHeroCalendarCover(monthKey);
   const photo = miniature && !previewSavedCover ? null : savedPhoto;
@@ -103,8 +104,8 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
     {!wallpaper && design !== 'weather' && <View pointerEvents="none" style={[styles.clip, { width: (design === 'bold' ? 100 : 19) * scale, height: 10 * scale, top: -3 * scale, backgroundColor: isPhoto ? '#A79564' : '#30312F' }]} />}
     {!hideMonthHeading && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: isPhoto ? 'center' : 'space-between', marginBottom: (design === 'weather' ? 10 : wallpaper ? 8 : 22) * scale }}>
       {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={renderRange ? t('calendar.range.previous') : translateUiText("이전 달")} onPress={() => { tapHaptic('select'); onPreviousMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>‹</Text></Pressable>}
-      <Text allowFontScaling={!miniature} style={{ color: '#202522', fontSize: (design === 'weather' ? 20 : isPhoto ? 12 : isGrid ? 26 : fitted ? 52 : 68) * scale, fontWeight: isPhoto ? '400' : '700', letterSpacing: isPhoto ? 4 * scale : -1 * scale }}>{isPhoto || isGrid ? MONTHS[month.getMonth()].toUpperCase() : MONTHS[month.getMonth()].slice(0, 3)}</Text>
-      {!isPhoto && <Text allowFontScaling={!miniature} style={{ color: widgetSize ? '#30333099' : '#303330', fontSize: (design === 'weather' ? 11 : 19) * scale }}>{month.getFullYear()}</Text>}
+      <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false} style={{ flexShrink: 1, lineHeight: Math.ceil((design === 'weather' ? 20 : isPhoto ? 12 : isGrid ? 26 : fitted ? 52 : 68) * scale * 1.2), color: '#202522', fontSize: (design === 'weather' ? 20 : isPhoto ? 12 : isGrid ? 26 : fitted ? 52 : 68) * scale, fontWeight: isPhoto ? '400' : '700', letterSpacing: isPhoto ? 4 * scale : -1 * scale }}>{isPhoto || isGrid ? MONTHS[month.getMonth()].toUpperCase() : MONTHS[month.getMonth()].slice(0, 3)}</MonthText>
+      {!isPhoto && <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} allowFontScaling={false} style={{ color: widgetSize ? '#30333099' : '#303330', fontSize: (design === 'weather' ? 11 : 19) * scale }}>{month.getFullYear()}</MonthText>}
       {renderRange && agendaControl && <CalendarAgendaToggleButton control={agendaControl} color="#303330" />}
       {wallpaper && <Pressable accessibilityRole="button" accessibilityLabel={renderRange ? t('calendar.range.next') : translateUiText("다음 달")} onPress={() => { tapHaptic('select'); onNextMonth?.(); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text allowFontScaling={!miniature} style={{ fontSize: 28, color: '#303330' }}>›</Text></Pressable>}
     </View>}
@@ -142,7 +143,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
     </View>
     </View>}
     </View>
-    {isPhoto && <Text allowFontScaling={!miniature} style={{ textAlign: 'center', fontSize: 9 * scale, color: widgetSize ? '#30333099' : '#85877F', marginTop: (wallpaper ? 6 : 12) * scale }}>{month.getFullYear()}</Text>}
+    {isPhoto && <MonthText {...(MonthText === ThemedText ? { useAppFontSize: false } : {})} allowFontScaling={false} style={{ textAlign: 'center', fontSize: 9 * scale, color: widgetSize ? '#30333099' : '#85877F', marginTop: (wallpaper ? 6 : 12) * scale }}>{month.getFullYear()}</MonthText>}
     <View style={{ height: (weatherLayout ? 0 : wallpaper ? 4 : 18) * scale }} />
   </View>;
   return frame(paper);

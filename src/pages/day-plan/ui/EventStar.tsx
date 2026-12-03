@@ -2,6 +2,10 @@ import Svg, { Path } from 'react-native-svg';
 
 const eventStarPastels = ['#F4BACB', '#FFD49D', '#F5E699', '#ADE1CA', '#B3DAF5', '#D8C9F3'];
 
+export function randomEventStarPastel() {
+  return eventStarPastels[Math.floor(Math.random() * eventStarPastels.length)];
+}
+
 function eventStarColor(id: string) {
   // The event ID already contains a random suffix and stays the same when edited.
   let hash = 0;

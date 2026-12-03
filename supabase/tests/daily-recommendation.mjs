@@ -5,7 +5,7 @@ import {
   readResult,
   requestBody,
   resolveTargetDay,
-  upcoming,
+  eventsInWeek,
 } from '../functions/daily-recommendation/recommend.ts';
 const events = [{ date: '2026-11-29', title: '둘이 성수에서 저녁' }];
 const link = 'https://app.catchtable.co.kr/ct/shop/example';
@@ -28,16 +28,15 @@ function parse(category, url, source = url) {
     ],
   }, events);
 }
-test('local dates: today through seven days ahead', () => {
-  const input = ['2026-11-28', '2026-11-29', '2026-12-06', '2026-12-07'].map(
+test('the recommendation week includes Monday through Sunday across New Year', () => {
+  const input = ['2026-12-27', '2026-12-28', '2026-12-31', '2027-01-03', '2027-01-04'].map(
     (date) => ({ ...events[0], date }),
   );
-  assert.deepEqual(upcoming(input, events[0].date).map((e) => e.date), [
-    '2026-11-29',
-    '2026-12-06',
-  ]);
+  for (const day of ['2026-12-28', '2026-12-31', '2027-01-03']) {
+    assert.deepEqual(eventsInWeek(input, day).map(e => e.date), ['2026-12-28', '2026-12-31', '2027-01-03']);
+  }
   assert.throws(() =>
-    upcoming([{ title: '생일', date: '2026-11-31' }], events[0].date)
+    eventsInWeek([{ title: '생일', date: '2026-11-31' }], events[0].date)
   );
 });
 test('a single sourced detail for each supported event', () => {
@@ -161,7 +160,7 @@ test('structured conditions: reject bad limits, compare per person and group bud
     ],
   };
   const withPrefs = (preferences) =>
-    upcoming([{ ...events[0], preferences }], events[0].date);
+    eventsInWeek([{ ...events[0], preferences }], events[0].date);
   assert.throws(() =>
     withPrefs({ budget: { krw: -1, basis: 'total', people: 2 } })
   );
@@ -251,6 +250,11 @@ test('target day allows only KST today or tomorrow, and omits web search without
   assert.throws(() => resolveTargetDay('2026-11-29', kstNoon));
   assert.throws(() => resolveTargetDay('2026-12-02', kstNoon));
   assert.throws(() => resolveTargetDay('invalid', kstNoon));
+  const sundayInSeattle = Date.parse('2026-11-30T04:00:00Z');
+  assert.equal(resolveTargetDay(undefined, sundayInSeattle, -480), '2026-11-29');
+  assert.equal(resolveTargetDay('2026-11-30', sundayInSeattle, -480), '2026-11-30');
+  assert.throws(() => resolveTargetDay('2026-12-01', sundayInSeattle, -480));
+  assert.throws(() => resolveTargetDay(undefined, sundayInSeattle, 1440));
   const withoutEvents = requestBody([], '2026-11-30', []);
   assert.equal('tools' in withoutEvents, false);
   assert.equal('max_tool_calls' in withoutEvents, false);
@@ -437,15 +441,15 @@ test('recent repeats are caught even when reworded, and themes vary per user and
 });
 
 test('each event in the week carries days left so the pick fits the lead time', () => {
-  const day = '2026-11-30';
-  const week = upcoming([
+  const day = '2026-12-02';
+  const week = eventsInWeek([
     { date: '2026-11-30', title: '저녁 약속' },
     { date: '2026-12-02', title: '기념일', important: true },
-    { date: '2026-12-07', title: '엄마 생신' },
+    { date: '2026-12-06', title: '엄마 생신' },
   ], day);
-  assert.deepEqual(week.map(e => e.daysLeft), [0, 2, 7]);
+  assert.deepEqual(week.map(e => e.daysLeft), [-2, 0, 4]);
   const body = requestBody(week, day, []);
-  assert.deepEqual(JSON.parse(body.input).events.map(e => e.daysLeft), [0, 2, 7]);
+  assert.deepEqual(JSON.parse(body.input).events.map(e => e.daysLeft), [-2, 0, 4]);
   assert.match(body.instructions, /daysLeft/);
 });
 
@@ -464,7 +468,7 @@ test('plan preparation preserves advice and only returns a usable generic search
       }) }],
     }] });
   });
-  const plans = await preparePlans(titles.map(title => ({ title, date: '2026-12-03', time: '' })), 'ko', 'test');
+  const plans = await preparePlans(titles.map(title => ({ title, date: '2026-12-03', time: '' })), 'ko', 'test', '2026-12-03');
   assert.deepEqual(plans.map(plan => plan.searchQuery), ['케이크 보관 방법', null, null]);
   assert.ok(plans.every(plan => plan.name === name && plan.reason === reason));
 });

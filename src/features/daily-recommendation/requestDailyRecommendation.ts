@@ -1,6 +1,7 @@
 import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
+import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import {
   localCalendarEntries,
 } from './localInputs';
@@ -144,21 +145,9 @@ export async function requestDailyRecommendation(
     }
     : undefined;
   const now = new Date();
-  const today = kstDayKey(now);
-  const targetDay = options?.day ?? today;
-  const dayOffset = Math.max(
-    0,
-    Math.min(
-      1,
-      Math.round(
-        (Date.parse(targetDay + 'T00:00:00Z') -
-          Date.parse(today + 'T00:00:00Z')) / 86400000,
-      ),
-    ),
-  );
-  const calendarAnchor = dayOffset > 0
-    ? new Date(now.getTime() + dayOffset * 86400000)
-    : now;
+  const targetDay = options?.day ?? getLocalDateKey(now);
+  const calendarAnchor = parseLocalDateKeyToDate(targetDay);
+  if (!calendarAnchor) throw new Error('invalid_day');
   const agenda: CalendarEntry[] = events ??
     await localCalendarEntries(calendarAnchor);
   const generalPlaceRegion = readGeneralPlaceRegion(locale);
@@ -169,6 +158,7 @@ export async function requestDailyRecommendation(
     headers: { Authorization: `Bearer ${token}` },
     body: {
       day: targetDay,
+      utcOffsetMinutes: -now.getTimezoneOffset(),
       locale,
       ...(options?.background ? { background: true } : {}),
       nearbyArea,
@@ -202,7 +192,7 @@ export async function requestDailyRecommendation(
       category === 'pair_v1' ||
       category === 'record_v1'
     ) return false;
-    if (pick.category === 'anniversary' || pick.category === 'friend_meal') {
+    if ('event' in pick) {
       return agenda.some(event => event.date === pick.event.date && event.title === pick.event.title);
     }
     if (pick.category === 'diary') return false;

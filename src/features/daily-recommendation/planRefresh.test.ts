@@ -22,9 +22,12 @@ it('batches saved events on entry and sends only edits after thirty minutes', as
     [second.id]: { signature: planSignature(day, second.title), name: '기존 준비', reason: '기존 이유', searchQuery: null },
   });
   saveCanvasEvents(day, [first, second]);
+  saveCanvasEvents('2026-11-30', [{ id: 'monday', title: '주간 회의' }]);
+  saveCanvasEvents('2026-12-07', [{ id: 'next-week', title: '다음 주 회의' }]);
   expect(mockInvoke).not.toHaveBeenCalled();
   await refreshPlansOnEntry(new Date(2026, 11, 3, 8));
-  expect(mockInvoke.mock.calls[0][1].body.events).toHaveLength(2);
+  expect(mockInvoke.mock.calls[0][1].body.events.map((event: { date: string }) => event.date))
+    .toEqual(['2026-11-30', day, day]);
   expect(localStorageClient.getJson(key)).toMatchObject({ [second.id]: { searchQuery: '케이크 보관 방법', searchQueryVersion: 1 } });
   saveCanvasEvents(day, [first, { ...second, time: '11:00' }]);
   await refreshPlansOnEntry(new Date(2026, 11, 3, 8, 29));
@@ -33,4 +36,5 @@ it('batches saved events on entry and sends only edits after thirty minutes', as
   expect(mockInvoke.mock.calls[1][1].body.events).toEqual([{ date: day, title: second.title, time: '11:00' }]);
   await refreshPlansOnEntry(new Date(2026, 11, 3, 9));
   expect(mockInvoke).toHaveBeenCalledTimes(2);
+  for (const date of ['2026-11-30', day, '2026-12-07']) saveCanvasEvents(date, []);
 });

@@ -9,7 +9,7 @@ import { saveCanvasEvents } from '../model/heroCanvasEvents';
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
 
-it('opens events with or without stars in the selected week and navigates to the chosen day', () => {
+it('opens events with or without stars in the current week and navigates to the chosen day', () => {
   const open = jest.fn();
   const day = new Date(2026, 10, 29, 12);
   const controls = { period: 14 as const, selectedDate: '2026-11-29', onPeriodChange: jest.fn(), onOpenEvents: open };
@@ -17,7 +17,7 @@ it('opens events with or without stars in the selected week and navigates to the
   saveCanvasEvents('2026-12-01', [{ id: 'c', title: 'Birthday', important: true }]);
   saveCanvasEvents('2026-12-09', [{ id: 'd', title: 'Later', important: true }]);
   let tree!: ReactTestRenderer;
-  act(() => { tree = create(<CalendarAgendaSummary controls={controls} anchor={day} today={day} bottom={12} accent="#777777" />); });
+  act(() => { tree = create(<CalendarAgendaSummary controls={controls} today={day} bottom={12} accent="#777777" />); });
   try {
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
@@ -37,13 +37,13 @@ it('opens events with or without stars in the selected week and navigates to the
   }
 });
 
-it('limits a multi-week calendar summary to the selected week and follows week changes', () => {
+it('keeps the current week when the selected date changes and follows the real week at midnight', () => {
   const open = jest.fn();
   const anchor = new Date(2026, 10, 29, 12);
   const controls = (selectedDate: string) => ({ period: 28 as const, selectedDate,
     onPeriodChange: jest.fn(), onOpenEvents: open });
-  const screen = (selectedDate: string) => <CalendarAgendaSummary controls={controls(selectedDate)} anchor={anchor}
-    today={anchor} accent="#777777" />;
+  const screen = (selectedDate: string, today = anchor) => <CalendarAgendaSummary controls={controls(selectedDate)}
+    today={today} accent="#777777" />;
   let tree!: ReactTestRenderer;
   try {
     saveCanvasEvents('2026-11-29', [{ id: 'week-one', title: 'Week one', important: true }]);
@@ -56,7 +56,12 @@ it('limits a multi-week calendar summary to the selected week and follows week c
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-two' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-three' })).toHaveLength(0);
 
-    act(() => tree.update(screen('2026-12-05')));
+    act(() => tree.update(screen('2026-12-10')));
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.children).toBe('11/23–11/29');
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-week-one' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-three' })).toHaveLength(0);
+
+    act(() => tree.update(screen('2026-12-10', new Date(2026, 10, 30, 12))));
     expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.children).toBe('11/30–12/6');
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-week-one' })).toHaveLength(0);
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-week-two' })).toBeDefined();
@@ -76,7 +81,7 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     endDate: anchor, occurrenceStart: anchor };
   const later = { ...apple, startDate: google.endDate, endDate: google.endDate, occurrenceStart: google.endDate };
   const controls = { period: 14 as const, selectedDate: '2026-11-29', onOpenEvents: open, onPeriodChange: jest.fn() };
-  const screen = (linkedEvents: DeviceEvent[]) => <CalendarAgendaSummary controls={controls} anchor={anchor}
+  const screen = (linkedEvents: DeviceEvent[]) => <CalendarAgendaSummary controls={controls}
     today={anchor} accent="#777777" linkedEvents={linkedEvents} />;
   let tree!: ReactTestRenderer;
   try {

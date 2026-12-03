@@ -1,4 +1,5 @@
 import { readGeneralPlaceRegion } from './placeRegion';
+import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { refreshPlansOnEntry } from './planRefresh';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
@@ -68,7 +69,7 @@ export async function prefetchDailyRecommendation(now = new Date()): Promise<voi
   void maintainReminder(now).catch(() => undefined);
   prefetchExhibitions(getAppLocale(), now);
   if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) === null) return;
-  const today = kstDayKey(now);
+  const today = getLocalDateKey(now);
   const revision = await fetchRecommendationCacheRevision().catch(() => 0);
   await prepareDay(today, revision);
   await prepareDay(addDaysKey(today, 1), revision);

@@ -15,6 +15,7 @@ import { useThemeColor } from '@shared/lib/hooks/use-theme-color';
 export type ThemedTextProps = TextProps & {
   /** Optional record-specific font; undefined follows app settings. */
   fontId?: AppFontId;
+  useAppFontSize?: boolean;
   lightColor?: string;
   darkColor?: string;
   type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link' | 'label';
@@ -54,6 +55,7 @@ function applyFontSizeScale(style: TextStyle, scale: number): TextStyle {
 export function ThemedText({
   style,
   fontId: fontOverride,
+  useAppFontSize = true,
   lightColor,
   darkColor,
   type = 'default',
@@ -85,7 +87,7 @@ export function ThemedText({
     singleFace || !fontFamily ? { fontWeight: '400' as const } : { fontWeight: weight },
   ]) as TextStyle;
 
-  const scaled = applyFontSizeScale(resolved, sizeScale);
+  const scaled = applyFontSizeScale(resolved, useAppFontSize ? sizeScale : 1);
   if (typeof scaled.lineHeight === 'number' && typeof scaled.fontSize === 'number') {
     const minLineHeight = resolveAppFontMinLineHeight(fontId, scaled.fontSize);
     if (scaled.lineHeight < minLineHeight) scaled.lineHeight = minLineHeight;

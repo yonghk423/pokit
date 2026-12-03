@@ -1,8 +1,15 @@
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
-import { fitPlannerPhoto, plannerWeeks, shiftPlannerDate, weekPlanBands } from './illustrationPlanner';
+import { fitPlannerPhoto, plannerWeeks, shiftPlannerDate, shiftPlannerMonth, weekPlanBands } from './illustrationPlanner';
 
 const sunday = new Date(2026, 10, 29, 12);
 const plan = (id: string, start: string, end: string) => ({ id, name: id, start, end, color: '#ACCCDE' });
+
+it.each([
+  ['2026-12-03', 1, '2027-01-03'], ['2027-01-03', -1, '2026-12-03'],
+  ['2027-01-31', 1, '2027-02-28'], ['2028-03-31', -1, '2028-02-29'],
+])('moves %s by %i calendar months to %s', (start, delta, expected) => {
+  expect(getLocalDateKey(shiftPlannerMonth(new Date(start + 'T12:00:00'), Number(delta)))).toBe(expected);
+});
 
 it.each([1, 7, 14, 21, 28] as const)('pages %i local dates without gaps or repeated dates', period => {
   const anchor = new Date(2026, 11, 31, 12);
