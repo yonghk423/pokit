@@ -111,11 +111,13 @@ async function searchBooks(
   }));
 }
 
-// Deal and plain new-release charts are mostly calendars, sets and exam prep.
 const chartFeeds = [
   'bestsellerRealtime',
   'bestseller',
+  'bestsellerDaily',
   'bestsellerMonthly',
+  'bestsellerDeal',
+  'newproduct',
   'bestsellerSteady',
   'newproductAttention',
 ];

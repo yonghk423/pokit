@@ -1,3 +1,6 @@
+import { readGeneralPlaceRegion } from './placeRegion';
+import { fetchRecommendationCacheRevision } from './cachePolicy';
+import { refreshPlansOnEntry } from './planRefresh';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { prefetchExhibitions } from './exhibitions';
 import { useEffect } from 'react';
@@ -14,129 +17,82 @@ import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 const cooldownMs = 10 * 60_000;
-const followUpDelaysMs = [10_000, 15_000, 20_000];
+const followUpDelaysMs = [10_000, 15_000, 20_000, 30_000, 30_000, 30_000];
 
-let inFlightDay: string | null = null;
-let followUpTimer: ReturnType<typeof setTimeout> | undefined;
-let followUpDay: string | null = null;
+const running = new Set<string>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const lastAttempt = new Map<string, number>();
 let lastReminderSync = '';
 
-function freshRecommendationCache(day: string) {
-  const cached = readCachedDailyRecommendation(day);
-  return cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion ? cached : null;
-}
-
-function syncReminder(targetDay: string, time: string | undefined) {
-  if (!time) return;
-  const key = JSON.stringify([kstDayKey(), targetDay, time]);
-  if (key === lastReminderSync) return;
+async function maintainReminder(now: Date) {
+  await ensureDefaultReminder();
+  const reminder = await readReminder();
+  if (!reminder?.enabled || reminder.blocked) return;
+  const key = kstDayKey(now) + reminder.time;
+  if (lastReminderSync === key) return;
   lastReminderSync = key;
-  void refreshReminder().catch(() => {
-    lastReminderSync = '';
-  });
+  try { await refreshReminder(); } catch { lastReminderSync = ''; }
 }
 
-export function resolvePrefetchTargetDay(reminderTime: string, now = new Date()): string {
-  const [hour, minute] = reminderTime.split(':').map(Number);
-  const today = kstDayKey(now);
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return today;
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const reminderMinutes = hour * 60 + minute;
-  return nowMinutes >= reminderMinutes ? addDaysKey(today, 1) : today;
-}
-
-function clearFollowUp() {
-  if (followUpTimer !== undefined) {
-    clearTimeout(followUpTimer);
-    followUpTimer = undefined;
-  }
-  followUpDay = null;
-}
-
-function scheduleFollowUp(targetDay: string, area: string, time: string | undefined, step = 0) {
-  if (step >= followUpDelaysMs.length) {
-    clearFollowUp();
-    return;
-  }
-  clearFollowUp();
-  followUpDay = targetDay;
-  followUpTimer = setTimeout(() => {
-    followUpTimer = undefined;
-    if (followUpDay !== targetDay || freshRecommendationCache(targetDay)) {
-      followUpDay = null;
-      return;
-    }
-    void requestDailyRecommendation(undefined, area, { day: targetDay, background: true })
-      .then((result) => {
-        if ('status' in result) {
-          scheduleFollowUp(targetDay, area, time, step + 1);
-        } else {
-          followUpDay = null;
-          lastAttempt.set(targetDay, Date.now());
-          syncReminder(targetDay, time);
+async function prepareDay(day: string, revision: number, step = 0) {
+  const cached = readCachedDailyRecommendation(day);
+  const locale = getAppLocale();
+  const region = readGeneralPlaceRegion(locale);
+  if (cached && (!region || cached.generalPlaceRegion === region) &&
+      (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion &&
+      (cached.cacheRevision ?? 0) >= revision) return;
+  const key = [day, locale, region, revision].join(':');
+  if (running.has(key) || timers.has(key)) return;
+  if (!step && Date.now() - (lastAttempt.get(key) ?? 0) < cooldownMs) return;
+  running.add(key);
+  lastAttempt.set(key, Date.now());
+  try {
+    const result = await requestDailyRecommendation(undefined, '', { day, background: true });
+    if ('status' in result && step < followUpDelaysMs.length) {
+      timers.set(key, setTimeout(() => {
+        timers.delete(key);
+        if (locale === getAppLocale() && region === readGeneralPlaceRegion(locale)) {
+          void prepareDay(day, revision, step + 1);
         }
-      })
-      .catch(() => {
-        followUpDay = null;
-        lastAttempt.set(targetDay, Date.now());
-        syncReminder(targetDay, time);
-      });
-  }, followUpDelaysMs[step]);
+      }, followUpDelaysMs[step]));
+    }
+  } catch {
+    // A subsequent entry can retry after the cooldown.
+  } finally {
+    running.delete(key);
+  }
 }
 
 export async function prefetchDailyRecommendation(now = new Date()): Promise<void> {
   if (Platform.OS === 'web') return;
+  void maintainReminder(now).catch(() => undefined);
   prefetchExhibitions(getAppLocale(), now);
-  await ensureDefaultReminder().catch(() => undefined);
-  const locationChoice = localStorageClient.getJson<boolean>(assistantLocationChoiceKey);
-  if (locationChoice === null) return;
-  const reminder = await readReminder().catch(() => undefined);
-  const time = reminder?.enabled && !reminder.blocked ? reminder.time : undefined;
-  const targetDay = time ? resolvePrefetchTargetDay(time, now) : kstDayKey(now);
-  if (freshRecommendationCache(targetDay)) {
-    syncReminder(targetDay, time);
-    return;
-  }
-  if (inFlightDay === targetDay || followUpDay === targetDay) return;
-  const prev = lastAttempt.get(targetDay);
-  if (prev !== undefined && now.getTime() - prev < cooldownMs) return;
-
-  inFlightDay = targetDay;
-  try {
-    const area = '';
-    const result = await requestDailyRecommendation(undefined, area, {
-      day: targetDay,
-      background: true,
-    });
-    if ('status' in result) {
-      scheduleFollowUp(targetDay, area, time, 0);
-    } else {
-      lastAttempt.set(targetDay, now.getTime());
-      syncReminder(targetDay, time);
-    }
-  } catch {
-    lastAttempt.set(targetDay, now.getTime());
-    syncReminder(targetDay, time);
-  } finally {
-    if (inFlightDay === targetDay) inFlightDay = null;
-  }
+  if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) === null) return;
+  const today = kstDayKey(now);
+  const revision = await fetchRecommendationCacheRevision().catch(() => 0);
+  await prepareDay(today, revision);
+  await prepareDay(addDaysKey(today, 1), revision);
 }
 
 export function useDailyRecommendationPrefetch(enabled: boolean) {
   useEffect(() => {
     if (!enabled || Platform.OS === 'web') return;
-    void prefetchDailyRecommendation();
+    function onEntry() {
+      void prefetchDailyRecommendation();
+      void refreshPlansOnEntry().catch(() => undefined);
+    }
+    onEntry();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void prefetchDailyRecommendation();
+      if (state === 'active') onEntry();
     });
     return () => subscription.remove();
   }, [enabled]);
 }
 
 export function resetPrefetchState() {
-  inFlightDay = null;
-  clearFollowUp();
+  running.clear();
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
   lastAttempt.clear();
   lastReminderSync = '';
 }

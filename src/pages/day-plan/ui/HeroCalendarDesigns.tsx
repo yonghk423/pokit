@@ -7,7 +7,7 @@ import { PHOTO_CALENDARS, freePhotoCalendar } from '../model/freePhotoCalendars'
 import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { installedPaper, installPaper, installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../lib/calendarStoreDownload';
-import { PremiumCalendarPaper } from './PremiumCalendarPaper';
+import { PremiumCalendarPaper, kraftClipLiftRatio } from './PremiumCalendarPaper';
 import { isPremiumPaper, premiumCalendarItems } from '../model/premiumCalendarPapers';
 import { ThemedText } from '@shared/ui/themed-text';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
@@ -154,11 +154,12 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
   const paywall = usePremiumPackPaywall();
   const { width: windowWidth } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
-  const previewWidth = Math.max(1, Math.floor(((gridWidth ?? windowWidth - 40) - 24) / 3));
-  const previewStageHeight = (previewWidth - 8) * 540 / 330 + 8;
+  const previewWidth = Math.max(9, Math.floor(((gridWidth ?? windowWidth - 40) - 24) / 3));
+  const previewLayoutWidth = previewWidth - 8;
+  const previewTopPadding = 4 + Math.ceil(previewLayoutWidth * kraftClipLiftRatio);
+  const previewStageHeight = previewTopPadding + previewLayoutWidth * 540 / 330 + 4;
   return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
     <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 22, alignItems: 'flex-start', justifyContent: 'flex-start' }}>{CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) && matchesStoreAccess(props.accessFilter ?? 'all', !!(freePhotoCalendar(item.id) as { pro?: boolean } | undefined)?.pro)).map(item => {
-      const previewLayoutWidth = previewWidth - 8;
       // Keep every calendar's preview canvas on the same top and baseline.
       // Individual paper ratios still control the artwork's own dimensions.
       const previewLayoutHeight = previewLayoutWidth * (item.id === 'clipboard' ? 1340 / 914 : 540 / 330);
@@ -196,7 +197,7 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
           setDownloading(null);
         }
       }} style={{ width: previewWidth }}>
-      <View pointerEvents="none" style={{ padding: 4, height: previewStageHeight, justifyContent: 'flex-start' }}><View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={previewLayoutHeight} /></View></View>
+      <View pointerEvents="none" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}><View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={previewLayoutHeight} /></View></View>
       <View style={styles.caption}><ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText><ThemedText numberOfLines={1} style={[styles.free, selected === item.id && { color: '#278B77' }]}>{status}</ThemedText></View>
     </Pressable>;
     })}</View>

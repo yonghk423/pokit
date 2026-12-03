@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shiftPlannerDate, type PlannerPeriod } from '../model/illustrationPlanner';
 import { parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { setCalendarBackdropVisible, supportsCalendarPlanner, useHeroCalendarDesign } from '../model/heroCalendarDesign';
+import { calendarHeaderInk } from '../model/calendarHeaderInk';
 import { HeroAppliedCalendarIcon } from './HeroAppliedCalendarIcon';
 import { HeroCalendarBackground } from './HeroCalendarBackground';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -56,7 +57,8 @@ export function ComicDayPage() {
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const selectedDate = chosenDate ?? todayKey;
   const [calendarAnchor, setCalendarAnchor] = useState(today);
-  const hasPlanner = supportsCalendarPlanner(useHeroCalendarDesign());
+  const calendarDesign = useHeroCalendarDesign();
+  const hasPlanner = supportsCalendarPlanner(calendarDesign);
   const calendarMonth = useMemo(() => hasPlanner ? calendarAnchor : new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth(), 1, 12),
     [hasPlanner, calendarAnchor]);
   const [period, setPeriod] = useState<PlannerPeriod>(7);
@@ -184,9 +186,9 @@ export function ComicDayPage() {
         onPressIn={() => Animated.timing(assistantScale, { toValue: 0.9, duration: 80, useNativeDriver: true }).start()}
         onPressOut={() => Animated.spring(assistantScale, { toValue: 1, speed: 24, bounciness: 3, useNativeDriver: true }).start()}
         style={styles.assistantButton}>
-        <Animated.View style={[styles.assistantPill, { transform: [{ scale: assistantScale }] }]}><AssistantMark /></Animated.View>
+        <Animated.View style={{ transform: [{ scale: assistantScale }] }}><AssistantMark {...calendarHeaderInk(calendarDesign)} /></Animated.View>
       </Pressable>
-    ) : null, [assistantScale, calendarVisible, photoActive, t]);
+    ) : null, [assistantScale, calendarDesign, calendarVisible, photoActive, t]);
   useLayoutEffect(() => {
     registerSettingsActions?.(assistantAction);
     return () => registerSettingsActions?.(null);
@@ -262,8 +264,6 @@ export function ComicDayPage() {
 
 const styles = StyleSheet.create({
   assistantButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
-  assistantPill: { paddingHorizontal: 3, paddingVertical: 1, borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFF88', backgroundColor: '#FFFFFF66' },
   monthArrow: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1, minHeight: 0 },
   header: { minHeight: 44 },

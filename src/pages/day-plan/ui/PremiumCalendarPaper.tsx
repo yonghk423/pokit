@@ -18,6 +18,7 @@ export const premiumPaperRatios: Record<PremiumPaper, number> = {
   'silver-ring': 1.14, 'mint-glass': 1.12, 'leather-folio': 1.18, 'soft-mint': 1.04,
   'mint-planner': 1.46, 'spiral-plan': 1.5, 'kraft-clip': 1.4, 'ivory-paper': 1.22, 'berry-purple': 1.14, 'cobalt-blue': 1.14, emerald: 1.14,
 };
+export const kraftClipLiftRatio = 36 / 330;
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterProgress, widgetSize, design, month, today, diaries, eventDates, width, height, miniature, onSelectDate, onPreviousMonth, onNextMonth }: {
@@ -29,7 +30,8 @@ export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterP
   const topDot = ['soft-mint', 'spiral-plan', 'kraft-clip', 'ivory-paper'].includes(design);
   const vivid = isRaisedCalendar(design);
   const kraft = design === 'kraft-clip';
-  const attachmentTopRatio = kraft ? 40 / 330 : 0;
+  // The store grid reserves space for clips above the shared paper edge.
+  const attachmentTopRatio = kraft && !miniature ? 40 / 330 : 0;
   const softMintPlanner = design === 'soft-mint' && Boolean(renderRange);
   const compactKraft = design === 'kraft-clip' && !widgetSize;
   const shadowRatio = compactKraft ? 0.06 : 0.14;
@@ -121,7 +123,7 @@ export function PremiumCalendarPaper({ renderRange, viewportHeight, paperCenterP
         {(metal || glass) && [55, 275].map(x => <Ellipse key={x} cx={x} cy="20" rx="6" ry="8" fill={metal ? '#777D7B' : '#7AAB8E'} stroke="#FFFFFF" />)}
         {spiral && Array.from({ length: 14 }, (_, i) => <Rect key={i} x={17 + i * 22} y="0" width="7" height="25" rx="3" fill="#222825" stroke="#6D726C" />)}
       </Svg>
-      {kraft && <Image source={asset?.binding ? { uri: asset.binding } : require('../../../../assets/pro-store-previews/kraft-clip.webp')} resizeMode="contain" style={{ position: 'absolute', top: -36 * s, alignSelf: 'center', width: 68 * s, height: 80 * s }} />}
+      {kraft && <Image source={asset?.binding ? { uri: asset.binding } : require('../../../../assets/pro-store-previews/kraft-clip.webp')} resizeMode="contain" style={{ position: 'absolute', top: -paperWidth * kraftClipLiftRatio, alignSelf: 'center', width: 68 * s, height: 80 * s }} />}
       <View style={{ flex: 1, paddingHorizontal: (compactKraft ? 12 : metal || leather ? 25 : 20) * s, paddingTop: (compactKraft ? 44 : kraft ? 54 : spiral ? 40 : softMintPlanner ? 23 : 34) * s, paddingBottom: (compactKraft || softMintPlanner ? 12 : 20) * s }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: (compactKraft || softMintPlanner ? 12 : 18) * s }}>
           <View style={{ flex: 1 }}>

@@ -1,11 +1,10 @@
+import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import {
-  diaryRecommendationEnabled,
   localCalendarEntries,
-  localDiaryExcerpts,
 } from './localInputs';
-import { kstDayKey, saveCachedDailyRecommendation } from './cache';
+import { kstDayKey, readCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   type Book,
@@ -23,7 +22,6 @@ type CalendarEntry = {
   title: string;
   location?: string;
   note?: string;
-  important?: boolean;
 };
 type DailyPick = {
   category: 'birthday' | 'anniversary' | 'friend_meal' | 'event_prep';
@@ -32,6 +30,7 @@ type DailyPick = {
   reason: string;
   nearbyArea?: string;
   url: string | null;
+  searchQuery?: string | null;
 };
 type NextBook = {
   category: 'next_book';
@@ -70,7 +69,7 @@ export type AssistantPick = (DailyPick | NextBook | {
   bookingUrl?: string;
 }) & { imageUrl?: string };
 type DailyResult =
-  | { day: string; locale?: string; recommendation: AssistantPick | null; recommendations: AssistantPick[] }
+  | { day: string; locale?: string; cacheRevision?: number; fallbackVersion?: number; generalPlaceRegion?: string; recommendation: AssistantPick | null; recommendations: AssistantPick[] }
   | {
     day: string;
     status: 'pending';
@@ -162,7 +161,7 @@ export async function requestDailyRecommendation(
     : now;
   const agenda: CalendarEntry[] = events ??
     await localCalendarEntries(calendarAnchor);
-  const diaries = localDiaryExcerpts(now);
+  const generalPlaceRegion = readGeneralPlaceRegion(locale);
   const token = await getHeroAiAccessToken();
   const { data, error } = await getHeroAiAuthClient().functions.invoke<
     DailyResult
@@ -173,23 +172,24 @@ export async function requestDailyRecommendation(
       locale,
       ...(options?.background ? { background: true } : {}),
       nearbyArea,
+      generalPlaceRegion,
       finishedShelf,
-      diaries,
       events: agenda.map((
-        { date, title, location, note, important, preferences },
+        { date, title, location, note, preferences },
       ) => ({
         date,
         title,
         location,
         note,
-        important,
         preferences,
       })),
     },
   });
   if (error || !data) throw error ?? new Error('recommendation_unavailable');
   if ('status' in data) return data;
+  if (data.day !== targetDay) throw new Error('recommendation_day_mismatch');
   if ((data.locale ?? 'ko') !== locale) throw new Error('recommendation_locale_mismatch');
+  if (generalPlaceRegion !== readGeneralPlaceRegion(locale)) throw new Error('recommendation_region_changed');
   const picks = data.recommendations ??
     (data.recommendation ? [data.recommendation] : []);
   const current = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
@@ -205,7 +205,7 @@ export async function requestDailyRecommendation(
     if (pick.category === 'anniversary' || pick.category === 'friend_meal') {
       return agenda.some(event => event.date === pick.event.date && event.title === pick.event.title);
     }
-    if (pick.category === 'diary') return diaryRecommendationEnabled();
+    if (pick.category === 'diary') return false;
     if (pick.category !== 'next_book') return true;
     if (
       !current.some((b) =>
@@ -226,14 +226,18 @@ export async function requestDailyRecommendation(
     );
     return true;
   }).map(withCleanCopy);
-  if (recommendations.length > 0) {
-    saveCachedDailyRecommendation(
-      data.day,
-      recommendations,
-      nearbyArea,
-      locale,
-      (data as { fallbackVersion?: number }).fallbackVersion ?? 0,
-    );
+  const stored = saveCachedDailyRecommendation(
+    data.day,
+    recommendations,
+    nearbyArea,
+    locale,
+    data.fallbackVersion ?? 0,
+    data.generalPlaceRegion ?? '',
+    data.cacheRevision ?? 0,
+  );
+  if (!stored) {
+    const cached = readCachedDailyRecommendation(data.day, locale);
+    if (cached) return { day: data.day, recommendations: cached.recommendations, recommendation: cached.recommendations[0] };
   }
   return {
     day: data.day,

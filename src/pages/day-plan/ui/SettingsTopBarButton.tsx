@@ -34,7 +34,8 @@ type TopBarIconButtonProps = {
   shadow: string;
   iconColor: string;
   border: string;
-  translucent?: boolean;
+  compact?: boolean;
+  outlineColor?: string;
 };
 
 function TopBarIconButton({
@@ -47,22 +48,22 @@ function TopBarIconButton({
   shadow,
   iconColor,
   border,
-  translucent = false,
+  compact = false,
+  outlineColor,
 }: TopBarIconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      hitSlop={translucent && name === 'gearshape' ? { top: 16, bottom: 16, left: 9, right: 9 } : undefined}
+      hitSlop={compact ? { left: 9, right: 9 } : undefined}
       style={({ pressed }) => [
         styles.shell,
         { marginRight: SHADOW, marginBottom: SHADOW },
-        translucent && name === 'gearshape' && styles.translucentButton,
         pressed && styles.pressed,
       ]}>
-      {name === 'gearshape' ? <View pointerEvents="none" style={[styles.moreHit, translucent && styles.translucentMoreHit]}>
-        {[0, 1, 2].map(dot => <View key={dot} style={[styles.moreDot, { backgroundColor: iconColor }]} />)}
+      {name === 'gearshape' ? <View pointerEvents="none" style={[styles.moreHit, compact && styles.compactMoreHit]}>
+        {[0, 1, 2].map(dot => <View key={dot} style={[styles.moreDot, { backgroundColor: iconColor }, outlineColor && { borderWidth: 1, borderColor: outlineColor }]} />)}
       </View> : <>
         <View pointerEvents="none" style={[styles.shadow, { backgroundColor: shadow, transform: [{ translateX: SHADOW }, { translateY: SHADOW }] }]} />
         <View style={[styles.iconHit, { backgroundColor: face, borderWidth: 0 }]}>
@@ -84,7 +85,10 @@ function TopBarIconButton({
 }
 
 /** 오늘 탭 상단 — 공지 · 문의 · 설정 (공지·문의는 레이아웃 설정으로 숨김 가능) */
-export function SettingsTopBarButton({ c: _c, translucent = false }: Props & { translucent?: boolean }) {
+export function SettingsTopBarButton({ c: _c, compact = false, backdropInk }: Props & {
+  compact?: boolean;
+  backdropInk?: { color: string; outlineColor?: string };
+}) {
   const router = useRouter();
   const isDark = useColorScheme() === 'dark';
   const locale = useAppLocaleStore((s) => s.locale);
@@ -158,9 +162,10 @@ export function SettingsTopBarButton({ c: _c, translucent = false }: Props & { t
         isDark={isDark}
         face={face}
         shadow={shadow}
-        iconColor={iconColor}
+        iconColor={backdropInk?.color ?? iconColor}
         border={border}
-        translucent={translucent}
+        compact={compact}
+        outlineColor={backdropInk?.outlineColor}
         onPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.push('/settings');
@@ -193,19 +198,8 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   moreHit: { width: 44, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  translucentButton: {
-    width: 26,
-    height: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    overflow: 'hidden',
-  },
-  translucentMoreHit: { width: 26, height: 12 },
-  moreDot: { width: 4, height: 4, borderRadius: 2 },
+  compactMoreHit: { width: 26, gap: 3 },
+  moreDot: { width: 5, height: 5, borderRadius: 2.5 },
   pressed: {
     transform: [{ translateY: 1 }],
   },

@@ -1,10 +1,13 @@
+import { koreanExhibitionRegion } from './exhibitionRegion.ts';
+import { preparePlans } from './planRefresh.ts';
 import { recommendationPhoto } from './recommendationPhotos.ts';
 import { isExcludedBookRecommendation } from './bookRecommendationPolicy.ts';
 import { findExhibitions } from './exhibitions.ts';
 import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 import { parseLocale, type RecommendationLocale } from './locale.ts';
+import { weeklyPicks } from './weekly.ts';
 import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
-import { generateDailyBatch, recentDiary } from './batch.ts';
+import { generateDailyBatch } from './batch.ts';
 import { combineDailyPicks, generateFallbackPicks, hasPlacePass, isCurrentFallback } from './fallback.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolveTargetDay, upcoming } from './recommend.ts';
@@ -36,12 +39,20 @@ Deno.serve(async (req) => {
   }
   const user = auth.data.user.id;
   let locale: RecommendationLocale;
-  let day, events, shelf, diaries, background = false, area = '';
+  let day, events, shelf, background = false, area = '', region = '';
   try {
     const input = await req.json();
     locale = parseLocale(input.locale);
     day = resolveTargetDay(input.day);
     background = input.background === true;
+    if (input.mode === 'plan_refresh') {
+      try {
+        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '') });
+      } catch (error) {
+        return error instanceof Error && error.message === 'invalid_events'
+          ? json({ error: 'invalid_events' }, 400) : json({ error: 'plans_unavailable' }, 503);
+      }
+    }
     if (input.mode === 'recommendation_photo') {
       const photo = await recommendationPhoto(input, locale, Deno.env.get('GOOGLE_PLACES_API_KEY')).catch(() => null);
       return json({ photo });
@@ -74,11 +85,14 @@ Deno.serve(async (req) => {
       area = input.nearbyArea.trim();
       events = events.map(event => ({ ...event, nearbyArea: area }));
     }
-    diaries = recentDiary(input.diaries, day);
+    region = koreanExhibitionRegion(typeof input.generalPlaceRegion === 'string' ? input.generalPlaceRegion : area) ?? '';
     shelf = parseShelf(input.finishedShelf);
   } catch {
     return json({ error: 'invalid_events' }, 400);
   }
+  const policy = await db.from('recommendation_cache_policy').select('revision').eq('id', 1).single();
+  if (policy.error || !Number.isSafeInteger(policy.data?.revision)) return json({ error: 'policy_unavailable' }, 503);
+  const revision: number = policy.data!.revision;
   const rows = () => db.from('daily_recommendations');
   function bundle(result: unknown) {
     const picks = Array.isArray(result)
@@ -87,7 +101,7 @@ Deno.serve(async (req) => {
       ? [result]
       : [];
     const visible = picks.filter(pick =>
-      pick?.category !== 'fallback_v2' &&
+      pick?.category !== 'general_place_region' && pick?.category !== 'diary' && pick?.category !== 'fallback_v2' &&
       pick?.category !== 'outing_v1' &&
       pick?.category !== 'pair_v1' &&
       pick?.category !== 'record_v1' &&
@@ -102,8 +116,10 @@ Deno.serve(async (req) => {
     return json({
       day,
       locale,
+      cacheRevision: revision,
       fallbackVersion: hasPlacePass(result) ? 5 : 2,
       recommendations,
+      generalPlaceRegion: picks.find(pick => pick?.category === 'general_place_region')?.name ?? '',
       recommendation: recommendations[0] ?? null,
     });
   }
@@ -111,27 +127,48 @@ Deno.serve(async (req) => {
     const { data, error } = await rows().select('status,result,created_at').eq(
       'user_id',
       user,
-    ).eq('day', day).eq('locale', locale).maybeSingle();
+    ).eq('day', day).eq('locale', locale).eq('cache_revision', revision).maybeSingle();
     if (error) return json({ error: 'storage_error' }, 503);
     if (!data) return null;
     if (data.status === 'ready') {
       if (!isCurrentFallback(data.result) || !hasPlacePass(data.result)) {
-        await rows().delete().eq('user_id', user).eq('day', day).eq('locale', locale);
+        const removed = await rows().delete().eq('user_id', user).eq('day', day).eq('locale', locale)
+          .eq('cache_revision', revision).eq('status', 'ready').eq('created_at', data.created_at);
+        if (removed.error) return json({ error: 'storage_error' }, 503);
         return null;
+      }
+      if (region && !data.result?.some?.((pick: { category: string; name: string }) => pick.category === 'general_place_region' && pick.name === region)) {
+        const key = Deno.env.get('OPENAI_API_KEY');
+        if (!key) return json({ error: 'not_configured' }, 503);
+        try {
+          const regional = await weeklyPicks(db, user, locale, day, [], key, undefined, region, revision);
+          const previous = Array.isArray(data.result) ? data.result : [data.result];
+          return bundle([
+            ...previous.filter(pick => pick?.category !== 'nearby_place' && pick?.category !== 'general_place_region'),
+            ...regional.filter(pick => pick.category === 'nearby_place'),
+            { category: 'general_place_region', name: region },
+          ]);
+        } catch { return json({ error: 'regional_places_unavailable' }, 503); }
       }
       return bundle(data.result);
     }
     if (
       data.status === 'pending' &&
-      Date.now() - Date.parse(data.created_at) < 90000
+      Date.now() - Date.parse(data.created_at) < 300000
     ) return json({ day, status: 'pending' }, 202);
+    if (['pending', 'failed'].includes(data.status) && Date.now() - Date.parse(data.created_at) >= 300000) {
+      const retry = await rows().delete().eq('user_id', user).eq('locale', locale).eq('day', day)
+        .eq('cache_revision', revision).eq('status', data.status).eq('created_at', data.created_at);
+      if (!retry.error) return null;
+    }
     return json({ day, error: 'daily_attempt_unavailable' }, 503);
   }
   const prior = await cached();
   if (prior) return prior;
   const key = Deno.env.get('OPENAI_API_KEY');
   if (!key) return json({ error: 'not_configured' }, 503);
-  const claim = await rows().insert({ user_id: user, day, locale, status: 'pending' });
+  const claimedAt = new Date().toISOString();
+  const claim = await rows().insert({ created_at: claimedAt, user_id: user, day, locale, cache_revision: revision, status: 'pending' });
   if (claim.error) {
     if (claim.error.code === '23505') {
       return await cached() ?? json({ error: 'storage_error' }, 503);
@@ -149,22 +186,22 @@ Deno.serve(async (req) => {
         }).limit(14);
       if (history.error) throw Error('storage_error');
       const recent = history.data.flatMap((row) =>
-        (Array.isArray(row.result) ? row.result : [row.result]).map((p) => p.name)
+        (Array.isArray(row.result) ? row.result : [row.result]).filter(p => p.category !== 'diary').map((p) => p.name)
           .filter(Boolean)
       );
-      const personalTask = events.length || shelf || diaries.length
-        ? generateDailyBatch(events, day, recent, shelf, diaries, key, locale)
+      const personalShelf = locale === 'ko' ? undefined : shelf;
+      const personalTask = events.length || personalShelf
+        ? generateDailyBatch(events, day, recent, personalShelf, [], key, locale)
         : Promise.resolve([]);
-      const [personalResult, fallbackResult] = await Promise.allSettled([
-        personalTask,
-        generateFallbackPicks(day, area, recent, key, user + day, locale),
+      const [personal, weekly] = await Promise.all([
+        personalTask.catch(() => []),
+        weeklyPicks(db, user, locale, day, recent, key,
+          typeof EdgeRuntime === 'undefined' ? undefined : task => EdgeRuntime!.waitUntil(task), region, revision),
       ]);
-      if (personalResult.status === 'rejected' && fallbackResult.status === 'rejected') {
-        throw personalResult.reason;
-      }
-      const personal = personalResult.status === 'fulfilled' ? personalResult.value : [];
-      const fallback = fallbackResult.status === 'fulfilled' ? fallbackResult.value : [];
-      const result = combineDailyPicks(personal, fallback, fallbackResult.status === 'fulfilled');
+      const fallback = weekly;
+      const result = combineDailyPicks(locale === 'ko' ? personal.filter(p => p.category !== 'next_book') : personal, fallback, true);
+      result.push({ category: 'fallback_v2', name: '', reason: '', url: null });
+      if (region) result.push({ category: 'general_place_region', name: region, reason: '', url: null });
       if (!result.some((pick) =>
         pick.category !== 'outing_v1' &&
         pick.category !== 'pair_v1' &&
@@ -173,17 +210,17 @@ Deno.serve(async (req) => {
       )) {
         throw Error('empty_recommendation');
       }
-      const saved = await rows().update({ status: 'ready', result }).eq(
+      const saved = await rows().update({ status: 'ready', result }).eq('created_at', claimedAt).eq(
         'user_id',
         user,
-      ).eq('day', day).eq('locale', locale);
+      ).eq('day', day).eq('locale', locale).eq('cache_revision', revision).select('day').single();
       if (saved.error) throw Error('storage_error');
       return result;
     } catch {
-      await rows().update({ status: 'failed' }).eq('user_id', user).eq(
+      await rows().update({ status: 'failed' }).eq('created_at', claimedAt).eq('user_id', user).eq(
         'day',
         day,
-      ).eq('locale', locale);
+      ).eq('locale', locale).eq('cache_revision', revision);
       return null;
     }
   }

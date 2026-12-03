@@ -1,3 +1,4 @@
+import { preparePlans } from '../functions/daily-recommendation/planRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -205,7 +206,7 @@ test('next book: wishlist first, then search excluding owned works and recent re
   assert.equal(repeated.candidates[0].title, '지난 추천');
 });
 
-test('one request returns both important events plus one hobby, ignoring model duplicates', async t=>{
+test('one request returns starred and unstarred events plus one hobby, ignoring model duplicates', async t=>{
   const {generateDailyBatch,recentDiary}=await import('../functions/daily-recommendation/batch.ts');
   const day='2026-11-29';
   const events=[{date:day,title:'생신',important:true},{date:day,title:'기념일',important:true},{date:day,title:'친구 만남'}];
@@ -225,7 +226,7 @@ test('one request returns both important events plus one hobby, ignoring model d
   assert.equal(diaries.length,1);
   const result=await generateDailyBatch(events,day,[],undefined,diaries,'test');
   assert.equal(calls,1);
-  assert.deepEqual(result.map(r=>r.category),['birthday','anniversary','birthday','anniversary','diary']);
+  assert.deepEqual(result.map(r=>r.category),['birthday','anniversary','birthday','anniversary','friend_meal','diary']);
   assert.deepEqual(result.slice(0,4).map(r=>r.event.title),['생신','생신','기념일','기념일']);
 });
 
@@ -279,9 +280,8 @@ test('no personal data: prompt, season idea, book, and sourced restaurant, cafe 
     ]});
   });
   const picks = await generateFallbackPicks('2026-11-30', '서울특별시 성동구 성수동', ['지난 추천'], 'test', 'user:2026-11-30');
-  assert.deepEqual(picks.map(p => p.category), ['daily_prompt', 'season_idea', 'season_book', 'restaurant', 'cafe', 'nearby_place', 'fallback_v2']);
-  assert.equal(picks[2].name, '겨울 책');
-  assert.equal(picks[2].url, 'https://www.yes24.com/product/goods/8');
+  assert.deepEqual(picks.map(p => p.category), ['daily_prompt', 'season_idea', 'restaurant', 'cafe', 'nearby_place', 'fallback_v2']);
+  assert.deepEqual(JSON.parse(body.input).books, []);
   assert.equal(body.max_tool_calls, 3);
   assert.equal(fallbackRequestBody('2026-11-30', '', [], []).max_tool_calls, 3);
   assert.doesNotMatch(body.instructions, /osulloc|오설록|팩피|옥스라이브/i);
@@ -336,7 +336,7 @@ test('no personal data: drop unsourced or out-of-area places, and keep a repeate
   );
 });
 
-test('general book candidates: five charts merged, shuffled per user and day, recent skipped', async t => {
+test('general book candidates: eight charts merged, shuffled per user and day, recent skipped', async t => {
   const {chartBooks} = await import('../functions/daily-recommendation/books.ts');
   const feeds = [];
   t.mock.method(globalThis, 'fetch', async url => {
@@ -345,14 +345,14 @@ test('general book candidates: five charts merged, shuffled per user and day, re
     return Response.json({items: Array.from({length: 20}, (_, i) => ({itemId: feeds.length * 100 + i, title: `${feed} ${i}`, author: 'A'}))});
   });
   const a = await chartBooks(['bestsellerSteady 0'], 'u1:2026-11-30');
-  assert.deepEqual(feeds.sort(), ['bestseller', 'bestsellerMonthly', 'bestsellerRealtime', 'bestsellerSteady', 'newproductAttention']);
+  assert.deepEqual(feeds.sort(), ['bestseller', 'bestsellerDaily', 'bestsellerDeal', 'bestsellerMonthly', 'bestsellerRealtime', 'bestsellerSteady', 'newproduct', 'newproductAttention']);
   assert.equal(a.length, 8);
   assert.ok(!a.some(b => b.title === 'bestsellerSteady 0'));
   const titles = async seed => (await chartBooks([], seed)).map(b => b.title).join();
   assert.equal(await titles('u1:2026-11-30'), await titles('u1:2026-11-30'));
   assert.notEqual(await titles('u1:2026-11-30'), await titles('u1:2026-12-01'));
   assert.notEqual(await titles('u1:2026-11-30'), await titles('u2:2026-11-30'));
-  const everyTitle = ['bestseller', 'bestsellerMonthly', 'bestsellerRealtime', 'bestsellerSteady', 'newproductAttention']
+  const everyTitle = ['bestseller', 'bestsellerDaily', 'bestsellerDeal', 'bestsellerMonthly', 'bestsellerRealtime', 'bestsellerSteady', 'newproduct', 'newproductAttention']
     .flatMap(feed => Array.from({ length: 20 }, (_, i) => `${feed} ${i}`));
   const onlyRecent = await chartBooks(everyTitle, 'u1:2026-11-30');
   assert.equal(onlyRecent.length, 8);
@@ -447,4 +447,24 @@ test('each event in the week carries days left so the pick fits the lead time', 
   const body = requestBody(week, day, []);
   assert.deepEqual(JSON.parse(body.input).events.map(e => e.daysLeft), [0, 2, 7]);
   assert.match(body.instructions, /daysLeft/);
+});
+
+
+test('plan preparation preserves advice and only returns a usable generic search phrase', async t => {
+  const name = '주문 확인';
+  const reason = '픽업 시간을 확인하세요';
+  const titles = ['케이크 픽업', '가족 식사', '파티 준비'];
+  const queries = ['케이크  보관 방법', '가족 식사', '주문번호 12345'];
+  t.mock.method(globalThis, 'fetch', async (_url, request) => {
+    const body = JSON.parse(request.body);
+    assert.equal(body.tools, undefined);
+    return Response.json({ status: 'completed', output: [{
+      type: 'message', content: [{ type: 'output_text', text: JSON.stringify({
+        plans: queries.map((searchQuery, index) => ({ index, name, reason, searchQuery })),
+      }) }],
+    }] });
+  });
+  const plans = await preparePlans(titles.map(title => ({ title, date: '2026-12-03', time: '' })), 'ko', 'test');
+  assert.deepEqual(plans.map(plan => plan.searchQuery), ['케이크 보관 방법', null, null]);
+  assert.ok(plans.every(plan => plan.name === name && plan.reason === reason));
 });

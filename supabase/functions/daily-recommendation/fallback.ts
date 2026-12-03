@@ -73,7 +73,7 @@ export function fallbackRequestBody(
     store: false,
     reasoning: { effort: 'low' },
     max_output_tokens: 2200,
-    instructions: instructions + " " + languageInstruction(locale),
+    instructions: (locale === 'ko' ? instructions.replace(/^book:.*$/m, "book: return index -1 and an empty reason. The server selects the book independently.") : instructions) + " " + languageInstruction(locale),
     input: JSON.stringify({
       day,
       nearbyArea,
@@ -122,7 +122,7 @@ const text = (v: unknown) =>
 const normalize = (s: string) =>
   s.normalize('NFKC').toLowerCase().replace(/특별자치시|특별자치도|특별시|광역시|\s/g, '');
 
-function sourcedPlaceUrl(raw: unknown, output: Output[], performance = false) {
+export function sourcedPlaceUrl(raw: unknown, output: Output[], performance = false) {
   if (!isPublicRecommendationUrl(raw)) return false;
   const url = new URL(raw);
   if (
@@ -159,7 +159,7 @@ export function readFallback(
   const raw = payload.output.find((o) => o.type === 'message')?.content
     ?.find((c) => c.type === 'output_text')?.text;
   const out = JSON.parse(raw ?? 'null');
-  if (!out?.prompt || !out.season || !out.book || !out.restaurant || !out.cafe || !out.place) {
+  if (!out?.prompt || !out.season || !out.restaurant || !out.cafe || !out.place) {
     throw Error('invalid_fallback');
   }
   const picks = [];
@@ -170,9 +170,10 @@ export function readFallback(
       picks.push({ category, name, reason, url: null });
     }
   }
-  const book = Number.isInteger(out.book.index) ? books[out.book.index] : undefined;
-  const bookReason = cleanCopy(out.book.reason ?? '');
-  if (book && text(bookReason)) {
+  const selected = Number.isInteger(out.book?.index) ? books[out.book.index] : undefined;
+  const book = selected ?? books[0];
+  if (book) {
+    const bookReason = (selected && cleanCopy(out.book?.reason ?? '')) || cleanCopy(book.description ?? '') || book.author || book.title;
     picks.push({
       category: 'season_book',
       name: book.title,
@@ -267,7 +268,7 @@ export async function generateFallbackPicks(
   seed: string,
   locale: RecommendationLocale = 'ko',
 ) {
-  const books = await chartBooks(recent, seed, 8, locale).catch(() => []);
+  const books = locale === 'ko' ? [] : await chartBooks(recent, seed, 8, locale).catch(() => []);
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {

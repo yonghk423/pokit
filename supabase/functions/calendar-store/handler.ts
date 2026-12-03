@@ -2,7 +2,7 @@ import { checkApplePurchaseAccess } from '../_shared/applePurchaseAccess.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { proDiaryIds } from './proDiaryIds.ts';
 import { proDiaryFolders } from './proDiaryFolders.ts';
-const photoCalendarIds = new Set(['sunshine-yellow', 'lemon-slice', 'kissing-shadows', 'daylight-cassette', 'mint-sneakers', 'jet-black-still-life']);
+const photoCalendarIds = new Set(['sunshine-yellow', 'lemon-slice', 'kissing-shadows', 'daylight-cassette', 'mint-sneakers', 'jet-black-still-life', 'scarlet-red']);
 // These calendar designs stay free even when paid diary items resume.
 const freeCalendarIds = new Set(['silver-ring', 'mint-glass', 'leather-folio', 'soft-mint', 'mint-planner', 'spiral-plan', 'kraft-clip', 'ivory-paper', 'berry-purple', 'cobalt-blue', 'emerald', 'weather']);
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Content-Type': 'application/json' };

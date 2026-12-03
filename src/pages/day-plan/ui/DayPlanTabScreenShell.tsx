@@ -1,5 +1,6 @@
 import { Image as CalendarBackdropImage } from 'react-native';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
+import { calendarHeaderInk } from '../model/calendarHeaderInk';
 import { isIllustrationCalendarDesign, useHeroCalendarDesign, useCalendarBackdropVisible } from '../model/heroCalendarDesign';
 import { DayPlanCanvasContext } from '../model/dayPlanHeaderActions';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
@@ -102,6 +103,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const isComicTab = tabName ? tabName === 'comic-day' || tabName === 'calendar' : inTabs && segments.every(segment => segment === '(tabs)');
   const fullCanvasHeader = isComicTab && tabName !== 'calendar' && (!calendarBackdrop || illustrationSelected);
   const headerOverBackdrop = isComicTab && (calendarBackdrop || hasWallpaper);
+  const calendarControlsInk = isComicTab && calendarBackdrop ? calendarHeaderInk(calendarDesign) : undefined;
   const isDayPlanTab = tabName ? tabName === 'day-plan' : inTabs
     ? segments.some((segment) => segment === 'day-plan')
     : headerActions != null;
@@ -186,14 +188,14 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             fixedMiddle={isComicTab}
             center={isComicTab ? centerActions : undefined}
             trailingAlign={isComicTab ? 'start' : 'center'}
-            leading={<View style={[styles.trailingRow, headerOverBackdrop && styles.backdropHeaderLeading]}><SettingsTopBarButton c={c} translucent={headerOverBackdrop} />{isComicTab && !hideComicHeader ? settingsActions : null}</View>}
+            leading={<View style={[styles.trailingRow, headerOverBackdrop && styles.backdropHeaderLeading]}><SettingsTopBarButton c={c} compact={headerOverBackdrop} backdropInk={calendarControlsInk} />{isComicTab && !hideComicHeader && settingsActions ? <View style={{ marginStart: 6 }}>{settingsActions}</View> : null}</View>}
             trailing={
               <View testID={isComicTab ? 'comic-header-trailing' : undefined} style={isComicTab ? [styles.comicTrailing, { minHeight: shellOverride === '#FAFAF6' ? 44 : comicHeaderHeight }] : styles.trailingRow}>
                 {isComicTab && !hideComicHeader && !showWeatherInfo ? weatherActions : null}
                 {onClose ? <View style={[styles.trailingRow, isComicTab && styles.comicHeaderButtons]}>
                   {onClose ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => { tapHaptic(); onClose(); }} style={styles.closeButton}><ThemedText style={{ fontSize: 28, color: c.onSurface }}>×</ThemedText></Pressable> : null}
                 </View> : null}
-                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} translucent={headerOverBackdrop} /></View>{weatherActions}</View></View> : null}
+                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} summaryInk={calendarControlsInk} /></View>{weatherActions}</View></View> : null}
               </View>
             }
           />

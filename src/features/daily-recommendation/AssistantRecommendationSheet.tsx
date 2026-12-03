@@ -1,3 +1,5 @@
+import { readGeneralPlaceRegion } from './placeRegion';
+import { planSearchUrl, planSignature, usePreparedPlans } from './planRefresh';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
@@ -6,7 +8,7 @@ import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-pl
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import Svg, { Rect, Circle, Path } from 'react-native-svg';
-import { assistantLocationChoiceKey, currentRecommendationCacheVersion, kstDayKey, readCachedDailyRecommendation } from './cache';
+import { assistantLocationChoiceKey, currentRecommendationCacheVersion, kstDayKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { naverFoodLink } from './naverFoodLink';
@@ -15,7 +17,9 @@ import { googleFoodLink } from './googleFoodLink';
 import { loadExhibitions, neighborhoodKey, prefetchExhibitions, readExhibitionRegion, readExhibitions, rememberExhibitionRegion } from './exhibitions';
 import { RecommendationSectionIcon } from './RecommendationSectionIcon';
 import { AssistantMark } from './AssistantMark';
-import { useEffect, useRef, useState } from 'react';
+import { usePlannerEvents } from '@pages/day-plan/model/linkedEventStars';
+import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { AccordionBody, AccordionToggle } from './AccordionBody';
@@ -135,13 +139,10 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }
 
   const [locationChoice, setLocationChoice] = useState<boolean | null>(() => localStorageClient.getJson<boolean>(assistantLocationChoiceKey));
-  const [initialCache] = useState(() => {
-    const cached = readCachedDailyRecommendation();
-    if (cached && (cached.fallbackVersion ?? 0) < currentRecommendationCacheVersion) return null;
-    return cached;
-  });
+  const [initialCache] = useState(() => readCachedDailyRecommendation());
+  const [generalPlaceRegion, setGeneralPlaceRegion] = useState(() => readGeneralPlaceRegion(locale));
   const [state, setState] = useState<'loading' | 'ready' | 'error'>(initialCache ? 'ready' : 'loading');
-  const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations ?? []);
+  const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || pick.category !== 'nearby_place') ?? []);
   const [presented, setPresented] = useState(false);
   const [askingLocation, setAskingLocation] = useState(false);
   const storageKey = neighborhoodKey + ':' + locale;
@@ -183,19 +184,63 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [locating, setLocating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState<SectionKey | null | undefined>(undefined);
+  const today = getLocalDateKey();
+  const days = useMemo(() => Array.from({ length: 8 }, (_, offset) => {
+    const day = parseLocalDateKeyToDate(today)!;
+    day.setDate(day.getDate() + offset);
+    return day;
+  }), [today]);
+  const linked = useDeviceEvents(days[0].getFullYear(), days[0].getMonth(), locale === 'ko', true, true);
+  const { agenda } = usePlannerEvents(days, linked.events);
+  const prepared = usePreparedPlans(locale);
+  const plans: AssistantPick[] = agenda.flatMap(({ date, event }): AssistantPick[] => {
+    const suggestions = dailyItems.filter(pick => 'event' in pick && pick.event.date === date && pick.event.title === event.title);
+    const plan = prepared[event.id];
+    if (plan?.signature === planSignature(date, event.title, event.time)) {
+      const links = suggestions.filter(pick => isPublicRecommendationUrl(pick.url));
+      return [{
+        category: 'event_prep', event: { date, title: event.title }, name: plan.name, reason: plan.reason,
+        url: null, searchQuery: links.length ? null : plan.searchQuery,
+      }, ...links];
+    }
+    if (suggestions.length) return suggestions;
+    return [{ category: 'event_prep', event: { date, title: event.title },
+      name: [date, event.time].filter(Boolean).join(' · '), reason: '', url: null }];
+  });
+  const remaining = dailyItems.filter(pick => !('event' in pick));
   const items = neighborhood && locationChoice === true
-    ? [...dailyItems.filter(pick => !isFoodPick(pick)), ...neighborhood.picks]
-    : dailyItems;
+    ? [...plans, ...remaining.filter(pick => !isFoodPick(pick)), ...neighborhood.picks]
+    : [...plans, ...remaining];
   const showFoodControls = locationChoice !== null && !askingLocation;
   const grouped = sections
     .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
-    .filter(section => section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
-  const openSection = expanded === undefined ? (grouped.length === 1 ? grouped[0].key : null) : expanded;
+    .filter(section => section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
+  const availableSections = grouped.filter(section => section.key !== 'reading' || section.picks.length > 0);
+  const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
+  const openSection = expanded === undefined ? (onlySection === 'reading' ? null : onlySection) : expanded;
   function toggleSection(key: SectionKey) {
     setExpanded(openSection === key ? null : key);
   }
   useEffect(() => {
-    if (!presented || locationChoice === null || initialCache) return;
+    function showCached(day: string, language: string) {
+      if (language !== locale || day !== kstDayKey()) return;
+      const cached = readCachedDailyRecommendation(day, locale);
+      if (!cached) return;
+      setItems(cached.recommendations.filter(pick =>
+        pick.category !== 'nearby_place' || !generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion
+      ));
+      setState('ready');
+    }
+    const unsubscribe = subscribeDailyRecommendationCache(showCached);
+    showCached(kstDayKey(), locale);
+    return unsubscribe;
+  }, [locale, generalPlaceRegion, exhibitionDay]);
+
+  useEffect(() => {
+    if (!presented || locationChoice === null) return;
+    const cached = readCachedDailyRecommendation(exhibitionDay, locale);
+    if (cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion &&
+        (!generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion)) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 90000;
@@ -204,19 +249,21 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         const result = await requestDailyRecommendation(undefined, '');
         if (!active) return;
         if ('status' in result) {
-          if (Date.now() >= deadline) setState('error');
+          if (Date.now() >= deadline) {
+            if (!readCachedDailyRecommendation(exhibitionDay, locale)) setState('error');
+          }
           else timer = setTimeout(load, 2000);
         } else {
           setItems(result.recommendations);
           setState('ready');
         }
       } catch {
-        if (active) setState('error');
+        if (active && !readCachedDailyRecommendation(exhibitionDay, locale)) setState('error');
       }
     }
     void load();
     return () => { active = false; clearTimeout(timer); };
-  }, [attempt, presented, locationChoice, initialCache]);
+  }, [attempt, presented, locationChoice, locale, exhibitionDay, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
@@ -240,6 +287,11 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       }
       if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
       setExhibitionArea(rememberExhibitionRegion(area));
+      const region = readGeneralPlaceRegion(locale);
+      if (region !== generalPlaceRegion) {
+        setItems(items => items.filter(pick => pick.category !== 'nearby_place'));
+        setGeneralPlaceRegion(region);
+      }
       prefetchExhibitions(locale, new Date());
       const picks = await requestNeighborhoodFood(area);
       if (!picks.length) {
@@ -277,6 +329,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     const naverUrl = japanLink ? null : naverFoodLink(pick, locale);
     const googleLink = japanLink || naverUrl ? null : googleFoodLink(pick, locale);
     const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
+    const searchUrl = pick.category === 'event_prep' && !url ? planSearchUrl(pick.searchQuery, locale) : null;
     const bookingUrl = googleLink?.bookingUrl;
     const venueSource = naverUrl && naverUrl !== pick.url && isPublicRecommendationUrl(pick.url) ? pick.url : null;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
@@ -289,7 +342,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       : 'assistant.details');
     const fromEvent = 'event' in pick;
     const title = fromEvent ? source : pick.name;
-    const subtitle = fromEvent ? pick.name : source;
+    const subtitle = fromEvent ? pick.name : pick.category === 'nearby_place' && generalPlaceRegion ? t('assistant.neighborhoodBasis', { area: generalPlaceRegion }) : source;
     const portrait = sectionOf(pick) === 'reading';
     const shelfCover = shelfBook
       ? localStorageClient.getJson<Book[]>(libraryBooksKey)?.find(book => book.id === pick.bookId)?.cover
@@ -307,7 +360,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading, flexShrink: 1 }]}>{title}</ThemedText>
           </View>
           <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>
-          <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>
+          {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
         </View>
         <RecommendationThumbnail key={pick.category + ':' + (area ?? '') + ':' + (url ?? '')}
           url={primaryCover} fallbackUrl={cover} portrait={portrait} showPlaceholder={portrait} locale={locale} ink={muted}
@@ -317,10 +370,11 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             : portrait && !shelfBook && isPublicRecommendationUrl(pick.url)
               ? { kind: 'book', url: pick.url, name: pick.name } : undefined} />
       </View>
-      {(shelfBook || isPublicRecommendationUrl(url)) && <View style={styles.actionRow}>
-        <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(link)} onPress={() => open(pick, url ?? '')} style={styles.cardAction}>
+      {(shelfBook || isPublicRecommendationUrl(url) || searchUrl) && <View style={styles.actionRow}>
+        <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(searchUrl ? 'assistant.searchPlanInfo' : link)}
+          onPress={() => open(pick, searchUrl ?? url ?? '')} style={styles.cardAction}>
           <SketchOutline ink="#B1A0CD" />
-          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(naverUrl ? 'assistant.compactMap' : link)}</ThemedText>
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link)}</ThemedText>
           <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
         </Pressable>
         {venueSource && <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.viewVenueSource')} style={styles.cardAction} onPress={() => open(pick, venueSource)}>
@@ -447,23 +501,30 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             style={[styles.recommendations, { color: heading }]}>
             {t('assistant.todayRecommendations', { count: items.length + exhibitions.length })}
           </ThemedText>}
-          {grouped.filter(section => state === 'ready' || (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
+          {grouped.filter(section => section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
+            (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
             const isOpen = openSection === section.key;
             const title = t(section.title);
             const count = section.picks.length;
+            const countPending = section.key === 'reading' && count === 0 && state !== 'ready';
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
-                accessibilityLabel={title + ' ' + count}
+                accessibilityLabel={countPending ? title : title + ' ' + count}
                 onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
                 <RecommendationSectionIcon section={section.key} color={ink} />
                 <View style={styles.sectionTitleRow}>
                   <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
                 </View>
-                <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(count).padStart(2, '0')}</ThemedText>
+                <ThemedText style={[styles.sectionCount, { color: muted }]}>{countPending ? '–' : String(count).padStart(2, '0')}</ThemedText>
                 <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
               </Pressable>
-              <AccordionBody open={isOpen}><View style={styles.sectionBody}>
-                {section.key === 'outing' && (showFoodControls || showExhibitionControls) ? <>
+              <AccordionBody open={isOpen}>{() => <View style={styles.sectionBody}>
+                {section.key === 'reading' && count === 0 ? (
+                  <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: muted }]}>
+                    {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'
+                      : locationChoice === null ? 'assistant.readingChooseLocation' : 'common.loading')}
+                  </ThemedText>
+                ) : section.key === 'outing' && (showFoodControls || showExhibitionControls) ? <>
                   {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
                   {showFoodControls && <View style={[styles.neighborhood, { borderColor: rule }]}>
                     <View style={styles.locationRow}>
@@ -487,7 +548,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                   </View>}
                   {section.picks.filter(isFoodPick).map(renderPick)}
                 </> : section.picks.map(renderPick)}
-              </View></AccordionBody>
+              </View>}</AccordionBody>
             </View>;
           })}
           {showExhibitionControls && <Pressable accessibilityRole="button" style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => { setPage(0); setGallery(true); }}>
@@ -538,7 +599,7 @@ const styles = StyleSheet.create({
   locationPromptSpacing: { marginBottom: 16 },
   recommendations: { fontSize: 19, fontWeight: '600', lineHeight: 27, paddingVertical: 14 },
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
-  sectionHeader: { minHeight: 69, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14 },
+  sectionHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
   sectionTitleRow: { flex: 1, minWidth: 0 },
   sectionTitle: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3 },
   sectionCount: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },

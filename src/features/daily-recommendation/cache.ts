@@ -6,7 +6,6 @@ import { cleanAssistantCopy, type AssistantPick } from './requestDailyRecommenda
 
 const cacheKey = 'pokit:daily-recommendation:cache-v1';
 export const assistantLocationChoiceKey = 'pokit:diary-assistant:location-consent';
-export const diaryRecommendationPreferenceKey = 'pokit:daily-recommendation:use-diary';
 
 export type CachedDailyRecommendation = {
   day: string;
@@ -14,12 +13,21 @@ export type CachedDailyRecommendation = {
   area: string;
   savedAt: number;
   placesChecked?: boolean;
+  generalPlaceRegion?: string;
   fallbackVersion?: number;
+  cacheRevision?: number;
 };
 
 export const currentRecommendationCacheVersion = 5;
 
 type CacheMap = Record<string, CachedDailyRecommendation>;
+type CacheListener = (day: string, locale: string) => void;
+const listeners = new Set<CacheListener>();
+
+export function subscribeDailyRecommendationCache(listener: CacheListener) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function kstDayKey(now = new Date()): string {
   return new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
@@ -40,14 +48,20 @@ export function saveCachedDailyRecommendation(
   area: string,
   locale = getAppLocale(),
   fallbackVersion = 0,
-): void {
-  if (!recommendations.length) return;
+  generalPlaceRegion = '',
+  cacheRevision = 0,
+): boolean {
+  if (!recommendations.length) return false;
   const current = readMap();
-  current[locale === 'ko' ? day : day + ':' + locale] = {
+  const key = locale === 'ko' ? day : day + ':' + locale;
+  if ((current[key]?.cacheRevision ?? 0) > cacheRevision) return false;
+  current[key] = {
     day,
     recommendations,
     area,
     savedAt: Date.now(),
+    generalPlaceRegion,
+    cacheRevision,
     ...(fallbackVersion >= currentRecommendationCacheVersion ? { fallbackVersion } : {}),
   };
   const keepFrom = addDaysKey(kstDayKey(), -1);
@@ -58,21 +72,22 @@ export function saveCachedDailyRecommendation(
     }
   }
   localStorageClient.setJson(cacheKey, pruned);
+  for (const listener of listeners) listener(day, locale);
+  return true;
 }
 
 export function readCachedDailyRecommendation(
   day = kstDayKey(),
+  locale = getAppLocale(),
 ): CachedDailyRecommendation | null {
-  const locale = getAppLocale();
   const entry = readMap()[locale === 'ko' ? day : day + ':' + locale];
   if (!entry || !Array.isArray(entry.recommendations) || !entry.recommendations.length) {
     return null;
   }
   const books = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
-  const allowDiary = localStorageClient.getJson<boolean>(diaryRecommendationPreferenceKey) === true;
   const recommendations = entry.recommendations.filter((pick) => {
     if (isExcludedBookRecommendation(pick)) return false;
-    if (pick.category === 'diary') return allowDiary;
+    if (pick.category === 'diary') return false;
     if (pick.category !== 'next_book') return true;
     if (
       !books.some((b) =>

@@ -6,12 +6,12 @@ import { useMeasuredAccordion } from '@shared/lib/hooks';
 const openDuration = 360;
 const timing = { easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System };
 
-export function AccordionBody({ open, children }: { open: boolean; children: ReactNode }) {
+export function AccordionBody({ open, children }: { open: boolean; children: () => ReactNode }) {
   const { mounted, panelStyle, onContentLayout } = useMeasuredAccordion(open, 0, openDuration);
   if (!mounted) return null;
   return <Animated.View style={panelStyle} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
     <View style={styles.content} onLayout={(e) => onContentLayout(e.nativeEvent.layout.height)}>
-      {children}
+      {children()}
     </View>
   </Animated.View>;
 }

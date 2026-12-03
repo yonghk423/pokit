@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, Easing, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { syncWeatherToWidget } from '../lib/weatherWidgetSync';
 import { weatherForecastDays, type ForecastDay } from '../lib/weatherForecast';
@@ -211,7 +211,14 @@ function weatherConsent(askAgain: boolean): Promise<boolean> {
   return pendingConsent;
 }
 
-export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1, translucent = false }: { ink: string; muted: string; showUnavailable?: boolean; presentation?: 'summary' | 'calendar'; scale?: number; translucent?: boolean }) {
+export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1, summaryInk }: {
+  ink: string;
+  muted: string;
+  showUnavailable?: boolean;
+  presentation?: 'summary' | 'calendar';
+  scale?: number;
+  summaryInk?: { color: string; outlineColor?: string };
+}) {
   const { locale } = useTranslation();
   const focused = useContext(DayPlanTabFocusContext);
   const focusedRef = useRef(focused);
@@ -468,9 +475,17 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           onPress={openDetails}
-          style={[styles.weatherButton, translucent && styles.translucentWeatherButton]}>
-          <WeatherMark color={muted} />
-          <ThemedText testID="weather-summary-label" style={[styles.weatherText, { color: ink }]}>{label}</ThemedText>
+          style={styles.weatherButton}>
+          <WeatherMark color={summaryInk?.color ?? muted} outlineColor={summaryInk?.outlineColor} />
+          <ThemedText testID="weather-summary-label" style={[
+            styles.weatherText,
+            { color: summaryInk?.color ?? ink },
+            summaryInk?.outlineColor && {
+              textShadowColor: summaryInk.outlineColor,
+              textShadowOffset: { width: 0, height: 0 },
+              textShadowRadius: 1.5,
+            },
+          ]}>{label}</ThemedText>
         </Pressable>
         </ServiceTutorialTarget>
       </View>}
@@ -564,15 +579,18 @@ function WeatherOutfit({ index, size }: { index: number; size: number }) {
   );
 }
 
-function WeatherMark({ color }: { color: string }) {
+function WeatherMark({ color, outlineColor }: { color: string; outlineColor?: string }) {
+  const lines = (stroke: string, width: number) => (
+    <G fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={9} cy={9} r={3.5} />
+      <Path d="M9 1.5V3M9 15v1.5M1.5 9H3M15 9h1.5" />
+      <Path d="M7.5 19.2h10.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.7.6 3 3 0 0 0-1.7 6Z" />
+    </G>
+  );
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
-      <Circle cx={9} cy={9} r={3.5} fill="none" stroke={color} strokeWidth={1.25} />
-      <Line x1={9} y1={1.5} x2={9} y2={3} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
-      <Line x1={9} y1={15} x2={9} y2={16.5} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
-      <Line x1={1.5} y1={9} x2={3} y2={9} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
-      <Line x1={15} y1={9} x2={16.5} y2={9} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
-      <Path d="M7.5 19.2h10.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.7.6 3 3 0 0 0-1.7 6Z" fill="none" stroke={color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" />
+      {outlineColor && lines(outlineColor, 3.25)}
+      {lines(color, 1.25)}
     </Svg>
   );
 }
@@ -591,14 +609,6 @@ const styles = StyleSheet.create({
   container: { minHeight: 26, maxWidth: '100%' },
   weatherRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%' },
   weatherButton: { minWidth: 0, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
-  translucentWeatherButton: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-  },
   weatherText: { fontSize: 15, lineHeight: 22, flexShrink: 1, textAlign: 'right' },
   modalRoot: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(25, 23, 20, 0.38)' },

@@ -12,6 +12,7 @@ export const PRO_PHOTO_CALENDARS = [
   { id: 'daylight-cassette', name: 'Daylight Cassette', description: 'A transparent blue cassette in soft sunlight', ink: '#182F3A', pro: true, calendarLift: 0.29, background: require('../../../../assets/pro-photo-calendars/daylight-cassette.webp'), thumbnail: require('../../../../assets/pro-photo-calendars/daylight-cassette-thumb.webp') },
   { id: 'mint-sneakers', name: 'Mint Sneakers', description: 'Pastel mint sneakers on soft ivory fabric', ink: '#30423E', pro: true, calendarLift: 0.29, background: require('../../../../assets/pro-photo-calendars/mint-sneakers.webp'), thumbnail: require('../../../../assets/pro-photo-calendars/mint-sneakers-thumb.webp') },
   { id: 'jet-black-still-life', name: 'Jet Black', description: 'A monochrome still life on a jet-black surface', ink: '#FFFFFF', pro: true, calendarLift: 0.29, background: require('../../../../assets/pro-photo-calendars/jet-black-still-life.webp'), thumbnail: require('../../../../assets/pro-photo-calendars/jet-black-still-life-thumb.webp') },
+  { id: 'scarlet-red', name: 'Scarlet Red', description: 'A scarlet phone on a sunlit desk', ink: '#322522', headerInk: '#FFFFFF', pro: true, calendarLift: 0, background: require('../../../../assets/pro-photo-calendars/scarlet-red.webp'), thumbnail: require('../../../../assets/pro-photo-calendars/scarlet-red-thumb.webp') },
 ] as const;
 export const PHOTO_CALENDARS = [...FREE_PHOTO_CALENDARS, ...PRO_PHOTO_CALENDARS] as const;
 export type FreePhotoCalendar = typeof PHOTO_CALENDARS[number]['id'];

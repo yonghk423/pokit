@@ -1,7 +1,7 @@
 {
   "name": "pokit",
   "main": "expo-router/entry",
-  "version": "2.5.5",
+  "version": "2.5.6",
   "scripts": {
     "start": "expo start",
     "postinstall": "node ./scripts/patch-debugger-locale.js && node ./scripts/patch-webview-statusbar.js && node ./scripts/patch-tab-bar-cream.js && node ./scripts/patch-expo-image-webp-encode.js",
@@ -16,6 +16,7 @@
     "test:coverage": "jest --ci --coverage",
     "test:watch": "jest --watchAll",
     "ci": "npm run lint && npm run typecheck && npm run test",
+    "deploy:recommendations": "sh scripts/deploy-daily-recommendation.sh",
     "sync-ios-assets": "node ./scripts/sync-app-icons.mjs",
     "sync-app-icons": "node ./scripts/sync-app-icons.mjs"
   },

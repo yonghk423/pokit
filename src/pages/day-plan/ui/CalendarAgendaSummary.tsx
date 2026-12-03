@@ -55,7 +55,7 @@ export function CalendarAgendaSummary({ controls, anchor, today, bottom, onAdd, 
           <View style={styles.heading}><ThemedText accessibilityRole="header" style={[styles.title, textColor]}>{range} · {title}</ThemedText>
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {events.map(({ date, event, linked }) => <Pressable accessibilityRole="button" key={date + event.id} testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={[styles.event, { borderColor: palette.rule }]}>
               <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
               {event.important && <EventStar eventId={event.id} ink={palette.ink} important size={16} />}
