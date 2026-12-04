@@ -52,7 +52,6 @@ export function saveCachedDailyRecommendation(
   generalPlaceRegion = '',
   cacheRevision = 0,
 ): boolean {
-  if (!recommendations.length) return false;
   const current = readMap();
   const key = locale === 'ko' ? day : day + ':' + locale;
   if ((current[key]?.cacheRevision ?? 0) > cacheRevision) return false;
@@ -68,7 +67,7 @@ export function saveCachedDailyRecommendation(
   const keepFrom = addDaysKey(getLocalDateKey(), -1);
   const pruned: CacheMap = {};
   for (const [entryDay, entry] of Object.entries(current)) {
-    if (entryDay >= keepFrom && entry?.recommendations?.length) {
+    if (entryDay >= keepFrom && Array.isArray(entry?.recommendations)) {
       pruned[entryDay] = entry;
     }
   }
@@ -82,7 +81,7 @@ export function readCachedDailyRecommendation(
   locale = getAppLocale(),
 ): CachedDailyRecommendation | null {
   const entry = readMap()[locale === 'ko' ? day : day + ':' + locale];
-  if (!entry || !Array.isArray(entry.recommendations) || !entry.recommendations.length) {
+  if (!entry || !Array.isArray(entry.recommendations)) {
     return null;
   }
   const books = localStorageClient.getJson<Book[]>(libraryBooksKey) ?? [];
@@ -104,7 +103,6 @@ export function readCachedDailyRecommendation(
     ) return false;
     return true;
   });
-  if (!recommendations.length) return null;
   return {
     ...entry,
     recommendations: recommendations.map((pick) => {

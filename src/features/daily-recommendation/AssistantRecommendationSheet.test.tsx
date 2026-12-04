@@ -1,3 +1,4 @@
+import { recommendationDay } from './recommendationDay';
 import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -199,7 +200,7 @@ it('remembers skipping location and lets the header enable it for later visits',
   await show();
   expect(prompt()).toHaveLength(0);
   expect(readNearbyArea).not.toHaveBeenCalled();
-  expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '');
+  expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '', { day: recommendationDay() });
   await act(async () => { tree.root.findAllByProps({ testID: 'assistant-enable-location' })[0].props.onPress(); });
   expect(prompt()).not.toHaveLength(0);
   expect(readNearbyArea).not.toHaveBeenCalled();
@@ -252,7 +253,7 @@ it('labels general picks shown when there are no personal records', async () => 
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   const shown = (text: string) => tree.root.findAll(node => node.props.children === text).length > 0;
   act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
-  const outingOrder = ['서울숲', '성수 국밥', '성수 커피', 'assistant.foodHeading'];
+  const outingOrder = ['서울숲', 'assistant.foodHeading', '성수 국밥', '성수 커피'];
   const orderedText = tree.root.findAll(node => String(node.type) === 'Text' && outingOrder.includes(node.props.children));
   expect(orderedText.map(node => node.props.children)).toEqual(outingOrder);
   expect(requestNeighborhoodFood).not.toHaveBeenCalled();

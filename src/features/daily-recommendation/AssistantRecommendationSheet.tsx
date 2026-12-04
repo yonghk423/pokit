@@ -1,3 +1,4 @@
+import { useRecommendationDay } from './recommendationDay';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
 import { planSearchUrl, planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
@@ -13,7 +14,7 @@ import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { formatPlannerAgendaRange } from '@pages/day-plan/model/illustrationPlanner';
 import { useTodayDate } from '@shared/lib/time/useTodayDate';
 import Svg, { Rect, Circle, Path } from 'react-native-svg';
-import { assistantLocationChoiceKey, currentRecommendationCacheVersion, kstDayKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
+import { assistantLocationChoiceKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { naverFoodLink } from './naverFoodLink';
@@ -146,7 +147,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }
 
   const [locationChoice, setLocationChoice] = useState<boolean | null>(() => localStorageClient.getJson<boolean>(assistantLocationChoiceKey));
-  const [initialCache] = useState(() => readCachedDailyRecommendation());
+  const dailyDay = useRecommendationDay();
+  const [initialCache] = useState(() => readCachedDailyRecommendation(dailyDay, locale));
   const [generalPlaceRegion, setGeneralPlaceRegion] = useState(() => readGeneralPlaceRegion(locale));
   const [state, setState] = useState<'loading' | 'ready' | 'error'>(initialCache ? 'ready' : 'loading');
   const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || !(pick.category === 'nearby_place' || isFoodPick(pick))) ?? []);
@@ -157,7 +159,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [exhibitionArea, setExhibitionArea] = useState(() => readExhibitionRegion(locale));
   const [exhibitionAttempt, setExhibitionAttempt] = useState(0);
   const showExhibitionControls = locationChoice !== null && !askingLocation && !!exhibitionArea;
-  const exhibitionDay = kstDayKey();
+  const exhibitionDay = dailyDay;
   const [exhibitionRequest, setExhibitionRequest] = useState<{
     area: string; day: string; attempt: number; result: Awaited<ReturnType<typeof loadExhibitions>>;
   }>();
@@ -197,7 +199,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const { agenda } = usePlannerEvents(days, linked.events);
   const prepared = usePreparedPlans(locale);
   const updatingPlans = useRecommendationActivity(recommendationActivityKey('plans', locale, today));
-  const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, today));
+  const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
   const updatingFood = useRecommendationActivity(recommendationActivityKey('food', locale));
   const updatingExhibitions = useRecommendationActivity(recommendationActivityKey('exhibitions', exhibitionArea, exhibitionDay));
   const updatingSections = {
@@ -248,7 +250,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }
   useEffect(() => {
     function showCached(day: string, language: string) {
-      if (language !== locale || day !== today) return;
+      if (language !== locale || day !== dailyDay) return;
       const cached = readCachedDailyRecommendation(day, locale);
       if (!cached) {
         setItems([]);
@@ -261,30 +263,29 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       setState('ready');
     }
     const unsubscribe = subscribeDailyRecommendationCache(showCached);
-    showCached(today, locale);
+    showCached(dailyDay, locale);
     return unsubscribe;
-  }, [locale, generalPlaceRegion, today]);
+  }, [locale, generalPlaceRegion, dailyDay]);
 
   useEffect(() => {
     if (!presented || locationChoice === null) return;
-    const cached = readCachedDailyRecommendation(today, locale);
-    if (cached && (cached.fallbackVersion ?? 0) >= currentRecommendationCacheVersion &&
-        (!generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion)) return;
+    const cached = readCachedDailyRecommendation(dailyDay, locale);
+    if (cached) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 90000;
     let finishPending: (() => void) | undefined;
     async function load() {
       try {
-        const result = await requestDailyRecommendation(undefined, '');
+        const result = await requestDailyRecommendation(undefined, '', { day: dailyDay });
         if (!active) return;
         if ('status' in result) {
           if (Date.now() >= deadline) {
             finishPending?.();
             finishPending = undefined;
-            if (!readCachedDailyRecommendation(today, locale)) setState('error');
+            if (!readCachedDailyRecommendation(dailyDay, locale)) setState('error');
           } else {
-            finishPending ??= startRecommendationActivity(recommendationActivityKey('daily', locale, today));
+            finishPending ??= startRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
             timer = setTimeout(load, 2000);
           }
         } else {
@@ -296,7 +297,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       } catch {
         finishPending?.();
         finishPending = undefined;
-        if (active && !readCachedDailyRecommendation(today, locale)) setState('error');
+        if (active && !readCachedDailyRecommendation(dailyDay, locale)) setState('error');
       }
     }
     void load();
@@ -306,7 +307,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       finishPending?.();
       finishPending = undefined;
     };
-  }, [attempt, presented, locationChoice, locale, today, generalPlaceRegion]);
+  }, [attempt, presented, locationChoice, locale, dailyDay, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
@@ -576,14 +577,14 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                     {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'
                       : locationChoice === null ? 'assistant.readingChooseLocation' : 'common.loading')}
                   </ThemedText>
-                ) : section.key === 'outing' && (showFoodControls || showExhibitionControls) ? <>
-                  {section.picks.filter(pick => !localFood.includes(pick)).map(renderPick)}
-                  {showFoodControls && <View style={[styles.neighborhood, { borderColor: rule }]}>
+                ) : section.key === 'outing' ? <>
+                  {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
+                  <View style={[styles.neighborhood, { borderColor: rule }]}>
                     <View style={styles.locationRow}>
                       <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>
                         {t('assistant.foodHeading')}
                       </ThemedText>
-                      <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} disabled={locating} accessibilityState={{ busy: locating }} onPress={() => locationChoice ? void refreshNeighborhood() : showLocationSettings()}
+                      <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} disabled={locating} accessibilityState={{ busy: locating }} onPress={() => locationChoice && !askingLocation ? void refreshNeighborhood() : showLocationSettings()}
                         style={({ pressed }) => [styles.locationRefreshButton, { borderColor: dark ? ink : '#000' }, pressed && styles.locationRefreshPressed]}>
                         <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
                           <Path d="M2 9.5 17 3l-6 15-1.9-6.9Z" fill={dark ? ink : '#000'} />
@@ -597,8 +598,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                     {locationError && <ThemedText accessibilityLiveRegion="polite" style={{ color: muted }}>
                       {t(locationError)}
                     </ThemedText>}
-                  </View>}
-                  {localFood.map(renderPick)}
+                  </View>
+                  {section.picks.filter(isFoodPick).map(renderPick)}
                 </> : section.picks.map(renderPick)}
               </View>}</AccordionBody>
             </View>;

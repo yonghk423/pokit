@@ -11,7 +11,7 @@
   "assistant.savedOn": "{date}に保存しました",
   "assistant.findInEvents": "ダイアリーでその日付を開き、イベントを選んでください。",
   "assistant.viewProduct": "商品を見る",
-  "assistant.locationPrompt": "近くのレストランやカフェをおすすめするために、現在地を使用してもよろしいですか？",
+  "assistant.locationPrompt": "この地域のお出かけスポットや、近くのレストラン・カフェをご紹介します。\n現在地を使用してもよろしいですか？",
   "assistant.useArea": "位置情報の使用を許可",
   "assistant.exhibitionHeading": "展覧会・文化",
   "assistant.exhibitionEnds": "{date}まで",

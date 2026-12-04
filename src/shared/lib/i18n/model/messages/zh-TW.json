@@ -11,7 +11,7 @@
   "assistant.savedOn": "已儲存至 {date}",
   "assistant.findInEvents": "在日記中開啟該日期，點選活動即可查看。",
   "assistant.viewProduct": "查看商品",
-  "assistant.locationPrompt": "可以使用您目前的位置，為您推薦附近的餐廳和咖啡廳嗎？",
+  "assistant.locationPrompt": "我們可以推薦這個地區值得探訪的景點，以及附近的餐廳和咖啡廳。\n可以使用你目前的位置嗎？",
   "assistant.useArea": "允許使用位置",
   "assistant.exhibitionHeading": "展覽與文化",
   "assistant.exhibitionEnds": "展至 {date}",

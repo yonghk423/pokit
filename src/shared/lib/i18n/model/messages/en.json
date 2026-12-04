@@ -11,7 +11,7 @@
   "assistant.savedOn": "Saved for {date}",
   "assistant.findInEvents": "Open that date in your diary and select Events.",
   "assistant.viewProduct": "View product",
-  "assistant.locationPrompt": "May we use your current location to recommend nearby restaurants and cafés?",
+  "assistant.locationPrompt": "We can suggest places to visit in your area, along with nearby restaurants and cafés.\nMay we use your current location?",
   "assistant.useArea": "Allow location",
   "assistant.exhibitionHeading": "Exhibitions & culture",
   "assistant.exhibitionEnds": "Through {date}",

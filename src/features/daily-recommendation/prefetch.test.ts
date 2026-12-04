@@ -2,15 +2,12 @@ import { createElement } from 'react';
 import { AppState } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { refreshPlansOnEntry } from './planRefresh';
-import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   assistantLocationChoiceKey,
   clearCachedDailyRecommendation,
   currentRecommendationCacheVersion,
-  readCachedDailyRecommendation,
   saveCachedDailyRecommendation,
-  subscribeDailyRecommendationCache,
 } from './cache';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { readNearbyArea } from './nearbyArea';
@@ -67,86 +64,26 @@ it('skips prefetch when consent is unset or cache already exists', async () => {
   expect(refreshReminder).toHaveBeenCalledTimes(1);
 });
 
-it('prefetches both days and retries only the pending day', async () => {
-  jest.useFakeTimers();
-  const now = new Date(2026, 10, 30, 14, 0, 0);
-  localStorageClient.setJson(assistantLocationChoiceKey, true);
-  jest.mocked(requestDailyRecommendation)
-    .mockResolvedValueOnce({ day: getLocalDateKey(now), recommendation: null, recommendations: [] })
-    .mockResolvedValueOnce({ day: '2026-12-01', status: 'pending' })
-    .mockResolvedValueOnce({ day: '2026-12-01', recommendation: null, recommendations: [] });
-
-  await prefetchDailyRecommendation(now);
-  expect(readNearbyArea).not.toHaveBeenCalled();
-  expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', {
-    day: '2026-12-01',
-    background: true,
-  });
-
-  await jest.advanceTimersByTimeAsync(10_000);
-  expect(requestDailyRecommendation).toHaveBeenCalledTimes(3);
-  await jest.advanceTimersByTimeAsync(30_000);
-  expect(requestDailyRecommendation).toHaveBeenCalledTimes(3);
-});
-
-it.each([{ enabled: false, blocked: false }, { enabled: true, blocked: true }])(
-  'prefetches both days without syncing an unavailable reminder (%o)', async settings => {
-    const now = new Date(2026, 10, 30, 14);
-    const day = getLocalDateKey(now);
-    localStorageClient.setJson(assistantLocationChoiceKey, false);
-    jest.mocked(readReminder).mockResolvedValue({ ...settings, time: '08:00' });
-    jest.mocked(requestDailyRecommendation).mockResolvedValue({ day, recommendation: null, recommendations: [] });
-    await prefetchDailyRecommendation(now);
-    expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day, background: true });
-    expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day: '2026-12-01', background: true });
-    expect(readNearbyArea).not.toHaveBeenCalled();
-    expect(refreshReminder).not.toHaveBeenCalled();
-  },
-);
-
-it('keeps an existing list offline, refreshes both days once per new revision and ignores late writes', async () => {
-  const now = new Date(2026, 11, 3, 8);
+it('updates once per local date across repeated launches, independently of reminders', async () => {
+  const now = new Date(2026, 11, 4, 2);
   jest.useFakeTimers().setSystemTime(now);
   localStorageClient.setJson(assistantLocationChoiceKey, false);
   jest.mocked(readReminder).mockResolvedValue({ enabled: false, blocked: false, time: '08:00' });
-  const days = ['2026-12-03', '2026-12-04'];
-  const oldPick = { category: 'daily_prompt' as const, name: '기존 글감', reason: '글감', url: null };
-  const newPick = { ...oldPick, name: '새 글감' };
-  for (const day of days) saveCachedDailyRecommendation(day, [oldPick], '', 'ko', currentRecommendationCacheVersion);
-  jest.mocked(fetchRecommendationCacheRevision).mockRejectedValueOnce(Error('offline'));
-  await prefetchDailyRecommendation(now);
-  expect(requestDailyRecommendation).not.toHaveBeenCalled();
-
-  jest.mocked(requestDailyRecommendation).mockImplementation(async (_events, _area, options) => ({
-    day: options!.day!, status: 'pending',
-  }));
+  jest.mocked(requestDailyRecommendation).mockImplementation(async (_events, _area, options) => {
+    const day = options!.day!;
+    saveCachedDailyRecommendation(day, [], '', 'ko');
+    return { day, recommendations: [], recommendation: null };
+  });
   await Promise.all([prefetchDailyRecommendation(now), prefetchDailyRecommendation(now)]);
+  resetPrefetchState();
+  await prefetchDailyRecommendation(now);
+  expect(requestDailyRecommendation).toHaveBeenCalledTimes(1);
+  expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day: '2026-12-04', background: true });
+  const next = new Date(2026, 11, 5, 0, 1);
+  jest.setSystemTime(next);
+  await prefetchDailyRecommendation(next);
   expect(requestDailyRecommendation).toHaveBeenCalledTimes(2);
-  expect(readCachedDailyRecommendation(days[0])?.recommendations).toEqual([oldPick]);
-
-  const listener = jest.fn();
-  const unsubscribe = subscribeDailyRecommendationCache(listener);
-  try {
-    jest.mocked(fetchRecommendationCacheRevision).mockResolvedValue(2);
-    jest.mocked(requestDailyRecommendation).mockImplementation(async (_events, _area, options) => {
-      const day = options!.day!;
-      saveCachedDailyRecommendation(day, [newPick], '', 'ko', currentRecommendationCacheVersion, '', 2);
-      return { day, recommendations: [newPick], recommendation: newPick };
-    });
-    await prefetchDailyRecommendation(now);
-    expect(requestDailyRecommendation).toHaveBeenCalledTimes(4);
-    for (const day of days) {
-      expect(listener).toHaveBeenCalledWith(day, 'ko');
-      expect(saveCachedDailyRecommendation(day, [oldPick], '', 'ko', currentRecommendationCacheVersion, '', 1)).toBe(false);
-      expect(readCachedDailyRecommendation(day)?.recommendations).toEqual([newPick]);
-    }
-    await jest.advanceTimersByTimeAsync(15_000);
-    await prefetchDailyRecommendation(now);
-    expect(requestDailyRecommendation).toHaveBeenCalledTimes(4);
-    expect(listener).toHaveBeenCalledTimes(2);
-  } finally {
-    unsubscribe();
-  }
+  expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '', { day: '2026-12-05', background: true });
 });
 
 it('checks for changed plans on app launch and on returning to the foreground', async () => {
@@ -159,8 +96,9 @@ it('checks for changed plans on app launch and on returning to the foreground', 
   try {
     await act(async () => { tree = create(createElement(Root)); });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(1);
-    const listener = subscribe.mock.calls.find(([type]) => type === 'change')![1];
-    await act(async () => { listener('active'); });
+    await act(async () => {
+      for (const [type, listener] of subscribe.mock.calls) if (type === 'change') listener('active');
+    });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());

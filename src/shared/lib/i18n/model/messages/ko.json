@@ -11,7 +11,7 @@
   "assistant.savedOn": "{date}에 저장했어요",
   "assistant.findInEvents": "다이어리에서 해당 날짜를 열고 이벤트를 눌러 확인하세요.",
   "assistant.viewProduct": "상품 보러 가기",
-  "assistant.locationPrompt": "가까운 식당과 카페를 추천하기 위해\n현재 위치를 사용해도 될까요?",
+  "assistant.locationPrompt": "이 지역에서 가 볼 만한 곳과 가까운 식당·카페를 추천해 드려요. 현재 위치를 사용해도 될까요?",
   "assistant.useArea": "위치 사용 허용",
   "assistant.exhibitionHeading": "전시·문화",
   "assistant.exhibitionEnds": "{date}까지",

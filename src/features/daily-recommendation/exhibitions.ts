@@ -1,9 +1,10 @@
+import { recommendationDay } from './recommendationDay';
 import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 import { koreanExhibitionRegion } from '../../../supabase/functions/daily-recommendation/exhibitionRegion';
 import type { Exhibition } from '../../../supabase/functions/daily-recommendation/exhibitionTypes';
-import { addDaysKey, assistantLocationChoiceKey, kstDayKey } from './cache';
+import { assistantLocationChoiceKey } from './cache';
 
 const cacheKey = 'pokit:diary-assistant:regional-exhibitions-v4';
 const regionKey = 'pokit:diary-assistant:detected-exhibition-region';
@@ -16,17 +17,16 @@ function readMap() {
   return localStorageClient.getJson<Record<string, CacheEntry>>(cacheKey) ?? {};
 }
 
-export function readExhibitions(area: string, day = kstDayKey()): DailyExhibitions | null {
+export function readExhibitions(area: string, day = recommendationDay()): DailyExhibitions | null {
   if (area !== '전국' && !koreanExhibitionRegion(area)) return null;
   const result = readMap()[JSON.stringify([area, day])];
   if (!result) return null;
   if (result.exhibitions.some(item => item.source === 'culture' &&
     !item.url?.startsWith('https://www.culture.go.kr/portal/cltInfo/oneCltInfo/oneCltInfoView.do?'))) return null;
-  if (!result.exhibitions.length && Date.now() - result.fetchedAt > 60 * 60_000) return null;
   return result;
 }
 
-export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyExhibitions | null> {
+export function loadExhibitions(area: string, day = recommendationDay()): Promise<DailyExhibitions | null> {
   if (area !== '전국' && !koreanExhibitionRegion(area)) return Promise.resolve(null);
   const cached = readExhibitions(area, day);
   if (cached) return Promise.resolve(cached);
@@ -38,10 +38,10 @@ export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyE
       const token = await getHeroAiAccessToken();
       const { data, error } = await trackRecommendation(recommendationActivityKey('exhibitions', area, day), () => getHeroAiAuthClient().functions.invoke<DailyExhibitions>('daily-recommendation', {
         headers: { Authorization: `Bearer ${token}` },
-        body: { mode: 'exhibitions', day, nearbyArea: area },
+        body: { mode: 'exhibitions', day, utcOffsetMinutes: -new Date().getTimezoneOffset(), nearbyArea: area },
       }));
       if (error || !data || data.city !== area || data.day !== day || !Array.isArray(data.exhibitions)) return null;
-      const today = kstDayKey();
+      const today = recommendationDay();
       const entries = Object.entries(readMap()).filter(([, entry]) => entry.day >= today).slice(-15);
       localStorageClient.setJson(cacheKey, { ...Object.fromEntries(entries), [key]: { ...data, fetchedAt: Date.now() } });
       return data;
@@ -70,7 +70,6 @@ export function rememberExhibitionRegion(area: string) {
 export function prefetchExhibitions(locale: string, now: Date) {
   const region = readExhibitionRegion(locale);
   if (!region) return;
-  const today = kstDayKey(now);
+  const today = recommendationDay(now);
   void loadExhibitions(region, today);
-  void loadExhibitions(region, addDaysKey(today, 1));
 }

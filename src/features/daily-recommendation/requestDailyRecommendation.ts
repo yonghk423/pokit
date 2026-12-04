@@ -119,7 +119,23 @@ export async function requestNeighborhoodFood(area: string, recent: { name: stri
   return data.recommendations.filter(isFoodPick).map(withCleanCopy);
 }
 
+const dailyRequests = new Map<string, Promise<DailyResult>>();
+
 export async function requestDailyRecommendation(
+  events?: CalendarEntry[],
+  nearbyArea = '',
+  options?: DailyRecommendationOptions,
+): Promise<DailyResult> {
+  if (events || nearbyArea) return fetchDailyRecommendation(events, nearbyArea, options);
+  const key = JSON.stringify([getAppLocale(), options?.day ?? getLocalDateKey()]);
+  const pending = dailyRequests.get(key);
+  if (pending) return pending;
+  const request = fetchDailyRecommendation(events, nearbyArea, options).finally(() => dailyRequests.delete(key));
+  dailyRequests.set(key, request);
+  return request;
+}
+
+async function fetchDailyRecommendation(
   events?: CalendarEntry[],
   nearbyArea = '',
   options?: DailyRecommendationOptions,
