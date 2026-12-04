@@ -1,3 +1,4 @@
+import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
@@ -21,7 +22,7 @@ const cooldownMs = 10 * 60_000;
 const followUpDelaysMs = [10_000, 15_000, 20_000, 30_000, 30_000, 30_000];
 
 const running = new Set<string>();
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const timers = new Map<string, { timer: ReturnType<typeof setTimeout>; finish: () => void }>();
 const lastAttempt = new Map<string, number>();
 let lastReminderSync = '';
 
@@ -50,12 +51,14 @@ async function prepareDay(day: string, revision: number, step = 0) {
   try {
     const result = await requestDailyRecommendation(undefined, '', { day, background: true });
     if ('status' in result && step < followUpDelaysMs.length) {
-      timers.set(key, setTimeout(() => {
+      const finish = startRecommendationActivity(recommendationActivityKey('daily', locale, day));
+      const timer = setTimeout(() => {
         timers.delete(key);
         if (locale === getAppLocale() && region === readGeneralPlaceRegion(locale)) {
-          void prepareDay(day, revision, step + 1);
-        }
-      }, followUpDelaysMs[step]));
+          void prepareDay(day, revision, step + 1).finally(finish);
+        } else finish();
+      }, followUpDelaysMs[step]);
+      timers.set(key, { timer, finish });
     }
   } catch {
     // A subsequent entry can retry after the cooldown.
@@ -92,7 +95,10 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
 
 export function resetPrefetchState() {
   running.clear();
-  for (const timer of timers.values()) clearTimeout(timer);
+  for (const { timer, finish } of timers.values()) {
+    clearTimeout(timer);
+    finish();
+  }
   timers.clear();
   lastAttempt.clear();
   lastReminderSync = '';

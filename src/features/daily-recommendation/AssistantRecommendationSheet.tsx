@@ -1,11 +1,12 @@
 import { readGeneralPlaceRegion } from './placeRegion';
-import { planSearchUrl, planSignature, usePreparedPlans } from './planRefresh';
+import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
+import { planSearchUrl, planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
+import { canvasEventCreatedOn, saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
@@ -54,7 +55,9 @@ const galleryEnter = FadeInDown.duration(260)
   .withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] })
   .reduceMotion(ReduceMotion.System);
 
-type Neighborhood = { area: string; picks: AssistantPick[] };
+type SheetPick = AssistantPick & { createdOn?: string };
+
+type Neighborhood = { area: string; picks: AssistantPick[]; history?: { name: string; url: string | null }[] };
 
 const sourceLabels = {
   diary: 'assistant.fromDiary',
@@ -146,7 +149,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [initialCache] = useState(() => readCachedDailyRecommendation());
   const [generalPlaceRegion, setGeneralPlaceRegion] = useState(() => readGeneralPlaceRegion(locale));
   const [state, setState] = useState<'loading' | 'ready' | 'error'>(initialCache ? 'ready' : 'loading');
-  const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || pick.category !== 'nearby_place') ?? []);
+  const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || !(pick.category === 'nearby_place' || isFoodPick(pick))) ?? []);
   const [presented, setPresented] = useState(false);
   const [askingLocation, setAskingLocation] = useState(false);
   const storageKey = neighborhoodKey + ':' + locale;
@@ -193,28 +196,50 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const linked = useDeviceEvents(days[0].getFullYear(), days[0].getMonth(), locale === 'ko', true, true);
   const { agenda } = usePlannerEvents(days, linked.events);
   const prepared = usePreparedPlans(locale);
-  const plans: AssistantPick[] = agenda.flatMap(({ date, event }): AssistantPick[] => {
+  const updatingPlans = useRecommendationActivity(recommendationActivityKey('plans', locale, today));
+  const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, today));
+  const updatingFood = useRecommendationActivity(recommendationActivityKey('food', locale));
+  const updatingExhibitions = useRecommendationActivity(recommendationActivityKey('exhibitions', exhibitionArea, exhibitionDay));
+  const updatingSections = {
+    plans: updatingPlans,
+    outing: updatingDaily || updatingFood,
+    writing: updatingDaily,
+    reading: updatingDaily,
+  };
+  function updatingLabel() {
+    return <ThemedText accessibilityLiveRegion="polite" style={[styles.sectionCount, { color: muted }]}>{t('assistant.plansUpdating')}</ThemedText>;
+  }
+  useEffect(() => {
+    if (presented) void refreshPlansOnEntry().catch(() => undefined);
+  }, [presented, today]);
+  const plans: SheetPick[] = agenda.flatMap(({ date, event, linked }): SheetPick[] => {
+    const createdOn = linked ? undefined : canvasEventCreatedOn(event);
     const suggestions = dailyItems.filter(pick => 'event' in pick && pick.event.date === date && pick.event.title === event.title);
     const plan = prepared[event.id];
     if (plan?.signature === planSignature(date, event.title, event.time, today)) {
-      const links = suggestions.filter(pick => isPublicRecommendationUrl(pick.url));
+      const linkedPicks = [...(plan.links ?? []), ...suggestions].filter(pick => isPublicRecommendationUrl(pick.url));
+      const links = linkedPicks.filter((pick, index) => linkedPicks.findIndex(other =>
+        (other.category === 'birthday') === (pick.category === 'birthday')
+      ) === index);
       return [{
-        category: 'event_prep', event: { date, title: event.title }, name: plan.name, reason: plan.reason,
+        category: 'event_prep', createdOn, event: { date, title: event.title }, name: plan.name, reason: plan.reason,
         url: null, searchQuery: links.length ? null : plan.searchQuery,
-      }, ...links];
+      }, ...links.map(pick => ({ ...pick, createdOn }))];
     }
-    if (suggestions.length) return suggestions;
-    return [{ category: 'event_prep', event: { date, title: event.title },
+    if (suggestions.length) return suggestions.map(pick => ({ ...pick, createdOn }));
+    return [{ category: 'event_prep', createdOn, event: { date, title: event.title },
       name: [date, event.time].filter(Boolean).join(' · '), reason: '', url: null }];
   });
+  plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
-  const items = neighborhood && locationChoice === true
-    ? [...plans, ...remaining.filter(pick => !isFoodPick(pick)), ...neighborhood.picks]
-    : [...plans, ...remaining];
+  const localFood = locationChoice === true ? (neighborhood?.picks ?? []).filter(pick =>
+    !remaining.some(general => general.category === pick.category && general.url && general.url === pick.url)
+  ) : [];
+  const items = [...plans, ...remaining, ...localFood];
   const showFoodControls = locationChoice !== null && !askingLocation;
   const grouped = sections
     .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
-    .filter(section => section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
+    .filter(section => updatingSections[section.key] || section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
   const availableSections = grouped.filter(section => section.key !== 'reading' || section.picks.length > 0);
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
   const openSection = expanded === undefined ? (onlySection === 'reading' ? null : onlySection) : expanded;
@@ -231,7 +256,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         return;
       }
       setItems(cached.recommendations.filter(pick =>
-        pick.category !== 'nearby_place' || !generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion
+        !(pick.category === 'nearby_place' || isFoodPick(pick)) || !generalPlaceRegion || cached.generalPlaceRegion === generalPlaceRegion
       ));
       setState('ready');
     }
@@ -248,25 +273,39 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 90000;
+    let finishPending: (() => void) | undefined;
     async function load() {
       try {
         const result = await requestDailyRecommendation(undefined, '');
         if (!active) return;
         if ('status' in result) {
           if (Date.now() >= deadline) {
+            finishPending?.();
+            finishPending = undefined;
             if (!readCachedDailyRecommendation(today, locale)) setState('error');
+          } else {
+            finishPending ??= startRecommendationActivity(recommendationActivityKey('daily', locale, today));
+            timer = setTimeout(load, 2000);
           }
-          else timer = setTimeout(load, 2000);
         } else {
+          finishPending?.();
+          finishPending = undefined;
           setItems(result.recommendations);
           setState('ready');
         }
       } catch {
+        finishPending?.();
+        finishPending = undefined;
         if (active && !readCachedDailyRecommendation(today, locale)) setState('error');
       }
     }
     void load();
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      finishPending?.();
+      finishPending = undefined;
+    };
   }, [attempt, presented, locationChoice, locale, today, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
@@ -293,16 +332,19 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       setExhibitionArea(rememberExhibitionRegion(area));
       const region = readGeneralPlaceRegion(locale);
       if (region !== generalPlaceRegion) {
-        setItems(items => items.filter(pick => pick.category !== 'nearby_place'));
+        setItems(items => items.filter(pick => !(pick.category === 'nearby_place' || isFoodPick(pick))));
         setGeneralPlaceRegion(region);
       }
       prefetchExhibitions(locale, new Date());
-      const picks = await requestNeighborhoodFood(area);
-      if (!picks.length) {
+      const previous = neighborhood?.area === area ? neighborhood : undefined;
+      const recent = [...(previous?.history ?? []), ...dailyItems.filter(isFoodPick), ...(previous?.picks ?? [])]
+        .slice(-48).map(({ name, url }) => ({ name, url }));
+      const picks = await requestNeighborhoodFood(area, recent);
+      if (picks.length < 3 || new Set(picks.map(pick => pick.category)).size < 2) {
         setLocationError('assistant.foodRefreshError');
         return;
       }
-      const updated = { area, picks };
+      const updated = { area, picks, history: recent };
       localStorageClient.setJson(storageKey, updated);
       setNeighborhood(updated);
       setExpanded('outing');
@@ -327,7 +369,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       void openWebLink(url).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); });
     }
   }
-  function renderPick(pick: AssistantPick, index: number) {
+  function renderPick(pick: SheetPick, index: number) {
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
     const japanLink = japanFoodLink(pick, locale);
     const naverUrl = japanLink ? null : naverFoodLink(pick, locale);
@@ -345,6 +387,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       : pick.category === 'anniversary' || pick.category === 'friend_meal' || pick.category === 'restaurant' ? 'assistant.viewRestaurant'
       : 'assistant.details');
     const fromEvent = 'event' in pick;
+    const createdDate = pick.createdOn ? parseLocalDateKeyToDate(pick.createdOn) : null;
     const title = fromEvent ? source : pick.name;
     const subtitle = fromEvent ? pick.name : pick.category === 'nearby_place' && generalPlaceRegion ? t('assistant.neighborhoodBasis', { area: generalPlaceRegion }) : source;
     const portrait = sectionOf(pick) === 'reading';
@@ -361,6 +404,9 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         <View style={styles.cardCopy}>
           <View style={styles.titleWrap}>
             <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
+            {createdDate && <ThemedText style={[styles.eventDate, { color: muted }]}>
+              {`${createdDate.getMonth() + 1}/${createdDate.getDate()}`}
+            </ThemedText>}
             <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading, flexShrink: 1 }]}>{title}</ThemedText>
           </View>
           <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>
@@ -503,21 +549,23 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           {state === 'ready' && items.length === 0 && exhibitions.length === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
           {state === 'ready' && items.length + exhibitions.length > 0 && <ThemedText accessibilityRole="header"
             style={[styles.recommendations, { color: heading }]}>
-            {`${t('assistant.todayRecommendations', { count: items.length + exhibitions.length })} · ${formatPlannerAgendaRange(days)}`}
+            {`${t('assistant.weeklyRecommendations', { count: items.length + exhibitions.length })} · ${formatPlannerAgendaRange(days)}`}
           </ThemedText>}
-          {grouped.filter(section => section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
+          {grouped.filter(section => updatingSections[section.key] || section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
             (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
             const isOpen = openSection === section.key;
             const title = t(section.title);
+            const updating = updatingSections[section.key];
             const count = section.picks.length;
             const countPending = section.key === 'reading' && count === 0 && state !== 'ready';
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
-                accessibilityLabel={countPending ? title : title + ' ' + count}
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen, busy: updating }}
+                accessibilityLabel={[title, countPending ? null : count, updating ? t('assistant.plansUpdating') : null].filter(value => value !== null).join(' ')}
                 onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
-                <RecommendationSectionIcon section={section.key} color={ink} />
-                <View style={styles.sectionTitleRow}>
+                <RecommendationSectionIcon section={section.key} color={ink} active={isOpen} />
+                <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
                   <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
+                  {updating && updatingLabel()}
                 </View>
                 <ThemedText style={[styles.sectionCount, { color: muted }]}>{countPending ? '–' : String(count).padStart(2, '0')}</ThemedText>
                 <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
@@ -529,7 +577,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                       : locationChoice === null ? 'assistant.readingChooseLocation' : 'common.loading')}
                   </ThemedText>
                 ) : section.key === 'outing' && (showFoodControls || showExhibitionControls) ? <>
-                  {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
+                  {section.picks.filter(pick => !localFood.includes(pick)).map(renderPick)}
                   {showFoodControls && <View style={[styles.neighborhood, { borderColor: rule }]}>
                     <View style={styles.locationRow}>
                       <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>
@@ -550,18 +598,23 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                       {t(locationError)}
                     </ThemedText>}
                   </View>}
-                  {section.picks.filter(isFoodPick).map(renderPick)}
+                  {localFood.map(renderPick)}
                 </> : section.picks.map(renderPick)}
               </View>}</AccordionBody>
             </View>;
           })}
-          {showExhibitionControls && <Pressable accessibilityRole="button" style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => { setPage(0); setGallery(true); }}>
-            <RecommendationSectionIcon section="exhibitions" color={ink} />
-            <ThemedText style={[styles.sectionTitleRow, styles.sectionTitle, { color: heading }]}>{t('assistant.exhibitionHeading')}</ThemedText>
-            <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(exhibitions.length).padStart(2, '0')}</ThemedText>
-            <Svg accessible={false} width={toggleSize} height={toggleSize} viewBox="0 0 18 18">
-              <Path d="M6 3 L12 9 L6 15" fill="none" stroke={muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
+          {showExhibitionControls && <Pressable accessibilityRole="button" accessibilityState={{ busy: updatingExhibitions }} style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => { setPage(0); setGallery(true); }}>
+            {({ pressed }) => <>
+              <RecommendationSectionIcon section="exhibitions" color={ink} active={pressed || viewingGallery} />
+              <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
+                <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.exhibitionHeading')}</ThemedText>
+                {updatingExhibitions && updatingLabel()}
+              </View>
+              <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(exhibitions.length).padStart(2, '0')}</ThemedText>
+              <Svg accessible={false} width={toggleSize} height={toggleSize} viewBox="0 0 18 18">
+                <Path d="M6 3 L12 9 L6 15" fill="none" stroke={muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </>}
           </Pressable>}
         </ScrollView>
         </View>
@@ -569,6 +622,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     </View>
   </AppModal>;
 }
+const recommendationTitleSize = 16;
+
 const styles = StyleSheet.create({
   galleryPoster: { width: '94%', height: '100%' },
   galleryPosterSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#3B3B3E', borderRadius: 6 },
@@ -601,11 +656,12 @@ const styles = StyleSheet.create({
   locationRefreshPressed: { opacity: 0.75 },
   foodHeading: { fontSize: 16, fontWeight: '700' },
   locationPromptSpacing: { marginBottom: 16 },
-  recommendations: { fontSize: 19, fontWeight: '600', lineHeight: 27, paddingVertical: 14 },
+  recommendations: { fontSize: recommendationTitleSize, fontWeight: '600', lineHeight: 27, paddingVertical: 14 },
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: -StyleSheet.hairlineWidth },
   sectionHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 },
   sectionTitleRow: { flex: 1, minWidth: 0 },
-  sectionTitle: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3 },
+  sectionTitle: { fontSize: recommendationTitleSize, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3 },
   sectionCount: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
   sectionBody: { paddingTop: 2, paddingBottom: 8 },
   cardSummary: { flexDirection: 'row', gap: 12 },
@@ -613,6 +669,7 @@ const styles = StyleSheet.create({
   recommendation: { gap: 4, paddingTop: 14, paddingBottom: 14 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
   titleAccent: { width: 3, height: 13, borderRadius: 2 },
+  eventDate: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
   eventTitle: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
   context: { fontSize: 13, lineHeight: 19 },
   placeName: { fontSize: 17, lineHeight: 24, fontWeight: '600' },

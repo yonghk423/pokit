@@ -1,16 +1,49 @@
+import { useEffect } from 'react';
 import Svg, { Path } from 'react-native-svg';
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 
-// Each outline shares the rounded, slightly irregular pen strokes of AssistantMark.
-const outlines = {
-  exhibitions: 'M5 13 Q5 10 8 10 L34 9 Q37 9 37 12 L37 16 Q32 17 32 21 Q32 25 37 26 L37 30 Q37 33 34 33 L8 34 Q5 34 5 31 L5 27 Q10 26 10 22 Q10 18 5 17 Z M23 14 L23 17 M23 21 L23 24 M23 28 L23 30 M15 18 L19 18 M15 23 L19 23 M15 28 L18 28',
-  plans: 'M4 19 C8 16 17 13 26 11 C30 12 33 16 35 19 C26 22 14 23 5 22 Z M5 22 L7 32 C17 33 29 31 35 28 L35 19 M7 26 C11 29 12 23 16 26 C20 28 21 23 25 25 C28 26 31 22 34 23 M2 34 C11 38 31 35 39 30 M22 13 A3 3 0 1 1 16 13 A3 3 0 1 1 22 13 M19 10 Q19 6 24 4',
-  outing: 'M3 12 L14 7 L26 12 L36 8 L39 30 L28 35 L15 30 L4 35 Z M14 8 L15 16 M16 25 L16 30 M26 13 L27 19 M8 25 Q14 18 19 21 M21 23 Q27 27 29 22 M32 15 Q32 19 35 19 Q32 20 32 23 Q31 20 28 20 Q31 19 32 15Z',
-  writing: 'M6 29 L9 21 L25 5 Q28 2 32 8 Q31 11 15 27 L6 30 Z M10 21 Q14 23 15 26 M22 9 L28 14 M5 34 C12 34 19 29 22 31 C25 34 18 35 21 36 C24 38 31 32 37 34',
-  reading: 'M3 9 Q12 6 20 12 Q28 6 37 8 L38 29 Q28 27 21 33 Q12 27 3 31 Z M20 12 L21 32 M7 34 Q16 32 21 36 Q30 31 39 32 M28 9 L28 18 L31 15 L33 17 L33 8',
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+const icons = {
+  plans: {
+    accent: '#E99683',
+    face: 'M10 36 Q34 33 52 27 L52 34 Q32 42 12 44Z',
+    outline: 'M9 29 Q23 24 43 19 L52 27 Q33 34 10 36Z M10 36 L12 44 Q32 42 52 34 L52 27 M13 39 Q25 38 35 34 T49 30 M6 47 Q27 49 55 37 M30 24 Q27 16 34 16 Q40 17 36 22 Q34 25 30 24Z M33 16 Q32 11 38 9',
+  },
+  outing: {
+    accent: '#88C8AE',
+    face: 'M22 12 L36 17 L39 47 L24 42Z',
+    outline: 'M8 18 L22 12 L36 17 L50 11 L54 40 L39 47 L24 42 L11 49Z M22 13 L24 41 M36 18 L39 46 M13 36 Q18 27 22 30 M26 31 Q31 35 35 28 M42 25 Q37 20 41 17 Q47 14 47 20 Q47 22 42 25Z',
+  },
+  writing: {
+    accent: '#E6BD64',
+    face: 'M17 29 L36 12 L43 20 L24 37Z',
+    outline: 'M13 39 L17 29 L39 9 Q41 7 44 10 L47 13 Q48 15 46 17 L24 37Z M17 29 L24 37 M36 12 L43 20 M19 31 L38 14 M13 39 L16 34 M8 46 Q17 46 25 41 Q31 39 29 43 Q27 46 36 43 T51 42',
+  },
+  reading: {
+    accent: '#82B6D6',
+    face: 'M29 18 Q40 11 52 12 L53 39 Q41 38 31 45Z',
+    outline: 'M7 16 Q18 11 29 18 Q40 11 52 12 L53 39 Q41 38 31 45 Q20 39 9 43Z M29 18 L31 44 M12 46 Q21 43 31 48 Q42 42 55 42 M36 15 L37 26 L40 23 L43 25 L42 14 M13 21 Q19 19 24 22 M14 25 Q19 24 23 26',
+  },
+  exhibitions: {
+    accent: '#BA99CD',
+    face: 'M37 15 L49 12 Q52 11 53 14 L54 21 Q48 23 50 27 Q51 30 56 29 L57 36 L43 39Z',
+    outline: 'M7 20 L49 12 Q52 11 53 14 L54 21 Q48 23 50 27 Q51 30 56 29 L57 36 L13 46 Q10 47 10 44 L9 38 Q15 35 13 31 Q12 28 8 29Z M38 18 L39 21 M40 25 L41 28 M42 32 L43 36 M18 24 L31 21 M19 29 L28 27 M20 34 L31 31',
+  },
 } as const;
 
-export function RecommendationSectionIcon({ section, color }: { section: keyof typeof outlines; color: string }) {
-  return <Svg accessible={false} width={37} height={37} viewBox="0 0 42 42">
-    <Path d={outlines[section]} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+type Props = { section: keyof typeof icons; color: string; active: boolean };
+
+export function RecommendationSectionIcon({ section, color, active }: Props) {
+  const icon = icons[section];
+  const opacity = useSharedValue(active ? 1 : 0);
+  useEffect(() => {
+    opacity.value = withTiming(active ? 1 : 0, { duration: 300 });
+  }, [active, opacity]);
+  const animatedProps = useAnimatedProps(() => ({ fillOpacity: opacity.value }));
+
+  return <Svg accessible={false} width={37} height={37} viewBox="3 3 56 53">
+    <AnimatedPath d={icon.face} fill={icon.accent} animatedProps={animatedProps} />
+    <Path d={icon.outline} fill="none" stroke={color} strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>;
 }

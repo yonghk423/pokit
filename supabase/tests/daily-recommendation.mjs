@@ -472,3 +472,50 @@ test('plan preparation preserves advice and only returns a usable generic search
   assert.deepEqual(plans.map(plan => plan.searchQuery), ['케이크 보관 방법', null, null]);
   assert.ok(plans.every(plan => plan.name === name && plan.reason === reason));
 });
+
+test('plan refresh sources a birthday gift and meal in the same request as preparation text', async t => {
+  const day = '2026-12-04';
+  const events = ['케이크 픽업', '어머니 생신'].map(title => ({ date: day, title, time: '' }));
+  const gift = { eventIndex: 1, category: 'birthday', name: '찻잔', reason: '선물', url: 'https://gift.kakao.com/product/123' };
+  const meal = { eventIndex: 1, category: 'anniversary', name: '식당', reason: '식사', venueArea: '서울 성수', url: link };
+  const provider = t.mock.method(globalThis, 'fetch', async (_, request) => {
+    const body = JSON.parse(request.body);
+    assert.equal(body.tools[0].type, 'web_search');
+    assert.equal(JSON.parse(body.input).events[1].nearbyArea, '성수');
+    return Response.json({ status: 'completed', output: [
+      { type: 'web_search_call', action: { sources: [{ url: gift.url }, { url: meal.url }] } },
+      { type: 'message', content: [{ type: 'output_text', text: JSON.stringify({
+        plans: events.map((_, index) => ({ index, name: '준비', reason: '미리 준비', searchQuery: null })),
+        links: [gift, meal, { ...gift, url: 'https://gift.kakao.com/product/999' }],
+      }) }] },
+    ] });
+  });
+  const result = await preparePlans(events, 'ko', 'test', day, '성수');
+  assert.equal(provider.mock.callCount(), 1);
+  assert.deepEqual(result[0].links, []);
+  assert.deepEqual(result[1].links.map(pick => pick.url), [gift.url, meal.url]);
+});
+
+test('neighborhood refresh skips previous venues and tops up with sourced local cafes and restaurants', async t => {
+  const {generateNeighborhoodFood} = await import('../functions/daily-recommendation/fallback.ts');
+  const area = '서울 성동구';
+  const venue = (name, category, n) => ({ name, category, url:'https://example.com/venue/'+n, reason:'특색 있는 메뉴', venueArea:area, bookingUrl:'' });
+  const old = venue('이전 식당', 'restaurant', 1);
+  const first = venue('새 식당', 'restaurant', 2);
+  const second = venue('새 카페', 'cafe', 3);
+  const third = venue('또 다른 식당', 'restaurant', 4);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const exclude = JSON.parse(JSON.parse(init.body).input).exclude;
+    assert.ok(exclude.includes(old.name));
+    if (calls) assert.ok(exclude.includes(first.name));
+    const venues = calls++ ? [second,third] : [old,first,first,{...second,venueArea:'부산'}];
+    return Response.json({status:'completed',output:[
+      {type:'web_search_call',action:{sources:venues.map(({url})=>({url}))}},
+      {type:'message',content:[{type:'output_text',text:JSON.stringify({venues})}]},
+    ]});
+  });
+  const picks = await generateNeighborhoodFood(area,'ko',[old],'test');
+  assert.deepEqual(picks.map(p => p.name),[first.name,second.name,third.name]);
+  assert.equal(calls,2);
+});

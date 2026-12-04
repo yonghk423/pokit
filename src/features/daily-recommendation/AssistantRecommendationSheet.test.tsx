@@ -1,3 +1,5 @@
+import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
+import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { planSignature } from './planRefresh';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -10,6 +12,12 @@ import { AssistantRecommendationSheet } from './AssistantRecommendationSheet';
 import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
 import { openWebLink } from '@shared/lib/url/openWebLink';
 
+const mockPlanToken = jest.fn();
+const mockPlanInvoke = jest.fn();
+jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
+  getHeroAiAccessToken: () => mockPlanToken(),
+  getHeroAiAuthClient: () => ({ functions: { invoke: mockPlanInvoke } }),
+}));
 const mockNavigate = jest.fn();
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [] }) }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
@@ -19,7 +27,8 @@ jest.mock('react-native-reanimated', () => {
   const react = jest.requireActual('react');
   return {
     __esModule: true,
-    default: { View: native.View },
+    default: { View: native.View, createAnimatedComponent: (component: unknown) => component },
+    useAnimatedProps: (props: () => object) => props(),
     Easing: native.Easing,
     ReduceMotion: { System: 'system' },
     FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
@@ -64,6 +73,7 @@ function pressable(tree: ReactTestRenderer, label: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPlanToken.mockRejectedValue(Error('offline'));
   localStorageClient.removeItem('pokit:canvas-events:' + getLocalDateKey());
   localStorageClient.removeItem('pokit:diary-assistant:general-place-region');
   localStorageClient.removeItem('pokit:diary-assistant:detected-exhibition-region');
@@ -75,21 +85,61 @@ beforeEach(() => {
 it('shows the current calendar week and switches to the new week when Sunday ends', async () => {
   jest.useFakeTimers().setSystemTime(new Date(2027, 0, 3, 23, 59, 59));
   const days = ['2026-12-28', '2027-01-03', '2027-01-04'];
-  for (const day of days) localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: day, title: 'Meeting ' + day }]);
+  const legacyId = new Date(2026, 11, 26, 12).getTime() + ':legacy';
+  for (const day of days) localStorageClient.setJson('pokit:canvas-events:' + day, [{
+    id: day === days[1] ? legacyId : day,
+    title: 'Meeting ' + day,
+    ...(day === days[0] ? { createdOn: '2026-12-27' } : {}),
+  }]);
   let tree!: ReactTestRenderer;
   const titles = (day: string) => tree.root.findAllByProps({ children: 'Meeting ' + day });
+  const dates = (label: string) => tree.root.findAllByProps({ children: label });
   try {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
     expect(titles(days[0]).length).toBeGreaterThan(0);
     expect(titles(days[1]).length).toBeGreaterThan(0);
     expect(titles(days[2])).toHaveLength(0);
+    expect(dates('12/27').length).toBeGreaterThan(0);
+    expect(dates('12/28')).toHaveLength(0);
+    expect(dates('12/26').length).toBeGreaterThan(0);
+    expect(dates('1/3')).toHaveLength(0);
+    expect(dates('1/4')).toHaveLength(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
     expect(titles(days[0])).toHaveLength(0);
     expect(titles(days[1])).toHaveLength(0);
     expect(titles(days[2]).length).toBeGreaterThan(0);
+    expect(dates('12/27')).toHaveLength(0);
+    expect(dates('12/26')).toHaveLength(0);
+    expect(dates('1/4')).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
     for (const day of days) localStorageClient.removeItem('pokit:canvas-events:' + day);
+    jest.useRealTimers();
+  }
+});
+
+it('sorts every event by registration date descending with undated events last', async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 4, 12));
+  const monday = '2026-11-30';
+  const sunday = '2026-12-06';
+  const key = (day: string) => 'pokit:canvas-events:' + day;
+  localStorageClient.setJson(key(monday), [
+    { id: 'unknown', title: '날짜 없음' },
+    { id: 'previous', title: '이전에 등록', createdOn: '2026-12-01' },
+  ]);
+  localStorageClient.setJson(key(sunday), [
+    { id: 'today', title: '오늘 등록', createdOn: '2026-12-04' },
+    { id: 'second', title: '이틀 전 등록', createdOn: '2026-12-02' },
+  ]);
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    const labels = tree.root.findAll(node => String(node.type) === 'Text' &&
+      ['오늘 등록', '이틀 전 등록', '이전에 등록', '날짜 없음'].includes(node.props.children));
+    expect(labels.map(node => node.props.children)).toEqual(['오늘 등록', '이틀 전 등록', '이전에 등록', '날짜 없음']);
+  } finally {
+    act(() => tree?.unmount());
+    for (const day of [monday, sunday]) localStorageClient.removeItem(key(day));
     jest.useRealTimers();
   }
 });
@@ -112,7 +162,7 @@ it('retries a failed load and opens the matching detail for each recommendation'
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
   await act(async () => { pressable(tree, 'assistant.skipArea').props.onPress(); });
   await act(async () => { pressable(tree, 'common.retry').props.onPress(); });
-  expect(tree.root.findAll(node => typeof node.props.children === 'string' && /^assistant\.todayRecommendations · (?:\d{4}\/)?\d{1,2}\/\d{1,2}–(?:\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(node.props.children)).length).toBeGreaterThan(0);
+  expect(tree.root.findAll(node => typeof node.props.children === 'string' && /^assistant\.weeklyRecommendations · (?:\d{4}\/)?\d{1,2}\/\d{1,2}–(?:\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(node.props.children)).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ children: 'assistant.details' })).toHaveLength(0);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
   await act(async () => { pressable(tree, 'assistant.details').props.onPress(); });
@@ -130,7 +180,9 @@ it('retries a failed load and opens the matching detail for each recommendation'
 it('remembers skipping location and lets the header enable it for later visits', async () => {
   jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: '2026-11-29', recommendation: null, recommendations: [] });
   jest.mocked(readNearbyArea).mockResolvedValue('부산 해운대구');
-  jest.mocked(requestNeighborhoodFood).mockResolvedValue([{ category: 'cafe', name: '동네 카페', reason: '커피', url: 'https://example.com', nearbyArea: '부산 해운대구' }]);
+  jest.mocked(requestNeighborhoodFood).mockResolvedValue(['식당 A', '식당 B', '카페 C'].map((name, i) => ({
+    category: i === 2 ? 'cafe' : 'restaurant', name, reason: name, url: 'https://example.com/' + i, nearbyArea: '부산 해운대구',
+  })));
   let tree!: ReactTestRenderer;
   async function show() {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
@@ -155,7 +207,7 @@ it('remembers skipping location and lets the header enable it for later visits',
     tree.root.find(node => typeof node.props.onPress === 'function' && node.props.children?.props?.children === 'assistant.useArea').props.onPress();
   });
   expect(readNearbyArea).toHaveBeenLastCalledWith(true, true);
-  expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구');
+  expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구', []);
   act(() => tree.unmount());
 
   await show();
@@ -200,6 +252,10 @@ it('labels general picks shown when there are no personal records', async () => 
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   const shown = (text: string) => tree.root.findAll(node => node.props.children === text).length > 0;
   act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
+  const outingOrder = ['서울숲', '성수 국밥', '성수 커피', 'assistant.foodHeading'];
+  const orderedText = tree.root.findAll(node => String(node.type) === 'Text' && outingOrder.includes(node.props.children));
+  expect(orderedText.map(node => node.props.children)).toEqual(outingOrder);
+  expect(requestNeighborhoodFood).not.toHaveBeenCalled();
   for (const label of ['assistant.nearbyPlace', 'assistant.restaurant', 'assistant.cafe', 'assistant.performance']) {
     expect(shown(label)).toBe(true);
   }
@@ -401,5 +457,79 @@ it('shows the reading row before recommendations arrive and loads the book in th
     expect(requestDailyRecommendation).toHaveBeenCalledTimes(1);
   } finally {
     if (tree) act(() => tree.unmount());
+  }
+});
+
+it('refreshes the added birthday on sheet entry with an existing daily cache and opens both links', async () => {
+  const today = getLocalDateKey();
+  const event = { date: today, title: '어머니 생신' };
+  const key = 'pokit:assistant:event-preparations:ko';
+  localStorageClient.setJson(key, { mom: {
+    signature: planSignature(today, event.title), searchQueryVersion: 1,
+    name: '준비', reason: '미리 준비하세요.', searchQuery: null,
+  } });
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  saveCachedDailyRecommendation(today, [
+    { category: 'daily_prompt', name: '오늘의 기록', reason: '기록하세요.', url: null },
+  ], '', 'ko', currentRecommendationCacheVersion);
+  appendCanvasEvent(today, { title: event.title }, 'mom');
+  const gift = 'https://gift.kakao.com/product/123';
+  const meal = 'https://app.catchtable.co.kr/ct/shop/example';
+  mockPlanToken.mockResolvedValue('test');
+  let finish!: () => void;
+  const waiting = new Promise<void>(resolve => { finish = resolve; });
+  mockPlanInvoke.mockImplementation(async () => {
+    await waiting;
+    return { data: { plans: [{
+    name: '준비', reason: '미리 준비하세요.', searchQuery: null, links: [
+      { category: 'birthday', event, name: '찻잔', reason: '선물', url: gift },
+      { category: 'anniversary', event, name: '가족 식당', reason: '식사', url: meal },
+    ],
+  }] } };
+  });
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+    expect(tree.root.findAllByProps({ children: 'assistant.plansUpdating' }).length).toBeGreaterThan(0);
+    await act(async () => finish());
+    expect(tree.root.findAllByProps({ children: 'assistant.plansUpdating' })).toHaveLength(0);
+    expect(mockPlanInvoke).toHaveBeenCalledWith('daily-recommendation', expect.objectContaining({
+      body: expect.objectContaining({ mode: 'plan_refresh', nearbyArea: '', events: [{ ...event, time: '' }] }),
+    }));
+    expect(requestDailyRecommendation).not.toHaveBeenCalled();
+    act(() => pressable(tree, 'assistant.sectionPlans').props.onPress());
+    for (const category of ['birthday', 'anniversary']) {
+      await act(async () => tree.root.findAllByProps({ testID: 'qa-' + category })[0].props.onPress());
+    }
+    expect(openWebLink).toHaveBeenCalledWith(gift);
+    expect(openWebLink).toHaveBeenCalledWith(meal);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem(key);
+  }
+});
+
+it('shows updating only on the sections served by an active recommendation request', async () => {
+  const today = getLocalDateKey();
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  let tree!: ReactTestRenderer;
+  const busySections = () => [...new Set(tree.root.findAll(node => node.props.accessibilityRole === 'button' &&
+    node.props.accessibilityState?.busy && typeof node.props.accessibilityLabel === 'string')
+    .map(node => node.props.accessibilityLabel))];
+  let finish = () => {};
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    expect(busySections()).toHaveLength(0);
+    act(() => { finish = startRecommendationActivity(recommendationActivityKey('daily', 'ko', today)); });
+    expect(busySections()).toEqual([
+      expect.stringContaining('assistant.sectionOuting'),
+      expect.stringContaining('assistant.sectionWriting'),
+      expect.stringContaining('assistant.sectionReading'),
+    ]);
+    act(() => { finish(); finish = () => {}; });
+    expect(busySections()).toHaveLength(0);
+  } finally {
+    act(() => { finish(); tree?.unmount(); });
   }
 });

@@ -1,3 +1,4 @@
+import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { useSyncExternalStore } from 'react';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
@@ -7,7 +8,12 @@ import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { normalizePlanSearchQuery } from '../../../supabase/functions/daily-recommendation/planSearchQuery';
 
-type PlanCopy = { name: string; reason: string; searchQuery?: string | null };
+import type { AssistantPick } from './requestDailyRecommendation';
+import { assistantLocationChoiceKey } from './cache';
+import { readNearbyArea } from './nearbyArea';
+
+type EventPick = Extract<AssistantPick, { event: { date: string; title: string } }>;
+type PlanCopy = { name: string; reason: string; searchQuery?: string | null; links?: EventPick[] };
 type Plan = PlanCopy & { signature: string; searchQueryVersion?: number };
 const searchQueryVersion = 1;
 const listeners = new Set<() => void>();
@@ -32,47 +38,52 @@ export function usePreparedPlans(locale: string): Record<string, Plan> {
   return JSON.parse(raw);
 }
 
-let busy = false;
-export async function refreshPlansOnEntry(now = new Date()) {
-  if (busy) return;
-  busy = true;
-  try {
-    const locale = getAppLocale();
-    const key = keyFor(locale);
-    const records = storage.getJson<Record<string, Plan>>(key) ?? {};
-    const current = new Set<string>();
-    const changed = [];
-    const today = getLocalDateKey(now);
-    for (const date of buildWeekCalendarRow(now)) {
-      const day = getLocalDateKey(date);
-      for (const event of readCanvasEvents(day)) {
-        current.add(event.id);
-        const signature = planSignature(day, event.title, event.time, today);
-        const existing = records[event.id];
-        if (event.title.trim() && (existing?.signature !== signature || existing.searchQueryVersion !== searchQueryVersion) && changed.length < 64)
-          changed.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
-      }
+let pending = Promise.resolve();
+export function refreshPlansOnEntry(now = new Date()) {
+  const request = pending.then(() => refreshChangedPlans(now));
+  pending = request.catch(() => undefined);
+  return request;
+}
+
+async function refreshChangedPlans(now: Date) {
+  const locale = getAppLocale();
+  const key = keyFor(locale);
+  const records = storage.getJson<Record<string, Plan>>(key) ?? {};
+  const attemptedKey = 'pokit:assistant:requested-plan-ids';
+  const attempted = new Set(storage.getJson<string[]>(attemptedKey) ?? []);
+  const current = new Set<string>();
+  const changed: { id: string; signature: string; date: string; title: string; time: string }[] = [];
+  const today = getLocalDateKey(now);
+  for (const date of buildWeekCalendarRow(now)) {
+    const day = getLocalDateKey(date);
+    for (const event of readCanvasEvents(day)) {
+      current.add(event.id);
+      const signature = planSignature(day, event.title, event.time, today);
+      if (event.needsPlanRecommendation && !attempted.has(event.id) && event.title.trim() && changed.length < 64)
+        changed.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
     }
-    const attemptKey = key + ':last-search-attempt:' + searchQueryVersion;
-    const last = storage.getJson<number>(attemptKey);
-    if (!changed.length || (last != null && now.getTime() - last < 30 * 60000)) return;
-    const token = await getHeroAiAccessToken();
-    storage.setJson(attemptKey, now.getTime());
-    const { data, error } = await getHeroAiAuthClient().functions.invoke<{plans: PlanCopy[]}>('daily-recommendation', {
-      headers: { Authorization: 'Bearer ' + token },
-      body: { mode: 'plan_refresh', locale, day: today, utcOffsetMinutes: -now.getTimezoneOffset(),
-        events: changed.map(({ date, title, time }) => ({ date, title, time })) },
-    });
-    if (error || !data || data.plans?.length !== changed.length) return;
-    for (const id of Object.keys(records)) if (!current.has(id)) delete records[id];
-    changed.forEach(({ id, signature }, i) => {
-      const { name, reason, searchQuery } = data.plans[i];
-      records[id] = {
-        signature, name, reason, searchQuery: normalizePlanSearchQuery(searchQuery),
-        searchQueryVersion: searchQuery === null || typeof searchQuery === 'string' ? searchQueryVersion : undefined,
-      };
-    });
-    storage.setJson(key, records);
-    listeners.forEach(listener => listener());
-  } finally { busy = false; }
+  }
+  if (!changed.length) return;
+  const token = await getHeroAiAccessToken();
+  const useLocation = storage.getJson<boolean>(assistantLocationChoiceKey) === true;
+  const area = useLocation ? await readNearbyArea() : '';
+  const nearbyArea = storage.getJson<boolean>(assistantLocationChoiceKey) === true ? area : '';
+  for (const event of changed) attempted.add(event.id);
+  storage.setJson(attemptedKey, [...attempted]);
+  const { data, error } = await trackRecommendation(recommendationActivityKey('plans', locale, today), () => getHeroAiAuthClient().functions.invoke<{plans: PlanCopy[]}>('daily-recommendation', {
+    headers: { Authorization: 'Bearer ' + token },
+    body: { mode: 'plan_refresh', locale, nearbyArea, day: today, utcOffsetMinutes: -now.getTimezoneOffset(),
+      events: changed.map(({ date, title, time }) => ({ date, title, time })) },
+  }));
+  if (error || !data || data.plans?.length !== changed.length) return;
+  for (const id of Object.keys(records)) if (!current.has(id)) delete records[id];
+  changed.forEach(({ id, signature }, i) => {
+    const { name, reason, searchQuery, links } = data.plans[i];
+    records[id] = {
+      signature, name, reason, links, searchQuery: normalizePlanSearchQuery(searchQuery),
+      searchQueryVersion: searchQuery === null || typeof searchQuery === 'string' ? searchQueryVersion : undefined,
+    };
+  });
+  storage.setJson(key, records);
+  listeners.forEach(listener => listener());
 }

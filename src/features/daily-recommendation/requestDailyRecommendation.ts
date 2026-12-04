@@ -1,3 +1,4 @@
+import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
@@ -102,16 +103,16 @@ export function isFoodPick(pick: AssistantPick) {
   return pick.category === 'restaurant' || pick.category === 'cafe';
 }
 
-export async function requestNeighborhoodFood(area: string, day = kstDayKey()) {
+export async function requestNeighborhoodFood(area: string, recent: { name: string; url: string | null }[] = [], day = kstDayKey()) {
   const locale = getAppLocale();
   const token = await getHeroAiAccessToken();
-  const { data, error } = await getHeroAiAuthClient().functions.invoke<{
+  const { data, error } = await trackRecommendation(recommendationActivityKey('food', locale), () => getHeroAiAuthClient().functions.invoke<{
     area: string;
     recommendations: AssistantPick[];
   }>('daily-recommendation', {
     headers: { Authorization: `Bearer ${token}` },
-    body: { mode: 'neighborhood_food', day, locale, nearbyArea: area },
-  });
+    body: { mode: 'neighborhood_food', day, locale, nearbyArea: area, recent },
+  }));
   if (error || data?.area !== area || !Array.isArray(data.recommendations)) {
     throw error ?? new Error('neighborhood_food_unavailable');
   }
@@ -152,7 +153,7 @@ export async function requestDailyRecommendation(
     await localCalendarEntries(calendarAnchor);
   const generalPlaceRegion = readGeneralPlaceRegion(locale);
   const token = await getHeroAiAccessToken();
-  const { data, error } = await getHeroAiAuthClient().functions.invoke<
+  const { data, error } = await trackRecommendation(recommendationActivityKey('daily', locale, targetDay), () => getHeroAiAuthClient().functions.invoke<
     DailyResult
   >('daily-recommendation', {
     headers: { Authorization: `Bearer ${token}` },
@@ -174,7 +175,7 @@ export async function requestDailyRecommendation(
         preferences,
       })),
     },
-  });
+  }));
   if (error || !data) throw error ?? new Error('recommendation_unavailable');
   if ('status' in data) return data;
   if (data.day !== targetDay) throw new Error('recommendation_day_mismatch');

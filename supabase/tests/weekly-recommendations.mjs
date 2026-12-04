@@ -20,7 +20,11 @@ test('regional weekly recommendations reuse one batch, exclude out-of-region pla
     aiCalls++;
     assert.equal(JSON.parse(JSON.parse(init.body).input).region, '서울');
     const week = Array.from({length:7}, (_,i)=>({prompt:{name:'글감 '+i,reason:'글감 설명'},place:{name:'장소 '+i,reason:'장소 설명',area:i === 6 ? '부산광역시' : '서울특별시 종로구',url:'https://example.com/venue/'+i}}));
-    return Response.json({status:'completed', output:[{type:'web_search_call',action:{sources:week.map(x=>({url:x.place.url}))}},
+    for (const [i, day] of week.entries()) {
+      day.restaurant = {...day.place, name:'식당 '+i, url:'https://example.com/restaurant/'+i};
+      day.cafe = {...day.place, name:'카페 '+i, url:'https://example.com/cafe/'+i};
+    }
+    return Response.json({status:'completed', output:[{type:'web_search_call',action:{sources:week.flatMap(x=>[x.place,x.restaurant,x.cafe].map(v=>({url:v.url})))}},
       {type:'message',content:[{type:'output_text',text:JSON.stringify({days:week})}]}]});
   });
   const books = new Set();
@@ -29,6 +33,8 @@ test('regional weekly recommendations reuse one batch, exclude out-of-region pla
     const picks=await weeklyPicks(db,'user','ko',day,[],'test',undefined,'서울');
     assert.equal(picks[0].name,'글감 '+i);
     assert.equal(picks.find(p => p.category === 'nearby_place')?.name, i === 6 ? undefined : '장소 '+i);
+    assert.equal(picks.find(p => p.category === 'restaurant')?.name, i === 6 ? undefined : '식당 '+i);
+    assert.equal(picks.find(p => p.category === 'cafe')?.name, i === 6 ? undefined : '카페 '+i);
     books.add(picks.find(p => p.category === 'season_book')?.url);
   }
   assert.equal(books.size,7);

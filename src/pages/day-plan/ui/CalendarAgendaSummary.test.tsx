@@ -14,6 +14,7 @@ it('opens events with or without stars in the current week and navigates to the 
   const day = new Date(2026, 10, 29, 12);
   const controls = { period: 14 as const, selectedDate: '2026-11-29', onPeriodChange: jest.fn(), onOpenEvents: open };
   saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner', important: true }, { id: 'b', title: 'Shopping' }]);
+  saveCanvasEvents('2026-11-28', [{ id: 'earlier', title: 'Earlier' }]);
   saveCanvasEvents('2026-12-01', [{ id: 'c', title: 'Birthday', important: true }]);
   saveCanvasEvents('2026-12-09', [{ id: 'd', title: 'Later', important: true }]);
   let tree!: ReactTestRenderer;
@@ -22,7 +23,9 @@ it('opens events with or without stars in the current week and navigates to the 
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' })).toBeDefined();
-    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-b' })).toBeDefined();
+    const rowIds = tree.root.findAll(node => typeof node.props.onPress === 'function' &&
+      node.props.testID?.startsWith('calendar-agenda-item-')).map(node => node.props.testID);
+    expect([...new Set(rowIds)]).toEqual(['calendar-agenda-item-a', 'calendar-agenda-item-b', 'calendar-agenda-item-earlier']);
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' }).findAllByType(EventStar)).toHaveLength(1);
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-b' }).findAllByType(EventStar)).toHaveLength(0);
     act(() => saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner' }, { id: 'b', title: 'Shopping' }, { id: 'new', title: 'New event' }]));
@@ -33,7 +36,7 @@ it('opens events with or without stars in the current week and navigates to the 
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-c' })).toHaveLength(0);
   } finally {
     act(() => tree.unmount());
-    for (const date of ['2026-11-29', '2026-12-01', '2026-12-09']) saveCanvasEvents(date, []);
+    for (const date of ['2026-11-28', '2026-11-29', '2026-12-01', '2026-12-09']) saveCanvasEvents(date, []);
   }
 });
 

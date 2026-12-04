@@ -1,3 +1,7 @@
+import { createElement } from 'react';
+import { AppState } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { refreshPlansOnEntry } from './planRefresh';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
@@ -13,10 +17,12 @@ import { readNearbyArea } from './nearbyArea';
 import {
   prefetchDailyRecommendation,
   resetPrefetchState,
+  useDailyRecommendationPrefetch,
 } from './prefetch';
 import { readReminder, refreshReminder } from './reminder';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
+jest.mock('./planRefresh', () => ({ refreshPlansOnEntry: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: jest.fn() }));
 jest.mock('./exhibitions', () => ({ prefetchExhibitions: jest.fn(), readExhibitionRegion: () => '' }));
@@ -140,5 +146,24 @@ it('keeps an existing list offline, refreshes both days once per new revision an
     expect(listener).toHaveBeenCalledTimes(2);
   } finally {
     unsubscribe();
+  }
+});
+
+it('checks for changed plans on app launch and on returning to the foreground', async () => {
+  const subscribe = jest.spyOn(AppState, 'addEventListener');
+  function Root() {
+    useDailyRecommendationPrefetch(true);
+    return null;
+  }
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(createElement(Root)); });
+    expect(refreshPlansOnEntry).toHaveBeenCalledTimes(1);
+    const listener = subscribe.mock.calls.find(([type]) => type === 'change')![1];
+    await act(async () => { listener('active'); });
+    expect(refreshPlansOnEntry).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    subscribe.mockRestore();
   }
 });

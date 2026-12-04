@@ -1,4 +1,5 @@
-import { EventStar, randomEventStarPastel } from './EventStar';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { EventStar } from './EventStar';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,6 +14,15 @@ import { formatPlannerAgendaRange, type PlannerControls } from '../model/illustr
 
 type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; today: Date; bottom?: number; accent: string; onAdd?: () => void };
 
+function AgendaListIcon({ color }: { color: string }) {
+  return <Svg accessible={false} width={18} height={20} viewBox="0 0 22 24" fill="none">
+    <Rect x={1.5} y={1.5} width={19} height={21} rx={1.7} stroke={color} strokeWidth={1.3} />
+    <Path d="M2 8h18 M9 5.8l2-2 2 2 M8.5 12.7h8 M8.5 17.4h8" stroke={color} strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" />
+    <Circle cx={5.3} cy={12.7} r={0.8} fill={color} />
+    <Circle cx={5.3} cy={17.4} r={0.8} fill={color} />
+  </Svg>;
+}
+
 export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEvents = [] }: Props) {
   const { t } = useTranslation();
   const palette = { paper: '#FFFFFF', ink: '#574E43', rule: '#E5E2DE', accent: '#8B6A54' };
@@ -21,12 +31,11 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
   const textColor = { color: palette.ink };
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  const [starColor] = useState(randomEventStarPastel);
 
   const days = useMemo(() => buildWeekCalendarRow(today), [today]);
   const { agenda: events } = usePlannerEvents(days, linkedEvents);
   const todayKey = getLocalDateKey(today);
-  const next = events.find(item => item.date >= todayKey) ?? events[events.length - 1];
+  const newestFirst = open ? [...events].sort((a, b) => b.date.localeCompare(a.date)) : [];
   const range = formatPlannerAgendaRange(days);
   const title = t('calendar.range.agendaCount', { count: events.length });
   const openDay = (date: string, linked = false) => {
@@ -40,8 +49,8 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
       style={[styles.summary, { borderColor: buttonPalette.rule }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
 
         <Pressable testID="calendar-agenda-summary" accessibilityRole="button" accessibilityState={{ expanded: open }}
-          accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => next ? setOpen(true) : openDay(todayKey)}>
-          <EventStar ink={starColor} important size={18} />
+          accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => events.length ? setOpen(true) : openDay(todayKey)}>
+          <AgendaListIcon color={buttonPalette.ink} />
           <ThemedText testID="calendar-agenda-range" numberOfLines={1} adjustsFontSizeToFit style={[styles.count, styles.range, buttonText]}>{range}</ThemedText>
           <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{t('calendar.range.compactCount', { count: events.length })}</ThemedText>
         </Pressable>
@@ -53,11 +62,11 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
       <View style={styles.overlay}>
         <Pressable accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: palette.paper, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.heading}><ThemedText accessibilityRole="header" style={[styles.title, textColor]}>{range} · {title}</ThemedText>
+          <View style={styles.heading}><View style={styles.headingLabel}><AgendaListIcon color={palette.ink} /><ThemedText accessibilityRole="header" style={[styles.title, textColor]}>{range} · {title}</ThemedText></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {events.map(({ date, event, linked }) => <Pressable accessibilityRole="button" key={date + event.id} testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={[styles.event, { borderColor: palette.rule }]}>
+            {newestFirst.map(({ date, event, linked }) => <Pressable accessibilityRole="button" key={date + event.id} testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={[styles.event, { borderColor: palette.rule }]}>
               <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
               {event.important && <EventStar eventId={event.id} ink={palette.ink} important size={16} />}
               <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
@@ -79,6 +88,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,26,22,.20)' },
   sheet: { maxHeight: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12 },
   heading: { marginBottom: 6, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headingLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, fontSize: 19, fontWeight: '600' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   event: { minHeight: 48, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 14, alignItems: 'center' },

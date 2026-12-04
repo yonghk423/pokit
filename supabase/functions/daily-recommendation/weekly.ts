@@ -19,11 +19,11 @@ async function generate(start: string, user: string, locale: RecommendationLocal
       signal: AbortSignal.timeout(85000),
       body: JSON.stringify({ model, store: false, reasoning: { effort: 'low' },
         tools: [{ type: 'web_search' }], include: ['web_search_call.action.sources'],
-        instructions: 'Create seven distinct daily diary writing prompts and seven distinct real places for seven consecutive dates. Use official public venue detail URLs verified by web search. If region is provided, every place must be inside that province or metropolitan city, distributed across different districts where possible. For the area field give the verified address starting with that province or city. Exclude restaurants and cafes. Avoid recent names. Never invent personal circumstances. ' + languageInstruction(locale),
+        instructions: 'Create seven distinct daily diary writing prompts and, for each of the seven dates, one attraction, one restaurant and one cafe. Use official public venue detail URLs verified by web search. If region is provided, every place must be inside that province or metropolitan city, distributed across different districts where possible. For the area field give the verified address starting with that province or city. Use separate place, restaurant and cafe fields. For unverified venues leave their fields empty. Avoid recent names. Never invent personal circumstances. ' + languageInstruction(locale),
         input: JSON.stringify({ start, region, country: {ko:'Korea',ja:'Japan','zh-TW':'Taiwan',en:'English-speaking destinations'}[locale], recent }),
         text: { format: { type: 'json_schema', name: 'weekly_content', strict: true, schema: {
           type:'object', additionalProperties:false, required:['days'], properties:{ days:{ type:'array', minItems:7, maxItems:7, items:{
-            type:'object', additionalProperties:false, required:['prompt','place'], properties:{prompt:idea,place},
+            type:'object', additionalProperties:false, required:['prompt','place','restaurant','cafe'], properties:{prompt:idea,place,restaurant:place,cafe:place},
           } } },
         } } },
       }),
@@ -35,13 +35,20 @@ async function generate(start: string, user: string, locale: RecommendationLocal
   const days = JSON.parse(message?.content?.find((item: {type: string}) => item.type === 'output_text')?.text ?? '{}').days;
   if (payload.status !== 'completed' || !Array.isArray(days) || days.length !== 7) throw Error('invalid_week');
   const prompts = new Set<string>(), places = new Set<string>();
-  return days.map(({prompt,place}, index) => {
+  return days.map((day, index) => {
+    const { prompt } = day;
     if (!prompt?.name?.trim() || !prompt.reason?.trim() || prompts.has(prompt.name.trim())) throw Error('invalid_prompt');
     prompts.add(prompt.name.trim());
     const picks: Pick[] = [{ category:'daily_prompt', name:cleanCopy(prompt.name), reason:cleanCopy(prompt.reason), url:null }];
-    if (place?.name?.trim() && place.reason?.trim() && !places.has(place.name.trim()) && (!region || (typeof place.area === 'string' && koreanExhibitionRegion(place.area.trim()) === region)) && sourcedPlaceUrl(place.url, payload.output, true)) {
-      places.add(place.name.trim());
-      picks.push({ category:'nearby_place', name:cleanCopy(place.name), reason:cleanCopy(place.reason), url:place.url, nearbyArea:place.area });
+    for (const kind of ['place', 'restaurant', 'cafe'] as const) {
+      const venue = day[kind];
+      const name = cleanCopy(venue?.name ?? '');
+      const reason = cleanCopy(venue?.reason ?? '');
+      if (!name || !reason || places.has(name) || !venue.area?.trim() ||
+          (region && koreanExhibitionRegion(venue.area.trim()) !== region) ||
+          !sourcedPlaceUrl(venue.url, payload.output, kind === 'place')) continue;
+      places.add(name);
+      picks.push({ category: kind === 'place' ? 'nearby_place' : kind, name, reason, url: venue.url, nearbyArea: venue.area });
     }
     const book = books.length ? books[index % books.length] : undefined;
     if (book) picks.push({ category:'season_book', name:book.title, author:book.author, reason:book.description || book.author || book.title, url:book.url, imageUrl:book.imageUrl });

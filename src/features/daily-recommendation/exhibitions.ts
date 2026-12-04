@@ -1,3 +1,4 @@
+import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 import { koreanExhibitionRegion } from '../../../supabase/functions/daily-recommendation/exhibitionRegion';
@@ -35,10 +36,10 @@ export function loadExhibitions(area: string, day = kstDayKey()): Promise<DailyE
   const request = (async () => {
     try {
       const token = await getHeroAiAccessToken();
-      const { data, error } = await getHeroAiAuthClient().functions.invoke<DailyExhibitions>('daily-recommendation', {
+      const { data, error } = await trackRecommendation(recommendationActivityKey('exhibitions', area, day), () => getHeroAiAuthClient().functions.invoke<DailyExhibitions>('daily-recommendation', {
         headers: { Authorization: `Bearer ${token}` },
         body: { mode: 'exhibitions', day, nearbyArea: area },
-      });
+      }));
       if (error || !data || data.city !== area || data.day !== day || !Array.isArray(data.exhibitions)) return null;
       const today = kstDayKey();
       const entries = Object.entries(readMap()).filter(([, entry]) => entry.day >= today).slice(-15);

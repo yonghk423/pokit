@@ -6,7 +6,7 @@ import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import type { I18nKey } from '@shared/lib/i18n';
 
 export type SavedRecommendation = { name: string; url: string; description: string; linkLabel: I18nKey };
-export type CanvasEvent = { recommendation?: SavedRecommendation; id: string; title: string; time?: string; important?: boolean; pen?: string; paper?: string; inlineTitle?: string; illustrations?: string[]; illustration?: string };
+export type CanvasEvent = { recommendation?: SavedRecommendation; id: string; createdOn?: string; needsPlanRecommendation?: boolean; title: string; time?: string; important?: boolean; pen?: string; paper?: string; inlineTitle?: string; illustrations?: string[]; illustration?: string };
 const monthSnapshots = new Map<string, string>();
 const listeners = new Set<(date?: string) => void>();
 export const subscribeCanvasEvents = (listener: (date?: string) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
@@ -37,8 +37,15 @@ export function saveCanvasEvents(date: string, events: CanvasEvent[]) {
 export function createCanvasEventId() {
   return `${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }
-export function appendCanvasEvent(date: string, event: Omit<CanvasEvent, 'id'>, id = createCanvasEventId()) {
-  const next = [...readCanvasEvents(date), { ...event, id }];
+export function canvasEventCreatedOn(event: CanvasEvent) {
+  if (event.createdOn) return event.createdOn;
+  // Older diary events only recorded a timestamp in the generated ID.
+  const timestamp = /^(\d{13}):[a-z0-9]+$/.exec(event.id)?.[1];
+  return timestamp ? getLocalDateKey(new Date(Number(timestamp))) : undefined;
+}
+
+export function appendCanvasEvent(date: string, event: Omit<CanvasEvent, 'id' | 'createdOn' | 'needsPlanRecommendation'>, id = createCanvasEventId()) {
+  const next = [...readCanvasEvents(date), { ...event, id, createdOn: getLocalDateKey(), needsPlanRecommendation: true }];
   saveCanvasEvents(date, next);
   return next;
 }

@@ -8,7 +8,7 @@ import { parseLocale, type RecommendationLocale } from './locale.ts';
 import { weeklyPicks } from './weekly.ts';
 import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
 import { generateDailyBatch } from './batch.ts';
-import { combineDailyPicks, generateFallbackPicks, hasPlacePass, isCurrentFallback } from './fallback.ts';
+import { combineDailyPicks, generateNeighborhoodFood, hasPlacePass, isCurrentFallback } from './fallback.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolveTargetDay, eventsInWeek } from './recommend.ts';
 
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     background = input.background === true;
     if (input.mode === 'plan_refresh') {
       try {
-        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '', day) });
+        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '', day, input.nearbyArea) });
       } catch (error) {
         return error instanceof Error && error.message === 'invalid_events'
           ? json({ error: 'invalid_events' }, 400) : json({ error: 'plans_unavailable' }, 503);
@@ -73,8 +73,9 @@ Deno.serve(async (req) => {
       const key = Deno.env.get('OPENAI_API_KEY');
       if (!key) return json({ error: 'not_configured' }, 503);
       try {
-        const picks = await generateFallbackPicks(day, area, [], key, user + day, locale);
-        return json({ area, recommendations: picks.filter(pick => pick.category === 'restaurant' || pick.category === 'cafe') });
+        const recent = Array.isArray(input.recent) ? input.recent.slice(-48).filter((v: { name?: string; url?: string }) =>
+          v && typeof v.name === 'string' && v.name.length <= 300 && typeof v.url === 'string' && v.url.length <= 2048) : [];
+        return json({ area, recommendations: await generateNeighborhoodFood(area, locale, recent, key) });
       } catch {
         return json({ error: 'neighborhood_food_unavailable' }, 503);
       }
@@ -144,8 +145,8 @@ Deno.serve(async (req) => {
           const regional = await weeklyPicks(db, user, locale, day, [], key, undefined, region, revision);
           const previous = Array.isArray(data.result) ? data.result : [data.result];
           return bundle([
-            ...previous.filter(pick => pick?.category !== 'nearby_place' && pick?.category !== 'general_place_region'),
-            ...regional.filter(pick => pick.category === 'nearby_place'),
+            ...previous.filter(pick => !['nearby_place', 'restaurant', 'cafe', 'general_place_region'].includes(pick?.category)),
+            ...regional.filter(pick => ['nearby_place', 'restaurant', 'cafe'].includes(pick.category)),
             { category: 'general_place_region', name: region },
           ]);
         } catch { return json({ error: 'regional_places_unavailable' }, 503); }
