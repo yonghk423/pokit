@@ -20,11 +20,27 @@ describe('decideAppReviewPrompt', () => {
       nowMs: NOW,
       todayKey: TODAY,
       priorDayUse: false,
-      setupComplete: true,
     });
     expect(decision.request).toBe(false);
     expect(decision.record.firstOpenedAt).toBe(new Date(NOW).toISOString());
     expect(decision.record.requestedAt).toBeUndefined();
+  });
+
+  it('asks when launched again on the same day without prior day use', () => {
+    const firstLaunch = decideAppReviewPrompt({
+      record: null,
+      nowMs: NOW - 60_000,
+      todayKey: TODAY,
+      priorDayUse: false,
+    });
+    const secondLaunch = decideAppReviewPrompt({
+      record: firstLaunch.record,
+      nowMs: NOW,
+      todayKey: TODAY,
+      priorDayUse: false,
+    });
+    expect(secondLaunch.request).toBe(true);
+    expect(secondLaunch.record.requestedAt).toBe(new Date(NOW).toISOString());
   });
 
   it('asks once after a full day of use', () => {
@@ -34,7 +50,6 @@ describe('decideAppReviewPrompt', () => {
       nowMs: NOW,
       todayKey: TODAY,
       priorDayUse: false,
-      setupComplete: true,
     });
     expect(decision.request).toBe(true);
     expect(decision.record.requestedAt).toBe(new Date(NOW).toISOString());
@@ -46,21 +61,8 @@ describe('decideAppReviewPrompt', () => {
       nowMs: NOW,
       todayKey: TODAY,
       priorDayUse: true,
-      setupComplete: true,
     });
     expect(decision.request).toBe(true);
-  });
-
-  it('waits while first-run setup is still open', () => {
-    const decision = decideAppReviewPrompt({
-      record: null,
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: true,
-      setupComplete: false,
-    });
-    expect(decision.request).toBe(false);
-    expect(decision.record.requestedAt).toBeUndefined();
   });
 
   it('does not ask again after a request was stored', () => {
@@ -69,7 +71,6 @@ describe('decideAppReviewPrompt', () => {
       nowMs: NOW,
       todayKey: TODAY,
       priorDayUse: true,
-      setupComplete: true,
     });
     expect(decision.request).toBe(false);
     expect(decision.record.requestedAt).toBe('2026-10-11T00:00:00.000Z');

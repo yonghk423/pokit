@@ -20,18 +20,18 @@ export function hasPriorCalendarDayUse(dateKeys: readonly string[], todayKey: st
 }
 
 /**
- * 하루 이상 쓴 뒤에만, 그리고 한 번만 시스템 평가 창을 연다.
- * 어제 이전 사용 기록이 있으면 그 자체로 하루 이상으로 본다.
+ * 이전 실행이 기록돼 있거나 기존 이용 기간 조건을 충족하면 시스템 평가를 요청한다.
+ * 이미 요청한 기록이 있으면 건너뛴다.
  */
 export function decideAppReviewPrompt(input: {
   record: AppReviewPromptRecord | null;
   nowMs: number;
   todayKey: string;
   priorDayUse: boolean;
-  setupComplete: boolean;
 }): { record: AppReviewPromptRecord; request: boolean } {
   const parsed = input.record?.firstOpenedAt ? Date.parse(input.record.firstOpenedAt) : Number.NaN;
-  const firstOpenedAt = Number.isFinite(parsed)
+  const hasPreviousLaunch = Number.isFinite(parsed);
+  const firstOpenedAt = hasPreviousLaunch
     ? input.record!.firstOpenedAt
     : new Date(input.nowMs).toISOString();
 
@@ -39,13 +39,13 @@ export function decideAppReviewPrompt(input: {
     ? { firstOpenedAt, requestedAt: input.record.requestedAt }
     : { firstOpenedAt };
 
-  if (kept.requestedAt || !input.setupComplete) {
+  if (kept.requestedAt) {
     return { record: kept, request: false };
   }
 
   const elapsed = input.nowMs - Date.parse(firstOpenedAt);
   const usedLongEnough = input.priorDayUse || elapsed >= APP_REVIEW_MIN_USE_MS;
-  if (!usedLongEnough) {
+  if (!hasPreviousLaunch && !usedLongEnough) {
     return { record: kept, request: false };
   }
 
