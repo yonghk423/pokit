@@ -21,7 +21,7 @@ import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import { usePlannerEvents } from '../model/linkedEventStars';
 import { fitPlannerPhoto, formatPlannerAgendaRange, plannerPeriods, plannerWeeks, weekPlanBands, type PlannerControls } from '../model/illustrationPlanner';
 import { markerColor, PlanAccentContext, PlanContext } from './CalendarRangePlans';
-import { HeroCalendarPhoto } from './HeroCalendarPhoto';
+import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
 
 const periodMotion = { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System };
 
@@ -38,6 +38,8 @@ type Props = {
   width: number;
   ink: string;
   tabAccent?: string;
+  gridRule?: string;
+  preview?: boolean;
   posterDateStyle?: PosterDateStyle;
   agendaSurface?: { paper: string; ink: string };
   onSelectDate: (date: string) => void;
@@ -67,7 +69,7 @@ export function IllustrationPlanner(props: Props) {
   return <PlannerPage key={controls.layoutKey} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
@@ -118,6 +120,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const single = period === 1;
   const numberHeight = single ? 34 : 23;
   const dateSize = single ? 28 : 17;
+  const gridStroke = gridRule ? { borderColor: gridRule, borderBottomWidth: StyleSheet.hairlineWidth } : undefined;
   const [bodyHeight, setBodyHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [weekdayHeight, setWeekdayHeight] = useState(0);
@@ -131,7 +134,14 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   }, [photos]);
   const photoWeeks = weeks.filter(week => week.some(day => photoByDate.has(getLocalDateKey(day)))).length;
   const preferredPhotoSize = single ? Math.min(100, width * .32) : Math.min(46, width / 7 - 7);
-  const photoSize = fitPlannerPhoto(preferredPhotoSize, Math.max(0, bodyHeight - 50), weekdayHeight, weeks.length, photoWeeks, numberHeight);
+  const spaciousFourWeeks = !!gridRule && period === 28;
+  // Reserve room for the compact agenda, grid padding, and week margins.
+  const rowHeight = spaciousFourWeeks && bodyHeight > 0 && weekdayHeight > 0
+    ? Math.max(42, Math.min(84, Math.floor((bodyHeight - 50 - weekdayHeight - 18) / weeks.length) - 4))
+    : 42;
+  const photoSize = spaciousFourWeeks && bodyHeight > 0 && weekdayHeight > 0
+    ? Math.min(preferredPhotoSize, Math.max(12, rowHeight - numberHeight - 9))
+    : fitPlannerPhoto(preferredPhotoSize, Math.max(0, bodyHeight - 50), weekdayHeight, weeks.length, photoWeeks, numberHeight);
   const periodTitle = formatPlannerAgendaRange(agendaDays) + ' · ' + t('calendar.range.agendaTitle');
   const openDate = (key: string) => { tapHaptic('select'); onSelectDate(key); };
 
@@ -139,7 +149,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const [agendaHeight, setAgendaHeight] = useState(0);
   // Wait for the grid measured with its final thumbnail size.
   const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
-  const showSummary = !adding && layoutReady && gridLayout.height + agendaHeight > bodyHeight + 1;
+  const showSummary = !adding && (preview || spaciousFourWeeks || (layoutReady && gridLayout.height + agendaHeight > bodyHeight + 1));
   const showInline = !adding && layoutReady && !showSummary;
 
   return <>
@@ -147,7 +157,8 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.previous')} onPress={() => onMove(-1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>‹</Text>
       </Pressable>
-      <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</ThemedText>
+      {gridRule ? <Text numberOfLines={1} style={[styles.month, { color: ink, fontWeight: '500' }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</Text>
+        : <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</ThemedText>}
       {controls.onToggleAgenda && <CalendarAgendaToggleButton control={{ collapsed: agendaCollapsed, onToggle: controls.onToggleAgenda }} color={ink} />}
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.next')} onPress={() => onMove(1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>›</Text>
@@ -177,12 +188,12 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
             gridHeight.value = gridHeight.value < 0 ? height : withTiming(height, periodMotion);
             setGridLayout({ period, photoSize, height });
           }}>
-        <View testID="planner-weekdays" onLayout={e => setWeekdayHeight(e.nativeEvent.layout.height)} style={styles.row}>
+        <View testID="planner-weekdays" onLayout={e => setWeekdayHeight(e.nativeEvent.layout.height)} style={[styles.row, gridStroke]}>
           {weeks[0].map(day => <Text key={day.getDay()} style={[styles.weekday, { color: dateInk(day) }]}>{weekdays[day.getDay()]}</Text>)}
         </View>
-        {weeks.map(week => <View key={getLocalDateKey(week[0])} style={[styles.week, single && styles.singleWeek]}>
+        {weeks.map(week => <View key={getLocalDateKey(week[0])} style={[styles.week, single && styles.singleWeek, !single && gridStroke]}>
           <WeekBands days={week} height={numberHeight} />
-          {week.map(day => {
+          {week.map((day, column) => {
             const key = getLocalDateKey(day);
             const records = photos.get(key) ?? [];
             const photo = photoByDate.get(key);
@@ -190,10 +201,10 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
             const showMonth = !single && (day.getDate() === 1 || (key === keys[0] && day.getMonth() !== anchor.getMonth()));
             const dateLabel = key + (records.length ? translateUiText(", 기록 있음") : '') + (marked.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : '');
             return <Pressable key={key} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected }}
-              onPress={() => openDate(key)} style={styles.day}>
+              onPress={() => openDate(key)} style={[styles.day, spaciousFourWeeks && { minHeight: rowHeight }, gridRule && !single && column > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: gridRule }]}>
               <View style={[styles.dateSurface, { height: numberHeight }, selected && !posterDateStyle && styles.selectedDate]}>
                 {selected && posterDateStyle && <PosterCalendarDateMark appearance={posterDateStyle} size={dateSize} top={(numberHeight - dateSize * 1.6) / 2} />}
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: dateInk(day), fontFamily: serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: dateInk(day), fontFamily: gridRule ? undefined : serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
                   {showMonth && <Text style={styles.monthMarker}>{months[day.getMonth()].slice(0, 3).toUpperCase()} </Text>}{day.getDate()}
                 </Text>
               </View>
@@ -266,7 +277,7 @@ const styles = StyleSheet.create({
   monthMarker: { fontFamily: serif, fontSize: 9 },
   dotSpace: { height: 7, justifyContent: 'center' },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#A35E49' },
-  photo: { padding: 0.75, backgroundColor: '#fff9e9', shadowColor: '#251c14', shadowOpacity: .20, shadowRadius: 1, shadowOffset: { width: 0, height: 1 } },
+  photo: { ...calendarPhotoFrame, padding: 0.75 },
   compactActions: { paddingTop: 4, paddingBottom: 6 },
   hiddenAgenda: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   agendaHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },

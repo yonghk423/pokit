@@ -31,7 +31,7 @@ export function HeroStoryNotebook({ title, text, ink, autoFocus, onTitleChange, 
   return <View testID="hero-inline-notebook" style={s.root} onLayout={event => {
     if (event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0) setLayoutReady(true);
   }}>
-    <ThemedTextInput testID="hero-inline-title" accessibilityLabel={t('comicDay.sceneTitle')} placeholder="Title" placeholderTextColor="#7D8176"
+    <ThemedTextInput testID="hero-inline-title" accessibilityLabel={t('comicDay.sceneTitle')} placeholder={t('comicDay.sceneTitle')} placeholderTextColor="#7D8176"
       value={title} onChangeText={onTitleChange} onFocus={() => onFocus('title')} onBlur={onBlur} maxLength={80} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => bodyRef.current?.focus()}
       allowFontScaling={false} typographyScale={1} selectionColor={ink} style={[s.title, { color: ink, fontSize: titleSize, lineHeight: Math.ceil(titleSize * 1.55) }]} />
     <View testID="hero-inline-notebook-lines" style={s.body} onLayout={event => setHeight(event.nativeEvent.layout.height)}>

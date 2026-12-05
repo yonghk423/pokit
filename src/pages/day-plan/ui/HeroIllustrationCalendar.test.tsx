@@ -128,16 +128,19 @@ it('restores the default calendar when the selected illustration files are missi
   } finally { act(() => tree?.unmount()); }
 });
 
-it('renders diary polaroids only in the app, excluding them from widget snapshots', async () => {
+it('shows the diary photo and event indicator together on the in-app illustration calendar', async () => {
   const diaries = [{ id: 'photo-day', date: '2026-11-09', createdAt: 1, scenes: [{ id: 'photo', artworkUri: 'file:///saved.jpg' }] }] as any;
-  for (const widget of [false, true]) {
-    let tree!: ReactTestRenderer;
-    await act(async () => { tree = create(<HeroIllustrationCalendar widget={widget} width={330} height={330} month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={diaries} eventDates={['2026-11-09']} onSelectDate={jest.fn()} />); });
-    expect(tree.root.findAllByProps({ testID: 'illustration-calendar-polaroid-2026-11-09' }).length > 0).toBe(!widget);
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<HeroIllustrationCalendar width={330} height={330}
+      month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={diaries}
+      eventDates={['2026-11-09']} onSelectDate={jest.fn()} />);
+  });
+  try {
+    expect(tree.root.findAllByProps({ testID: 'illustration-calendar-polaroid-2026-11-09' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'illustration-event-ring-2026-11-09' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-09' })[0].props.accessibilityLabel).toContain('기록 있음');
-    act(() => tree.unmount());
-  }
+  } finally { act(() => tree.unmount()); }
 });
 
 it('renders a poster date mark and an event dot on the same tappable date', () => {
@@ -155,5 +158,25 @@ it('renders a poster date mark and an event dot on the same tappable date', () =
     expect(select).toHaveBeenCalledWith('2026-12-03');
   } finally {
     act(() => tree.unmount());
+  }
+});
+
+it('gives every seasonal range planner the space between the header and bottom tabs', async () => {
+  const { CALENDAR_ARTWORK_LAYOUTS } = require('../lib/illustrationCalendarLayouts');
+  const seasons = Object.keys(CALENDAR_ARTWORK_LAYOUTS).filter(id => id.startsWith('season-'));
+  expect(seasons.length).toBeGreaterThanOrEqual(20);
+  const month = new Date(2026, 11, 1);
+  for (const themeId of seasons) {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<HeroIllustrationCalendar themeId={themeId} width={320} height={568}
+        topInset={24} bottomInset={96} month={month} today={month} diaries={[]}
+        planner={{ period: 28, selectedDate: '2026-12-01', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }}
+        onSelectDate={jest.fn()} onMoveMonth={jest.fn()} />);
+    });
+    try {
+      expect(tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style)
+        .toEqual({ position: 'absolute', top: 24, bottom: 100, left: 16, right: 16 });
+    } finally { act(() => tree.unmount()); }
   }
 });

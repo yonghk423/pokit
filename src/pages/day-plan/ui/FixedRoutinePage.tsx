@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { deskPaperChoices, deskInkChoices } from '@shared/ui/stationery-desk/choices';
 import { RowColorPaletteBridgeProvider, RowColorPaletteFallbackHost, type RowColorPaletteTab } from '@shared/ui/color-palette-tabs';
@@ -846,11 +847,7 @@ function AddItemModal({
                   color={activeIconColorByCategory(cat.key, isDark)}
                 />
                 <ThemedText style={[styles.modalRowLabel, { color: ink }]}>{cat.label}</ThemedText>
-                <IconSymbol
-                  name={selected ? 'checkmark.circle.fill' : 'circle'}
-                  size={18}
-                  color={selected ? ink : muted}
-                />
+                <CalendarPencilCheckbox checked={selected} ink={selected ? ink : muted} size={18} />
               </Pressable>
             );
           })}

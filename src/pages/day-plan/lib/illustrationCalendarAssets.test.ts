@@ -3,7 +3,7 @@ jest.mock('expo-image', () => ({ Image: { clearDiskCache: jest.fn(), clearMemory
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => mockInvoke(...args) }));
 import * as fs from 'expo-file-system/legacy';
 import { CALENDAR_ARTWORK_LAYOUTS } from './illustrationCalendarLayouts';
-import { isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeRetiredEverydayFiles, CALENDAR_ASSET_REVISION } from './illustrationCalendarAssets';
+import { storedIllustrationThemes, removeIllustrationCalendarThemes, isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeRetiredEverydayFiles, CALENDAR_ASSET_REVISION } from './illustrationCalendarAssets';
 const mockInvoke = jest.fn();
 const themeId = '04-lunch-rooftop';
 const response = (revision = 'fullbleed-v2') => ({ data: { themeId, revision, files: ['background'].map(name => ({ name: `${name}.webp`, url: `https://example.com/calendar-themes/city-animation/${name === 'background' ? themeId : 'shared'}/${name}.webp` })) } });
@@ -149,4 +149,19 @@ it('installs a verified poster WebP without requesting purchase proof', async ()
   expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision }, includePurchaseProof: false });
   expect(background).toBe(`file:///docs/calendar-themes/${revision}/${id}/background.webp`);
   expect(fs.moveAsync).toHaveBeenCalledWith({ from: background + '.part', to: background });
+});
+
+it('lists legacy downloads without repairing them and only removes the chosen theme across revisions', async () => {
+  const root = 'file:///docs/calendar-themes/';
+  const other = '05-proud-promotion';
+  jest.mocked(fs.readDirectoryAsync).mockImplementation(async uri => uri === root ? ['city-animation-v2', 'old'] : [themeId, other]);
+  jest.mocked(fs.getInfoAsync).mockImplementation(async uri => ({ uri, exists: true, size: 50, isDirectory: uri.endsWith('/'), modificationTime: 0 }));
+  const existing = await storedIllustrationThemes([themeId, other]);
+  expect([...existing.keys()].sort()).toEqual([themeId, other]);
+  expect(mockInvoke).not.toHaveBeenCalled();
+  await removeIllustrationCalendarThemes([themeId]);
+  expect(jest.mocked(fs.deleteAsync).mock.calls.map(([uri]) => uri).sort()).toEqual([
+    root + 'city-animation-v2/' + themeId + '/', root + 'old/' + themeId + '/',
+  ]);
+  expect(mockInvoke).not.toHaveBeenCalled();
 });

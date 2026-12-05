@@ -90,3 +90,7 @@ export async function deletePremiumPack() {
     await fs.deleteAsync(directory + 'manifest.json', { idempotent: true });
   } finally { deleting = false; }
 }
+
+export async function waitForPremiumPackDownload() {
+  await downloading?.catch(() => undefined);
+}

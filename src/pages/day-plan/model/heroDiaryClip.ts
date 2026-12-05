@@ -56,3 +56,9 @@ export const DIARY_CLIPS: { id: DiaryClip; name: string; english: string; pro: b
   { id: 'burgundy', name: '딥 버건디', english: 'Deep Burgundy', pro: true },
   { id: 'purple', name: '바이올렛', english: 'Violet', pro: true },
 ];
+
+export function resetDownloadedClip(id: string) {
+  if (id !== 'clip-' + read()) return;
+  localStorageClient.setJson(KEY, 'rose-pink-bookmark');
+  listeners.forEach(listener => listener());
+}

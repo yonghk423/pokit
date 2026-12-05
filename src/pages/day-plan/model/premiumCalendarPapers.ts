@@ -15,6 +15,7 @@ export type PremiumPaper = keyof typeof premiumPapers;
 export function isPremiumPaper(value: unknown): value is PremiumPaper {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(premiumPapers, value);
 }
+export const requiresCalendarPaperDownload = (id: string) => isPremiumPaper(id) || id === 'weather';
 export const premiumCalendarItems = (Object.keys(premiumPapers) as PremiumPaper[]).map(id => ({ id, ...premiumPapers[id] }));
 
 export function isRaisedCalendar(design: string) {

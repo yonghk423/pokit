@@ -34,12 +34,21 @@ export function applyTheme(item: DiaryItem | null, slot: ThemeSlot) {
   localStorageClient.setJson(key, selection);
   listeners.forEach(listener => listener());
 }
+function selectedThemeId(slot: ThemeSlot) {
+  const saved = read()[slot];
+  return saved ? (slot === 'tab' ? tabReplacements[saved] : slot === 'date' ? dateReplacements[saved] : slot === 'frame' ? frameReplacements[saved] : undefined) ?? saved : saved;
+}
+
+export function unapplyDiaryStoreItem(id: string) {
+  for (const slot of Object.keys(read()) as ThemeSlot[]) {
+    const selected = selectedThemeId(slot);
+    if (selected === id || (selected && 'decor-' + selected + '-' + slot === id)) applyTheme(null, slot);
+  }
+}
+
 export function useDiaryTheme(slot: ThemeSlot) {
   const pro = useSubscriptionStore(selectCanTestProStoreItems);
-  const snapshot = () => {
-    const saved = read()[slot];
-    return saved ? (slot === 'tab' ? tabReplacements[saved] : slot === 'date' ? dateReplacements[saved] : slot === 'frame' ? frameReplacements[saved] : undefined) ?? saved : saved;
-  };
+  const snapshot = () => selectedThemeId(slot);
   const saved = useSyncExternalStore(subscribe, snapshot, snapshot);
   const classic = classicDiaryCatalog.find(item => item.id === saved && item.category === slot);
   const id = saved && (proDiaryCatalog.some(i => i.id === saved && i.category === slot) ? saved : 'decor-' + saved + '-' + slot);

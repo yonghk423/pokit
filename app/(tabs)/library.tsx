@@ -4,6 +4,7 @@ import { usePremiumPackPaywall } from '@pages/day-plan/ui/usePremiumPackPaywall'
 import { currentBookPage, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
+import { shareLibraryBook } from '@features/library-share/shareLibraryBook';
 import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
@@ -425,6 +426,16 @@ export default function Library() {
   function titleFor(book: Book) {
     return book.id.startsWith('yes24:') ? getYes24DisplayTitle(book.title, locale).title : book.title;
   }
+  async function shareSelectedBook() {
+    if (!selected) return;
+    tapHaptic('select');
+    try {
+      await shareLibraryBook({ title: titleFor(selected), author: selected.author, link: yes24Url ?? selected.link });
+    } catch {
+      AppAlert.alert(t('goalDetail.reading.shareFailTitle'), t('goalDetail.reading.shareFailBody'));
+    }
+  }
+
   function saveReview() {
     if (!selected) return;
     save(booksRef.current.map(book => book.id === selected.id ? { ...book, review: draft.trim(), updatedAt: Date.now() } : book));
@@ -433,7 +444,7 @@ export default function Library() {
   const gridActive = visibleBooks.length > 0 && visibleBooks.every(book => book.aligned);
   const bookPicksButton = <Pressable
     accessibilityRole="button"
-    accessibilityLabel="Book Picks"
+    accessibilityLabel={t('library.bookPicks')}
     hitSlop={{ top: 8, bottom: 8 }}
     style={({ pressed }) => [styles.bookPicksButton, pressed && styles.bookPicksPressed]}
     onPress={() => { tapHaptic('select'); setPicker('browse'); }}
@@ -444,7 +455,7 @@ export default function Library() {
     <Svg width={18} height={18} viewBox="0 0 20 20">
       <Path d="M10 5.2C8.2 3.8 5.4 3.5 2.5 4.2v11c2.9-.7 5.7-.4 7.5 1.1m0-11.1c1.8-1.4 4.6-1.7 7.5-1v11c-2.9-.7-5.7-.4-7.5 1.1m0-11.1v11.1" stroke={ink} strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Svg>
-    <ThemedText style={styles.bookPicksLabel}>Book Picks</ThemedText>
+    <ThemedText style={styles.bookPicksLabel}>{t('library.bookPicks')}</ThemedText>
     <IconSymbol name="magnifyingglass" size={15} color={ink} />
   </Pressable>;
   return <View style={{ flex: 1, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -487,7 +498,7 @@ export default function Library() {
     <View style={styles.shelfTools}>
       <ThemedText style={styles.count}>{deleteIds?.size ? t('library.selectedCount', { count: deleteIds.size }) : deleting ? t('library.pickDelete') : `${visibleBooks.length} ${visibleBooks.length === 1 ? 'book' : 'books'}`}</ThemedText>
       {!!visibleBooks.length && <View style={{ flexDirection: 'row' }}>
-        {<Pressable accessibilityRole="button" accessibilityLabel="SNS" style={styles.arrow} onPress={() => { tapHaptic('select'); setSharing(true); }}>
+        {<Pressable accessibilityRole="button" accessibilityLabel={t('library.share')} style={styles.arrow} onPress={() => { tapHaptic('select'); setSharing(true); }}>
           <SnsIcon color={ink} />
         </Pressable>}
         <Pressable accessibilityRole="button" accessibilityState={{ selected: deleting }}
@@ -582,6 +593,10 @@ export default function Library() {
         <PaperGrain opacity={0.42} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.detailHeader}>
+            <Pressable testID="library-book-share" accessibilityRole="button" accessibilityLabel={t('library.share')}
+              style={styles.closeButton} onPress={() => void shareSelectedBook()}>
+              <IconSymbol name="square.and.arrow.up" size={22} color={ink} />
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('dayPlan.close')}
               style={styles.closeButton} onPress={() => setSelectedId(null)}>
               <IconSymbol name="xmark" size={24} color={ink} />
@@ -704,7 +719,7 @@ const styles = StyleSheet.create({
   rank: { width: 27, fontSize: 18, color: ink },
   collection: { position: 'relative' },
   card: { position: 'absolute' },
-  detailHeader: { alignItems: 'flex-end', paddingHorizontal: 24 },
+  detailHeader: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
   detailContent: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
   bookSummary: { gap: 16, alignItems: 'center', marginBottom: 24 },
   bookInfo: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },

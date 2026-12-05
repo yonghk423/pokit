@@ -1,11 +1,18 @@
+import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THEMES, TEXTURED_WATERCOLOR_THEMES, CITY_ANIMATION_THEMES, readHeroCalendarDesign, applyHeroCalendarDesign } from '../model/heroCalendarDesign';
-import { isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeIllustrationCalendarDownloads, removeIllustrationCalendarTheme, removeRetiredEverydayFiles } from './illustrationCalendarAssets';
+import { isStoredIllustrationCalendarCurrent, downloadIllustrationCalendarAssets, removeIllustrationCalendarDownloads, removeIllustrationCalendarThemes, removeRetiredEverydayFiles } from './illustrationCalendarAssets';
 import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
 import { POSTER_COLLECTION_ID, POSTER_COLLECTION_REVISION, POSTER_COLLECTION_THEMES } from '../model/posterCollectionThemes';
 export type CalendarPackId = typeof POSTER_COLLECTION_ID | 'season-spring' | 'season-summer' | 'season-autumn' | 'season-winter' | 'everyday' | 'city' | 'warm-sepia' | 'citypop-retro' | 'textured-watercolor';
 export const isProCalendarPack = (pack: CalendarPackId) => pack !== 'city' && pack !== POSTER_COLLECTION_ID;
+const packTitles: Record<CalendarPackId, string> = {
+  'poster-collection': '포스터 컬렉션', 'season-spring': '봄', 'season-summer': '여름', 'season-autumn': '가을', 'season-winter': '겨울',
+  city: '시티 애니메이션', everyday: 'Everyday Cinema', 'warm-sepia': 'Warm Sepia Open Panel',
+  'citypop-retro': '시티팝 레트로', 'textured-watercolor': '텍스처 수채화',
+};
+export const calendarPackTitle = (pack: CalendarPackId) => translateUiText(packTitles[pack]);
 export const calendarPackThemes = (pack: CalendarPackId) => pack === 'city'
   ? CITY_ANIMATION_THEMES
   : pack === POSTER_COLLECTION_ID ? POSTER_COLLECTION_THEMES
@@ -20,7 +27,7 @@ const key = (pack: CalendarPackId) => pack === POSTER_COLLECTION_ID ? `pokit:${P
 export async function isCityCalendarPackReady(pack: CalendarPackId = 'everyday') {
   const migrating = pack === 'everyday' && localStorageClient.getJson(oldEverydayKey) === true;
   if (!migrating && localStorageClient.getJson(key(pack)) !== true) return false;
-  const ready = (await Promise.all(calendarPackThemes(pack).map(t => isIllustrationCalendarInstalled(t.themeId)))).every(Boolean);
+  const ready = (await Promise.all(calendarPackThemes(pack).map(t => isStoredIllustrationCalendarCurrent(t.themeId)))).every(Boolean);
   if (ready && migrating) await finishDownload(pack);
   return ready;
 }
@@ -33,10 +40,11 @@ async function finishDownload(pack: CalendarPackId) {
 }
 let downloadGeneration = 0;
 
-type PackDownloadState = { status: 'idle' | 'downloading' | 'ready' | 'error'; count: number };
+type PackDownloadState = { status: 'idle' | 'downloading' | 'removing' | 'ready' | 'error'; count: number };
 const idleDownload: PackDownloadState = { status: 'idle', count: 0 };
 const downloadStates = new Map<CalendarPackId, PackDownloadState>();
 const downloadTasks = new Map<CalendarPackId, Promise<void>>();
+const removalTasks = new Map<CalendarPackId, Promise<void>>();
 const downloadListeners = new Set<() => void>();
 export const getCalendarPackDownload = (pack: CalendarPackId) => downloadStates.get(pack) ?? idleDownload;
 export function subscribeCalendarPackDownloads(listener: () => void) {
@@ -48,6 +56,7 @@ function publishDownload(pack: CalendarPackId, state: PackDownloadState) {
   downloadListeners.forEach(listener => listener());
 }
 export async function downloadCityCalendarPack(progress: (count: number) => void, pack: CalendarPackId = 'everyday') {
+  if (removalTasks.has(pack)) await removalTasks.get(pack);
   const existing = downloadTasks.get(pack);
   if (existing) { progress(getCalendarPackDownload(pack).count); return existing; }
   localStorageClient.setJson(key(pack), false);
@@ -73,22 +82,30 @@ export async function downloadCityCalendarPack(progress: (count: number) => void
   return task;
 }
 
-export async function removeCityCalendarPack(pack: CalendarPackId = 'everyday') {
+export function removeCityCalendarPack(pack: CalendarPackId = 'everyday') {
+  const existing = removalTasks.get(pack);
+  if (existing) return existing;
+  const task = removePackFiles(pack).finally(() => {
+    removalTasks.delete(pack);
+    publishDownload(pack, idleDownload);
+  });
+  removalTasks.set(pack, task);
+  return task;
+}
+
+async function removePackFiles(pack: CalendarPackId) {
   await downloadTasks.get(pack)?.catch(() => undefined);
-  publishDownload(pack, idleDownload);
+  publishDownload(pack, { status: 'removing', count: 0 });
   localStorageClient.setJson(key(pack), false);
-  if (pack === 'everyday') {
-    localStorageClient.removeItem(oldEverydayKey);
-    await removeRetiredEverydayFiles();
-  }
+  if (pack === 'everyday') localStorageClient.removeItem(oldEverydayKey);
   const themes = calendarPackThemes(pack);
   if (themes.some(t => t.design === readHeroCalendarDesign())) applyHeroCalendarDesign('bold');
-  for (const theme of themes) await removeIllustrationCalendarTheme(theme.themeId);
+  await removeIllustrationCalendarThemes(themes.map(theme => theme.themeId));
 }
 
 export async function clearCityCalendarDownloads() {
   downloadGeneration++;
-  await Promise.allSettled([...downloadTasks.values()]);
+  await Promise.allSettled([...downloadTasks.values(), ...removalTasks.values()]);
   await removeIllustrationCalendarDownloads();
   downloadStates.clear();
   downloadListeners.forEach(listener => listener());

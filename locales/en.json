@@ -3,7 +3,7 @@
     "CFBundleDisplayName": "Daylight",
     "NSPhotoLibraryUsageDescription": "Photos access is needed to attach images to notes.",
     "NSPhotoLibraryAddUsageDescription": "Allow adding photos to save completed scenes to Photos.",
-    "NSLocationWhenInUseUsageDescription": "Allow location while using the app for local weather and nearby restaurant suggestions in Diary Assistant.",
+    "NSLocationWhenInUseUsageDescription": "Daylight uses your location to show local weather and suggest places to visit, restaurants, and cafés nearby.",
     "NSCameraUsageDescription": "Camera access is needed to take photos for your characters and scenes.",
     "NSCalendarsUsageDescription": "Show events from your selected calendars alongside your diary.",
     "NSCalendarsFullAccessUsageDescription": "Show events from your selected calendars alongside your diary.",

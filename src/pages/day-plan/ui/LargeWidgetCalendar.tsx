@@ -7,9 +7,10 @@ import { calendarPaperDays, groupCalendarDiaries } from '../lib/heroCalendar';
 import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 import type { HeroCalendarDesign } from '../model/heroCalendarDesign';
+import { calendarNoteStyle } from '../model/calendarNoteStyle';
 import type { WidgetArtwork } from '../model/largeWidgetArtwork';
 import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
-import { HeroCalendarPhoto } from './HeroCalendarPhoto';
+import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { getCalendarWeatherReport, subscribeCalendarWeather } from './WeatherSummary';
 import { WeatherCalendarHeader } from './WeatherCalendarHeader';
 
@@ -51,8 +52,11 @@ export function LargeWidgetCalendar({ artwork, design, month, today, diaries, ev
   const title = namedMonth
     ? <>{month.toLocaleDateString('en-US', { month: 'long' })} {year}</>
     : <>{year}{monthSuffix}</>;
-  return <View style={styles.canvas}>
-    <Image testID="large-widget-background" source={artwork.source} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} onDisplay={onBackgroundDisplay} />
+  const poster = typeof artwork.source === 'string';
+  return <View style={[styles.canvas, poster && { backgroundColor: calendarNoteStyle(design).paper }]}>
+    <Image testID="large-widget-background" source={artwork.source}
+      style={poster ? styles.posterScene : StyleSheet.absoluteFill} contentFit={poster ? 'cover' : 'fill'}
+      contentPosition={poster ? { top: '10%' } : undefined} transition={0} onDisplay={onBackgroundDisplay} />
     {design === 'weather' && <WidgetWeather />}
     <View style={[styles.heading, artwork.headingHeight !== undefined && { height: artwork.headingHeight }, leftTitle && styles.left, centered && styles.center, citypop && styles.citypopHeading]}>
       {design === 'bold'
@@ -68,12 +72,12 @@ export function LargeWidgetCalendar({ artwork, design, month, today, diaries, ev
         const uri = records?.flatMap(entry => entry.scenes).find(scene => scene.artworkUri)?.artworkUri;
         const selected = todayKey === key;
         return <View key={key} style={styles.cell}>
-          {uri && <View style={styles.photo}><HeroCalendarPhoto uri={resolveHeroArtworkUri(uri)} /></View>}
+          {uri && <View testID={`widget-photo-${key}`} style={styles.photo}><HeroCalendarPhoto uri={resolveHeroArtworkUri(uri)} /></View>}
           <View testID={'widget-date-' + key} style={[styles.numberBox, !!uri && styles.photoLabel, !!uri && { backgroundColor: contrast }, selected && { backgroundColor: ink }]}>
             <Text allowFontScaling={false} style={[styles.number, !!uri && styles.smallNumber, { color: selected ? contrast : ink }]}>{day.getDate()}</Text>
           </View>
           {events.has(key) && <View testID={'widget-event-' + key} style={[styles.eventRing, citypop && styles.citypopRing, !!uri && styles.photoEvent, { borderColor: eventColor }]} />}
-          {!!records?.length && !uri && <View style={[styles.recordDot, { backgroundColor: ink }]} />}
+          {!!records?.length && !uri && <View testID={`widget-record-${key}`} style={[styles.recordDot, { backgroundColor: ink }]} />}
         </View>;
       })}</View>)}</View>
   </View>;
@@ -81,6 +85,7 @@ export function LargeWidgetCalendar({ artwork, design, month, today, diaries, ev
 
 const styles = StyleSheet.create({
   canvas: { width: 330, height: 346 },
+  posterScene: { position: 'absolute', top: 0, width: 330, height: 168 },
   heading: { height: 130, paddingHorizontal: 16, paddingBottom: 4, alignItems: 'flex-end', justifyContent: 'flex-end' },
   citypopHeading: { height: 172, paddingTop: 14, justifyContent: 'flex-start' },
   left: { alignItems: 'flex-start' }, center: { alignItems: 'center' },
@@ -99,7 +104,7 @@ const styles = StyleSheet.create({
   recordDot: { position: 'absolute', bottom: 1, width: 3, height: 3, borderRadius: 2 },
   eventRing: { position: 'absolute', width: 32, height: 27, borderRadius: 16, borderWidth: 1.5 },
   citypopRing: { width: 29, height: 23, borderWidth: 1.3 },
-  photo: { position: 'absolute', width: 35, height: '95%', maxHeight: 35, backgroundColor: '#fff', padding: 1 },
+  photo: { ...calendarPhotoFrame, position: 'absolute', width: 35, height: '95%', maxHeight: 35, padding: 1 },
   photoLabel: { position: 'absolute', bottom: 0, right: 1, minWidth: 19, height: 16, borderRadius: 8 },
   smallNumber: { fontSize: 13, lineHeight: 16, fontWeight: '600' },
   photoEvent: { bottom: 0, right: 0, width: 22, height: 18 },

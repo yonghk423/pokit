@@ -1,7 +1,9 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { NativeModules, Platform, StyleSheet, Text } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
-import { HeroCalendarWidgetSync } from './HeroCalendarWidgetSync';
+import { CalendarWidgetHost, HeroCalendarWidgetSync } from './HeroCalendarWidgetSync';
+import { updateCalendarWidget, updateCalendarWidgetAfterPhotoDeletion } from '../model/calendarWidgetSnapshot';
+import type { ComicDiary } from '../lib/heroDiaryStorage';
 import { LargeWidgetCalendar } from './LargeWidgetCalendar';
 import { CalendarPaper } from './HeroCalendarDesigns';
 import { setCalendarPhotosHidden } from '@shared/lib/calendarLayoutPreferences';
@@ -63,15 +65,20 @@ it('replaces the large widget snapshot when the photo visibility preference chan
   const diaries = [{ id: 'record', date: '2026-11-09', scenes: [{ id: 'photo', artworkUri: 'file:///saved.jpg' }] }] as any;
   const sync = jest.fn(async () => undefined);
   NativeModules.PokitWidgetSync = { syncCalendarWidgetImageForFamily: sync };
-  act(() => { setCalendarPhotosHidden(false); tree = create(<HeroCalendarWidgetSync {...props} design="cream-kitten" diaries={diaries} />); });
+  act(() => { setCalendarPhotosHidden(false); tree = create(<HeroCalendarWidgetSync {...props} design="poster-collection-02" diaries={diaries} eventDates={['2026-11-09']} />); });
   try {
     await act(async () => { jest.advanceTimersByTime(400); });
     expect(sync).not.toHaveBeenCalled();
     act(() => { tree!.root.findByProps({ testID: 'large-widget-background' }).props.onDisplay(); });
     await act(async () => { jest.advanceTimersByTime(400); });
     expect(sync).toHaveBeenCalledTimes(1);
+    expect(tree!.root.findByProps({ testID: 'widget-photo-2026-11-09' })).toBeDefined();
+    expect(tree!.root.findByProps({ testID: 'widget-event-2026-11-09' })).toBeDefined();
     act(() => setCalendarPhotosHidden(true));
     expect(tree!.root.findByType(LargeWidgetCalendar).props.diaries[0].scenes[0].artworkUri).toBeUndefined();
+    expect(tree!.root.findAllByProps({ testID: 'widget-photo-2026-11-09' })).toHaveLength(0);
+    expect(tree!.root.findByProps({ testID: 'widget-record-2026-11-09' })).toBeDefined();
+    expect(tree!.root.findByProps({ testID: 'widget-event-2026-11-09' })).toBeDefined();
     await act(async () => { jest.advanceTimersByTime(400); });
     expect(sync.mock.calls.slice(1)).toEqual([
       ['file:///widget.png', '2026-11', 'large'],
@@ -81,6 +88,7 @@ it('replaces the large widget snapshot when the photo visibility preference chan
     expect(tree!.root.findByType(LargeWidgetCalendar).props.diaries[0].scenes[0].artworkUri).toBe('file:///saved.jpg');
     await act(async () => { jest.advanceTimersByTime(400); });
     expect(sync).toHaveBeenCalledTimes(3);
+    expect(tree!.root.findByProps({ testID: 'widget-photo-2026-11-09' })).toBeDefined();
   } finally { act(() => setCalendarPhotosHidden(false)); }
 });
 
@@ -118,4 +126,35 @@ it('updates the watercolor widget heading when the displayed month changes', () 
   expect(heading()).toEqual([expect.objectContaining({ props: expect.objectContaining({ children: 2026 }) }), ' Nov']);
   act(() => { tree!.update(<HeroCalendarWidgetSync {...props} design="textured-watercolor-01" month={new Date(2027, 0, 1)} />); });
   expect(heading()).toEqual([expect.objectContaining({ props: expect.objectContaining({ children: 2027 }) }), ' Jan']);
+});
+
+it('publishes a photo deletion from the root host without reopening the calendar', async () => {
+  const red = { id: 'red', date: '2026-11-08', scenes: [{ artworkUri: 'file:///red.jpg' }] };
+  const blue = { id: 'blue', date: '2026-11-11', scenes: [{ artworkUri: 'file:///blue.jpg' }] };
+  const diaries = [red, blue] as unknown as ComicDiary[];
+  const sync = jest.fn(async () => undefined);
+  NativeModules.PokitWidgetSync = { syncCalendarWidgetImageForFamily: sync };
+  act(() => {
+    updateCalendarWidget({ ...props, design: 'bold', diaries });
+    tree = create(<CalendarWidgetHost />);
+  });
+  act(() => tree!.root.findByProps({ testID: 'large-widget-background' }).props.onDisplay());
+  expect(tree!.root.findByProps({ testID: 'widget-photo-2026-11-08' })).toBeDefined();
+  let finished = false;
+  let updated: Promise<void>;
+  act(() => {
+    updated = updateCalendarWidgetAfterPhotoDeletion([
+      { ...red, scenes: [{ artworkUri: undefined }] }, blue,
+    ] as unknown as ComicDiary[], 'bold').then(() => { finished = true; });
+  });
+  await act(async () => { jest.advanceTimersByTime(400); });
+  expect(finished).toBe(false);
+  expect(sync).not.toHaveBeenCalled();
+  expect(tree!.root.findAllByProps({ testID: 'widget-photo-2026-11-08' })).toHaveLength(0);
+  const retained = tree!.root.findByProps({ testID: 'widget-photo-2026-11-11' });
+  act(() => retained.findAll(node => node.props.source?.uri === 'file:///blue.jpg' && typeof node.props.onDisplay === 'function')[0].props.onDisplay());
+  await act(async () => { jest.advanceTimersByTime(400); await updated!; });
+  expect(finished).toBe(true);
+  expect(sync).toHaveBeenCalledWith('file:///widget.png', '2026-11', 'large');
+  expect(tree!.root.findByProps({ testID: 'widget-photo-2026-11-11' })).toBeDefined();
 });

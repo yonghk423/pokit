@@ -1,4 +1,5 @@
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
+import type { AppLocale } from '@shared/lib/i18n/model/locale';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { type Book, libraryBooksKey } from '@entities/day-plan/lib/libraryBooks';
@@ -38,9 +39,23 @@ export function addDaysKey(day: string, delta: number): string {
   return new Date(Date.parse(day + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10);
 }
 
-function readMap(): CacheMap {
+function mondayOf(day: string) {
+  return addDaysKey(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
+}
+
+export function readWeekCache(): CacheMap {
   const raw = localStorageClient.getJson<CacheMap>(cacheKey);
-  return raw && typeof raw === 'object' ? raw : {};
+  if (!raw || typeof raw !== 'object') return {};
+  const monday = mondayOf(getLocalDateKey());
+  let changed = false;
+  for (const [key, entry] of Object.entries(raw)) {
+    if (!entry || entry.day < monday || !Array.isArray(entry.recommendations)) {
+      delete raw[key];
+      changed = true;
+    }
+  }
+  if (changed) localStorageClient.setJson(cacheKey, raw);
+  return raw;
 }
 
 export function saveCachedDailyRecommendation(
@@ -52,7 +67,8 @@ export function saveCachedDailyRecommendation(
   generalPlaceRegion = '',
   cacheRevision = 0,
 ): boolean {
-  const current = readMap();
+  const current = readWeekCache();
+  if (day < mondayOf(getLocalDateKey())) return false;
   const key = locale === 'ko' ? day : day + ':' + locale;
   if ((current[key]?.cacheRevision ?? 0) > cacheRevision) return false;
   current[key] = {
@@ -64,23 +80,26 @@ export function saveCachedDailyRecommendation(
     cacheRevision,
     ...(fallbackVersion >= currentRecommendationCacheVersion ? { fallbackVersion } : {}),
   };
-  const keepFrom = addDaysKey(getLocalDateKey(), -1);
-  const pruned: CacheMap = {};
-  for (const [entryDay, entry] of Object.entries(current)) {
-    if (entryDay >= keepFrom && Array.isArray(entry?.recommendations)) {
-      pruned[entryDay] = entry;
-    }
-  }
-  localStorageClient.setJson(cacheKey, pruned);
+  localStorageClient.setJson(cacheKey, current);
   for (const listener of listeners) listener(day, locale);
   return true;
+}
+
+export function recentRecommendationNames(day: string, locale: AppLocale) {
+  const names = new Set<string>();
+  const monday = mondayOf(day);
+  for (let prior = addDaysKey(day, -1); prior >= monday; prior = addDaysKey(prior, -1)) {
+    const cached = readCachedDailyRecommendation(prior, locale);
+    for (const pick of cached?.recommendations ?? []) names.add(pick.name);
+  }
+  return Array.from(names).slice(0, 200);
 }
 
 export function readCachedDailyRecommendation(
   day = getLocalDateKey(),
   locale = getAppLocale(),
 ): CachedDailyRecommendation | null {
-  const entry = readMap()[locale === 'ko' ? day : day + ':' + locale];
+  const entry = readWeekCache()[locale === 'ko' ? day : day + ':' + locale];
   if (!entry || !Array.isArray(entry.recommendations)) {
     return null;
   }

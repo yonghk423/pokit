@@ -8,6 +8,7 @@ import {
   clearCachedDailyRecommendation,
   currentRecommendationCacheVersion,
   saveCachedDailyRecommendation,
+  readCachedDailyRecommendation,
 } from './cache';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { readNearbyArea } from './nearbyArea';
@@ -104,4 +105,16 @@ it('checks for changed plans on app launch and on returning to the foreground', 
     act(() => tree?.unmount());
     subscribe.mockRestore();
   }
+});
+
+it('expires Sunday recommendations across languages on Monday and rejects late Sunday results', () => {
+  jest.useFakeTimers().setSystemTime(new Date(2027, 0, 3, 23, 59));
+  saveCachedDailyRecommendation('2027-01-03', [], '', 'en');
+  saveCachedDailyRecommendation('2027-01-03', [], '', 'ko');
+  expect(readCachedDailyRecommendation('2027-01-03', 'en')).toBeTruthy();
+  jest.setSystemTime(new Date(2027, 0, 4));
+  expect(readCachedDailyRecommendation('2027-01-03', 'en')).toBeNull();
+  expect(readCachedDailyRecommendation('2027-01-03', 'ko')).toBeNull();
+  expect(saveCachedDailyRecommendation('2027-01-03', [], '', 'ko')).toBe(false);
+  expect(saveCachedDailyRecommendation('2027-01-04', [], '', 'ko')).toBe(true);
 });

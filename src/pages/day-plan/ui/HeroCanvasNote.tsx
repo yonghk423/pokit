@@ -283,7 +283,13 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
         style={[StyleSheet.absoluteFill, { zIndex: 4, opacity: expansion.interpolate({ inputRange: [0, 0.72, 1], outputRange: [1, 0, 0], extrapolate: 'clamp' }) }]}
       >
         <HeroMiniMemo key={storageKey} storageKey={monthly ? `pokit:monthly-mini-memo:${date.slice(0, 7)}` : `pokit:mini-memo:${date}`} ko={ko} defaultTop={collapsedTop} />
-        <HeroMovablePocket defaultTop={collapsedTop} ko={ko} />
+        <Animated.View testID="hero-canvas-pocket-area" pointerEvents="box-none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: panelTop, overflow: 'hidden' }}>
+          {/* Keep the drag bounds stable while the opening panel clips the decoration. */}
+          <View pointerEvents="box-none" style={{ height: Math.max(0, collapsedTop - 6) }}>
+            <HeroMovablePocket defaultTop={collapsedTop} ko={ko} />
+          </View>
+        </Animated.View>
       </Animated.View> : null}
       {/* Mask photos behind the bottom controls independently of the translucent note. */}
       <View testID="hero-canvas-bottom-background" pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: editing ? 64 : 52, backgroundColor: canvasPaper }} />

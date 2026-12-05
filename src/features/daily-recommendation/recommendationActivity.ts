@@ -7,7 +7,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-export function recommendationActivityKey(mode: 'plans' | 'daily' | 'food' | 'exhibitions', ...scope: string[]) {
+export function recommendationActivityKey(mode: 'plans' | 'daily' | 'food' | 'exhibitions' | 'netflix' | 'music', ...scope: string[]) {
   return JSON.stringify([mode, ...scope]);
 }
 

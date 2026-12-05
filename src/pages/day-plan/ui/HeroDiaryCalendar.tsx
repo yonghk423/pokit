@@ -1,3 +1,4 @@
+import { calendarPhotoCornerRadius, calendarPhotoFrame } from './HeroCalendarPhoto';
 import { CalendarEventDot } from './CalendarEventDot';
 import { useCanvasEventDates } from '../model/heroCanvasEvents';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -54,7 +55,7 @@ function HangingScene({ scene, width, stacked = false, angle = -2, isDark }: { s
     {stacked ? <><View style={[s.paper, { backgroundColor: paper, width, height, top: 11, transform: [{ rotate: '5deg' }, { translateX: 2 }] }]} /><View style={[s.paper, { backgroundColor: paper, width, height, top: 8, transform: [{ rotate: '-4deg' }, { translateX: -2 }] }]} /></> : null}
     <View style={[s.paper, { backgroundColor: paper, width, height, top: 8, padding: Math.max(2, width * 0.035), transform: [{ rotate: `${angle}deg` }] }]}>
       <PaperGrain opacity={0.85} />
-      <View style={{ flex: 1, borderRadius: 0, overflow: 'hidden' }}>
+      <View style={{ flex: 1, borderRadius: calendarPhotoCornerRadius, overflow: 'hidden' }}>
         <ComicSceneImage imageKey={`calendar:${scene.artworkUri ?? scene.image}`} source={scene.artworkUri ? { uri: scene.artworkUri } : original} fallbackSource={original} contentFit="cover" contentPosition="top" style={StyleSheet.absoluteFill} />
       </View>
     </View>
@@ -147,7 +148,7 @@ export function HeroDiaryCalendar({ diaries, today, ink, muted, isDark, onClose,
 const s = StyleSheet.create({
   root: { flex: 1 }, header: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, minHeight: 52 }, monthNavigation: { width: '70%', maxWidth: 320, minHeight: 48, alignItems: 'center', justifyContent: 'center' }, previous: { position: 'absolute', left: 0, top: 0, bottom: 0 }, next: { position: 'absolute', right: 0, top: 0, bottom: 0 }, close: { position: 'absolute', right: 10, top: 0, bottom: 0 }, touch: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' }, arrow: { fontSize: 34, lineHeight: 40 }, month: { fontSize: 24, lineHeight: 34, textAlign: 'center', width: 130, flexShrink: 1 },
   content: { paddingHorizontal: 12, paddingBottom: 24 }, body: { width: '100%', maxWidth: 840, alignSelf: 'center' }, weekdays: { flexDirection: 'row', borderBottomWidth: 0.7, borderColor: '#B9BBB2', paddingVertical: 9 }, weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 14, lineHeight: 22 }, grid: { flexDirection: 'row', flexWrap: 'wrap' }, day: { borderRightWidth: 0.4, borderBottomWidth: 0.4, borderColor: '#C4C5BD', paddingHorizontal: 2 }, dateNumber: { alignSelf: 'center', width: 30, height: 28, alignItems: 'center', justifyContent: 'center' },
-  paper: { position: 'absolute', borderRadius: 0, borderWidth: 0.3, borderColor: '#CFCCC3', shadowColor: '#29271F', shadowOffset: { width: 2, height: 3 }, shadowRadius: 3, shadowOpacity: 0.2, elevation: 2 },
+  paper: { ...calendarPhotoFrame, position: 'absolute', borderWidth: 0.3, borderColor: '#CFCCC3' },
   moreSlot: { height: 40, alignItems: 'center', justifyContent: 'center' }, moreButton: { minWidth: 52, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   detail: { borderRadius: 3, marginTop: 20, paddingVertical: 12, overflow: 'hidden' }, detailDate: { fontSize: 19, lineHeight: 28, paddingHorizontal: 14, marginBottom: 6 }, diaryHeading: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, minHeight: 38, alignItems: 'center' }, sceneRow: { gap: 14, paddingHorizontal: 16, paddingBottom: 14 }, sceneHit: { paddingTop: 4, paddingHorizontal: 3, paddingBottom: 8 }, empty: { minHeight: 100, gap: 10, alignItems: 'center', justifyContent: 'center' },
 });

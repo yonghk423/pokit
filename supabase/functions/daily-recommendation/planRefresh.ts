@@ -1,10 +1,11 @@
+import type { UsageRecorder } from './openaiUsage.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import { eventsInWeek, model, requestBody, validateEventPick } from './recommend.ts';
 import { normalizePlanSearchQuery } from './planSearchQuery.ts';
 
 import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 
-export async function preparePlans(events: unknown, locale: RecommendationLocale, key: string, today: string, nearbyArea?: string) {
+export async function preparePlans(events: unknown, locale: RecommendationLocale, key: string, today: string, nearbyArea?: string, record?: UsageRecorder) {
   if (!Array.isArray(events) || !events.length || events.length > 64 ||
     events.some(e => !e || typeof e.title !== 'string' || !e.title.trim() || e.title.length > 180 ||
       typeof e.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.date) ||
@@ -37,6 +38,7 @@ export async function preparePlans(events: unknown, locale: RecommendationLocale
   });
   if (!response.ok) throw Error('provider_error');
   const payload = await response.json();
+  await record?.('plan_refresh', response, payload);
   const message = payload.output?.find((item: {type: string}) => item.type === 'message');
   const result = JSON.parse(message?.content?.find((item: {type: string}) => item.type === 'output_text')?.text ?? '{}');
   const plans = result.plans;

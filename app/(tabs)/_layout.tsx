@@ -1,15 +1,17 @@
+import { colorCalendar } from '../../src/pages/day-plan/model/colorCalendars';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'react-native';
 import { freePhotoCalendar } from '../../src/pages/day-plan/model/freePhotoCalendars';
 import { useHeroCalendarDesign, useCalendarBackdropVisible } from '../../src/pages/day-plan/model/heroCalendarDesign';
 import { View } from 'react-native';
-import { useContext } from 'react';
+import { useContext, useMemo } from 'react';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { HeroCardToolsProvider } from '../../src/pages/day-plan/model/heroCardToolsPortal';
 import { HeroCharacterPickerActionContext, HeroCharacterPickerActionProvider } from '../../src/pages/day-plan/model/heroCharacterPickerAction';
 
-import { Tabs, useSegments } from 'expo-router';
+import { Stack, Tabs, useSegments } from 'expo-router';
+import { resolveStatusBarStyle } from '@app/AppStatusBar';
 
 import { DayPlanCustomTabBar, DayPlanTabBridgeProvider } from '@pages/day-plan';
 import { useTranslation } from '@shared/lib/i18n';
@@ -19,20 +21,26 @@ export const unstable_settings = { initialRouteName: 'index' };
 function TabWallpaper() {
   const insets = useSafeAreaInsets();
   const calendarVisible = useCalendarBackdropVisible();
-  const photoCalendar = freePhotoCalendar(useHeroCalendarDesign());
+  const design = useHeroCalendarDesign();
+  const photoCalendar = freePhotoCalendar(design);
   const photoActive = useContext(HeroCharacterPickerActionContext)?.photoActive;
   const segments = useSegments();
   const home = segments.every(segment => segment === '(tabs)');
-  if (photoActive && home) return null;
+  const showCalendar = home && calendarVisible && !photoActive;
+  const colorTheme = colorCalendar(design);
+  const isDark = useColorScheme() === 'dark';
+  const statusBarStyle = resolveStatusBarStyle(isDark || (showCalendar && !!colorTheme));
+  const screenOptions = useMemo(() => ({ statusBarStyle }), [statusBarStyle]);
+
   return <>
-    {home && calendarVisible ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: photoCalendar?.id === 'pink-puppy' ? '#E9C6CD' : photoCalendar?.id === 'cream-kitten' ? '#D8CDBB' : '#FAFAF6' }}>{photoCalendar && <Image source={photoCalendar.background} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%', left: 0, right: 0, top: (photoCalendar.id === 'cream-kitten' || photoCalendar.id === 'pink-puppy') ? Math.max(0, insets.top - 28) : 0 }} />}</View> : null}
+    <Stack.Screen options={screenOptions} />
+    {showCalendar ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colorTheme?.paper ?? (design === 'basic-cream' ? '#F2EEE3' : photoCalendar?.id === 'pink-puppy' ? '#E9C6CD' : photoCalendar?.id === 'cream-kitten' ? '#D8CDBB' : '#FAFAF6') }}>{photoCalendar && <Image source={photoCalendar.background} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%', left: 0, right: 0, top: (photoCalendar.id === 'cream-kitten' || photoCalendar.id === 'pink-puppy') ? Math.max(0, insets.top - 28) : 0 }} />}</View> : null}
   </>;
 }
 
 export default function TabLayout() {
   const { t } = useTranslation();
   const isDark = useColorScheme() === 'dark';
-  const segments = useSegments();
   const tabBackground = isDark ? '#262B28' : '#F7F6F4';
 
   return (

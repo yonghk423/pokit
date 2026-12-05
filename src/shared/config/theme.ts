@@ -55,3 +55,5 @@ export const Fonts = {
 } as const;
 
 export { CityPopTypography, cityPopFont };
+
+export const diarySheetBackground = { light: '#F2EEE3', dark: '#252623' } as const;

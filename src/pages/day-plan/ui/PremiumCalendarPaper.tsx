@@ -11,7 +11,7 @@ import Svg, { Rect, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-nati
 import { type PremiumPaper, premiumPapers, isRaisedCalendar } from '../model/premiumCalendarPapers';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
-import { HeroCalendarPhoto } from './HeroCalendarPhoto';
+import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { groupCalendarDiaries } from '../lib/heroCalendar';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 
@@ -40,8 +40,9 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
   // On the home screen, the paper must fit above the tabs. Its decorative
   // shadow can extend past the paper, so it does not reduce the usable width.
   const verticalShadowRatio = paperCenterProgress || softMintPlanner ? 0 : 2 * shadowRatio;
-  const paperWidth = Math.min(availableWidth, height ? height / (ratio + verticalShadowRatio + attachmentTopRatio) : availableWidth);
-  const naturalHeight = paperWidth * ratio;
+  const storePreview = miniature && height != null && !widgetSize;
+  const paperWidth = storePreview ? width : Math.min(availableWidth, height ? height / (ratio + verticalShadowRatio + attachmentTopRatio) : availableWidth);
+  const naturalHeight = storePreview ? height : paperWidth * ratio;
   // The planner places its summary inside the paper, after the last week.
   // Soft Mint has room to keep weekly photos legible on the taller planner card.
   const plannerExtraHeight = softMintPlanner ? 144 : 48;
@@ -90,7 +91,7 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
       })
     : 0, [paperCenterProgress, height, kraft, paperHeight, viewportHeight, attachmentTop, plannerCenterBias]);
   return <View style={{ width, height: height ?? (paperHeight + 2 * paperWidth * shadowRatio + attachmentTop), justifyContent: miniature || kraft || paperCenterProgress ? 'flex-start' : 'center', alignItems: 'center' }}>
-    <Animated.View style={{ transform: [{ translateY: centerOffset }], width: paperWidth, height: paperHeight, marginTop: attachmentTop, borderRadius: (soft ? 34 : glass ? 27 : 12) * s }}>
+    <Animated.View testID={storePreview ? 'premium-calendar-store-paper' : undefined} style={{ transform: [{ translateY: centerOffset }], width: paperWidth, height: paperHeight, marginTop: attachmentTop, borderRadius: (soft ? 34 : glass ? 27 : 12) * s }}>
       <Svg pointerEvents="none" width={paperWidth * (1 + shadowRatio)} height={paperHeight + paperWidth * shadowRatio} viewBox={`0 0 ${330 * (1 + shadowRatio)} ${canvasHeight + 330 * shadowRatio}`} style={{ position: 'absolute', top: 0, left: 0 }}>
         {Array.from({ length: 24 }, (_, index) => {
           const offset = (index + 1) * 330 * shadowRatio / 24;
@@ -154,7 +155,7 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
                   <DateInk date={key}/><Text allowFontScaling={false} style={[font(13), { color: current ? active && soft ? vivid ? activeDayInk : '#FFFFFF' : ink : mutedInk, fontFamily: metal || ivory || leather ? 'Georgia' : undefined }]}>{day.getDate()}</Text>
                   {(active || (!topDot && eventDates.includes(key))) && <View pointerEvents="none" style={{ position: 'absolute', zIndex: 3, top: 0, bottom: 0, left: 0, right: 0, borderWidth: 1, borderColor: navy ? '#94B9D3' : emerald ? '#DAFFEC' : berryPurple ? '#FFE8F4' : cobaltBlue ? '#E2ECFF' : soft ? '#419C82' : '#BC7565', borderRadius: soft ? 5 * s : 20 * s }} />}
                 </View>
-                {thumbnail && current && <View style={{ flex: 1, minHeight: 0, width: '70%' }}><HeroCalendarPhoto uri={thumbnail} /></View>}
+                {thumbnail && current && <View style={{ ...calendarPhotoFrame, flex: 1, minHeight: 0, width: '70%', padding: 0.75 }}><HeroCalendarPhoto uri={thumbnail} /></View>}
               </View>
             </Pressable>;
           })}</View>)}

@@ -1,3 +1,4 @@
+import type { UsageRecorder } from './openaiUsage.ts';
 import { isFoodReservationUrl } from './foodReservationUrl.ts';
 import { isTabelogRestaurantUrl } from './japanFoodUrl.ts';
 import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
@@ -267,6 +268,7 @@ export async function generateFallbackPicks(
   key: string,
   seed: string,
   locale: RecommendationLocale = 'ko',
+  record?: UsageRecorder,
 ) {
   const books = locale === 'ko' ? [] : await chartBooks(recent, seed, 8, locale).catch(() => []);
   const response = await fetch('https://api.openai.com/v1/responses', {
@@ -281,13 +283,15 @@ export async function generateFallbackPicks(
     ),
   });
   if (!response.ok) throw Error('provider_error');
-  const picks = readFallback(await response.json(), nearbyArea, recent, books);
+  const payload = await response.json();
+  await record?.('fallback', response, payload);
+  const picks = readFallback(payload, nearbyArea, recent, books);
   picks.push({ category: 'fallback_v2', name: '', reason: '', url: null });
   return picks;
 }
 
 type FoodVenue = { name: string; url: string };
-export async function generateNeighborhoodFood(area: string, locale: RecommendationLocale, recent: FoodVenue[], key: string) {
+export async function generateNeighborhoodFood(area: string, locale: RecommendationLocale, recent: FoodVenue[], key: string, record?: UsageRecorder) {
   const picks: (FoodVenue & { category: string; reason: string; nearbyArea: string; bookingUrl?: string })[] = [];
   const seenNames = new Set(recent.map(venue => normalize(venue.name)));
   const seenUrls = new Set(recent.map(venue => venue.url));
@@ -310,6 +314,7 @@ export async function generateNeighborhoodFood(area: string, locale: Recommendat
     });
     if (!response.ok) throw Error('food_provider_error');
     const payload = await response.json();
+    await record?.('neighborhood_food', response, payload);
     if (payload.status !== 'completed') continue;
     const message = payload.output.find((o: Output) => o.type === 'message');
     const venues = JSON.parse(message?.content?.find((c: { type: string }) => c.type === 'output_text')?.text ?? '{}').venues;

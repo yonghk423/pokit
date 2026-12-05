@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApplicationReleaseType, getIosApplicationReleaseTypeAsync } from 'expo-application';
 import { isDevice } from 'expo-device';
 import { Platform } from 'react-native';
 import Purchases, { LOG_LEVEL } from 'react-native-purchases';
@@ -7,6 +9,34 @@ import { getRevenueCatApiKey, REVENUECAT_ENABLED } from '@shared/config/revenueC
 let configured = false;
 let configuring: Promise<boolean> | null = null;
 let sdkInitialized = false;
+
+const simulatorUserIdKey = 'revenuecat.simulatorAppUserId';
+
+async function getSimulatorAppUserId(): Promise<string> {
+  const storedId = await AsyncStorage.getItem(simulatorUserIdKey);
+  // A simulator can keep an existing anonymous ID that holds test entitlements.
+  if (storedId && /^(?:TEST_[a-z0-9_]+|\$RCAnonymousID:[a-f0-9]{32})$/i.test(storedId)) {
+    return storedId;
+  }
+
+  const id = `TEST_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
+  await AsyncStorage.setItem(simulatorUserIdKey, id);
+  return id;
+}
+
+async function syncExecutionEnvironment(): Promise<void> {
+  let environment: string;
+  if (!isDevice) {
+    environment = 'simulator';
+  } else if (Platform.OS === 'ios' &&
+    await getIosApplicationReleaseTypeAsync() === ApplicationReleaseType.APP_STORE) {
+    environment = 'ios_store_device';
+  } else {
+    return;
+  }
+  await Purchases.setAttributes({ test_environment: environment });
+  await Purchases.syncAttributesAndOfferingsIfNeeded();
+}
 
 /** 앱 기동 시 1회. 웹·키 없음은 no-op. */
 async function initializePurchases(): Promise<boolean> {
@@ -38,10 +68,16 @@ async function initializePurchases(): Promise<boolean> {
       }
       Purchases.setLogLevel(LOG_LEVEL.DEBUG);
     }
-    if (!sdkInitialized) { Purchases.configure({ apiKey }); sdkInitialized = true; }
-    // An older build may have persisted its Supabase-derived identified customer.
-    // This release intentionally moves to SDK-managed anonymous customers.
-    if (!(await Purchases.isAnonymous())) await Purchases.logOut();
+    if (!sdkInitialized) {
+      const options = isDevice ? { apiKey } : { apiKey, appUserID: await getSimulatorAppUserId() };
+      Purchases.configure(options);
+      sdkInitialized = true;
+    }
+    // Migrate old identified device installs to SDK-managed anonymous customers.
+    if (isDevice && !(await Purchases.isAnonymous())) await Purchases.logOut();
+    void syncExecutionEnvironment().catch(error =>
+      console.warn('[subscriptions] execution environment sync failed', error),
+    );
     configured = true;
     return true;
   } catch (error) {

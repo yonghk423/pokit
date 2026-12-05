@@ -83,7 +83,7 @@ export function LibraryShareSheet({ books, heading, titleFor, renderBook, placem
           </Pressable>
         </View>
         <ThemedText>{ids.length} / 9</ThemedText>
-        <View style={{ flex: 1, alignItems: 'flex-end' }}><Pressable accessibilityRole="button" accessibilityLabel="SNS" disabled={!ready || busy} onPress={share} style={{ opacity: ready && !busy ? 1 : 0.4, padding: 5 }}>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}><Pressable accessibilityRole="button" accessibilityLabel={t('library.share')} disabled={!ready || busy} onPress={share} style={{ opacity: ready && !busy ? 1 : 0.4, padding: 5 }}>
           <SnsIcon color="#403A32" />
         </Pressable></View>
       </View>

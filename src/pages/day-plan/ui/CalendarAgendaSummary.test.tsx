@@ -111,3 +111,21 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     saveCanvasEvents('2026-11-29', []);
   }
 });
+
+it('uses the selected dark calendar ink for the compact agenda', () => {
+  const today = new Date(2026, 11, 5, 12);
+  const theme = { ink: '#EEE6D8', rule: '#51687A', accent: '#BAA57B' };
+  const controls = { period: 28 as const, selectedDate: '2026-12-05', onPeriodChange: jest.fn(),
+    onOpenEvents: jest.fn(), agendaSummaryTheme: theme };
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<CalendarAgendaSummary controls={controls} today={today} accent={theme.accent} onAdd={jest.fn()} />); });
+  try {
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.style)
+      .toContainEqual({ color: theme.ink });
+    const add = tree.root.findByProps({ testID: 'calendar-quick-add' });
+    expect(add.findAllByProps({ cx: 13, cy: 13, stroke: theme.accent }).length).toBeGreaterThan(0);
+    expect(add.findAllByProps({ d: 'M8.5 13h9 M13 8.5v9', stroke: theme.ink }).length).toBeGreaterThan(0);
+  } finally {
+    act(() => tree.unmount());
+  }
+});

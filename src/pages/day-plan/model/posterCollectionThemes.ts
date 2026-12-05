@@ -2,6 +2,7 @@ import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 
 export const POSTER_COLLECTION_ID = 'poster-collection';
 export const POSTER_COLLECTION_REVISION = 'poster-collection-v1';
+export const posterCollectionFolder = (documents: string | null) => `${documents}calendar-themes/${POSTER_COLLECTION_REVISION}/`;
 export const POSTER_COLLECTION_THEMES = [
   { design: 'poster-collection-01', themeId: 'poster-collection-01-record-shop', get title() { return translateUiText('밤의 레코드 숍'); }, ink: '#342C38', accent: '#A43D4A', mark: 'M2 15 Q16 31 30 15 M4 19 Q16 31 28 19', markFill: 'none' },
   { design: 'poster-collection-02', themeId: 'poster-collection-02-greenhouse', get title() { return translateUiText('유리 온실'); }, ink: '#263D2F', accent: '#52784B', mark: 'M3 21 Q16 28 28 19 Q23 14 19 22', markFill: 'none' },

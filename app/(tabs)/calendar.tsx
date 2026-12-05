@@ -1,13 +1,12 @@
 import { matchesStoreAccess, type StoreAccessFilter } from '../../src/pages/day-plan/model/storeAccessFilter';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
-import { useSyncExternalStore } from 'react';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { resetDiaryItem } from '../../src/pages/day-plan/model/resetDiaryItem';
 import { proDiaryCatalog } from '../../src/pages/day-plan/model/proDiaryCatalog';
 import { DiaryThemeGallery } from '../../src/pages/day-plan/ui/DiaryThemeGallery';
 import { categoryNames, type ThemeSlot, useDiaryTheme } from '../../src/pages/day-plan/model/diaryTheme';
 import { PhotoWallStorePreview } from '../../src/pages/day-plan/ui/PhotoWallStorePreview';
-import { installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../../src/pages/day-plan/lib/calendarStoreDownload';
+import { getStoreDownloadRevision, subscribeStoreDownloads, installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../../src/pages/day-plan/lib/calendarStoreDownload';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { ILLUSTRATION_CALENDAR_CATEGORIES, type IllustrationCalendarCategoryId } from '../../src/pages/day-plan/model/illustrationCalendarCategories';
@@ -25,15 +24,13 @@ import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { eventsOnDay } from '@features/apple-calendar/calendarDates';
 import { HeroTrashIcon } from '../../src/pages/day-plan/ui/HeroTrashIcon';
 import { AppAlert } from '@shared/lib/app-alert';
-import { illustrationCalendarBackgroundUri } from '../../src/pages/day-plan/lib/illustrationCalendarAssets';
-import { getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack, removeCityCalendarPack, calendarPackThemes, isProCalendarPack, type CalendarPackId } from '../../src/pages/day-plan/lib/cityCalendarPack';
-import { applyHeroCalendarDesign, CITY_CALENDAR_THEMES, EVERYDAY_CINEMA_THEMES, useHeroCalendarDesign } from '../../src/pages/day-plan/model/heroCalendarDesign';
+import { storedIllustrationThemes } from '../../src/pages/day-plan/lib/illustrationCalendarAssets';
+import { calendarPackTitle, isCityCalendarPackReady, downloadCityCalendarPack, getCalendarPackDownload, subscribeCalendarPackDownloads, removeCityCalendarPack, calendarPackThemes, isProCalendarPack, type CalendarPackId } from '../../src/pages/day-plan/lib/cityCalendarPack';
 import { SettingsTopBarButton } from '../../src/pages/day-plan/ui/SettingsTopBarButton';
 import { palette } from '../../src/pages/day-plan/lib/dayPlanPalette';
 import { HeroIllustrationCalendar } from '../../src/pages/day-plan/ui/HeroIllustrationCalendar';
-import { loadIllustrationCalendarAssets, isIllustrationCalendarInstalled } from '../../src/pages/day-plan/lib/illustrationCalendarAssets';
-import { memo, useRef, useMemo, useCallback, useContext, useLayoutEffect, useState, useEffect } from 'react';
-import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useRef, useCallback, useContext, useLayoutEffect, useState, useEffect, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { NativeTabContent } from '@shared/ui/native-tab-content';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -51,12 +48,11 @@ import { setIllustrationCalendarMode } from '../../src/pages/day-plan/model/illu
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDayPlanTabBridge } from '../../src/pages/day-plan/model/dayPlanTabBridge';
 import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
+
 import { usePremiumPackPaywall } from '../../src/pages/day-plan/ui/usePremiumPackPaywall';
 
 type CalendarView = 'diary' | 'calendar' | 'illustrationGallery' | 'illustrationDiary';
 
-const PREVIEW_DIARIES: ComicDiary[] = [];
-const ignorePreviewDate = () => {};
 const raisedPackAction = (pressed: boolean) => ({
   minHeight: 48,
   paddingVertical: 12,
@@ -81,37 +77,52 @@ const raisedPackAction = (pressed: boolean) => ({
 function CalendarPackStore({ pack, width, month, dark }: {
   pack: CalendarPackId; width: number; month: Date; dark: boolean;
 }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState<boolean | null>(null);
   const router = useRouter();
   const openPack = () => router.push({ pathname: '/calendar-pack', params: { pack } });
   const downloadState = useSyncExternalStore(subscribeCalendarPackDownloads, () => getCalendarPackDownload(pack));
   const progress = downloadState.status === 'downloading' ? downloadState.count : null;
   const failed = downloadState.status === 'error';
-  const [deleting, setDeleting] = useState(false);
+  const deleting = downloadState.status === 'removing';
   const themes = calendarPackThemes(pack);
-  const title = pack === 'poster-collection' ? translateUiText('포스터 컬렉션') : pack === 'season-spring' ? translateUiText('봄') : pack === 'season-summer' ? translateUiText('여름') : pack === 'season-autumn' ? translateUiText('가을') : pack === 'season-winter' ? translateUiText("겨울") : pack === 'city' ? translateUiText("시티 애니메이션") : pack === 'warm-sepia' ? 'Warm Sepia Open Panel' : pack === 'citypop-retro' ? translateUiText("시티팝 레트로") : pack === 'textured-watercolor' ? translateUiText("텍스처 수채화") : 'Everyday Cinema';
+  const title = calendarPackTitle(pack);
   const ink = dark ? '#E8E5DF' : '#242321';
   const proPack = (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
   const isPro = useSubscriptionStore(selectCanTestProStoreItems);
   const paywall = usePremiumPackPaywall();
-  useEffect(() => { let active = true; void isCityCalendarPackReady(pack).then(value => { if (active) setReady(value); }).catch(() => undefined); return () => { active = false; }; }, [pack, downloadState.status]);
+  const [hasFiles, setHasFiles] = useState(false);
+  const actionPending = useRef(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setReady(null);
+    if (downloadState.status !== 'downloading' && downloadState.status !== 'removing') {
+      void Promise.all([
+        isCityCalendarPackReady(pack),
+        storedIllustrationThemes(themes.map(theme => theme.themeId)),
+      ]).then(([complete, files]) => {
+        if (active) { setReady(complete); setHasFiles(files.size > 0); }
+      }).catch(() => { if (active) setReady(false); });
+    }
+    return () => { active = false; };
+  }, [pack, themes, downloadState]));
   const unlockPack = async () => {
     if (!proPack || isPro) return true;
     const result = await paywall.present();
     return (result === 'purchased' || result === 'restored') && selectCanTestProStoreItems(useSubscriptionStore.getState());
   };
   const download = async () => {
-    if (progress !== null || deleting) return;
-    if (!(await unlockPack())) return;
-    if (ready) { openPack(); return; }
-    try { await downloadCityCalendarPack(() => {}, pack); setReady(true); }
-    catch { /* The shared download state retains the failure across tab changes. */ }
+    if (ready === null || progress !== null || deleting || actionPending.current) return;
+    actionPending.current = true;
+    try {
+      if (!(await unlockPack())) return;
+      if (ready) openPack();
+      else await downloadCityCalendarPack(() => {}, pack);
+    } catch { /* The shared download state exposes the retry action. */ }
+    finally { actionPending.current = false; }
   };
   const remove = async () => {
-    setDeleting(true);
-    try { await removeCityCalendarPack(pack); setReady(false); }
+    try { await removeCityCalendarPack(pack); setReady(false); setHasFiles(false); }
     catch { AppAlert.alert(translateUiText("삭제 실패"), translateUiText("다시 시도해주세요.")); }
-    finally { setDeleting(false); }
   };
   return <View testID={`calendar-pack-${pack}`} style={{ width, gap: 12 }}>
       <Pressable disabled={!ready || deleting} onPress={() => void download()} accessibilityLabel={translateUiText("{title} 캘린더 열기", { title })}><CityCalendarPackCover width={width} month={month} pack={pack} /></Pressable>
@@ -120,16 +131,16 @@ function CalendarPackStore({ pack, width, month, dark }: {
         <ThemedText style={{ position: 'absolute', right: 0, color: proPack ? '#278B77' : ink, fontSize: 11 }}>{proPack ? 'Pro' : translateUiText("무료")}</ThemedText>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable disabled={progress !== null || deleting} onPress={() => void download()} style={({ pressed }) => [raisedPackAction(pressed), { flex: 1, minWidth: 0, paddingHorizontal: 4 }]}><ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#000', fontSize: 12, textAlign: 'center' }}>{progress !== null ? translateUiText("다운로드 중 {count}/{total}", { count: progress, total: themes.length }) : ready ? translateUiText("다운로드 완료 {count}/{total}", { count: themes.length, total: themes.length }) : failed ? translateUiText("다운로드 다시 시도") : proPack && !isPro ? translateUiText("Pro 구독 후 다운로드") : translateUiText("캘린더 {count}종 다운로드", { count: themes.length })}</ThemedText></Pressable>
-        {ready && <Pressable disabled={deleting || progress !== null} accessibilityLabel={translateUiText("{title} 다운로드 삭제", { title })} onPress={() => AppAlert.alert(translateUiText("캘린더를 삭제할까요?"), translateUiText("{title} 다운로드만 삭제합니다.", { title }), [{ text: translateUiText("취소"), style: 'cancel' }, { text: translateUiText("삭제"), style: 'destructive', onPress: () => void remove() }])} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', opacity: pressed ? 0.65 : 1 })}><HeroTrashIcon size={26} color="#000" /></Pressable>}
+        <Pressable accessibilityRole="button" disabled={ready === null || progress !== null || deleting} onPress={() => void download()} style={({ pressed }) => [raisedPackAction(pressed), { flex: 1, minWidth: 0, paddingHorizontal: 4 }]}><ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#000', fontSize: 12, textAlign: 'center' }}>{progress !== null ? translateUiText("다운로드 중 {count}/{total}", { count: progress, total: themes.length }) : ready ? translateUiText("다운로드 완료 {count}/{total}", { count: themes.length, total: themes.length }) : failed ? translateUiText("다운로드 다시 시도") : proPack && !isPro ? translateUiText("Pro 구독 후 다운로드") : translateUiText("캘린더 {count}종 다운로드", { count: themes.length })}</ThemedText></Pressable>
+        {hasFiles && <Pressable disabled={deleting || progress !== null} accessibilityLabel={translateUiText("{title} 다운로드 삭제", { title })} onPress={() => AppAlert.alert(translateUiText("캘린더를 삭제할까요?"), translateUiText("{title} 다운로드만 삭제합니다.", { title }), [{ text: translateUiText("취소"), style: 'cancel' }, { text: translateUiText("삭제"), style: 'destructive', onPress: () => void remove() }])} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', opacity: pressed ? 0.65 : 1 })}><HeroTrashIcon size={26} color="#000" /></Pressable>}
       </View>
       {paywall.modal}
   </View>;
 }
 
 function CalendarContent({ view, setView }: { view: CalendarView; setView: (value: CalendarView) => void }) {
+  useSyncExternalStore(subscribeStoreDownloads, getStoreDownloadRevision, getStoreDownloadRevision);
   const { artwork: storeArtwork, failed: storeArtworkFailed, retry: retryStoreArtwork } = useStoreArtwork();
-  const selectedDesign = useHeroCalendarDesign();
   const themedClip = useDiaryTheme('clip');
   const themedBookmark = useDiaryTheme('mark');
   const themedWall = useDiaryTheme('photoWall');
@@ -173,11 +184,8 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const windowSize = useWindowDimensions();
   const [diaryGalleryWidth, setDiaryGalleryWidth] = useState<number | null>(null);
   const diaryItemWidth = Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 40 - 24) / 3));
-  // Match the source artwork (853 × 1844), using one scale for both axes.
-  const previewWidth = Math.max(1, Math.min(200, windowSize.width - 48, windowSize.height * 0.55 * 853 / 1844));
   const [illustrationGalleryWidth, setIllustrationGalleryWidth] = useState<number | null>(null);
   const calendarThemeWidth = Math.max(1, ((illustrationGalleryWidth ?? windowSize.width) - 32) / 2);
-  const calendarThemeHeight = calendarThemeWidth * 1844 / 853;
   const insets = useSafeAreaInsets();
   const { tabBarHeight } = useDayPlanTabBridge();
   const calendarBottomInset = Math.max(tabBarHeight, 56 + Math.max(insets.bottom, 34) + 8) + 12;
@@ -276,7 +284,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
           </Pressable>)}
           </View>
         </ScrollView>
-        {moreDiaryCategories ? <View pointerEvents="none" style={{ position: 'absolute', right: 2, bottom: 10 }}><ThemedText accessibilityLabel={locale === 'en' ? 'More categories below' : '아래에 카테고리 더 있음'} style={{ color: ink, opacity: 0.55, fontSize: 16 }}>↓</ThemedText></View> : null}
+        {moreDiaryCategories ? <View pointerEvents="none" style={{ position: 'absolute', right: 2, bottom: 10 }}><ThemedText accessibilityLabel={t('calendar.moreCategories')} style={{ color: ink, opacity: 0.55, fontSize: 16 }}>↓</ThemedText></View> : null}
         </View>
         <ScrollView key={diaryCategory} testID="diary-items-gallery" onLayout={event => setDiaryGalleryWidth(event.nativeEvent.layout.width)} contentContainerStyle={diaryCategory === 'trash'
           ? { paddingHorizontal: 12, paddingVertical: 20, paddingBottom: 120, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8, rowGap: 20 }
@@ -336,8 +344,12 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
 
 export default function CalendarTabScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
-  const [view, setView] = useState<CalendarView>('calendar');
-  useEffect(() => { if (params.view === 'illustrationDiary') setView('illustrationGallery'); }, [params.view]);
+  const initialView = params.view === 'illustrationDiary' ? 'illustrationGallery' : 'calendar';
+  return <StoreTab key={initialView} initialView={initialView} />;
+}
+
+function StoreTab({ initialView }: { initialView: CalendarView }) {
+  const [view, setView] = useState<CalendarView>(initialView);
   useEffect(() => { setIllustrationCalendarMode(view === 'illustrationDiary'); return () => setIllustrationCalendarMode(false); }, [view]);
   const content = <CalendarContent view={view} setView={setView} />;
   return view === 'illustrationDiary' ? content : <NativeTabContent chromeColor="transparent"><DayPlanTabScreenShell tabName="calendar">{content}</DayPlanTabScreenShell></NativeTabContent>;

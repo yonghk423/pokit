@@ -14,7 +14,7 @@ jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
 import { Platform } from 'react-native';
 import * as fs from 'expo-file-system/legacy';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { diaryImages, installDiaryItem } from './calendarStoreDownload';
+import { diaryImages, installDiaryItem, uninstallDiaryStoreItem, subscribeStoreDownloads } from './calendarStoreDownload';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 
 it('migrates both bin states offline and coalesces simultaneous installs', async () => {
@@ -100,4 +100,27 @@ it('recovers a missing frame edge even when the cached representative still exis
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(diaryImages('print-border-berry')?.right).toBe('data:image/webp;base64,cmVzdG9yZWQ=');
   } finally { Object.defineProperty(Platform, 'OS', { value: original, configurable: true }); }
+});
+
+it('uninstalls both versions of one decoration, invalidates its in-memory image and refreshes its store status', async () => {
+  const id = 'pin-sample';
+  const other = 'pokit:calendar-store:v1:pin-retained';
+  const old = 'pokit:calendar-store:v1:' + id;
+  const newer = 'pokit:calendar-store:v6-release:' + id;
+  localStorageClient.setJson(old, { image: 'data:image/webp;base64,YQ==' });
+  localStorageClient.setJson(newer, { image: 'file:///documents/diary-store-v6-release/' + id + '/image.webp' });
+  localStorageClient.setJson(other, { image: 'keep' });
+  const listener = jest.fn();
+  const unsubscribe = subscribeStoreDownloads(listener);
+  try {
+    expect(diaryImages(id)).toBeTruthy();
+    await uninstallDiaryStoreItem(id, ['diary-store-v2/' + id, 'diary-store-v6-release/' + id]);
+    expect(diaryImages(id)).toBeNull();
+    expect(localStorageClient.getJson(newer)).toBeNull();
+    expect(localStorageClient.getJson(other)).toEqual({ image: 'keep' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    for (const folder of ['diary-store-v2', 'diary-store-v6-release']) {
+      expect(fs.deleteAsync).toHaveBeenCalledWith('file:///documents/' + folder + '/' + id, { idempotent: true });
+    }
+  } finally { unsubscribe(); localStorageClient.removeItem(other); }
 });

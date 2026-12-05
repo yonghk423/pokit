@@ -1,15 +1,19 @@
+import { diarySheetBackground } from '@shared/config/theme';
+import { chartLabels, useNetflixWatchlist } from './netflixWatchlist';
 import { useRecommendationDay } from './recommendationDay';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
 import { planSearchUrl, planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
+import { MusicRecommendationGallery } from './MusicRecommendationGallery';
+import { useMusicChart } from './musicChart';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { canvasEventCreatedOn, saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
-import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
+import { addDaysToLocalDateKey, getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { formatPlannerAgendaRange } from '@pages/day-plan/model/illustrationPlanner';
 import { useTodayDate } from '@shared/lib/time/useTodayDate';
@@ -27,7 +31,7 @@ import { usePlannerEvents } from '@pages/day-plan/model/linkedEventStars';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { AccordionBody, AccordionToggle } from './AccordionBody';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,9 +56,8 @@ function exhibitionTitle(title: string) {
 const galleryMint = '#B9E4CD';
 const saveConfirmationFade = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 
-const galleryEnter = FadeInDown.duration(260)
-  .withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] })
-  .reduceMotion(ReduceMotion.System);
+const galleryEnter = FadeIn.duration(280).reduceMotion(ReduceMotion.System);
+const galleryExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 
 type SheetPick = AssistantPick & { createdOn?: string };
 
@@ -104,7 +107,7 @@ function ExhibitionPoster({ url, title }: { url?: string; title: string }) {
   if (!url || status === 'error') return <ThemedText style={styles.galleryText}>{title}</ThemedText>;
 
   return <View style={styles.galleryPoster}>
-    {status === 'loading' && <RecommendationSkeleton testID="exhibition-poster-skeleton" style={styles.galleryPosterSkeleton} />}
+    {status === 'loading' && <RecommendationSkeleton testID="exhibition-poster-skeleton" style={styles.galleryPosterSkeleton} animate={false} />}
     <Image resizeMode="contain" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: status === 'loaded' ? 1 : 0 }]}
       source={{ uri: url }} onLoad={() => setStatus('loaded')} onError={() => setStatus('error')} />
   </View>;
@@ -131,14 +134,14 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [saved, setSaved] = useState(false);
   const [saveDate, setSaveDate] = useState(getLocalDateKey());
   const dateLabel = (key: string) => parseLocalDateKeyToDate(key)!.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-  function saveButton(recommendation: SavedRecommendation) {
+  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave') {
     return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={styles.cardAction} onPress={() => {
       setSaved(false);
       setSaveDate(getLocalDateKey());
       setPending(recommendation);
     }}>
       <SketchOutline ink="#EEE8AA" />
-      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.compactSave')}</ThemedText>
+      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>
       <Svg accessible={false} width={14} height={14} viewBox="0 0 20 20" fill="none" stroke={ink} strokeWidth={1.6}>
         <Rect x={2.5} y={4} width={15} height={13} rx={2} />
         <Path d="M6 2v4m8-4v4M3 8h14m-7 2v5m-2.5-2.5h5" />
@@ -177,6 +180,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     return () => { active = false; };
   }, [showExhibitionControls, exhibitionArea, exhibitionDay, exhibitionAttempt]);
   const [gallery, setGallery] = useState(false);
+  const [musicGallery, setMusicGallery] = useState(false);
   const [page, setPage] = useState(0);
   const posters = useRef<ScrollView>(null);
   const width = useWindowDimensions().width - 44;
@@ -184,15 +188,21 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const selected = Math.min(page, Math.max(0, exhibitions.length - 1));
   const exhibit = exhibitions[selected];
   const viewingGallery = gallery && showExhibitionControls && !pending;
+  const viewingMusic = musicGallery && !pending;
+  const music = useMusicChart(locale, presented || viewingMusic);
+  const musicCount = music.chart?.picks.length ?? 0;
+  const viewingRecommendationsGallery = viewingGallery || viewingMusic;
+  const bottomPadding = Math.max(18, insets.bottom);
   function closePanel() {
     if (pending) setPending(null);
+    else if (viewingMusic) setMusicGallery(false);
     else if (viewingGallery) setGallery(false);
     else onClose();
   }
   const [locationError, setLocationError] = useState<'assistant.locationUnavailable' | 'assistant.foodRefreshError' | null>(null);
   const [locating, setLocating] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [expanded, setExpanded] = useState<SectionKey | null | undefined>(undefined);
+  const [expanded, setExpanded] = useState<SectionKey | 'netflix' | null | undefined>(undefined);
   const today = getLocalDateKey(useTodayDate());
   const days = useMemo(() => buildWeekCalendarRow(parseLocalDateKeyToDate(today)!), [today]);
   const linked = useDeviceEvents(days[0].getFullYear(), days[0].getMonth(), locale === 'ko', true, true);
@@ -202,6 +212,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
   const updatingFood = useRecommendationActivity(recommendationActivityKey('food', locale));
   const updatingExhibitions = useRecommendationActivity(recommendationActivityKey('exhibitions', exhibitionArea, exhibitionDay));
+  const updatingMusic = useRecommendationActivity(recommendationActivityKey('music', locale));
   const updatingSections = {
     plans: updatingPlans,
     outing: updatingDaily || updatingFood,
@@ -245,7 +256,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const availableSections = grouped.filter(section => section.key !== 'reading' || section.picks.length > 0);
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
   const openSection = expanded === undefined ? (onlySection === 'reading' ? null : onlySection) : expanded;
-  function toggleSection(key: SectionKey) {
+  const netflix = useNetflixWatchlist(openSection === 'netflix');
+  function toggleSection(key: SectionKey | 'netflix') {
     setExpanded(openSection === key ? null : key);
   }
   useEffect(() => {
@@ -451,7 +463,11 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   return <AppModal transparent visible nativeAnimation="slide" onShow={() => setPresented(true)} onRequestClose={closePanel}>
     <View style={styles.overlay}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closePanel} />
-      <View testID="assistant-recommendation-sheet" accessibilityViewIsModal style={[styles.sheet, !pending && !viewingGallery && grouped.length > 0 && styles.recommendationSheet, { backgroundColor: viewingGallery ? '#151517' : dark ? '#252623' : '#DBD9D0', paddingBottom: Math.max(18, insets.bottom) }]}>
+      <View testID="assistant-recommendation-sheet" accessibilityViewIsModal={!viewingRecommendationsGallery}
+        pointerEvents={viewingRecommendationsGallery ? 'none' : 'auto'}
+        accessibilityElementsHidden={viewingRecommendationsGallery}
+        importantForAccessibility={viewingRecommendationsGallery ? 'no-hide-descendants' : 'auto'}
+        style={[styles.sheet, !pending && grouped.length > 0 && styles.recommendationSheet, { backgroundColor: diarySheetBackground[dark ? 'dark' : 'light'], paddingBottom: bottomPadding }]}>
         <View style={styles.handle} />
         {pending ? <ScrollView contentContainerStyle={{ gap: 12, paddingVertical: 18 }}>
           <ThemedText accessibilityRole="header" style={[styles.placeName, { color: heading }]}>{t('assistant.saveDate')}</ThemedText>
@@ -480,45 +496,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             </Pressable>
           </View>
         </ScrollView> : null}
-        {viewingGallery && <Animated.View entering={galleryEnter} style={styles.list}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 12 }}>
-            <View style={styles.header}><AssistantMark badge color="#fff" />
-              <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} style={[styles.close, styles.headerActions]} onPress={closePanel}><ThemedText style={{ color: 'white', fontSize: 26 }}>×</ThemedText></Pressable>
-            </View>
-            <ThemedText accessibilityRole="header" style={styles.galleryHeading}>{t('assistant.exhibitionHeading')}</ThemedText>
-            <ThemedText style={styles.galleryText}>{t('assistant.neighborhoodBasis', { area: exhibitionArea })}</ThemedText>
-            {exhibit ? <>
-              <View>
-                <ScrollView horizontal ref={posters} snapToInterval={step} decelerationRate="fast" showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: (width - step) / 2 }} onMomentumScrollEnd={e => setPage(Math.max(0, Math.round(e.nativeEvent.contentOffset.x / step)))}>
-                  {exhibitions.map(item => <View key={item.url ?? item.title + item.venue} style={{ width: step, alignItems: 'center', justifyContent: 'center', height: step * 1.3 }}>
-                    <ExhibitionPoster key={item.imageUrl} url={item.imageUrl} title={exhibitionTitle(item.title)} />
-                  </View>)}
-                </ScrollView>
-                {[-1, 1].map(direction => {
-                  const next = selected + direction;
-                  if (!exhibitions[next]) return null;
-                  return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={exhibitionTitle(exhibitions[next].title)}
-                    style={[styles.arrow, direction < 0 ? { left: 0 } : { right: 0 }]} onPress={() => { setPage(next); posters.current?.scrollTo({ x: next * step, animated: true }); }}>
-                    <ThemedText style={styles.galleryArrowLabel}>{direction < 0 ? '‹' : '›'}</ThemedText></Pressable>;
-                })}
-              </View>
-              <View style={styles.galleryDots}>
-                {exhibitions.map((_, i) => <View key={i} style={[styles.galleryDot, i === selected && styles.galleryDotSelected]} />)}
-              </View>
-              <ThemedText style={styles.galleryHeading}>{exhibitionTitle(exhibit.title)}</ThemedText>
-              <ThemedText style={styles.galleryText}>{[exhibit.venue, t('assistant.exhibitionEnds', { date: exhibit.end }), exhibit.admission].filter(Boolean).join(' · ')}</ThemedText>
-              {isPublicRecommendationUrl(exhibit.url) && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Pressable accessibilityRole="link" style={styles.galleryButton} onPress={() => void openWebLink(exhibit.url!).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); })}><ThemedText style={styles.galleryText}>{t('assistant.exhibitionDetails')}</ThemedText></Pressable>
-                <Pressable accessibilityRole="button" style={[styles.galleryButton, styles.gallerySaveButton]} onPress={() => { setSaved(false); setSaveDate(getLocalDateKey()); setPending({ name: exhibitionTitle(exhibit.title), description: exhibit.venue, url: exhibit.url!, linkLabel: 'assistant.exhibitionDetails' }); }}><ThemedText style={[styles.galleryText, styles.gallerySaveLabel]}>{t('assistant.saveToCalendar')}</ThemedText></Pressable>
-              </View>}
-              <ThemedText style={styles.galleryText}>{t(exhibit.source === 'seoul' ? 'assistant.exhibitionSeoulSource' : 'assistant.exhibitionCultureSource')}</ThemedText>
-            </> : <><ThemedText style={styles.galleryText}>{t(exhibitionFailed ? 'assistant.exhibitionLoadError' : exhibitionResult ? 'assistant.exhibitionEmpty' : 'common.loading')}</ThemedText>
-              {exhibitionFailed && <Pressable onPress={() => setExhibitionAttempt(n => n + 1)}><ThemedText style={styles.galleryText}>{t('common.retry')}</ThemedText></Pressable>}</>}
-          </ScrollView>
-        </Animated.View>}
-        <View style={pending || viewingGallery ? styles.hidden : styles.list} accessibilityElementsHidden={!!pending || viewingGallery}
-          importantForAccessibility={pending || viewingGallery ? 'no-hide-descendants' : 'auto'}>
+        <View style={pending ? styles.hidden : styles.list} accessibilityElementsHidden={!!pending}
+          importantForAccessibility={pending ? 'no-hide-descendants' : 'auto'}>
         <View style={styles.header}>
           <AssistantMark badge color={heading} />
           <View style={styles.headerActions}>
@@ -547,10 +526,10 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             <ThemedText style={{ color: ink }}>{t('assistant.loadError')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => { setState('loading'); setAttempt(a => a + 1); }} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
           </>}
-          {state === 'ready' && items.length === 0 && exhibitions.length === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
-          {state === 'ready' && items.length + exhibitions.length > 0 && <ThemedText accessibilityRole="header"
+          {state === 'ready' && items.length === 0 && exhibitions.length === 0 && !netflix.list && musicCount === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
+          {state === 'ready' && items.length + exhibitions.length + (netflix.list?.picks.length ?? 0) + musicCount > 0 && <ThemedText accessibilityRole="header"
             style={[styles.recommendations, { color: heading }]}>
-            {`${t('assistant.weeklyRecommendations', { count: items.length + exhibitions.length })} · ${formatPlannerAgendaRange(days)}`}
+            {`${t('assistant.weeklyRecommendations', { count: items.length + exhibitions.length + (netflix.list?.picks.length ?? 0) + musicCount })} · ${formatPlannerAgendaRange(days)}`}
           </ThemedText>}
           {grouped.filter(section => updatingSections[section.key] || section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
             (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
@@ -604,6 +583,59 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
               </View>}</AccordionBody>
             </View>;
           })}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: openSection === 'netflix', busy: netflix.updating }}
+            onPress={() => toggleSection('netflix')} style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
+            <RecommendationSectionIcon section="netflix" color={ink} active={openSection === 'netflix'} />
+            <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
+              <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.netflixSection')}</ThemedText>
+              {netflix.updating && updatingLabel()}
+            </View>
+            <ThemedText style={[styles.sectionCount, { color: muted }]}>{netflix.list ? '03' : '–'}</ThemedText>
+            <AccordionToggle open={openSection === 'netflix'} size={toggleSize} color={muted} />
+          </Pressable>
+          <AccordionBody open={openSection === 'netflix'}>{() => <View style={styles.sectionBody}>
+            {netflix.list ? <>
+              <ThemedText style={[styles.sectionCount, {color:muted}]}>{t('assistant.netflixPeriod', {
+                range: formatPlannerAgendaRange([parseLocalDateKeyToDate(addDaysToLocalDateKey(netflix.list.week,-6))!, parseLocalDateKeyToDate(netflix.list.week)!]),
+              })}</ThemedText>
+              <View>
+                {netflix.list.picks.map((pick, index) => <View key={pick.url} style={[styles.recommendation, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
+                  <View style={styles.titleWrap}>
+                    <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
+                    <ThemedText style={[styles.placeName, { color: heading, flexShrink: 1 }]}>{pick.title}</ThemedText>
+                  </View>
+                  <ThemedText style={[styles.context, { color: muted }]}>{t(chartLabels[pick.category], { rank: pick.rank })}</ThemedText>
+                  <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason[locale]}</ThemedText>
+                  <View style={styles.actionRow}>
+                    <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.netflixOpen')} style={styles.cardAction} onPress={() => void openWebLink(pick.url)}>
+                      <SketchOutline ink="#B1A0CD" />
+                      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.netflixOpen')}</ThemedText>
+                      <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
+                    </Pressable>
+                    {saveButton({ name: pick.title, description: pick.reason[locale], url: pick.url, linkLabel: 'assistant.netflixOpen' }, 'assistant.saveToCalendar')}
+                  </View>
+                </View>)}
+              </View>
+              <ThemedText style={[styles.sectionCount,{color:muted}]}>{t('assistant.netflixAvailability')}</ThemedText>
+            </> : netflix.error ? <Pressable onPress={netflix.retry} accessibilityRole="button"><ThemedText style={{color:ink}}>{t('assistant.loadError')} · {t('common.retry')}</ThemedText></Pressable>
+              : null}
+          </View>}</AccordionBody>
+          <Pressable testID="assistant-open-music" accessibilityRole="button" accessibilityLabel={t('assistant.musicHeading')}
+            accessibilityState={{ busy: updatingMusic }}
+            accessibilityValue={musicCount ? { text: String(musicCount).padStart(2, '0') } : undefined}
+            style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => setMusicGallery(true)}>
+            {({ pressed }) => <>
+              <RecommendationSectionIcon section="music" color={ink} active={pressed || viewingMusic} />
+              <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
+                <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.musicHeading')}</ThemedText>
+                {updatingMusic && updatingLabel()}
+              </View>
+              {musicCount > 0 && <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(musicCount).padStart(2, '0')}</ThemedText>}
+              <Svg accessible={false} width={toggleSize} height={toggleSize} viewBox="0 0 18 18">
+                <Path d="M6 3 L12 9 L6 15" fill="none" stroke={muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </>}
+          </Pressable>
           {showExhibitionControls && <Pressable accessibilityRole="button" accessibilityState={{ busy: updatingExhibitions }} style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => { setPage(0); setGallery(true); }}>
             {({ pressed }) => <>
               <RecommendationSectionIcon section="exhibitions" color={ink} active={pressed || viewingGallery} />
@@ -620,6 +652,48 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         </ScrollView>
         </View>
       </View>
+      {viewingRecommendationsGallery && <Animated.View testID="assistant-recommendation-gallery" accessibilityViewIsModal
+        entering={galleryEnter} exiting={galleryExit}
+        style={[styles.sheet, styles.recommendationSheet, styles.gallerySheet, { paddingBottom: bottomPadding }]}>
+        <View style={styles.handle} />
+        {viewingGallery ?
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 12 }}>
+            <View style={styles.header}><AssistantMark badge showBackground={false} color="#fff" />
+              <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} style={[styles.close, styles.headerActions]} onPress={closePanel}><ThemedText style={{ color: 'white', fontSize: 26 }}>×</ThemedText></Pressable>
+            </View>
+            <ThemedText accessibilityRole="header" style={styles.galleryHeading}>{t('assistant.exhibitionHeading')}</ThemedText>
+            <ThemedText style={styles.galleryText}>{t('assistant.neighborhoodBasis', { area: exhibitionArea })}</ThemedText>
+            {exhibit ? <>
+              <View>
+                <ScrollView horizontal ref={posters} snapToInterval={step} decelerationRate="fast" showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingHorizontal: (width - step) / 2 }} onMomentumScrollEnd={e => setPage(Math.max(0, Math.round(e.nativeEvent.contentOffset.x / step)))}>
+                  {exhibitions.map(item => <View key={item.url ?? item.title + item.venue} style={{ width: step, alignItems: 'center', justifyContent: 'center', height: step * 1.3 }}>
+                    <ExhibitionPoster key={item.imageUrl} url={item.imageUrl} title={exhibitionTitle(item.title)} />
+                  </View>)}
+                </ScrollView>
+                {[-1, 1].map(direction => {
+                  const next = selected + direction;
+                  if (!exhibitions[next]) return null;
+                  return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={exhibitionTitle(exhibitions[next].title)}
+                    style={[styles.arrow, direction < 0 ? { left: 0 } : { right: 0 }]} onPress={() => { setPage(next); posters.current?.scrollTo({ x: next * step, animated: true }); }}>
+                    <ThemedText style={styles.galleryArrowLabel}>{direction < 0 ? '‹' : '›'}</ThemedText></Pressable>;
+                })}
+              </View>
+              <View style={styles.galleryDots}>
+                {exhibitions.map((_, i) => <View key={i} style={[styles.galleryDot, i === selected && styles.galleryDotSelected]} />)}
+              </View>
+              <ThemedText style={styles.galleryHeading}>{exhibitionTitle(exhibit.title)}</ThemedText>
+              <ThemedText style={styles.galleryText}>{[exhibit.venue, t('assistant.exhibitionEnds', { date: exhibit.end }), exhibit.admission].filter(Boolean).join(' · ')}</ThemedText>
+              {isPublicRecommendationUrl(exhibit.url) && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Pressable accessibilityRole="link" style={styles.galleryButton} onPress={() => void openWebLink(exhibit.url!).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); })}><ThemedText style={styles.galleryText}>{t('assistant.exhibitionDetails')}</ThemedText></Pressable>
+                <Pressable accessibilityRole="button" style={[styles.galleryButton, styles.gallerySaveButton]} onPress={() => { setSaved(false); setSaveDate(getLocalDateKey()); setPending({ name: exhibitionTitle(exhibit.title), description: exhibit.venue, url: exhibit.url!, linkLabel: 'assistant.exhibitionDetails' }); }}><ThemedText style={[styles.galleryText, styles.gallerySaveLabel]}>{t('assistant.saveToCalendar')}</ThemedText></Pressable>
+              </View>}
+              <ThemedText style={styles.galleryText}>{t(exhibit.source === 'seoul' ? 'assistant.exhibitionSeoulSource' : 'assistant.exhibitionCultureSource')}</ThemedText>
+            </> : <><ThemedText style={styles.galleryText}>{t(exhibitionFailed ? 'assistant.exhibitionLoadError' : exhibitionResult ? 'assistant.exhibitionEmpty' : 'common.loading')}</ThemedText>
+              {exhibitionFailed && <Pressable onPress={() => setExhibitionAttempt(n => n + 1)}><ThemedText style={styles.galleryText}>{t('common.retry')}</ThemedText></Pressable>}</>}
+          </ScrollView>
+          : <MusicRecommendationGallery music={music} onClose={closePanel} />}
+      </Animated.View>}
     </View>
   </AppModal>;
 }
@@ -643,8 +717,9 @@ const styles = StyleSheet.create({
   dateActions: { gap: 8 },
   dateAction: { minHeight: 44, marginTop: 0, paddingVertical: 6, justifyContent: 'center' },
   saveConfirmation: { minHeight: 44, justifyContent: 'center', borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8, gap: 3 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
   recommendationSheet: { height: '74%' },
+  gallerySheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#151517' },
   sheet: { maxHeight: '80%', paddingHorizontal: 22, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: '#A59F90', marginTop: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },

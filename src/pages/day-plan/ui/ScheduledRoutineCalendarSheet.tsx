@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
@@ -91,7 +92,6 @@ function ScheduledRoutinePickRow({
     opacity: progress.value,
   }));
   const checkAnimStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
     transform: [{ scale: 0.55 + progress.value * 0.45 }],
   }));
 
@@ -113,7 +113,7 @@ function ScheduledRoutinePickRow({
           {label}
         </ThemedText>
         <Reanimated.View style={[styles.checkWrap, checkAnimStyle]}>
-          <IconSymbol name="checkmark" size={16} color={RetroFlatColors.light.primary} />
+          <CalendarPencilCheckbox checked={selected} ink={ink} size={18} />
         </Reanimated.View>
       </Pressable>
     </View>

@@ -1,3 +1,4 @@
+import { colorCalendars } from './colorCalendars';
 import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
 
 export type CalendarNoteStyle = { id?: string; paper: string; ink: string; rule: string; accent: string; binding: 'linen' | 'stripe' | 'spiral' | 'clip' | 'stitch' | 'plain'; titleSize: number; titleTracking: number; titleWeight: '400' | '600'; lineSpacing: number; headingRuleWidth: number; pattern?: 'ruled' | 'dotted' | 'grid'; headerPaper?: string; headerInk?: string };
@@ -29,6 +30,7 @@ const posterNoteStyles = Object.fromEntries(POSTER_COLLECTION_THEMES.map(({ desi
 
 const themes: Record<string, CalendarNoteStyle> = {
   ...posterNoteStyles,
+  ...Object.fromEntries(colorCalendars.map(({ id, paper, ink, rule, accent }) => [id, style(paper, ink, rule, accent, 'plain')])),
   city: style('#FFF0D8', '#624428', '#DCC6A5', '#BD8A48', 'linen'),
   everyday: style('#F7F2E8', '#33312E', '#D3CCC0', '#AC5636', 'stripe'),
   sepia: style('#F2E4CC', '#534838', '#CFC0A3', '#7A7B48', 'linen'),
@@ -39,6 +41,7 @@ const themes: Record<string, CalendarNoteStyle> = {
   autumn: style('#F9EEDC', '#704D37', '#E2C9AD', '#96544A', 'linen'),
   winter: style('#F7F8FA', '#4D6075', '#D3DDE6', '#A6BBCB', 'stitch'),
   'pink-puppy': style('#FBE5E9', '#68454D', '#E5C4CB', '#C997A6', 'stitch'),
+  'basic-cream': style('#F2EEE3', '#373127', '#D9CFBC', '#9B5742', 'plain'),
   'cream-kitten': style('#F7EFE1', '#5F574B', '#D9CEBC', '#B4A38A', 'stitch'),
   'pink-vinyl': style('#F6E1E9', '#453440', '#DCB9C9', '#A76383', 'stripe'),
   'mono-cafe': style('#353638', '#FAF3E7', '#626366', '#AAA49B', 'linen'),

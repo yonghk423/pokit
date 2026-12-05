@@ -1,3 +1,4 @@
+import { type ColorCalendar, colorCalendar, isPlainCalendar } from './colorCalendars';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { RETIRED_CALENDAR_DESIGNS } from './retiredCalendarDesigns';
 import { freePhotoCalendar, type FreePhotoCalendar } from './freePhotoCalendars';
@@ -81,7 +82,7 @@ export const CITY_CALENDAR_THEMES = [
   ...CITY_ANIMATION_THEMES,
   ...POSTER_COLLECTION_THEMES,
 ] as const;
-export type HeroCalendarDesign = FreePhotoCalendar | PremiumPaper | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
+export type HeroCalendarDesign = ColorCalendar | FreePhotoCalendar | PremiumPaper | 'basic-cream' | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
 const monthOnlyIllustrationDesigns = new Set<string>(CITY_ANIMATION_THEMES.map(theme => theme.design));
 export const supportsCalendarPlanner = (design: HeroCalendarDesign) => design !== 'illustration' && !monthOnlyIllustrationDesigns.has(design);
 
@@ -94,11 +95,11 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function readHeroCalendarDesign(): HeroCalendarDesign {
   const saved = localStorageClient.getJson<string>(KEY);
   if (saved && RETIRED_CALENDAR_DESIGNS.has(saved)) return 'cream-kitten';
-  return freePhotoCalendar(saved) || isPremiumPaper(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : 'cream-kitten';
+  return freePhotoCalendar(saved) || isPremiumPaper(saved) || isPlainCalendar(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : 'cream-kitten';
 }
 export const isProCalendarDesign = (design: HeroCalendarDesign) => {
   const theme = freePhotoCalendar(design);
-  return !!theme && 'pro' in theme && theme.pro;
+  return !!colorCalendar(design) || !!theme && 'pro' in theme && theme.pro;
 };
 export function applyHeroCalendarDesign(design: HeroCalendarDesign) {
   if (isProCalendarDesign(design) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
@@ -119,6 +120,18 @@ export function useHeroCalendarCover(month: string) {
   };
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
+export function removeHeroCalendarCoverReferences(matches: (uri: string) => boolean) {
+  let changed = false;
+  for (const key of localStorageClient.listKeys('pokit:calendar-cover:')) {
+    const uri = localStorageClient.getJson<string>(key);
+    if (uri && matches(uri)) {
+      localStorageClient.removeItem(key);
+      changed = true;
+    }
+  }
+  if (changed) listeners.forEach(listener => listener());
+}
+
 export async function saveHeroCalendarCover(month: string, uri: string, fileName?: string | null) {
   const fs = require('expo-file-system/legacy') as typeof import('expo-file-system/legacy');
   if (!fs.documentDirectory) throw new Error('calendar_cover_storage_unavailable');

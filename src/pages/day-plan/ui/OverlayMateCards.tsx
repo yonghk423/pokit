@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { HeroTrashIcon } from './HeroTrashIcon';
 import { MateGridCard } from './MateGridCard';
 import { captureMateCardFront } from '../lib/captureMateCardFront';
@@ -183,7 +184,7 @@ export function OverlayRhythmCards({ items, width, height, ink, muted, isDark, r
         {items.map((item, index) => <ServiceTutorialTarget key={item.key} steps={index === 0 ? ['rhythmOpen'] : []}>
           <Pressable testID={`mate-overview-${item.key}`} accessibilityRole={deleteMode ? 'checkbox' : 'button'} accessibilityLabel={item.label} accessibilityState={deleteMode ? { checked: pickedKeys.includes(item.key) } : undefined} onPress={() => { tapHaptic(); if (deleteMode) setSelectedKeys(keys => keys.includes(item.key) ? keys.filter(key => key !== item.key) : [...keys, item.key]); else void openBook(item, index, gridNodes.current.get(item.key) ?? null); }} style={{ width: gridWidth, height: gridHeight, shadowColor: '#6F5942', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 5 } }}>
             <View ref={node => { if (node) gridNodes.current.set(item.key, node); else gridNodes.current.delete(item.key); }} collapsable={false} style={{ opacity: frontHidden && selected?.key === item.key ? 0 : 1 }}><MateGridCard item={item} width={gridWidth} height={gridHeight} isDark={isDark} /></View>
-            {deleteMode && <View style={{ position: 'absolute', top: 6, right: 6 }}><ThemedText style={{ color: '#000000' }}>{pickedKeys.includes(item.key) ? '✓' : '○'}</ThemedText></View>}
+            {deleteMode && <View style={{ position: 'absolute', top: 6, right: 6 }}><CalendarPencilCheckbox checked={pickedKeys.includes(item.key)} ink="#252822" size={23} /></View>}
           </Pressable>
         </ServiceTutorialTarget>)}
         {!items.length && <View style={{ width: '100%', minHeight: Math.max(240, height - 220), alignItems: 'center', justifyContent: 'center' }}>

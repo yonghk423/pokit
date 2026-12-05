@@ -3,11 +3,11 @@ import { premiumCalendarItems } from '../model/premiumCalendarPapers';
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: { DEBUG: 'DEBUG' } }));
 jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => true, useSubscriptionStore: { getState: () => ({}) } }));
 import { EVERYDAY_CINEMA_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
-import { isProCalendarPack, calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
+import { removeCityCalendarPack, isProCalendarPack, calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { downloadIllustrationCalendarAssets, isIllustrationCalendarInstalled } from './illustrationCalendarAssets';
+import { downloadIllustrationCalendarAssets, isStoredIllustrationCalendarCurrent, removeIllustrationCalendarThemes } from './illustrationCalendarAssets';
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn(), removeItem: jest.fn() } }));
-jest.mock('./illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn(), isIllustrationCalendarInstalled: jest.fn(), removeRetiredEverydayFiles: jest.fn() }));
+jest.mock('./illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn(), isStoredIllustrationCalendarCurrent: jest.fn(), removeRetiredEverydayFiles: jest.fn(), removeIllustrationCalendarThemes: jest.fn() }));
 beforeEach(() => jest.resetAllMocks());
 it('uses monthly street illustrations as full-page calendars', () => {
   expect(calendarPackThemes('city').every(theme => !supportsCalendarPlanner(theme.design))).toBe(true);
@@ -19,7 +19,7 @@ it('uses monthly street illustrations as full-page calendars', () => {
   }
 });
 it('keeps a fresh customer locked even with old preview caches', async () => {
-  (isIllustrationCalendarInstalled as jest.Mock).mockResolvedValue(true);
+  (isStoredIllustrationCalendarCurrent as jest.Mock).mockResolvedValue(true);
   expect(await isCityCalendarPackReady()).toBe(false);
 });
 it('does not complete a partial or failed download', async () => {
@@ -38,7 +38,7 @@ it('unlocks only after all theme downloads complete', async () => {
 });
 it('locks again when a downloaded file is missing', async () => {
   (localStorageClient.getJson as jest.Mock).mockReturnValue(true);
-  (isIllustrationCalendarInstalled as jest.Mock).mockResolvedValueOnce(false).mockResolvedValue(true);
+  (isStoredIllustrationCalendarCurrent as jest.Mock).mockResolvedValueOnce(false).mockResolvedValue(true);
   expect(await isCityCalendarPackReady()).toBe(false);
 });
 
@@ -54,9 +54,9 @@ it('downloads only the 50 City Animation themes when that pack is selected', asy
 it('marks a previously installed pack migrated only after all 100 current files are ready', async () => {
   const oldKey = 'pokit:everyday-cinema-pack:20261112-v1';
   (localStorageClient.getJson as jest.Mock).mockImplementation(key => key === oldKey);
-  (isIllustrationCalendarInstalled as jest.Mock).mockResolvedValue(true);
+  (isStoredIllustrationCalendarCurrent as jest.Mock).mockResolvedValue(true);
   expect(await isCityCalendarPackReady('everyday')).toBe(true);
-  expect(isIllustrationCalendarInstalled).toHaveBeenCalledTimes(100);
+  expect(isStoredIllustrationCalendarCurrent).toHaveBeenCalledTimes(100);
   expect(localStorageClient.removeItem).toHaveBeenCalledWith(oldKey);
   expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:everyday-cinema-pack:20261112-top-only-v4', true);
 });
@@ -93,4 +93,31 @@ it('downloads all ten poster themes for free with unique date marks', async () =
   await downloadCityCalendarPack(jest.fn(), 'poster-collection');
   expect(jest.mocked(downloadIllustrationCalendarAssets).mock.calls.flat()).toEqual(posters.map(theme => theme.themeId));
   expect(getCalendarPackDownload('poster-collection')).toEqual({ status: 'ready', count: 10 });
+});
+
+it('downloads, deletes and restores a whole series without touching another series', async () => {
+  const [other] = calendarPackThemes('season-summer');
+  const themes = calendarPackThemes('season-spring');
+  const ids = themes.map(theme => theme.themeId);
+  const files = new Set<string>([other.themeId]);
+  const values = new Map<string, unknown>();
+  jest.mocked(localStorageClient.getJson).mockImplementation(key => values.get(key));
+  jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { values.set(key, value); });
+  jest.mocked(downloadIllustrationCalendarAssets).mockImplementation(async id => { files.add(id); return { background: id }; });
+  jest.mocked(isStoredIllustrationCalendarCurrent).mockImplementation(async id => files.has(id));
+  jest.mocked(removeIllustrationCalendarThemes).mockImplementation(async ids => { ids.forEach(id => files.delete(id)); });
+
+  expect(await isCityCalendarPackReady('season-spring')).toBe(false);
+  await downloadCityCalendarPack(jest.fn(), 'season-spring');
+  expect(await isCityCalendarPackReady('season-spring')).toBe(true);
+  values.set('pokit:calendar-design', themes[0].design);
+  await removeCityCalendarPack('season-spring');
+  expect(removeIllustrationCalendarThemes).toHaveBeenCalledTimes(1);
+  expect(removeIllustrationCalendarThemes).toHaveBeenCalledWith(ids);
+  expect([...files]).toEqual([other.themeId]);
+  expect(values.get('pokit:calendar-design')).toBe('bold');
+  expect(await isCityCalendarPackReady('season-spring')).toBe(false);
+  await downloadCityCalendarPack(jest.fn(), 'season-spring');
+  expect(await isCityCalendarPackReady('season-spring')).toBe(true);
+  expect(jest.mocked(downloadIllustrationCalendarAssets).mock.calls.map(([id]) => id)).toEqual([...ids, ...ids]);
 });

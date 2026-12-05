@@ -13,14 +13,15 @@ function rememberPreview(key: string, source: string) {
   if (resolved.size > 256) resolved.delete(resolved.keys().next().value!);
 }
 let queue: Promise<unknown> = Promise.resolve();
-const root = () => `${fs.cacheDirectory}hero-previews-v1/`;
+export const photoPreviewFolder = 'hero-previews-v1';
+const root = () => `${fs.cacheDirectory}${photoPreviewFolder}/`;
 export function photoPreview(uri: string, maxEdge = 512): Promise<string> {
   const jobKey = `${maxEdge}:${uri}`;
   const ready = resolved.get(jobKey);
   if (ready) return Promise.resolve(ready);
   const existing = jobs.get(jobKey);
   if (existing) return existing;
-  const job = queue.catch(() => undefined).then(async () => {
+  const job: Promise<string> = queue.catch(() => undefined).then(async () => {
     if (!fs.cacheDirectory) return uri;
     // Uploaded photos already have unique names and existing cached previews.
     // Restored files may share a basename across backup folders.
@@ -50,15 +51,20 @@ export function photoPreview(uri: string, maxEdge = 512): Promise<string> {
       }
       return destination;
     } finally { await fs.deleteAsync(result.uri, { idempotent: true }).catch(() => undefined); }
-  }).then(source => { if (source !== uri) rememberPreview(jobKey, source); return source; }).catch(() => uri);
+  }).then(source => { if (source !== uri && jobs.get(jobKey) === job) rememberPreview(jobKey, source); return source; }).catch(() => uri);
   queue = job;
   jobs.set(jobKey, job);
-  void job.finally(() => jobs.delete(jobKey));
+  void job.finally(() => { if (jobs.get(jobKey) === job) jobs.delete(jobKey); });
   return job;
 }
 
-export async function clearHeroPhotoPreviews() {
-  await queue;
+export function clearHeroPhotoPreviews(): Promise<void> {
   resolved.clear();
-  if (fs.cacheDirectory) await fs.deleteAsync(root(), { idempotent: true });
+  jobs.clear();
+  const clear = queue.catch(() => undefined).then(async () => {
+    resolved.clear();
+    if (fs.cacheDirectory) await fs.deleteAsync(root(), { idempotent: true });
+  });
+  queue = clear;
+  return clear;
 }

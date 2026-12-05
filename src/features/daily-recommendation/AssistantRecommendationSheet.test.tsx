@@ -1,4 +1,6 @@
+import { chartWeek } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
+import { Linking } from 'react-native';
 import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -32,7 +34,7 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedProps: (props: () => object) => props(),
     Easing: native.Easing,
     ReduceMotion: { System: 'system' },
-    FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
+    FadeOut: { duration: () => ({ reduceMotion: () => undefined }) },
     FadeIn: { duration: () => ({ reduceMotion: () => undefined }) },
     runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
     useSharedValue: (value: number) => react.useRef({ value }).current,
@@ -352,7 +354,12 @@ it('uses the saved user area and updates the exhibition city even when food refr
     await act(async () => { pressable(tree, 'assistant.useCurrentLocation').props.onPress(); });
     expect(load).toHaveBeenLastCalledWith('인천', kstDayKey());
     expect(localStorageClient.getJson(detectedKey)).toBe('인천');
+    const recommendationSheet = tree.root.findByProps({ testID: 'assistant-recommendation-sheet' });
+    const listStyle = recommendationSheet.props.style;
     act(() => pressable(tree, 'assistant.exhibitionHeading').props.onPress());
+    expect(recommendationSheet.props.style).toEqual(listStyle);
+    expect(recommendationSheet.props.pointerEvents).toBe('none');
+    expect(tree.root.findByProps({ testID: 'assistant-recommendation-gallery' }).props.accessibilityViewIsModal).toBe(true);
     expect(tree.root.findAllByProps({ children: '인천 전시' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'exhibition-poster-skeleton' }).length).toBeGreaterThan(0);
     const image = tree.root.findAll(node => node.props.source?.uri === poster && typeof node.props.onLoad === 'function')[0];
@@ -532,5 +539,86 @@ it('shows updating only on the sections served by an active recommendation reque
     expect(busySections()).toHaveLength(0);
   } finally {
     act(() => { finish(); tree?.unmount(); });
+  }
+});
+
+it('loads Netflix only on expansion, reuses this week and saves the official title link', async () => {
+  const picks = [1,2,3,4,5,6,7].map(rank => ({title:'Film '+rank, rank, category:'Films (English)',
+    reason:{ko:'추천 이유'}, url:'https://www.netflix.com/title/'+rank}));
+  mockPlanToken.mockResolvedValue('test');
+  const response = {data:{week:chartWeek(new Date()),picks}};
+  let finishRequest!: (value: typeof response) => void;
+  mockPlanInvoke.mockReturnValue(new Promise<typeof response>(resolve => { finishRequest = resolve; }));
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    expect(mockPlanInvoke).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) await act(async () => pressable(tree,'assistant.netflixSection').props.onPress());
+    expect(pressable(tree, 'assistant.netflixSection').props.accessibilityState).toEqual({ expanded: false, busy: true });
+    expect(tree.root.findAllByProps({ children: 'assistant.plansUpdating' }).length).toBeGreaterThan(0);
+    await act(async () => finishRequest(response));
+    expect(pressable(tree, 'assistant.netflixSection').props.accessibilityState).toEqual({ expanded: false, busy: false });
+    await act(async () => pressable(tree, 'assistant.netflixSection').props.onPress());
+    expect(mockPlanInvoke).toHaveBeenCalledTimes(1);
+    await act(async () => pressable(tree,'assistant.netflixOpen').props.onPress());
+    expect(openWebLink).toHaveBeenCalledWith(picks[(new Date().getDay()+2)%7].url);
+    act(() => pressable(tree,'assistant.saveToCalendar').props.onPress());
+    act(() => tree.root.findAllByProps({testID:'confirm-recommendation-date'})[0].props.onPress());
+    expect(localStorageClient.getJson('pokit:canvas-events:'+getLocalDateKey())).toEqual([
+      expect.objectContaining({title:picks[(new Date().getDay()+2)%7].title,recommendation:expect.objectContaining({url:picks[(new Date().getDay()+2)%7].url})}),
+    ]);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem('pokit:netflix-weekly:v1');
+    localStorageClient.removeItem('pokit:canvas-events:'+getLocalDateKey());
+  }
+});
+
+it('opens the selected music recommendation as an exact YouTube watch link', async () => {
+  const cacheKey = 'pokit:music-recommendations:v2:ko';
+  localStorageClient.removeItem(cacheKey);
+  const picks = [
+    { id: 'mockVideo01', title: 'First song', channel: 'First artist', thumbnail: 'https://i.ytimg.com/vi/mockVideo01/hqdefault.jpg' },
+    { id: 'mockVideo02', title: 'Second song with an extra long name that does not fit on a single line', channel: 'Second artist with a long channel name', thumbnail: 'https://i.ytimg.com/vi/mockVideo02/hqdefault.jpg' },
+  ];
+  mockPlanToken.mockResolvedValue('test');
+  const fetchedAt = new Date().toISOString();
+  localStorageClient.setJson(cacheKey, { fetchedAt, policyVersion: 2, picks });
+  mockPlanInvoke.mockResolvedValue({ data: { fetchedAt, policyVersion: 3, picks } });
+  const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => tree.root.findAll(node => typeof node.props.onShow === 'function')[0].props.onShow());
+    expect(pressable(tree, 'assistant.musicHeading').props.accessibilityValue).toEqual({ text: '02' });
+    await act(async () => pressable(tree, 'assistant.musicHeading').props.onPress());
+    expect(mockPlanInvoke).toHaveBeenCalledWith('music-recommendations', expect.objectContaining({ body: { locale: 'ko' } }));
+    expect(tree.root.findAllByProps({ children: 'First song' }).length).toBeGreaterThan(0);
+    const thumbnails = picks.map(pick =>
+      tree.root.findAllByType(Image).find(node => node.props.source?.uri === pick.thumbnail)!,
+    );
+    const skeletons = () => tree.root.findAllByProps({ testID: 'music-thumbnail-skeleton' }).length;
+    const initialSkeletons = skeletons();
+    expect(initialSkeletons).toBeGreaterThan(0);
+    act(() => thumbnails[0].props.onDisplay());
+    expect(skeletons()).toBe(initialSkeletons / 2);
+    act(() => thumbnails[1].props.onError());
+    expect(skeletons()).toBe(0);
+    for (const [text, lines] of [[picks[1].title, 3], [picks[1].channel, 1]] as const) {
+      expect(tree.root.findAllByProps({ children: text }).some(node =>
+        node.props.numberOfLines === lines && node.props.ellipsizeMode === 'tail' && node.props.accessibilityLabel === text,
+      )).toBe(true);
+    }
+    await act(async () => pressable(tree, `${picks[1].title}, ${picks[1].channel}, assistant.musicYouTubeOpen`).props.onPress());
+    expect(openUrl).toHaveBeenCalledWith('https://www.youtube.com/watch?v=mockVideo02');
+    const gallery = tree.root.findByProps({ testID: 'assistant-recommendation-gallery' });
+    const closeGallery = gallery.findAll(node => node.props.accessibilityLabel === 'common.close' && typeof node.props.onPress === 'function')[0];
+    act(() => closeGallery.props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'assistant-recommendation-gallery' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'assistant-recommendation-sheet' }).props.pointerEvents).toBe('auto');
+  } finally {
+    act(() => tree?.unmount());
+    openUrl.mockRestore();
+    localStorageClient.removeItem(cacheKey);
   }
 });

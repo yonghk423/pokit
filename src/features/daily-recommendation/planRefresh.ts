@@ -5,6 +5,7 @@ import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { readCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { localStorageClient as storage } from '@shared/lib/storage/localStorageClient';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
+import { SUPPORTED_APP_LOCALES } from '@shared/lib/i18n/model/locale';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { normalizePlanSearchQuery } from '../../../supabase/functions/daily-recommendation/planSearchQuery';
 
@@ -63,6 +64,22 @@ async function refreshChangedPlans(now: Date) {
         changed.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
     }
   }
+  for (const language of SUPPORTED_APP_LOCALES) {
+    const localeKey = keyFor(language);
+    const entries = language === locale ? records : storage.getJson<Record<string, Plan>>(localeKey);
+    if (!entries) continue;
+    const stale = Object.keys(entries).filter(id => !current.has(id));
+    if (stale.length) {
+      for (const id of stale) delete entries[id];
+      storage.setJson(localeKey, entries);
+      listeners.forEach(listener => listener());
+    }
+  }
+  const staleIds = [...attempted].filter(id => !current.has(id));
+  if (staleIds.length) {
+    for (const id of staleIds) attempted.delete(id);
+    storage.setJson(attemptedKey, [...attempted]);
+  }
   if (!changed.length) return;
   const token = await getHeroAiAccessToken();
   const useLocation = storage.getJson<boolean>(assistantLocationChoiceKey) === true;
@@ -76,7 +93,6 @@ async function refreshChangedPlans(now: Date) {
       events: changed.map(({ date, title, time }) => ({ date, title, time })) },
   }));
   if (error || !data || data.plans?.length !== changed.length) return;
-  for (const id of Object.keys(records)) if (!current.has(id)) delete records[id];
   changed.forEach(({ id, signature }, i) => {
     const { name, reason, searchQuery, links } = data.plans[i];
     records[id] = {

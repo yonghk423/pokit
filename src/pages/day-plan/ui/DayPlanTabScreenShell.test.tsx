@@ -8,6 +8,11 @@ let mockSafeTop = 0;
 let mockWeatherAvailable = true;
 let mockPlanMode = 'priority';
 let mockSegments = ['(tabs)', 'day-plan'];
+jest.mock('@features/subscriptions', () => ({
+  selectCanTestProStoreItems: () => true,
+  useSubscriptionStore: Object.assign(() => true, { getState: () => ({}) }),
+}));
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn() }), useSegments: () => mockSegments, useLocalSearchParams: () => ({}) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: mockSafeTop }) }));
 jest.mock('@entities/day-plan', () => ({ consumePendingWidgetPlanMode: jest.fn(async () => null), useDayPlanDraftStore: (selector: (state: unknown) => unknown) => selector({ planMode: mockPlanMode, setPlanMode: jest.fn() }) }));
@@ -92,7 +97,10 @@ it.each(['day-plan', 'comic-day'])('keeps %s header ownership while another tab 
 });
 
 
-it('reserves the full comic header before weather and title arrive and retains it after failure', async () => {
+it.each(['bold', 'basic-cream', 'jet-black'] as const)('keeps the %s header steady as weather loads and fails', async design => {
+  const { applyHeroCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign') as typeof import('../model/heroCalendarDesign');
+  const previousDesign = readHeroCalendarDesign();
+  act(() => applyHeroCalendarDesign(design));
   mockWeatherAvailable = false;
   mockPlanMode = 'priority';
   let tree!: ReactTestRenderer;
@@ -103,8 +111,12 @@ it('reserves the full comic header before weather and title arrive and retains i
     weather: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'comic-header-weather-slot' })[0].props.style).minHeight,
   });
   const reserved = dimensions();
-  expect(reserved.weather).toBeGreaterThanOrEqual(28);
-  expect(reserved.header).toBe(46 + reserved.weather);
+  if (design === 'bold') {
+    expect(reserved.weather).toBeGreaterThanOrEqual(28);
+    expect(reserved.header).toBe(46 + reserved.weather);
+  } else {
+    expect(reserved).toEqual({ header: 44, weather: 44 });
+  }
   mockWeatherAvailable = true;
   await act(async () => tree.update(render(true)));
   expect(tree.root.findAllByProps({ testID: 'weather-guide-owner' }).length).toBeGreaterThan(0);
@@ -113,7 +125,7 @@ it('reserves the full comic header before weather and title arrive and retains i
   await act(async () => tree.update(render(true)));
   expect(tree.root.findAllByProps({ testID: 'weather-guide-owner' })).toHaveLength(0);
   expect(dimensions()).toEqual(reserved);
-  act(() => tree.unmount());
+  act(() => { tree.unmount(); applyHeroCalendarDesign(previousDesign); });
   mockWeatherAvailable = true;
 });
 
@@ -209,11 +221,12 @@ it('keeps calendar collection controls below the notch in normal layout flow', a
   } finally { act(() => tree.unmount()); mockSafeTop = 0; mockSegments = ['(tabs)', 'day-plan']; }
 });
 
-it('shows weather on the main calendar and removes it when entering a diary', async () => {
-  const { setCalendarBackdropVisible } = require('../model/heroCalendarDesign');
+it.each(['bold', 'basic-cream', 'jet-black'] as const)('shows weather on the %s main calendar and removes it when entering a diary', async design => {
+  const { applyHeroCalendarDesign, readHeroCalendarDesign, setCalendarBackdropVisible } = require('../model/heroCalendarDesign') as typeof import('../model/heroCalendarDesign');
+  const previousDesign = readHeroCalendarDesign();
   mockWeatherAvailable = true;
   mockSegments = ['(tabs)'];
-  act(() => setCalendarBackdropVisible(true));
+  act(() => { applyHeroCalendarDesign(design); setCalendarBackdropVisible(true); });
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<DayPlanTabScreenShell tabName="comic-day"><View /></DayPlanTabScreenShell>); });
   try {
@@ -223,7 +236,9 @@ it('shows weather on the main calendar and removes it when entering a diary', as
     expect(tree.root.findAllByProps({ testID: 'weather-guide-owner' })).toHaveLength(0);
     act(() => setCalendarBackdropVisible(true));
     expect(tree.root.findAllByProps({ testID: 'weather-guide-owner' }).length).toBeGreaterThan(0);
-  } finally { act(() => tree.unmount()); act(() => setCalendarBackdropVisible(true)); }
+  } finally {
+    act(() => { tree.unmount(); applyHeroCalendarDesign(previousDesign); setCalendarBackdropVisible(true); });
+  }
 });
 
 it('keeps only the calendar return action visible over the diary while recording', async () => {

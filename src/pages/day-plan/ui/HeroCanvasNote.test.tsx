@@ -95,6 +95,26 @@ it.each(['story', 'calendar', 'event'].flatMap(tab => [-1000, -40].map(distance 
   jest.restoreAllMocks();
 });
 
+it('clips the movable pocket above the reading panel throughout an upward drag', () => {
+  let gesture!: PanResponderCallbacks;
+  jest.spyOn(PanResponder, 'create').mockImplementation(config => { gesture = config; return { panHandlers: {} }; });
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date="2026-11-10" ink="#222222" initialHeight={800} />); });
+  try {
+    const pocketArea = tree.root.findByProps({ testID: 'hero-canvas-pocket-area' });
+    const panel = tree.root.findByProps({ testID: 'hero-canvas-reading-panel' });
+    const clipHeight = () => pocketArea.props.style.height.__getValue();
+    expect(pocketArea.props.style.overflow).toBe('hidden');
+    expect(clipHeight()).toBe(582);
+    act(() => gesture.onPanResponderGrant!({} as any, {} as any));
+    act(() => gesture.onPanResponderMove!({} as any, { dy: -120 } as any));
+    expect(clipHeight()).toBeLessThan(582);
+    expect(clipHeight()).toBe(panel.props.style.top.__getValue());
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
 it('restores the expanded panel on another date without a collapsed first render', () => {
   jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-panel-expanded' ? true : null);
   let tree!: ReactTestRenderer;

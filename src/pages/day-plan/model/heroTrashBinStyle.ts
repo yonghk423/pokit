@@ -51,3 +51,9 @@ export const HERO_TRASH_BIN_ITEMS: { id: TrashBinStyle; ko: string; en: string }
   { id: 'canvas', ko: '패브릭', en: 'Canvas' },
   { id: 'vintage', ko: '파우더 블루', en: 'Powder blue enamel' },
 ];
+
+export function resetDownloadedTrash(id: string) {
+  if (id !== 'trash-' + read()) return;
+  localStorageClient.setJson(KEY, 'mesh');
+  listeners.forEach(listener => listener());
+}

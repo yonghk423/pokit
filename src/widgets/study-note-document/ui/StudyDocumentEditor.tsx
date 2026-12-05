@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { SketchNewPageIcon } from './SketchNewPageIcon';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
@@ -852,16 +853,7 @@ function StudyDocumentBlockView({
         onPress={() => { tapHaptic('select'); onChangeBlock(block.id, { checked: !block.checked }); }}
         hitSlop={{ top: 8, right: 10, bottom: 8, left: 10 }}
         style={styles.checkBoxHitArea}>
-        <View
-          style={[
-            styles.checkBox,
-            {
-              borderColor: block.checked ? palette.onSurface : palette.outline,
-              backgroundColor: block.checked ? palette.onSurface : 'transparent',
-            },
-          ]}>
-          {block.checked ? <IconSymbol name="checkmark" size={12} color="#fff" /> : null}
-        </View>
+        <CalendarPencilCheckbox checked={block.checked === true} ink={palette.onSurface} size={LIST_CHECK_SIZE} />
       </Pressable>
     ) : block.kind === 'bullet' ? (
       <ThemedText
@@ -3163,14 +3155,6 @@ const styles = StyleSheet.create({
   numberedMarker: {
     minWidth: 28,
     paddingRight: 2,
-  },
-  checkBox: {
-    width: LIST_CHECK_SIZE,
-    height: LIST_CHECK_SIZE,
-    borderWidth: 1.5,
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   checkBoxHitArea: {
     width: 28,

@@ -1,4 +1,5 @@
-import { HeroCalendarWidgetSync } from './HeroCalendarWidgetSync';
+import { updateCalendarWidget } from '../model/calendarWidgetSnapshot';
+jest.mock('../model/calendarWidgetSnapshot', () => ({ updateCalendarWidget: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../model/heroCanvasEvents', () => ({ useCanvasEventDates: () => [] }));
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [] }) }));
@@ -100,10 +101,9 @@ it('hides only main calendar thumbnails while preserving records and restoring p
     const displayed = tree.root.findByType(CalendarPaper).props.diaries;
     expect(displayed[0].scenes[0].artworkUri).toBeUndefined();
     expect(displayed[0].scenes[0].memo).toBe('Writing');
-    expect(tree.root.findByType(HeroCalendarWidgetSync).props.diaries).toBe(displayed);
+    expect(updateCalendarWidget).toHaveBeenLastCalledWith(expect.objectContaining({ diaries }));
     expect(diaries[0].scenes[0].artworkUri).toBe('file:///photo.jpg');
     act(() => setCalendarPhotosHidden(false));
     expect(tree.root.findByType(CalendarPaper).props.diaries).toBe(diaries);
-    expect(tree.root.findByType(HeroCalendarWidgetSync).props.diaries).toBe(diaries);
   } finally { act(() => { tree.unmount(); setCalendarPhotosHidden(false); }); }
 });

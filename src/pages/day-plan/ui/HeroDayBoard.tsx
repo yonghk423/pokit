@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintBorder } from './HeroPrintBorder';
 import { PhotoDecorations } from './ProDiaryDecoration';
@@ -292,8 +293,8 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
           {index === 0 && <PhotoDecorations />}
           {deleteMode ? <>
             <View pointerEvents="none" style={[s.photoSelectionOutline, selected && { borderColor: '#B95D46' }]} />
-            <View pointerEvents="none" style={[s.photoSelectionMark, selected && { backgroundColor: '#B95D46', borderColor: '#B95D46' }]}>
-              {selected ? <ThemedText style={{ color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: '600' }}>✓</ThemedText> : null}
+            <View pointerEvents="none" style={s.photoSelectionMark}>
+              <CalendarPencilCheckbox checked={selected} ink="#302D2A" size={24} />
             </View>
           </> : null}
         </Pressable>
@@ -522,7 +523,7 @@ const s = StyleSheet.create({
   photoDeleteConfirmPressed: { transform: [{ translateY: 1 }], boxShadow: '-2px -2px 5px rgba(255,244,244,0.9), 2px 2px 5px rgba(157,104,113,0.24)' },
   photoDeleteDisabled: { backgroundColor: '#EBCDD0' },
   photoSelectionOutline: { ...StyleSheet.absoluteFill, borderWidth: 1.4, borderColor: 'transparent', zIndex: 2 },
-  photoSelectionMark: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 1.3, borderColor: '#9B958B', backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
+  photoSelectionMark: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 4, backgroundColor: '#F7F6F4', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
   selectionActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   selectionTouch: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 8 },
   bulkDelete: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },

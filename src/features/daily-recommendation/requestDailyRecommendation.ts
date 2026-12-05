@@ -6,7 +6,7 @@ import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib
 import {
   localCalendarEntries,
 } from './localInputs';
-import { kstDayKey, readCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
+import { recentRecommendationNames, kstDayKey, readCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   type Book,
@@ -126,11 +126,13 @@ export async function requestDailyRecommendation(
   nearbyArea = '',
   options?: DailyRecommendationOptions,
 ): Promise<DailyResult> {
-  if (events || nearbyArea) return fetchDailyRecommendation(events, nearbyArea, options);
-  const key = JSON.stringify([getAppLocale(), options?.day ?? getLocalDateKey()]);
+  const day = options?.day ?? getLocalDateKey();
+  const cached = readCachedDailyRecommendation(day);
+  if (cached) return { day, recommendations: cached.recommendations, recommendation: cached.recommendations[0] ?? null };
+  const key = JSON.stringify([getAppLocale(), day]);
   const pending = dailyRequests.get(key);
   if (pending) return pending;
-  const request = fetchDailyRecommendation(events, nearbyArea, options).finally(() => dailyRequests.delete(key));
+  const request = fetchDailyRecommendation(events, nearbyArea, { ...options, day }).finally(() => dailyRequests.delete(key));
   dailyRequests.set(key, request);
   return request;
 }
@@ -180,6 +182,7 @@ async function fetchDailyRecommendation(
       ...(options?.background ? { background: true } : {}),
       nearbyArea,
       generalPlaceRegion,
+      recentNames: recentRecommendationNames(targetDay, locale),
       finishedShelf,
       events: agenda.map((
         { date, title, location, note, preferences },

@@ -149,3 +149,36 @@ export function saveGoalDetailBlockConfig(blockId: string, config: unknown): voi
     byBlockId,
   });
 }
+
+/** A photo can be shared by the category template and an individual session note. */
+export function removeGoalDetailImageReferences(matches: (uri: string) => boolean) {
+  const root = readRoot();
+  let changed = false;
+  const changedCategories: string[] = [];
+  function clean(entries: Record<string, unknown> | undefined, categoryKeys?: string[]) {
+    if (!entries) return entries;
+    const next = { ...entries };
+    for (const [key, entry] of Object.entries(entries)) {
+      let containsDeletedImage = false;
+      const json = JSON.stringify(entry, (field, value) => {
+        if (field === 'imageUri' && typeof value === 'string' && matches(value)) {
+          containsDeletedImage = true;
+          return undefined;
+        }
+        return value;
+      });
+      if (containsDeletedImage) {
+        changed = true;
+        next[key] = JSON.parse(json);
+        categoryKeys?.push(key);
+      }
+    }
+    return next;
+  }
+  const byCategory = clean(root.byCategory, changedCategories);
+  const byBlockId = clean(root.byBlockId);
+  if (changed) {
+    localStorageClient.setJson(StorageKeys.goalDetailSettings, { ...root, byCategory, byBlockId });
+    changedCategories.forEach(notifyGoalDetailCategoryConfigChanged);
+  }
+}

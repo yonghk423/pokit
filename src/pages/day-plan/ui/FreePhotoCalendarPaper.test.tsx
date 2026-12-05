@@ -11,6 +11,7 @@ jest.mock('../lib/calendarStoreDownload', () => ({ diaryImages: () => undefined 
 jest.mock('../lib/storeArtwork', () => ({ useStoreArtwork: () => ({ artwork: { board: 1 } }) }));
 jest.mock('./usePremiumPackPaywall', () => ({ usePremiumPackPaywall: () => ({ present: async () => 'cancelled', modal: null }) }));
 jest.mock('./HeroCalendarPhoto', () => ({ HeroCalendarPhoto: () => null }));
+jest.mock('./IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 const props = {
   month: new Date(2026, 10, 1), today: new Date(2026, 10, 22), width: 330,
   diaries: [{ id: 'record', date: '2026-11-09', createdAt: 1, scenes: [{ id: 'photo', artworkUri: 'file:///saved.jpg' }] }] as any,

@@ -1,8 +1,8 @@
-import * as fs from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
+import * as fs from 'expo-file-system/legacy';
 import { CALENDAR_ARTWORK_LAYOUTS } from './illustrationCalendarLayouts';
 import { invokeDownload } from '@features/subscriptions/lib/downloadClient';
-import { posterCollectionTheme, POSTER_COLLECTION_REVISION } from '../model/posterCollectionThemes';
+import { posterCollectionFolder, posterCollectionTheme, POSTER_COLLECTION_REVISION } from '../model/posterCollectionThemes';
 export type CalendarAssets = { background: string };
 export const CALENDAR_ASSET_REVISION = '20261112-everyday-cinema-v1';
 const previousRevision = '20261109-fullbleed-v2';
@@ -13,7 +13,7 @@ const isCitypopRetro = (themeId: string) => themeId.startsWith('citypop-retro-')
 const isTexturedWatercolor = (themeId: string) => themeId.startsWith('textured-watercolor-');
 const legacyRoot = () => `${fs.documentDirectory}calendar-themes/${CALENDAR_ASSET_REVISION}/`;
 const collectionSeason = (id: string) => /^season-(spring|summer|autumn)-/.exec(id)?.[1];
-const cacheRoot = (themeId: string) => posterCollectionTheme(themeId) ? `${fs.documentDirectory}calendar-themes/${POSTER_COLLECTION_REVISION}/` : collectionSeason(themeId) ? `${fs.documentDirectory}calendar-themes/season-${collectionSeason(themeId)}-v1/` : themeId.startsWith('season-winter-') ? `${fs.documentDirectory}calendar-themes/season-winter-v2/` : themeId === 'textured-watercolor-01-fly-kite' ? `${fs.documentDirectory}calendar-themes/textured-watercolor-kite-v2/` : isEveryday(themeId)
+const cacheRoot = (themeId: string) => posterCollectionTheme(themeId) ? posterCollectionFolder(fs.documentDirectory) : collectionSeason(themeId) ? `${fs.documentDirectory}calendar-themes/season-${collectionSeason(themeId)}-v1/` : themeId.startsWith('season-winter-') ? `${fs.documentDirectory}calendar-themes/season-winter-v2/` : themeId === 'textured-watercolor-01-fly-kite' ? `${fs.documentDirectory}calendar-themes/textured-watercolor-kite-v2/` : isEveryday(themeId)
   ? `${fs.documentDirectory}calendar-themes/20261112-everyday-cinema-top-only-v4/`
   : isWarmSepia(themeId) ? `${fs.documentDirectory}calendar-themes/warm-sepia-open-panel-v2/`
     : isCitypopRetro(themeId) ? `${fs.documentDirectory}calendar-themes/citypop-retro-v1/`
@@ -143,6 +143,14 @@ async function hasLegacyDownload(themeId: string) {
   return files.every(file => file.exists && !file.isDirectory && file.size > 0);
 }
 
+// Store browsing only inspects the installed revision. Repairs run on an explicit download.
+export async function isStoredIllustrationCalendarCurrent(themeId: string): Promise<boolean> {
+  if (!fs.documentDirectory) return false;
+  const file = await fs.getInfoAsync(illustrationCalendarBackgroundUri(themeId), { md5: true });
+  const checksum = CALENDAR_ARTWORK_LAYOUTS[themeId]?.md5;
+  return !!checksum && file.exists && !file.isDirectory && file.size > 0 && file.md5 === checksum;
+}
+
 export async function isIllustrationCalendarInstalled(themeId: string): Promise<boolean> {
   if (!fs.documentDirectory) return false;
   const assets: CalendarAssets = { background: `${cacheRoot(themeId)}${themeId}/background.webp` };
@@ -184,10 +192,49 @@ async function removeUnusedCalendarDecorations() {
   }
 }
 
-export async function removeIllustrationCalendarTheme(themeId: string) {
-  await Promise.allSettled([pending.get(themeId), installing.get(themeId)].filter(Boolean));
-  pending.delete(themeId); readyAssets.delete(themeId);
-  if (fs.documentDirectory) await fs.deleteAsync(`${cacheRoot(themeId)}${themeId}/`, { idempotent: true });
+// Listing a collection must never repair or download files, including older revisions.
+export async function storedIllustrationThemes(themeIds: readonly string[]) {
+  const found = new Map<string, string>();
+  if (!fs.documentDirectory) return found;
+  const root = fs.documentDirectory + 'calendar-themes/';
+  if (!(await fs.getInfoAsync(root)).exists) return found;
+  const wanted = new Set(themeIds);
+  const revisions = (await fs.readDirectoryAsync(root)).filter(name => /^[\w-]+$/.test(name));
+  await Promise.all(revisions.map(async revision => {
+    const parent = root + revision + '/';
+    const names = await fs.readDirectoryAsync(parent);
+    await Promise.all(names.filter(name => wanted.has(name)).map(async name => {
+      const uri = parent + name + '/background.webp';
+      const file = await fs.getInfoAsync(uri);
+      if (file.exists && !file.isDirectory && file.size > 0 && (!found.has(name) || uri === illustrationCalendarBackgroundUri(name))) {
+        found.set(name, uri);
+      }
+    }));
+  }));
+  return found;
+}
+
+export async function removeIllustrationCalendarThemes(themeIds: readonly string[]) {
+  if (!fs.documentDirectory) return;
+  const selected = new Set(themeIds.filter(themeId => CALENDAR_ARTWORK_LAYOUTS[themeId]));
+  await Promise.allSettled([...selected].flatMap(themeId => [pending.get(themeId), installing.get(themeId)]));
+  for (const themeId of selected) {
+    pending.delete(themeId);
+    readyAssets.delete(themeId);
+  }
+
+  const root = fs.documentDirectory + 'calendar-themes/';
+  if (!(await fs.getInfoAsync(root)).exists) return;
+  const revisions = (await fs.readDirectoryAsync(root)).filter(name => /^[\w-]+$/.test(name));
+  const pathsByRevision = await Promise.all(revisions.map(async revision => {
+    const parent = root + revision + '/';
+    const themes = await fs.readDirectoryAsync(parent);
+    return themes.filter(themeId => selected.has(themeId)).map(themeId => parent + themeId + '/');
+  }));
+  const results = await Promise.allSettled(pathsByRevision.flat().map(path => fs.deleteAsync(path, { idempotent: true })));
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason;
+  }
 }
 
 /** City Animation and the retired Everyday pack shared a cache directory in v1. */

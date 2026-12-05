@@ -6,7 +6,7 @@
 
 "NSCameraUsageDescription" = "Camera access is needed to take photos for your characters and scenes.";
 
-"NSLocationWhenInUseUsageDescription" = "Allow location while using the app for local weather and nearby restaurant suggestions in Diary Assistant.";
+"NSLocationWhenInUseUsageDescription" = "Daylight uses your location to show local weather and suggest places to visit, restaurants, and cafés nearby.";
 
 "NSCalendarsUsageDescription" = "Show events from your selected calendars alongside your diary.";
 

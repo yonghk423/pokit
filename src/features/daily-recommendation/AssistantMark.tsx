@@ -7,10 +7,15 @@ const smile = 'M9 16 Q12 19 15 16';
 const sparkle = 'M21 0 Q21 5 26 6 Q21 7 21 12 Q20 7 16 6 Q20 5 21 0Z';
 const lettering = 'M2 15Q4.5 8 7 3Q9.8 8 12 15M4 10.5l6.4-.1M15 3.1l5.5-.1m-2.7.2.1 11.7M15 15l5.8-.1';
 
-export function AssistantMark({ badge = false, color = '#000000', outlineColor }: { badge?: boolean; color?: string; outlineColor?: string }) {
+export function AssistantMark({ badge = false, showBackground = true, color = '#000000', outlineColor }: {
+  badge?: boolean;
+  showBackground?: boolean;
+  color?: string;
+  outlineColor?: string;
+}) {
   const ink = color;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: badge ? 5 : 3, paddingHorizontal: badge ? 7 : 0,
-    borderRadius: 14, backgroundColor: badge ? 'rgba(232, 226, 216, 0.12)' : 'transparent' }}>
+    borderRadius: 14, backgroundColor: badge && showBackground ? 'rgba(232, 226, 216, 0.12)' : 'transparent' }}>
     <Svg width={badge ? 24 : 19} height={badge ? 24 : 19} viewBox={outlineColor ? '-1 -1 28 28' : '0 0 26 26'} accessible={false}>
       {outlineColor && <G stroke={outlineColor} strokeLinecap="round" strokeLinejoin="round">
         <Path d={bubble} fill="none" strokeWidth={3.6} />

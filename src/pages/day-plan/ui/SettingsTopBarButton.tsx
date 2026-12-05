@@ -15,6 +15,7 @@ import { loadAnnouncementReadIds } from '@shared/lib/storage';
 import { openSupportMailComposer } from '@shared/lib/support';
 import { IconSymbol } from '@shared/ui/icon-symbol';
 
+import { SettingsIconButton, type SettingsIconProps } from './SettingsIconButton';
 import type { DayPlanPalette } from '../lib/dayPlanPalette';
 
 const SHADOW = 1;
@@ -34,8 +35,6 @@ type TopBarIconButtonProps = {
   shadow: string;
   iconColor: string;
   border: string;
-  compact?: boolean;
-  outlineColor?: string;
 };
 
 function TopBarIconButton({
@@ -48,30 +47,23 @@ function TopBarIconButton({
   shadow,
   iconColor,
   border,
-  compact = false,
-  outlineColor,
 }: TopBarIconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      hitSlop={compact ? { left: 9, right: 9 } : undefined}
       style={({ pressed }) => [
         styles.shell,
         { marginRight: SHADOW, marginBottom: SHADOW },
         pressed && styles.pressed,
       ]}>
-      {name === 'gearshape' ? <View pointerEvents="none" style={[styles.moreHit, compact && styles.compactMoreHit]}>
-        {[0, 1, 2].map(dot => <View key={dot} style={[styles.moreDot, { backgroundColor: iconColor }, outlineColor && { borderWidth: 1, borderColor: outlineColor }]} />)}
-      </View> : <>
-        <View pointerEvents="none" style={[styles.shadow, { backgroundColor: shadow, transform: [{ translateX: SHADOW }, { translateY: SHADOW }] }]} />
-        <View style={[styles.iconHit, { backgroundColor: face, borderWidth: 0 }]}>
-          <PaperGrain opacity={0.25} />
-          <HanddrawnFrame color={border} />
-          <IconSymbol name={name} size={18} color={iconColor} />
-        </View>
-      </>}
+      <View pointerEvents="none" style={[styles.shadow, { backgroundColor: shadow, transform: [{ translateX: SHADOW }, { translateY: SHADOW }] }]} />
+      <View style={[styles.iconHit, { backgroundColor: face, borderWidth: 0 }]}>
+        <PaperGrain opacity={0.25} />
+        <HanddrawnFrame color={border} />
+        <IconSymbol name={name} size={18} color={iconColor} />
+      </View>
       {showBadge ? (
         <View
           pointerEvents="none"
@@ -85,10 +77,7 @@ function TopBarIconButton({
 }
 
 /** 오늘 탭 상단 — 공지 · 문의 · 설정 (공지·문의는 레이아웃 설정으로 숨김 가능) */
-export function SettingsTopBarButton({ c: _c, compact = false, backdropInk }: Props & {
-  compact?: boolean;
-  backdropInk?: { color: string; outlineColor?: string };
-}) {
+export function SettingsTopBarButton({ c: _c, compact, backdropInk }: Props & SettingsIconProps) {
   const router = useRouter();
   const isDark = useColorScheme() === 'dark';
   const locale = useAppLocaleStore((s) => s.locale);
@@ -156,21 +145,7 @@ export function SettingsTopBarButton({ c: _c, compact = false, backdropInk }: Pr
           }}
         />
       ) : null}
-      <TopBarIconButton
-        name="gearshape"
-        accessibilityLabel={t('settings.title')}
-        isDark={isDark}
-        face={face}
-        shadow={shadow}
-        iconColor={backdropInk?.color ?? iconColor}
-        border={border}
-        compact={compact}
-        outlineColor={backdropInk?.outlineColor}
-        onPress={() => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          router.push('/settings');
-        }}
-      />
+      <SettingsIconButton compact={compact} backdropInk={backdropInk} />
     </View>
   );
 }
@@ -197,9 +172,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     zIndex: 1,
   },
-  moreHit: { width: 44, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  compactMoreHit: { width: 26, gap: 3 },
-  moreDot: { width: 5, height: 5, borderRadius: 2.5 },
   pressed: {
     transform: [{ translateY: 1 }],
   },

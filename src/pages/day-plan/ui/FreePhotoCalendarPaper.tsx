@@ -9,7 +9,7 @@ import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
 import { groupCalendarDiaries } from '../lib/heroCalendar';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
-import { HeroCalendarPhoto } from './HeroCalendarPhoto';
+import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 const template = require('../../../../docs/design/photo-diary/city-calendar-template.json');
@@ -76,7 +76,7 @@ export function FreePhotoCalendarPaper({ agendaControl, renderRange, minimumHead
  return <Pressable key={key} accessibilityLabel={key} disabled={miniature || !onSelectDate} onPress={() => { tapHaptic('select'); onSelectDate?.(key); }} style={{ width:'14.2857%', height:rowHeight, alignItems:'center', overflow:'hidden' }}>
  {!miniature && <CalendarEventDot date={key} visible={eventDates.includes(key)} size={dotSize} color={ink === '#FFF5E4' ? '#FFE19D' : '#A64C37'} outline={outlineEventDot ? '#FFF5E4' : undefined} />}
  <View style={{width:"100%",alignItems:"center"}}><DateInk date={key}/><Text allowFontScaling={false} style={{ color:ink, opacity:active?1:.4, fontFamily:font, fontSize:dateSize, lineHeight:dateHeight, height:dateHeight + 2, flexShrink:0, borderWidth:selected?1:0, borderColor:ink, borderRadius:20, paddingHorizontal:3 }}>{date.getDate()}</Text></View>
- {uri && !miniature && <View style={{ width:grid.width/7*.8, height:Math.max(0, rowHeight - dotSpace - dateHeight - 3), borderWidth:1, borderColor:'#F8F0E5', borderRadius:2, overflow:'hidden' }}><HeroCalendarPhoto uri={uri}/></View>}
+ {uri && !miniature && <View style={{ width:grid.width/7*.8, height:Math.max(0, rowHeight - dotSpace - dateHeight - 3), ...calendarPhotoFrame, padding: 0.75 }}><HeroCalendarPhoto uri={uri}/></View>}
  </Pressable>;
  })}</View></>}
  </View>;

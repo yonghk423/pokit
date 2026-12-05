@@ -1,10 +1,10 @@
+import { isPlainCalendar } from '../model/colorCalendars';
 import { useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { CALENDAR_DESIGNS, CalendarPaper } from './HeroCalendarDesigns';
 import { HeroIllustrationCalendar } from './HeroIllustrationCalendar';
 import { IllustrationPlanner } from './IllustrationPlanner';
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
-import { CALENDAR_GRID_LAYOUTS } from '../lib/illustrationCalendarLayouts';
 import { CITY_CALENDAR_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
 import { calendarPackThemes, type CalendarPackId } from '../lib/cityCalendarPack';
 import { POSTER_COLLECTION_ID } from '../model/posterCollectionThemes';
@@ -49,8 +49,8 @@ function PaperWithAgenda({ design, controls }: { design: typeof CALENDAR_DESIGNS
   const [collapsed, setCollapsed] = useState(false);
   const onToggle = () => setCollapsed(value => !value);
   return <CalendarPaper {...common} design={design} agendaControl={{ collapsed, onToggle }} wallpaper layoutWidth={375} layoutHeight={605}
-    renderRange={(width, ink) => <IllustrationPlanner {...common} controls={{ ...controls, agendaCollapsed: collapsed }}
-      anchor={anchor} width={width} ink={ink} linkedEvents={[]} />} />;
+    renderRange={(width, ink) => <IllustrationPlanner {...common} controls={{ ...controls, agendaCollapsed: collapsed, onToggleAgenda: onToggle }}
+      anchor={anchor} width={width} ink={ink} linkedEvents={[]} onMove={isPlainCalendar(design) ? jest.fn() : undefined} />} />;
 }
 
 it.each(themes)('switches all periods in $paper $themeId', async ({ paper, themeId }) => {
@@ -65,9 +65,9 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
       const root = tree!.root;
       const planner = root.findByType(IllustrationPlanner);
       expect(planner.props.width).toBeGreaterThan(200);
-      if (themeId.startsWith('season-winter-')) {
-        const [, top, , height] = CALENDAR_GRID_LAYOUTS[themeId];
-        expect(720 - planner.parent!.props.style.bottom).toBeLessThanOrEqual(720 * (top + height) + 1);
+      if (themeId.startsWith('season-')) {
+        expect(root.findByProps({ testID: 'illustration-planner-viewport' }).props.style)
+          .toMatchObject({ top: 0, bottom: 104 });
       }
       const dates = root.findAll(node => typeof node.props.onPress === 'function' && node.props.testID?.startsWith('illustration-calendar-day-'));
       expect(new Set(dates.map(node => node.props.testID)).size).toBe(period);

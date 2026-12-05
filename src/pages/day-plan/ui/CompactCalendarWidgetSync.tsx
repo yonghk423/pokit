@@ -47,6 +47,8 @@ function WidgetData({ design, today, sync }: Props & { sync: Sync }) {
       let uri = '';
       if (photoCover) {
         uri = photoCover;
+      } else if (typeof asset === 'string') {
+        uri = asset;
       } else if (asset !== undefined) {
         try {
           uri = (await Asset.fromModule(asset).downloadAsync()).localUri ?? '';

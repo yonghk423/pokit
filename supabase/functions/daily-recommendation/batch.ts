@@ -1,3 +1,4 @@
+import type { UsageRecorder } from './openaiUsage.ts';
 import type { RecommendationLocale } from './locale.ts';
 import { bookChoices, type FinishedShelf } from './books.ts';
 import { discoverMenus } from './mealDirectory.ts';
@@ -42,6 +43,7 @@ export async function generateDailyBatch(
   diaries: Diary[],
   key: string,
   locale: RecommendationLocale = 'ko',
+  record?: UsageRecorder,
 ) {
   const [offers, books] = await Promise.all([
     discoverMenus(events),
@@ -106,6 +108,7 @@ Return ONE leisure choice overall across books, ordinary events and diary intent
   });
   if (!response.ok) throw Error('provider_error');
   const payload = await response.json();
+  await record?.('daily', response, payload);
   if (payload.status !== 'completed') throw Error('incomplete_batch');
   const batch = JSON.parse(
     payload.output.find((o: { type: string }) => o.type === 'message')?.content

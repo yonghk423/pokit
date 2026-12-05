@@ -429,6 +429,20 @@ export function SettingsPage() {
           <CalendarConnectionsSection isDark={isDark} />
           {FEATURE_FLAGS.driveBackupSettings ? <DriveBackupSection isDark={isDark} /> : null}
 
+          {Platform.OS !== 'web' && <SettingsSection surface={p.surface} isDark={isDark}>
+            <Pressable style={chrome.item} accessibilityRole="button" accessibilityLabel={t('settings.storage.title', locale)}
+              onPress={tap(() => router.push('/storage-settings'))}>
+              <View style={chrome.itemLeft}>
+                <SettingsRowIcon name="rectangle.stack" color={p.icon} boxBg={p.iconBoxBg} border={p.iconBorder} shadow={p.shadow} />
+                <View style={chrome.itemTextWrap}>
+                  <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{t('settings.storage.title', locale)}</ThemedText>
+                  <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{t('settings.storage.description', locale)}</ThemedText>
+                </View>
+              </View>
+              <IconSymbol name="chevron.right" size={14} color={p.chevron} />
+            </Pressable>
+          </SettingsSection>}
+
           {FEATURE_FLAGS.dailyRhythmWindow ? (
             <SettingsSection border={p.border} surface={p.surface} isDark={isDark}>
               {FEATURE_FLAGS.dailyRhythmWindow ? (

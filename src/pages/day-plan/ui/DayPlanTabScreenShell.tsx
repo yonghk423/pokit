@@ -1,3 +1,4 @@
+import { isPlainCalendar } from '../model/colorCalendars';
 import { Image as CalendarBackdropImage } from 'react-native';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
 import { calendarHeaderInk } from '../model/calendarHeaderInk';
@@ -74,6 +75,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const photoCalendar = freePhotoCalendar(calendarDesign);
   const illustrationSelected = isIllustrationCalendarDesign(calendarDesign) || !!photoCalendar;
   const calendarBackdrop = useCalendarBackdropVisible();
+  const basicCalendar = tabName === 'comic-day' && calendarBackdrop && isPlainCalendar(calendarDesign);
   const immersiveIllustration = tabName === 'comic-day' && illustrationSelected && calendarBackdrop;
   const { t } = useTranslation();
   const [canvasExpanded, setCanvasExpanded] = useState(false);
@@ -98,9 +100,10 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const weatherHeight = Math.max(28, Math.ceil(scaleTypeSize(22, appFontScale) * fontScale))
     + Math.ceil(scaleTypeSize(20, appFontScale) * fontScale) + 2;
   const characterHeight = Math.max(26, Math.ceil(scaleTypeSize(23, appFontScale) * fontScale));
-  // Keep the weather summary visible with space reserved before its data arrives.
+  const weatherSlotHeight = basicCalendar ? 44 : weatherHeight;
+  // Plain calendar themes fit the weather into the existing toolbar row.
   const showWeatherInfo = tabName !== 'calendar' && calendarBackdrop;
-  const comicHeaderHeight = showWeatherInfo ? Math.max(44 + characterHeight, 46 + weatherHeight) : 44;
+  const comicHeaderHeight = showWeatherInfo && !basicCalendar ? Math.max(44 + characterHeight, 46 + weatherHeight) : 44;
   const inTabs = segments.some((segment) => segment === '(tabs)');
   const isComicTab = tabName ? tabName === 'comic-day' || tabName === 'calendar' : inTabs && segments.every(segment => segment === '(tabs)');
   const fullCanvasHeader = isComicTab && tabName !== 'calendar' && (!calendarBackdrop || illustrationSelected);
@@ -180,7 +183,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
       <View style={[styles.root, { backgroundColor: hasWallpaper || isComicTab && !isDark && !composerKeyboardOpen && !cameraTabActive ? 'transparent' : shellBg, paddingTop: fullCanvasHeader ? 0 : insets.top }]}>
         {!photoCalendar && shellOverride === '#FAFAF6' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -insets.top, bottom: -200, backgroundColor: '#FAFAF6' }]} />}
         <View pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => { const height = Math.round(layout.height);
-          if (height > 0) setHeaderHeights(previous => previous[headerMode] === height ? previous : { ...previous, [headerMode]: height }); }} testID="day-plan-shell-header" style={[styles.stickyTopBar, shellOverride === '#FAFAF6' && { paddingTop: 0 }, fullCanvasHeader && { position: 'absolute', top: insets.top, left: 0, right: 0 }, hideComicHeader && { display: 'none' }]} accessibilityElementsHidden={hideComicHeader} importantForAccessibility={hideComicHeader ? 'no-hide-descendants' : 'auto'}>
+          if (height > 0) setHeaderHeights(previous => previous[headerMode] === height ? previous : { ...previous, [headerMode]: height }); }} testID="day-plan-shell-header" style={[styles.stickyTopBar, (shellOverride === '#FAFAF6' || basicCalendar) && { paddingTop: 0 }, fullCanvasHeader && { position: 'absolute', top: insets.top, left: 0, right: 0 }, hideComicHeader && { display: 'none' }]} accessibilityElementsHidden={hideComicHeader} importantForAccessibility={hideComicHeader ? 'no-hide-descendants' : 'auto'}>
           <PlanModeSwitch
             planMode={planMode}
             onSelectMode={handleSelectMode}
@@ -198,7 +201,7 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
                 {onClose ? <View style={[styles.trailingRow, isComicTab && styles.comicHeaderButtons]}>
                   {onClose ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => { tapHaptic(); onClose(); }} style={styles.closeButton}><ThemedText style={{ fontSize: 28, color: c.onSurface }}>×</ThemedText></Pressable> : null}
                 </View> : null}
-                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: showWeatherInfo ? weatherHeight : 0, display: showWeatherInfo ? 'flex' : 'none' }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} summaryInk={calendarControlsInk} /></View>{weatherActions}</View></View> : null}
+                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: weatherSlotHeight }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} summaryInk={calendarControlsInk} /></View>{weatherActions}</View></View> : null}
               </View>
             }
           />

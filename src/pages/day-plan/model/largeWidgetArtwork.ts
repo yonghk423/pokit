@@ -1,8 +1,9 @@
-import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
+import { documentDirectory } from 'expo-file-system/legacy';
+import { posterCollectionFolder, POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
 import type { HeroCalendarDesign } from './heroCalendarDesign';
 
 export type WidgetArtwork = {
-  source: number; ink: string; badge?: string; eventRing?: string; headingHeight?: number;
+  source: number | string; ink: string; badge?: string; eventRing?: string; headingHeight?: number;
   /** Vertical focal point for the short header cropped from this widget illustration. */
   compactFocusY?: number;
 };
@@ -34,23 +35,9 @@ const artwork = {
   'warm-sepia': { source: require('../../../../assets/widget-calendars/illustration/warm-sepia.webp'), ink: '#4c3627', compactFocusY: .22 },
 } satisfies Record<string, WidgetArtwork>;
 
-const posterWidgetSources = {
-  'poster-collection-01': require('../../../../assets/widget-calendars/illustration/poster-collection/01-record-shop.webp'),
-  'poster-collection-02': require('../../../../assets/widget-calendars/illustration/poster-collection/02-greenhouse.webp'),
-  'poster-collection-03': require('../../../../assets/widget-calendars/illustration/poster-collection/03-bakery.webp'),
-  'poster-collection-04': require('../../../../assets/widget-calendars/illustration/poster-collection/04-seaside-post-office.webp'),
-  'poster-collection-05': require('../../../../assets/widget-calendars/illustration/poster-collection/05-observatory.webp'),
-  'poster-collection-06': require('../../../../assets/widget-calendars/illustration/poster-collection/06-rainy-kyoto.webp'),
-  'poster-collection-07': require('../../../../assets/widget-calendars/illustration/poster-collection/07-pottery-studio.webp'),
-  'poster-collection-08': require('../../../../assets/widget-calendars/illustration/poster-collection/08-film-studio.webp'),
-  'poster-collection-09': require('../../../../assets/widget-calendars/illustration/poster-collection/09-forest-cabin.webp'),
-  'poster-collection-10': require('../../../../assets/widget-calendars/illustration/poster-collection/10-cherry-soda-diner.webp'),
-} satisfies Record<typeof POSTER_COLLECTION_THEMES[number]['design'], number>;
-
-const posterWidgets = new Map<string, WidgetArtwork>(POSTER_COLLECTION_THEMES.map(theme => [
-  theme.design,
-  { source: posterWidgetSources[theme.design], ink: theme.ink, compactFocusY: .22 },
-]));
+const posterWidgets = new Map<string, typeof POSTER_COLLECTION_THEMES[number]>(
+  POSTER_COLLECTION_THEMES.map(theme => [theme.design, theme]),
+);
 
 // Numbered store designs share one widget illustration per collection.
 const collectionKeys: Record<string, keyof typeof artwork> = {
@@ -61,7 +48,7 @@ const collectionKeys: Record<string, keyof typeof artwork> = {
 
 export function largeWidgetArtwork(design: HeroCalendarDesign): WidgetArtwork | undefined {
   const poster = posterWidgets.get(design);
-  if (poster) return poster;
+  if (poster) return { source: posterCollectionFolder(documentDirectory) + poster.themeId + '/background.webp', ink: poster.ink, compactFocusY: .22 };
   if (design === 'illustration') return artwork.city;
   const collection = design.replace(/-\d+$/, '');
   const key = collectionKeys[collection] ?? collection;

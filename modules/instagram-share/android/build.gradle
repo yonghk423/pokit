@@ -8,4 +8,7 @@ version = '1.0.0'
 
 android {
   namespace 'expo.modules.instagramshare'
+  defaultConfig {
+    versionName project.version.toString()
+  }
 }

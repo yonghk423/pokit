@@ -9,6 +9,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   assistantLocationChoiceKey,
   kstDayKey,
+  readWeekCache,
   readCachedDailyRecommendation,
 } from './cache';
 import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder';
@@ -72,7 +73,15 @@ export async function prefetchDailyRecommendation(now = new Date()): Promise<voi
 export function useDailyRecommendationPrefetch(enabled: boolean) {
   useEffect(() => {
     if (!enabled || Platform.OS === 'web') return;
+    let rollover: ReturnType<typeof setTimeout>;
     function onEntry() {
+      clearTimeout(rollover);
+      const now = new Date();
+      const nextMonday = new Date(now);
+      nextMonday.setDate(now.getDate() + 7 - (now.getDay() + 6) % 7);
+      nextMonday.setHours(0, 0, 0, 0);
+      rollover = setTimeout(onEntry, +nextMonday - +now);
+      readWeekCache();
       void prefetchDailyRecommendation();
       void refreshPlansOnEntry().catch(() => undefined);
     }
@@ -80,7 +89,7 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') onEntry();
     });
-    return () => subscription.remove();
+    return () => { clearTimeout(rollover); subscription.remove(); };
   }, [enabled]);
 }
 

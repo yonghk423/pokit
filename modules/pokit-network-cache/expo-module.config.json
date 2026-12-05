@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["PokitNetworkCacheModule"] },
+  "android": { "modules": ["expo.modules.pokitnetworkcache.PokitNetworkCacheModule"] }
+}

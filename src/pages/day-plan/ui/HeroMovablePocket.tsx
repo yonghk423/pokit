@@ -50,10 +50,10 @@ export function HeroMovablePocket({ defaultTop, ko }: { defaultTop: number; ko: 
     });
   if (!theme) return null;
   return <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 4 }]} onLayout={event => setBounds({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
-    <GestureDetector gesture={drag}>
+    {bounds.height >= HEIGHT && bounds.width >= WIDTH && <GestureDetector gesture={drag}>
       <Animated.View testID="hero-movable-pocket" accessible accessibilityLabel={translateUiText("봉투 장식")} accessibilityHint={translateUiText("꾹 누른 뒤 끌어서 이동")} style={{ position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT, transform: offset.getTranslateTransform() }}>
         <DiaryItemImage pointerEvents="none" accessible={false} source={theme.source} contentFit="contain" style={{ width: WIDTH, height: 37 }} />
       </Animated.View>
-    </GestureDetector>
+    </GestureDetector>}
   </View>;
 }

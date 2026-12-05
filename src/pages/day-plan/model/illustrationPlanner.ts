@@ -10,6 +10,7 @@ export type PlannerPeriod = typeof plannerPeriods[number]['days'];
 export type RenderCalendarRange = (width: number, ink: string) => React.ReactNode;
 export type PlannerControls = {
   agendaTheme?: { paper: string; ink: string; rule: string; accent: string };
+  agendaSummaryTheme?: { ink: string; rule: string; accent: string };
   agendaActionsTheme?: { paper: string; ink: string; rule: string; accent: string };
   layoutKey?: string;
   onQuickEditorActive?: (active: boolean) => void;

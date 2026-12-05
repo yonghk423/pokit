@@ -1,11 +1,11 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { CALENDAR_ARTWORK_LAYOUTS } from '../src/pages/day-plan/lib/illustrationCalendarLayouts';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IllustrationThemeCard, type CityTheme } from '../src/pages/day-plan/ui/IllustrationThemeCard';
-import { calendarPackThemes } from '../src/pages/day-plan/lib/cityCalendarPack';
+import { calendarPackThemes, calendarPackTitle, isCityCalendarPackReady } from '../src/pages/day-plan/lib/cityCalendarPack';
 import { EVERYDAY_CINEMA_GEOMETRY } from '../src/pages/day-plan/lib/everydayCinemaLayouts';
 import { loadIllustrationCalendarAssets } from '../src/pages/day-plan/lib/illustrationCalendarAssets';
 import { applyHeroCalendarDesign, useHeroCalendarDesign } from '../src/pages/day-plan/model/heroCalendarDesign';
@@ -25,7 +25,18 @@ export default function CalendarPackPage() {
   const { pack: value } = useLocalSearchParams<{ pack?: string }>();
   const pack = value === 'poster-collection' ? value : value === 'season-spring' ? 'season-spring' : value === 'season-summer' ? 'season-summer' : value === 'season-autumn' ? 'season-autumn' : value === 'season-winter' ? 'season-winter' : value === 'city' ? 'city' : value === 'warm-sepia' ? 'warm-sepia' : value === 'citypop-retro' ? 'citypop-retro' : value === 'textured-watercolor' ? 'textured-watercolor' : 'everyday';
   const themes = calendarPackThemes(pack);
-  const title = pack === 'poster-collection' ? translateUiText('포스터 컬렉션') : pack === 'season-spring' ? translateUiText('봄') : pack === 'season-summer' ? translateUiText('여름') : pack === 'season-autumn' ? translateUiText('가을') : pack === 'season-winter' ? translateUiText("겨울") : pack === 'city' ? translateUiText("시티 애니메이션") : pack === 'warm-sepia' ? 'Warm Sepia Open Panel' : pack === 'citypop-retro' ? translateUiText("시티팝 레트로") : pack === 'textured-watercolor' ? translateUiText("텍스처 수채화") : 'Everyday Cinema';
+  const title = calendarPackTitle(pack);
+  const [ready, setReady] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setReady(false);
+    void isCityCalendarPackReady(pack).catch(() => false).then(complete => {
+      if (!active) return;
+      if (complete) setReady(true);
+      else router.replace({ pathname: '/(tabs)/calendar', params: { view: 'illustrationDiary' } });
+    });
+    return () => { active = false; };
+  }, [pack, router]));
   const proPack = (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
   const isPro = useSubscriptionStore(selectCanTestProStoreItems);
   const paywall = usePremiumPackPaywall();
@@ -57,10 +68,10 @@ export default function CalendarPackPage() {
       <ThemedText accessibilityRole="header" style={{ flex: 1, color: ink, fontSize: 18, lineHeight: 26, textAlign: 'center' }}>{title}{proPack ? ' · Pro' : ''}</ThemedText>
       <View accessible={false} style={{ width: 44 }} />
     </View>
-    <FlatList data={themes as readonly CityTheme[]} numColumns={2} keyExtractor={theme => theme.design}
+    <FlatList data={ready ? themes as readonly CityTheme[] : []} numColumns={2} keyExtractor={theme => theme.design}
       contentContainerStyle={{ padding: 12 }} columnWrapperStyle={{ gap: 8 }}
       ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-      renderItem={({ item }) => <IllustrationThemeCard theme={item} pro={proPack} width={cardWidth} height={pack === 'season-winter' ? cardWidth * CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[1] / CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[0] : cardHeight} dark={dark} selected={selected === item.design} error={error === item.themeId} onApply={apply} />}
+      renderItem={({ item }) => <IllustrationThemeCard theme={item} pro={proPack} width={cardWidth} height={CALENDAR_ARTWORK_LAYOUTS[item.themeId] ? cardWidth * CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[1] / CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[0] : cardHeight} dark={dark} selected={selected === item.design} error={error === item.themeId} onApply={apply} />}
     />
     {paywall.modal}
   </SafeAreaView>;

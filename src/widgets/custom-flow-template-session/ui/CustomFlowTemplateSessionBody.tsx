@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { PaperGrain } from '@shared/ui/paper-grain';
@@ -1026,16 +1027,8 @@ function ChecklistTemplateView({
               hitSlop={4}
               onPress={() => toggleTask(task.id)}
               style={styles.checklistNoteMain}>
-              <View
-                style={[
-                  styles.checklistNoteCheck,
-                  {
-                    borderWidth: 0,
-                    backgroundColor: task.done ? (isDark ? '#555650' : '#E2E1DA') : 'transparent',
-                  },
-                ]}>
-                <HanddrawnFrame color={checkboxInk} />
-                {task.done ? <IconSymbol name="checkmark" size={10} color={isDark ? '#E2ECE5' : '#536B5D'} /> : null}
+              <View style={styles.checklistNoteCheck}>
+                <CalendarPencilCheckbox checked={task.done} ink={checkboxInk} size={20} />
               </View>
               <ThemedText
                 style={[
@@ -2976,16 +2969,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: 2,
   },
-  checklistNoteCheck: {
-    width: 16,
-    height: 16,
-    borderWidth: 1.5,
-    borderRadius: 0,
-    marginTop: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
+  checklistNoteCheck: { marginTop: 2, flexShrink: 0 },
   checklistNoteText: {
     flex: 1,
     fontSize: 13,

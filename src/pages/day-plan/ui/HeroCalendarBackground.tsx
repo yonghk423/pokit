@@ -1,10 +1,12 @@
+import { colorCalendar, isPlainCalendar } from '../model/colorCalendars';
+import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { IllustrationPlanner } from './IllustrationPlanner';
 import type { PlannerControls, RenderCalendarRange } from '../model/illustrationPlanner';
 import { CalendarPlansPanel, PlanAccentContext, PlanContext, readPlans } from './CalendarRangePlans';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
 import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
 import { isPremiumPaper, isRaisedCalendar } from '../model/premiumCalendarPapers';
-import { HeroCalendarWidgetSync } from './HeroCalendarWidgetSync';
+import { updateCalendarWidget } from '../model/calendarWidgetSnapshot';
 import { CompactCalendarWidgetSync } from './CompactCalendarWidgetSync';
 import { useCanvasEventDates } from '../model/heroCanvasEvents';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
@@ -60,10 +62,14 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const eventDates = [...new Set([...localEventDates, ...Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1)).filter(day => eventsOnDay(linked.events, day).length).map(getLocalDateKey)])];
   const insets = useSafeAreaInsets();
   const design = useHeroCalendarDesign();
+  useEffect(() => {
+    if (visible && focused) updateCalendarWidget({ design, month, today: date, diaries, eventDates });
+  }, [visible, focused, design, month, date, diaries, eventDates]);
   const freePhoto = freePhotoCalendar(design);
   const illustrated = isIllustrationCalendarDesign(design);
   const themeId = CITY_CALENDAR_THEMES.find(theme => theme.design === design)?.themeId ?? '01-rush-hour-commute';
-  const paperDesign = isPremiumPaper(design) || design === 'clipboard' || design === 'bold' || design === 'grid' || design === 'photo' || design === 'weather' ? design : 'bold';
+  const basicCream = isPlainCalendar(design);
+  const paperDesign = basicCream || isPremiumPaper(design) || design === 'clipboard' || design === 'bold' || design === 'grid' || design === 'photo' || design === 'weather' ? design : 'bold';
   const [measuredSize, setPaperSize] = useState(() => lastVisibleSize?.current ?? { width: 0, height: 0 });
   const windowSize = useWindowDimensions();
   // The iOS home artwork fills the window behind the floating tab bar.
@@ -190,10 +196,10 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const [agendaCollapsed, setAgendaCollapsed] = useState(false);
   const toggleAgenda = useCallback(() => setAgendaCollapsed(value => !value), []);
   const agendaControl = planner ? { collapsed: agendaCollapsed, onToggle: toggleAgenda } : undefined;
-  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive };
+  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme: colorCalendar(design), agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive };
   // Non-illustrated papers extend 24pt below the shell. Measure tab clearance
   // from the shell edge even when the opening hint is dismissed.
-  const paperBleed = illustrated ? 0 : 24;
+  const paperBleed = illustrated || basicCream ? 0 : 24;
   const tabClearance = planner ? paperBleed : 0;
   // The home tab bar overlays artwork and photo themes. For paper themes it
   // already shortens the measured viewport, so only undo the paper bleed.
@@ -206,10 +212,11 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const renderRange: RenderCalendarRange | undefined = rangeControls ? (width, ink) => (
     <IllustrationPlanner controls={rangeControls} anchor={month} today={date} diaries={displayDiaries}
       agendaSurface={freePhoto && 'calendarLift' in freePhoto ? agendaTheme : undefined}
-      linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} width={width} ink={ink} tabAccent={tabAccent} onSelectDate={onSelectDate} />
+      linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} width={width} ink={ink} tabAccent={design === 'basic-cream' ? '#A78968' : tabAccent} gridRule={basicCream ? rule : undefined} onSelectDate={onSelectDate}
+      onMove={basicCream ? delta => { tapHaptic('select'); if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); } : undefined} />
   ) : undefined;
   // Stay in the shell's normal flow: its measured header is the upper boundary.
-  return <View ref={root} collapsable={false} testID="hero-calendar-applied-design" style={{ flex: 1, marginTop: illustrated || freePhoto ? 0 : 8, marginBottom: -paperBleed, alignItems: 'stretch', overflow: 'hidden' }}>
+  return <View ref={root} collapsable={false} testID="hero-calendar-applied-design" style={{ flex: 1, backgroundColor: basicCream ? paper : undefined, marginTop: illustrated || freePhoto ? 0 : 8, marginBottom: -paperBleed, alignItems: 'stretch', overflow: 'hidden' }}>
     {visible && <View testID="calendar-viewport-measure" collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onLayout={({ nativeEvent: { layout } }) => {
       if (layout.width <= 0 || layout.height <= 0) return;
       const size = { width: layout.width, height: layout.height };
@@ -218,7 +225,6 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
       setPaperSize(previous => previous.width === size.width && previous.height === size.height ? previous : size);
     }} />}
     {lastVisibleSize && <CompactCalendarWidgetSync design={design} today={date} />}
-    {visible ? <HeroCalendarWidgetSync design={design} month={month} today={date} diaries={displayDiaries} eventDates={eventDates} /> : null}
     <PlanAccentContext.Provider value={noteStyle.accent}><PlanContext.Provider value={plans}>{paperWidth > 0 && paperSize.height > 0 ? <ScrollView key={lastVisibleSize ? panelHeight : undefined} ref={scroll} testID="calendar-note-scroll" contentOffset={calendarOffset} onScroll={onCalendarScroll} onScrollBeginDrag={event => {
         notesDrag.current = true;
         userDrag.current = Math.abs(event.nativeEvent.contentOffset.y - panelHeight) <= 4;

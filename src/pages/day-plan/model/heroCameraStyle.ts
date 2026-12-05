@@ -44,3 +44,9 @@ export function applyHeroCameraStyle(style: HeroCameraStyle) {
   localStorageClient.setJson(KEY, style);
   listeners.forEach(listener => listener());
 }
+
+export function resetDownloadedCamera(id: string) {
+  if (id !== 'camera-' + read()) return;
+  localStorageClient.setJson(KEY, 'mini-evo');
+  listeners.forEach(listener => listener());
+}

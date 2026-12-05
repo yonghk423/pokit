@@ -1,6 +1,8 @@
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { CalendarPaper, HeroCalendarDesigns, calendarPaperDays } from './HeroCalendarDesigns';
+import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
+import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ useSubscriptionStore: () => false, selectIsPro: () => false }));
@@ -11,6 +13,8 @@ jest.mock('../lib/calendarStoreDownload', () => ({
   installDiaryItem: jest.fn(async () => {}), storeDownloadErrorMessage: () => 'download error',
 }));
 jest.mock('./WeatherSummary', () => ({ WeatherSummary: () => null, getCalendarWeatherReport: () => null }));
+jest.mock('./IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
+jest.mock('./CalendarRangePlans', () => ({ DateInk: () => null }));
 jest.mock('./usePremiumPackPaywall', () => ({ usePremiumPackPaywall: () => ({ present: async () => 'cancelled', modal: null }) }));
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn() } }));
 beforeEach(() => {
@@ -48,6 +52,33 @@ it('applies and persists the selected free design', () => {
   expect(tree.root.findAllByType(CalendarPaper).every(paper => paper.props.miniature)).toBe(true);
   expect(tree.root.findAllByType(CalendarPaper).every(paper => paper.props.layoutWidth > 0)).toBe(true);
   act(() => tree.unmount());
+});
+
+it('renders photo and visible paper thumbnails at the same size as the basic calendar', () => {
+  let tree!: ReactTestRenderer;
+  const month = new Date(2026, 11, 1);
+  act(() => { tree = create(<HeroCalendarDesigns month={month} today={month} diaries={[]} onSelectDate={jest.fn()} />); });
+  try {
+    const basic = tree.root.findAllByProps({ testID: 'basic-cream-store-preview' })[0].props.style;
+    const thumbnails = tree.root.findAllByType(FreePhotoCalendarPaper);
+    expect(thumbnails).toHaveLength(PHOTO_CALENDARS.length);
+    for (const { props: thumbnail } of thumbnails) {
+      expect(thumbnail.width).toBe(basic.width);
+      expect(thumbnail.height).toBe(basic.height);
+    }
+    const standardPapers = tree.root.findAllByProps({ testID: 'calendar-paper' });
+    const premiumPapers = tree.root.findAllByProps({ testID: 'premium-calendar-store-paper' });
+    expect(standardPapers.length).toBeGreaterThan(0);
+    expect(premiumPapers.length).toBeGreaterThan(0);
+    for (const { props: paper } of standardPapers) {
+      expect(Object.assign({}, ...paper.style).height).toBe(basic.height);
+    }
+    for (const { props: paper } of premiumPapers) {
+      expect(paper.style).toMatchObject({ width: basic.width, height: basic.height });
+    }
+  } finally {
+    act(() => tree.unmount());
+  }
 });
 
 it.each(['bold', 'grid', 'photo'] as const)('always displays saved photos on their dates in %s', design => {

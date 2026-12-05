@@ -204,7 +204,7 @@ export function FlowReviewPage() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
           <View style={styles.heroSection}>
-            <ThemedText style={styles.heroKicker}>CURRENT SELECTION</ThemedText>
+            <ThemedText style={styles.heroKicker}>{t('flowReview.currentSelection')}</ThemedText>
             <ThemedText style={styles.heroTitle}>{t('flowReview.heroTitle')}</ThemedText>
             <ThemedText style={styles.heroSub}>
               {t('flowReview.heroSub', { count: rows.length, minutes: totalDurationMin })}

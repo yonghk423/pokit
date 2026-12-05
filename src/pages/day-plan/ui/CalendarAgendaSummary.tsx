@@ -1,3 +1,5 @@
+import { diarySheetBackground } from '@shared/config/theme';
+import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { EventStar } from './EventStar';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -25,8 +27,13 @@ function AgendaListIcon({ color }: { color: string }) {
 
 export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEvents = [] }: Props) {
   const { t } = useTranslation();
-  const palette = { paper: '#FFFFFF', ink: '#574E43', rule: '#E5E2DE', accent: '#8B6A54' };
-  const buttonPalette = palette;
+  const dark = useColorScheme() === 'dark';
+  const buttonPalette = controls.agendaSummaryTheme ?? { ink: '#574E43', rule: '#E5E2DE', accent: '#8B6A54' };
+  const palette = {
+    paper: diarySheetBackground[dark ? 'dark' : 'light'],
+    ink: dark ? '#F2EFE7' : '#574E43',
+    rule: dark ? '#F2EFE755' : '#574E4326',
+  };
   const buttonText = { color: buttonPalette.ink };
   const textColor = { color: palette.ink };
   const insets = useSafeAreaInsets();
@@ -55,7 +62,10 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
           <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{t('calendar.range.compactCount', { count: events.length })}</ThemedText>
         </Pressable>
         {onAdd && <Pressable testID="calendar-quick-add" accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={onAdd} style={styles.close}>
-          <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: buttonPalette.accent, alignItems: 'center', justifyContent: 'center' }}><ThemedText style={[styles.title, buttonText]}>+</ThemedText></View>
+          <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26" fill="none">
+            <Circle cx={13} cy={13} r={12.5} stroke={buttonPalette.accent} />
+            <Path d="M8.5 13h9 M13 8.5v9" stroke={buttonPalette.ink} strokeWidth={1.6} strokeLinecap="round" />
+          </Svg>
         </Pressable>}
     </View>
     {open && <AppModal visible transparent nativeAnimation="slide" onRequestClose={() => setOpen(false)}>
@@ -85,7 +95,7 @@ const styles = StyleSheet.create({
   range: { flexShrink: 1 },
   count: { fontSize: 14, fontWeight: '600' },
   preview: { flex: 1, fontSize: 15 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,26,22,.20)' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12 },
   heading: { marginBottom: 6, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headingLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

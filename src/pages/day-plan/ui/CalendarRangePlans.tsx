@@ -1,9 +1,9 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { rangePlansKey as key, readPlans, plansOnDate, reachesPlanLimit, usedPlanColors, type CalendarPlan } from '../model/calendarRangePlans';
 export { readPlans, type CalendarPlan } from '../model/calendarRangePlans';
 import type { CalendarNoteStyle } from '../model/calendarNoteStyle';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
 import Animated, { FadeInDown, FadeOutUp, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
@@ -233,7 +233,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   );
   return <View style={{height:maxHeight,backgroundColor:theme.paper,paddingHorizontal:18,paddingTop:Math.max(12, topInset),paddingBottom:8}}>
     <PaperGrain opacity={.3}/>
-    <ScrollView bounces={false} contentInsetAdjustmentBehavior="never" scrollEnabled={!paletteOpen} ref={planScroll} keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={{gap:10,paddingBottom:16}}>
+    <ScrollView bounces={false} contentInsetAdjustmentBehavior="never" scrollEnabled={!paletteOpen} showsVerticalScrollIndicator={false} ref={planScroll} keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={{gap:10,paddingBottom:16}}>
       {draft ? <Animated.View entering={planEnter} exiting={planExit} layout={planLayout} style={s.form}>
         {!paletteOpen && <>
         <ThemedTextInput placeholder={l[2]} accessibilityLabel={l[2]} placeholderTextColor={theme.ink+'99'} value={draft.name} onChangeText={name=>setDraft({...draft,name})} style={[s.input,{color:theme.ink,borderColor:theme.rule}]}/>
@@ -380,10 +380,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
                 onPress={() => togglePlanVisibility(plan.id)}
                 style={s.visibilityToggle}
               >
-                <Svg width={27} height={27} viewBox="0 0 24 24" accessible={false}>
-                  <Rect x={3} y={3} width={18} height={18} rx={4} fill={checked ? theme.ink : 'none'} fillOpacity={checked ? .1 : 1} stroke={theme.ink} strokeOpacity={checked ? .65 : .4} strokeWidth={1.3} />
-                  {checked && <Path d="m7.5 12 3 3 6-6" fill="none" stroke={theme.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />}
-                </Svg>
+                <CalendarPencilCheckbox checked={checked} ink={theme.ink} size={27} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={l[9] + ' · ' + plan.name} onPress={() => edit(plan)} style={[s.row, s.planName]}>
                 <View style={[s.planColor, { backgroundColor: markerColor(preview.color, theme.accent) }]} />
@@ -405,11 +402,10 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     {paywall.modal}
   </View>;
 }
-const englishMonth = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
-const englishDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' });
-const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 function PlanDatePicker({ value, theme, onSelect }: { value: string; theme: CalendarNoteStyle; onSelect: (value: string) => void }) {
+  const { t, locale } = useTranslation();
+  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const weekdays = Array.from({ length: 7 }, (_, day) => weekdayFormat.format(new Date(2026, 0, 4 + day)));
   const [month, setMonth] = useState(() => new Date(value + 'T12:00:00'));
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
@@ -418,15 +414,15 @@ function PlanDatePicker({ value, theme, onSelect }: { value: string; theme: Cale
   const cellCount = Math.ceil((firstDay + lastDate) / 7) * 7;
 
   return (
-    <View style={[s.datePicker, { borderColor: theme.rule }]} accessibilityLabel="Choose a date">
+    <View style={[s.datePicker, { borderColor: theme.rule }]} accessibilityLabel={t('assistant.saveDate')}>
       <View style={s.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" style={s.monthArrow} onPress={() => setMonth(new Date(year, monthIndex - 1, 1))}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.previous')} style={s.monthArrow} onPress={() => setMonth(new Date(year, monthIndex - 1, 1))}>
           <ThemedText style={[s.arrow, { color: theme.ink }]}>‹</ThemedText>
         </Pressable>
         <ThemedText accessibilityRole="header" style={{ color: theme.ink, fontSize: 14, fontWeight: '500' }}>
-          {englishMonth.format(month)}
+          {month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
         </ThemedText>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" style={s.monthArrow} onPress={() => setMonth(new Date(year, monthIndex + 1, 1))}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.next')} style={s.monthArrow} onPress={() => setMonth(new Date(year, monthIndex + 1, 1))}>
           <ThemedText style={[s.arrow, { color: theme.ink }]}>›</ThemedText>
         </Pressable>
       </View>
@@ -442,7 +438,7 @@ function PlanDatePicker({ value, theme, onSelect }: { value: string; theme: Cale
             <Pressable
               key={index}
               accessibilityRole="button"
-              accessibilityLabel={englishDate.format(date)}
+              accessibilityLabel={date.toLocaleDateString(locale, { dateStyle: 'full' })}
               accessibilityState={{ selected }}
               onPress={() => onSelect(dateKey)}
               style={s.dayCell}

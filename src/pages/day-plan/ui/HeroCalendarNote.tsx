@@ -1,8 +1,9 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { useEffect, useRef, useState } from 'react';
 import { AppAlert } from '@shared/lib/app-alert';
 import { Keyboard, Pressable, ScrollView, View, StyleSheet } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
 import { useAppFontSizeScale, useEffectiveAppFontId } from '@shared/lib/ui-font';
@@ -143,7 +144,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
   return <View testID="calendar-note" style={{ height, backgroundColor: theme.paper, paddingBottom: !listing && keyboardVisible ? 44 : 0 }}>
     <View style={{ paddingHorizontal: 20, paddingTop: 12, backgroundColor: theme.headerPaper ?? theme.paper, borderBottomWidth: theme.headingRuleWidth, borderBottomColor: theme.rule }}>
       <View style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12 }}>
-        <ThemedText accessibilityRole="header" style={{ fontSize: theme.titleSize, lineHeight: 32, letterSpacing: theme.titleTracking, fontWeight: theme.titleWeight, color: headerInk, flexGrow: 1 }}>Notes</ThemedText>
+        <ThemedText accessibilityRole="header" style={{ fontSize: theme.titleSize, lineHeight: 32, letterSpacing: theme.titleTracking, fontWeight: theme.titleWeight, color: headerInk, flexGrow: 1 }}>{t('planMode.dayNote')}</ThemedText>
 
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
@@ -181,7 +182,16 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
         })}
       </ScrollView> : mode === 'todo' ? <ScrollView ref={todoScroll} onLayout={event => { setTodoViewport(event.nativeEvent.layout.height); if (activeTodo.current) revealTodo(activeTodo.current); }} keyboardDismissMode="none" nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 80 }}>
         {displayedTodos.map(todo => <Animated.View key={todo.id} entering={todo.id === draftTodoId ? TODO_ROW_ENTER : undefined} onLayout={event => { todoLayouts.current[todo.id] = event.nativeEvent.layout; }} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: .5, borderColor: theme.rule }}>
-          <Pressable testID={`todo-check-${todo.id}`} accessibilityRole="checkbox" accessibilityLabel={todo.text || 'Task'} accessibilityState={{ checked: todo.completed, disabled: todo.id === draftTodoId }} disabled={todo.id === draftTodoId} onPress={() => handleUpdateTodos(todos.map(item => item.id === todo.id ? { ...item, completed: !item.completed } : item))} style={{ minWidth: 44, height: todoControlHeight, justifyContent: 'center' }}><Svg width={23} height={23} viewBox="0 0 24 24" accessible={false}><Rect x={3} y={3} width={18} height={18} rx={4} fill={todo.completed ? theme.ink : 'none'} fillOpacity={todo.completed ? .1 : 1} stroke={theme.ink} strokeOpacity={todo.completed ? .65 : .4} strokeWidth={1.3} />{todo.completed && <Path d="m7.5 12 3 3 6-6" fill="none" stroke={theme.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />}</Svg></Pressable>
+          <Pressable
+            testID={`todo-check-${todo.id}`}
+            accessibilityRole="checkbox"
+            accessibilityLabel={todo.text || 'Task'}
+            accessibilityState={{ checked: todo.completed, disabled: todo.id === draftTodoId }}
+            disabled={todo.id === draftTodoId}
+            onPress={() => handleUpdateTodos(todos.map(item => item.id === todo.id ? { ...item, completed: !item.completed } : item))}
+            style={{ minWidth: 44, height: todoControlHeight, justifyContent: 'center' }}>
+            <CalendarPencilCheckbox checked={todo.completed} ink={theme.ink} size={23} />
+          </Pressable>
           <View style={{ flex: 1, height: Math.max(48, Math.min(todoHeights[todo.id] ?? 50, Math.max(80, todoViewport - 24))), marginTop: todoTextInset, opacity: todo.completed ? .55 : 1 }}>
             <HeroInlineNote ref={handle => { todoInputs.current[todo.id] = handle; }} testID={todo.id === draftTodoId ? 'todo-draft-input' : `todo-text-${todo.id}`}
               storageKey={`pokit:independent-note:${selected}:todo:${todo.id}`} sources={noteSources} ink={bodyInk} placeholder={labels.taskHint} completed={todo.completed}
@@ -217,8 +227,8 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
       </View>}
       <View style={{ marginHorizontal: 20, height: 44, borderTopWidth: colorOpen || iconsOpen ? 0 : StyleSheet.hairlineWidth, borderTopColor: theme.rule, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 48, gap: 12 }}>
         <Pressable testID="note-text-color" accessibilityRole="button" accessibilityState={{ expanded: colorOpen }} onPress={() => { setIconsOpen(false); setColorOpen(value => !value); }} style={{ minWidth: 44, flexShrink: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}><ThemedText style={{ fontSize: 15, textAlign: 'center', color: theme.ink }}>{colorLabel}</ThemedText></Pressable>
-        <Pressable testID="note-illustrations" accessibilityRole="button" accessibilityLabel={locale === 'ko' ? '아이콘 추가' : 'Insert icon'} onPress={() => { setColorOpen(false); setIconsOpen(value => !value); }} style={{ width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><Image source={noteSources.checklist} contentFit="contain" style={{ width: 28, height: 30 }} /></Pressable>
-        <Pressable testID="note-dismiss-keyboard" accessibilityRole="button" accessibilityLabel="Hide keyboard" onPress={() => { todoInputs.current[activeTodo.current ?? '']?.blur(); richInput.current?.blur(); setColorOpen(false); setIconsOpen(false); Keyboard.dismiss(); }} style={{ position: 'absolute', right: 0, width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={theme.ink} /></Pressable>
+        <Pressable testID="note-illustrations" accessibilityRole="button" accessibilityLabel={t('notes.insertIcon')} onPress={() => { setColorOpen(false); setIconsOpen(value => !value); }} style={{ width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><Image source={noteSources.checklist} contentFit="contain" style={{ width: 28, height: 30 }} /></Pressable>
+        <Pressable testID="note-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={t('notes.hideKeyboard')} onPress={() => { todoInputs.current[activeTodo.current ?? '']?.blur(); richInput.current?.blur(); setColorOpen(false); setIconsOpen(false); Keyboard.dismiss(); }} style={{ position: 'absolute', right: 0, width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={theme.ink} /></Pressable>
       </View>
     </View>}
     {paywall.modal}

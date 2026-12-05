@@ -38,5 +38,10 @@ it('only requests newly added events; cached, legacy and edited entries do not r
   saveCanvasEvents(day, readCanvasEvents(day).map(event => ({ ...event, time: '11:00' })));
   await refreshPlansOnEntry(new Date(2026, 11, 4, 9));
   expect(mockInvoke).toHaveBeenCalledTimes(1);
+  await refreshPlansOnEntry(new Date(2026, 11, 7, 0));
+  expect(mockInvoke).toHaveBeenCalledTimes(1);
+  expect(localStorageClient.getJson(key)).toEqual({});
+  expect(localStorageClient.getJson('pokit:assistant:requested-plan-ids')).toEqual([]);
+  expect(readCanvasEvents(day).map(event => event.id)).toContain('mom');
   for (const date of ['2026-11-30', day, '2026-12-07']) saveCanvasEvents(date, []);
 });

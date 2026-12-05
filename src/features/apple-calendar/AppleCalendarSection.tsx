@@ -1,3 +1,4 @@
+import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { buildSettingsPalette, settingsChromeStyles as chrome } from '../../pages/settings/lib/settingsChrome';
 import { calendarDisplayTitle } from './calendarDisplayTitle';
@@ -66,9 +67,7 @@ export function AppleCalendarSection({ isDark }: { isDark: boolean }) {
       {[...new Set(calendars.map(calendar => calendarSourceLabel(calendar.sourceName, calendar.sourceType, ko)))].map(provider => <View key={provider} style={{ gap: 4, marginTop: 12 }}>
         <ThemedText style={{ color: ink, fontSize: 18, fontWeight: '600', marginBottom: 4 }}>{translateUiText(provider)}</ThemedText>
         {calendars.filter(calendar => calendarSourceLabel(calendar.sourceName, calendar.sourceType, ko) === provider).map(calendar => <Pressable key={calendar.id} accessibilityRole="checkbox" accessibilityLabel={`${translateUiText(provider)}, ${calendarDisplayTitle(calendar.title, ko)}`} accessibilityState={{ checked: ids.includes(calendar.id) }} onPress={() => select(ids.includes(calendar.id) ? ids.filter(id => id !== calendar.id) : [...ids, calendar.id])} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
-          <View style={{ width: 24, height: 24, borderWidth: 1, borderRadius: 4, borderColor: ink, alignItems: 'center', justifyContent: 'center' }}>
-            <ThemedText style={{ color: ink, fontSize: 18, lineHeight: 22, opacity: ids.includes(calendar.id) ? 1 : 0 }}>✓</ThemedText>
-          </View>
+          <CalendarPencilCheckbox checked={ids.includes(calendar.id)} ink={ink} size={24} />
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: calendar.color }} />
           <View style={{ flex: 1, paddingVertical: 8, gap: 3 }}>
             <ThemedText style={{ color: ink }}>{calendarDisplayTitle(calendar.title, ko)}</ThemedText>

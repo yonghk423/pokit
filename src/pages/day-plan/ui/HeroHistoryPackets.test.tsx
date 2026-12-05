@@ -1,6 +1,7 @@
 import { deleteNoteArchiveMonth } from '../lib/heroNoteArchive';
 jest.mock('../lib/heroNoteArchive', () => ({ deleteNoteArchiveMonth: jest.fn() }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
+jest.mock('react-native-purchases-ui', () => ({}));
 jest.mock('../model/heroTrashBinStyle', () => ({ useHeroTrashBinStyle: () => 'mesh' }));
 jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: () => undefined }));
 jest.mock('./HeroCanvasNote', () => ({ HeroCanvasNote: () => null }));
@@ -10,9 +11,33 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppAlert } from '@shared/lib/app-alert';
 import { HeroHistoryPackets } from './HeroHistoryPackets';
+import { SettingsIconButton } from './SettingsIconButton';
+const mockSettingsPush = jest.fn();
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockSettingsPush }),
+}));
 jest.mock('./HeroDayBoard', () => ({ ComicDayBoard: 'SceneDeck' }));
 jest.mock('./HeroHistorySceneDetail', () => ({ HeroHistorySceneDetail: () => <>{require('react').createElement(require('react-native').View, { testID: 'history-scene-detail' })}</> }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').Modal }));
+
+it('opens settings from both archive tabs', () => {
+  mockSettingsPush.mockClear();
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroHistoryPackets diaries={[]} onCreate={jest.fn()} onDeleteMany={jest.fn()} onUpdateScene={jest.fn()} />); });
+  const openSettings = () => {
+    const button = tree.root.findByType(SettingsIconButton).findAll(node => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function')[0];
+    expect(button).toBeDefined();
+    act(() => button!.props.onPress());
+  };
+  try {
+    openSettings();
+    act(() => tree.root.findAllByProps({ testID: 'archive-tab-notes' })[0].props.onPress());
+    openSettings();
+    expect(mockSettingsPush.mock.calls).toEqual([['/settings'], ['/settings']]);
+  } finally { act(() => tree.unmount()); }
+});
+
 it('keeps a month intact until deletion is confirmed and deletes only its records', () => {
   const alert = jest.spyOn(AppAlert, 'alert').mockImplementation(() => {});
   const remove = jest.fn();

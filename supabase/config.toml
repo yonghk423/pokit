@@ -45,3 +45,7 @@ verify_jwt = true
 [functions.daily-recommendation]
 # Validates the bearer token with auth.getUser before reading or claiming a daily result.
 verify_jwt = false
+
+[functions.music-recommendations]
+# Validates the caller's JWT with auth.getUser.
+verify_jwt = false

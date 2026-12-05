@@ -187,3 +187,27 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
     saveCanvasEvents('2026-12-05', []);
   }
 });
+
+it.each([false, true])('uses the available space for taller cream 4W cells (thumbnail %s)', preview => {
+  const anchor = new Date(2026, 11, 1, 12);
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(<IllustrationPlanner preview={preview} gridRule="#D9CFBC" anchor={anchor} today={anchor}
+      width={328} ink="#373127" diaries={[]} linkedEvents={[]} onSelectDate={jest.fn()}
+      controls={{ period: 28, selectedDate: '2026-12-01', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() }} />);
+  });
+  const measure = (id: string, height: number) =>
+    tree.root.findByProps({ testID: id }).props.onLayout({ nativeEvent: { layout: { height } } });
+  const minHeight = () => StyleSheet.flatten(
+    tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-12-01' })[0].props.style,
+  ).minHeight;
+  try {
+    act(() => { measure('planner-weekdays', 24); measure('planner-body', 350); });
+    expect(minHeight()).toBe(60);
+    act(() => measure('planner-body', 550));
+    expect(minHeight()).toBe(84);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-summary' }).length).toBeGreaterThan(0);
+  } finally {
+    act(() => tree.unmount());
+  }
+});

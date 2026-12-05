@@ -1,3 +1,4 @@
+import { colorCalendar } from '../model/colorCalendars';
 import { AssistantMark } from '@features/daily-recommendation/AssistantMark';
 import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
@@ -73,14 +74,15 @@ export function ComicDayPage() {
     addDaysToLocalDateKey(current ?? todayKey, delta * period));
   };
   const calendarSize = useRef({ width: 0, height: 0 });
+  const calendarSurface = colorCalendar(calendarDesign)?.paper ?? (calendarDesign === 'basic-cream' ? '#F2EEE3' : '#FAFAF6');
   const setShellBackground = useContext(DayPlanShellBackgroundContext);
   const [calendarVisible, updateCalendarVisible] = useState(true);
   useLayoutEffect(() => { setCalendarBackdropVisible(true); }, []);
   const setCalendarVisible = useCallback((visible: boolean) => {
-    setShellBackground?.(visible ? '#FAFAF6' : isDark ? null : '#F7F6F4');
+    setShellBackground?.(visible ? calendarSurface : isDark ? null : '#F7F6F4');
     setCalendarBackdropVisible(visible);
     updateCalendarVisible(visible);
-  }, [isDark, setShellBackground]);
+  }, [calendarSurface, isDark, setShellBackground]);
   const [photoActive, setPhotoActive] = useState(false);
   const [headerCharacterList, setHeaderCharacterList] = useState<ReactNode>(null);
   const plannerRef = useRef<ComicDiaryHandle>(null);
@@ -160,13 +162,13 @@ export function ComicDayPage() {
   const surface = hasWallpaper ? 'transparent' : isDark ? tone.bg : 'transparent';
 
   useLayoutEffect(() => {
-    setShellBackground?.(calendarVisible ? '#FAFAF6' : isDark ? null : '#F7F6F4');
+    setShellBackground?.(calendarVisible ? calendarSurface : isDark ? null : '#F7F6F4');
     registerComicDiaryLight(!isDark);
     return () => {
       setShellBackground?.(null);
       registerComicDiaryLight(false);
     };
-  }, [calendarVisible, isDark, setShellBackground, registerComicDiaryLight]);
+  }, [calendarVisible, calendarSurface, isDark, setShellBackground, registerComicDiaryLight]);
 
   const movePhotoDate = useCallback((delta: number) => {
     Keyboard.dismiss();

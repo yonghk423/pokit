@@ -1,3 +1,4 @@
+import { CalendarWidgetHost } from '../src/pages/day-plan/ui/HeroCalendarWidgetSync';
 import { useHeroAiNotifications } from '@app/useHeroAiNotifications';
 import { useDailyRecommendationPrefetch } from '@features/daily-recommendation/prefetch';
 import '@app/silenceKnownLogs';
@@ -183,6 +184,7 @@ export default function RootLayout() {
                     options={{ headerShown: false, presentation: 'fullScreenModal' }}
                   />
                 </Stack>
+                <CalendarWidgetHost />
                 <AnalyticsScreenTracker />
               </TutorialGuideLayer></ThemeProvider>
             ) : null}
