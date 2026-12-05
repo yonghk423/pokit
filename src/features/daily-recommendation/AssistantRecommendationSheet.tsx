@@ -607,7 +607,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                   <ThemedText style={[styles.context, { color: muted }]}>{t(chartLabels[pick.category], { rank: pick.rank })}</ThemedText>
                   <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason[locale]}</ThemedText>
                   <View style={styles.actionRow}>
-                    <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.netflixOpen')} style={styles.cardAction} onPress={() => void openWebLink(pick.url)}>
+                    <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.netflixOpen')} style={styles.cardAction} onPress={() => void openWebLink(pick.url, { preferInstalledApp: true }).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); })}>
                       <SketchOutline ink="#B1A0CD" />
                       <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.netflixOpen')}</ThemedText>
                       <IconSymbol name="arrow.up.right.square" size={14} color={ink} />

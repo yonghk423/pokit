@@ -568,7 +568,7 @@ it('shows Netflix updating before expansion, reuses this week and saves the offi
     await act(async () => pressable(tree, 'assistant.netflixSection').props.onPress());
     expect(mockPlanInvoke.mock.calls.filter(([, options]) => options.body.mode === 'netflix_weekly')).toHaveLength(1);
     await act(async () => pressable(tree,'assistant.netflixOpen').props.onPress());
-    expect(openWebLink).toHaveBeenCalledWith(picks[(new Date().getDay()+2)%7].url);
+    expect(openWebLink).toHaveBeenCalledWith(picks[(new Date().getDay()+2)%7].url, { preferInstalledApp: true });
     act(() => pressable(tree,'assistant.saveToCalendar').props.onPress());
     act(() => tree.root.findAllByProps({testID:'confirm-recommendation-date'})[0].props.onPress());
     expect(localStorageClient.getJson('pokit:canvas-events:'+getLocalDateKey())).toEqual([

@@ -8,12 +8,12 @@ export function normalizeWebUrl(raw: string): string | null {
   return `https://${trimmed}`;
 }
 
-export async function openWebLink(raw: string): Promise<boolean> {
+export async function openWebLink(raw: string, options?: { preferInstalledApp?: boolean }): Promise<boolean> {
   const url = normalizeWebUrl(raw);
   if (!url) return false;
 
   try {
-    if (Platform.OS === 'web') {
+    if (Platform.OS === 'web' || options?.preferInstalledApp) {
       await Linking.openURL(url);
       return true;
     }
