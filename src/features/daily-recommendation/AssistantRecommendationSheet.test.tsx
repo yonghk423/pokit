@@ -542,7 +542,7 @@ it('shows updating only on the sections served by an active recommendation reque
   }
 });
 
-it('loads Netflix only on expansion, reuses this week and saves the official title link', async () => {
+it('shows Netflix updating before expansion, reuses this week and saves the official title link', async () => {
   const picks = [1,2,3,4,5,6,7].map(rank => ({title:'Film '+rank, rank, category:'Films (English)',
     reason:{ko:'추천 이유'}, url:'https://www.netflix.com/title/'+rank}));
   mockPlanToken.mockResolvedValue('test');
@@ -552,14 +552,21 @@ it('loads Netflix only on expansion, reuses this week and saves the official tit
   let tree!: ReactTestRenderer;
   try {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
-    expect(mockPlanInvoke).not.toHaveBeenCalled();
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+    expect(mockPlanInvoke).toHaveBeenCalledWith('daily-recommendation', expect.objectContaining({
+      body: expect.objectContaining({ mode: 'netflix_weekly' }),
+    }));
+    const netflixHeader = () => pressable(tree, 'assistant.netflixSection');
+    expect(netflixHeader().props.accessibilityState).toEqual({ expanded: false, busy: true });
+    expect(netflixHeader().findAllByProps({ children: 'assistant.plansUpdating' }).length).toBeGreaterThan(0);
     for (let i = 0; i < 2; i++) await act(async () => pressable(tree,'assistant.netflixSection').props.onPress());
     expect(pressable(tree, 'assistant.netflixSection').props.accessibilityState).toEqual({ expanded: false, busy: true });
     expect(tree.root.findAllByProps({ children: 'assistant.plansUpdating' }).length).toBeGreaterThan(0);
     await act(async () => finishRequest(response));
     expect(pressable(tree, 'assistant.netflixSection').props.accessibilityState).toEqual({ expanded: false, busy: false });
+    expect(netflixHeader().findAllByProps({ children: 'assistant.plansUpdating' })).toHaveLength(0);
     await act(async () => pressable(tree, 'assistant.netflixSection').props.onPress());
-    expect(mockPlanInvoke).toHaveBeenCalledTimes(1);
+    expect(mockPlanInvoke.mock.calls.filter(([, options]) => options.body.mode === 'netflix_weekly')).toHaveLength(1);
     await act(async () => pressable(tree,'assistant.netflixOpen').props.onPress());
     expect(openWebLink).toHaveBeenCalledWith(picks[(new Date().getDay()+2)%7].url);
     act(() => pressable(tree,'assistant.saveToCalendar').props.onPress());

@@ -46,7 +46,7 @@ async function loadWeek(week: string): Promise<List> {
   return data;
 }
 
-export function useNetflixWatchlist(open: boolean) {
+export function useNetflixWatchlist(enabled: boolean) {
   const [now, setNow] = useState(() => new Date());
   const week = chartWeek(now);
   const activityKey = recommendationActivityKey('netflix', week);
@@ -70,7 +70,7 @@ export function useNetflixWatchlist(open: boolean) {
     setList(stored);
     setError(false);
     let task = pending.get(week);
-    if (!stored && (open || task)) {
+    if (!stored && (enabled || task)) {
       if (!task) {
         task = trackRecommendation(activityKey, () => loadWeek(week)).finally(() => pending.delete(week));
         pending.set(week, task);
@@ -78,7 +78,7 @@ export function useNetflixWatchlist(open: boolean) {
       task.then(result => { if (active) setList(result); }, () => { if (active) setError(true); });
     }
     return () => { active = false; };
-  }, [open, week, activityKey, attempt]);
+  }, [enabled, week, activityKey, attempt]);
   const offset = now.getDay();
   const current = list?.week === week && list.picks.length
     ? {...list, picks: Array.from({length: 3}, (_, i) => list.picks[(offset + i) % list.picks.length])}

@@ -29,11 +29,13 @@ Expo · React Native · TypeScript · Expo Router를 사용합니다. 실행 명
 
 ```sh
 npm install
-npm start
+npm run ios
 npm run typecheck
 npm test -- --runInBand
 npm run lint
 ```
+
+프로젝트 루트에서 `npm run ios` 또는 `npx expo run:ios`를 실행하면 iPhone 18 Pro 시뮬레이터가 열리고 같은 터미널에 Metro 로그가 표시됩니다. 기본 포트가 사용 중이면 빈 포트를 자동으로 선택합니다.
 
 위 명령은 개발자가 로컬에서 실행하는 예시입니다. 에이전트의 Expo CLI 실행 범위는 [프로젝트 규칙](.cursor/rules/pokit-Expo.mdc)을 따릅니다.
 

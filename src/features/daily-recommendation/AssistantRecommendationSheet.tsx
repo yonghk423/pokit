@@ -256,7 +256,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const availableSections = grouped.filter(section => section.key !== 'reading' || section.picks.length > 0);
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
   const openSection = expanded === undefined ? (onlySection === 'reading' ? null : onlySection) : expanded;
-  const netflix = useNetflixWatchlist(openSection === 'netflix');
+  const netflix = useNetflixWatchlist(presented);
   function toggleSection(key: SectionKey | 'netflix') {
     setExpanded(openSection === key ? null : key);
   }
