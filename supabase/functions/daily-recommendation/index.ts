@@ -1,4 +1,5 @@
 import { weeklyNetflix } from './netflixWeekly.ts';
+import { chartWeek, netflixWeeklyCount } from './netflixChartWeek.ts';
 import { recorder, readUsage } from './openaiUsage.ts';
 import { koreanExhibitionRegion } from './exhibitionRegion.ts';
 import { preparePlans } from './planRefresh.ts';
@@ -30,11 +31,36 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
-  if (!token) return json({ error: 'unauthorized' }, 401);
   const db = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
+  if (new URL(req.url).pathname.endsWith('/netflix-refresh')) {
+    const secret = req.headers.get('x-netflix-token');
+    if (!secret || !/^[0-9a-f]{64}$/.test(secret)) return json({ error: 'unauthorized' }, 401);
+    const authorized = await db.rpc('authorize_netflix_weekly', { p_token: secret });
+    if (authorized.error) return json({ error: 'storage_error' }, 503);
+    if (!authorized.data) return json({ error: 'unauthorized' }, 401);
+    const week = chartWeek(new Date());
+    const claim = await db.rpc('claim_netflix_weekly', { p_week: week });
+    if (claim.error) return json({ error: 'storage_error' }, 503);
+    if (!claim.data) return json({ week, status: 'skipped' });
+    try {
+      const previous = await db.from('netflix_weekly_picks').select('picks')
+        .lt('week', week).not('picks', 'is', null).order('week', { ascending: false }).limit(1).maybeSingle();
+      if (previous.error) throw Error('storage_error');
+      const previousUrls = previous.data?.picks?.map((pick: { url: string }) => pick.url) ?? [];
+      const { picks } = await weeklyNetflix(week, Deno.env.get('OPENAI_API_KEY') ?? '', recorder(db, null), previousUrls);
+      const saved = await db.from('netflix_weekly_picks').update({ picks }).eq('week', week)
+        .eq('claimed_at', claim.data).select('week').single();
+      if (saved.error) throw Error('storage_error');
+      return json({ week, status: 'ready' });
+    } catch (error) {
+      console.error('netflix_refresh_failed', error instanceof Error ? error.message : 'unknown');
+      return json({ week, status: 'pending' }, 503);
+    }
+  }
+  if (!token) return json({ error: 'unauthorized' }, 401);
   if (new URL(req.url).pathname.endsWith('/openai-usage')) return readUsage(db, req, token);
   const auth = await db.auth.getUser(token);
   if (auth.error || !auth.data.user) {
@@ -50,10 +76,14 @@ Deno.serve(async (req) => {
     day = resolveTargetDay(input.day, Date.now(), input.utcOffsetMinutes);
     if (Array.isArray(input.recentNames)) recent = input.recentNames.slice(0, 200).filter((name: unknown): name is string => typeof name === 'string' && name.length <= 300);
     if (input.mode === 'netflix_weekly') {
-      try {
-        const result = await weeklyNetflix(Deno.env.get('OPENAI_API_KEY') ?? '', record, input.dailyRotation === true ? 7 : 3, recent);
-        return json(result);
-      } catch { return json({ error: 'watchlist_unavailable' }, 503); }
+      const week = chartWeek(new Date());
+      const result = await db.from('netflix_weekly_picks').select('picks').eq('week', week).maybeSingle();
+      if (result.error) return json({ error: 'watchlist_unavailable' }, 503);
+      if (result.data?.picks?.length !== netflixWeeklyCount) {
+        return input.weeklyBundle === true ? json({ week, status: 'pending' }) : json({ error: 'watchlist_unavailable' }, 503);
+      }
+      const count = input.weeklyBundle === true ? netflixWeeklyCount : input.dailyRotation === true ? 7 : 3;
+      return json({ week, picks: result.data.picks.slice(0, count) });
     }
     if (input.mode === 'plan_refresh') {
       try {

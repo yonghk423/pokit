@@ -1,4 +1,4 @@
-import { chartWeek } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
+import { chartWeek, netflixDayIndex } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
 import { AppState, Linking, type AppStateStatus } from 'react-native';
 import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
@@ -164,8 +164,8 @@ it('retries a failed load and opens the matching detail for each recommendation'
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={close} />); });
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
   await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
-  expect(requestDailyRecommendation).not.toHaveBeenCalled();
-  await act(async () => { pressable(tree, 'assistant.skipArea').props.onPress(); });
+  expect(requestDailyRecommendation).toHaveBeenCalledTimes(1);
+  expect(readNearbyArea).not.toHaveBeenCalled();
   await act(async () => { pressable(tree, 'common.retry').props.onPress(); });
   expect(tree.root.findAll(node => typeof node.props.children === 'string' && /^assistant\.weeklyRecommendations · (?:\d{4}\/)?\d{1,2}\/\d{1,2}–(?:\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(node.props.children)).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ children: 'assistant.details' })).toHaveLength(0);
@@ -212,6 +212,8 @@ it('asks for AI location separately from weather and remembers the AI choice', a
   }
   const prompt = () => tree.root.findAll(node => node.props.children === 'assistant.locationPrompt');
   await show();
+  expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day: recommendationDay() });
+  expect(readNearbyArea).not.toHaveBeenCalled();
   expect(prompt()).not.toHaveLength(0);
   await act(async () => {
     tree.root.find(node => typeof node.props.onPress === 'function' && node.props.children?.props?.children === 'assistant.skipArea').props.onPress();
@@ -464,7 +466,7 @@ it('replaces the visible recommendation when the next revision arrives with the 
     act(() => { saveCachedDailyRecommendation(day, [{ ...prompt, name: '새로운 글감' }], '', 'ko', currentRecommendationCacheVersion, '', 2); });
     expect(tree.root.findAllByProps({ children: prompt.name })).toHaveLength(0);
     expect(tree.root.findAllByProps({ children: '새로운 글감' }).length).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ children: 'common.loading' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ children: 'assistant.preparingDailyRecommendations' })).toHaveLength(0);
   } finally {
     act(() => tree.unmount());
   }
@@ -598,10 +600,13 @@ it('shows updating only on the sections served by an active recommendation reque
 });
 
 it('shows Netflix updating before expansion, reuses this week and saves the official title link', async () => {
-  const picks = [1,2,3,4,5,6,7].map(rank => ({title:'Film '+rank, rank, category:'Films (English)',
+  const picks = Array.from({ length: 14 }, (_, i) => i + 1).map(rank => ({title:'Film '+rank, rank, category:'Films (English)',
     reason:{ko:'추천 이유'}, url:'https://www.netflix.com/title/'+rank}));
   mockPlanToken.mockResolvedValue('test');
-  const response = {data:{week:chartWeek(new Date()),picks}};
+  const now = new Date();
+  const week = chartWeek(now);
+  const secondPick = picks[netflixDayIndex(now, week) * 2 + 1];
+  const response = { data: { week, picks } };
   let finishRequest!: (value: typeof response) => void;
   mockPlanInvoke.mockReturnValue(new Promise<typeof response>(resolve => { finishRequest = resolve; }));
   let tree!: ReactTestRenderer;
@@ -623,11 +628,11 @@ it('shows Netflix updating before expansion, reuses this week and saves the offi
     await act(async () => pressable(tree, 'assistant.netflixSection').props.onPress());
     expect(mockPlanInvoke.mock.calls.filter(([, options]) => options.body.mode === 'netflix_weekly')).toHaveLength(1);
     await act(async () => pressable(tree,'assistant.netflixOpen').props.onPress());
-    expect(openWebLink).toHaveBeenCalledWith(picks[(new Date().getDay()+2)%7].url, { preferInstalledApp: true });
+    expect(openWebLink).toHaveBeenCalledWith(secondPick.url, { preferInstalledApp: true });
     act(() => pressable(tree,'assistant.saveToCalendar').props.onPress());
     act(() => tree.root.findAllByProps({testID:'confirm-recommendation-date'})[0].props.onPress());
     expect(localStorageClient.getJson('pokit:canvas-events:'+getLocalDateKey())).toEqual([
-      expect.objectContaining({title:picks[(new Date().getDay()+2)%7].title,recommendation:expect.objectContaining({url:picks[(new Date().getDay()+2)%7].url})}),
+      expect.objectContaining({title:secondPick.title,recommendation:expect.objectContaining({url:secondPick.url})}),
     ]);
   } finally {
     act(() => tree?.unmount());

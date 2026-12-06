@@ -11,7 +11,7 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { ThemedText } from '@shared/ui/themed-text';
 import { calendarPaperDays } from '../lib/heroCalendar';
 import { LibraryReadingEditor, type UpdateLibraryBook } from './LibraryReadingEditor';
-import { logInk, logLine, LogProgress, ProLabel, ReadingIcon } from './LibraryReadingSummary';
+import { logInk, LogProgress, ProLabel, ReadingIcon } from './LibraryReadingSummary';
 
 function initialDay(book: Book, month: Date, today: string) {
   const prefix = getLocalDateKey(month).slice(0, 7);
@@ -104,7 +104,7 @@ export function LibraryReadingLog({ book, initialMonth, initialPeriod, titleFor,
           ['calendar', t('library.log.days', { days: totals.days })],
           ['book', t('library.log.average', { pages: totals.average })],
         ] as const).map(([icon, label], index) => <View key={icon} style={[s.stat, index > 0 && s.statBorder]}>
-          <ReadingIcon name={icon} size={18} color="#728A70" /><ThemedText allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit style={s.statText}>{label}</ThemedText>
+          <ReadingIcon name={icon} size={18} color={logInk} /><ThemedText allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit style={s.statText}>{label}</ThemedText>
         </View>)}
       </View>
       {yearly ? <View style={[s.panel, s.yearGrid]}>{Array.from({ length: 12 }, (_, month) => {
@@ -134,7 +134,7 @@ export function LibraryReadingLog({ book, initialMonth, initialPeriod, titleFor,
         </View>
         {selected <= today && <Pressable accessibilityRole="button" accessibilityHint={t(day ? 'library.log.editDay' : 'library.log.add')} onPress={() => setEditor('day')} style={[s.panel, s.dayCard]}>
           <View style={s.recordRow}>
-            <ReadingIcon name="book" size={25} color="#7C977F" />
+            <ReadingIcon name="book" size={25} color={logInk} />
             <View style={s.recordBody}>
               <ThemedText allowFontScaling={false} style={s.recordTitle}>{t('library.log.dayHeading', { date: labelDate }).toLocaleUpperCase(locale)}</ThemedText>
               <View style={s.chips}>{([
@@ -160,10 +160,10 @@ const s = StyleSheet.create({
   action: { minWidth: 36, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 }, headerTitle: { color: logInk, fontSize: 19, lineHeight: 24, letterSpacing: 1 },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 13, paddingTop: 3, paddingBottom: 14, gap: 10 },
-  panel: { borderColor: logLine, borderWidth: 1, borderRadius: 9, backgroundColor: 'rgba(234,237,228,0.20)' },
+  panel: { borderColor: logInk, borderWidth: 1, borderRadius: 9, backgroundColor: 'rgba(235,229,221,0.20)' },
   bookRow: { flexDirection: 'row', gap: 12, minHeight: 87, alignItems: 'center', padding: 8 },
   cover: { width: 61, aspectRatio: 0.71, justifyContent: 'center', alignItems: 'center' },
-  bookText: { flex: 1, minWidth: 0, paddingLeft: 12, paddingRight: 6, borderLeftWidth: 1, borderColor: logLine, gap: 3 },
+  bookText: { flex: 1, minWidth: 0, paddingLeft: 12, paddingRight: 6, borderLeftWidth: 1, borderColor: logInk, gap: 3 },
   bookTitle: { color: logInk, fontSize: 18, lineHeight: 23 }, author: { color: '#676159', fontSize: 14, lineHeight: 18 },
   position: { color: logInk, fontSize: 14, lineHeight: 18, marginTop: 3 },
   periods: { flexDirection: 'row', alignItems: 'center' }, spacer: { flex: 1 },
@@ -172,21 +172,21 @@ const s = StyleSheet.create({
   text: { color: logInk, fontSize: 16, lineHeight: 21 },
   stats: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 2 },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3, gap: 4 },
-  statBorder: { borderLeftWidth: 1, borderColor: logLine }, statText: { flexShrink: 1, color: logInk, fontSize: 14, lineHeight: 18 },
-  grid: { overflow: 'hidden' }, weekHeader: { flexDirection: 'row', backgroundColor: 'rgba(181,202,178,0.35)', paddingVertical: 4 },
+  statBorder: { borderLeftWidth: 1, borderColor: logInk }, statText: { flexShrink: 1, color: logInk, fontSize: 14, lineHeight: 18 },
+  grid: { overflow: 'hidden' }, weekHeader: { flexDirection: 'row', backgroundColor: 'rgba(36,32,29,0.12)', paddingVertical: 4 },
   weekday: { flex: 1, textAlign: 'center', fontSize: 13, lineHeight: 16, color: logInk, letterSpacing: 0.7 },
-  week: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#C7C8BE' },
+  week: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(36,32,29,0.24)' },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 2, paddingBottom: 2 },
-  cellBorder: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: '#C7C8BE' },
-  dateCircle: { minWidth: 22, minHeight: 21, justifyContent: 'center', alignItems: 'center', borderRadius: 12 }, selected: { backgroundColor: '#C1DCCA' },
+  cellBorder: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(36,32,29,0.24)' },
+  dateCircle: { minWidth: 22, minHeight: 21, justifyContent: 'center', alignItems: 'center', borderRadius: 12 }, selected: { backgroundColor: '#D2C9BF' },
   day: { color: logInk, fontSize: 17, lineHeight: 21 }, dim: { color: '#A7A59D' },
-  pages: { overflow: 'hidden', backgroundColor: '#D7E8D4', borderRadius: 6, color: '#3C5842', fontSize: 13, lineHeight: 15, paddingHorizontal: 5, textAlign: 'center' },
+  pages: { overflow: 'hidden', backgroundColor: '#E1DBD3', borderRadius: 6, color: logInk, fontSize: 13, lineHeight: 15, paddingHorizontal: 5, textAlign: 'center' },
   dayCard: { padding: 10, gap: 8 }, recordRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  recordBody: { flex: 1, borderLeftWidth: 1, borderColor: logLine, paddingLeft: 9, gap: 6 }, recordTitle: { color: logInk, letterSpacing: 0.7, fontSize: 16, lineHeight: 20 },
-  chips: { flexDirection: 'row', gap: 5 }, chip: { flex: 1, paddingVertical: 4, backgroundColor: '#E1E5DA', borderRadius: 6 },
+  recordBody: { flex: 1, borderLeftWidth: 1, borderColor: logInk, paddingLeft: 9, gap: 6 }, recordTitle: { color: logInk, letterSpacing: 0.7, fontSize: 16, lineHeight: 20 },
+  chips: { flexDirection: 'row', gap: 5 }, chip: { flex: 1, paddingVertical: 4, backgroundColor: '#E1DBD3', borderRadius: 6 },
   chipText: { textAlign: 'center', color: logInk, fontSize: 14, lineHeight: 18 },
-  memoLine: { paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: logLine, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  memoLine: { paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: logInk, flexDirection: 'row', gap: 8, alignItems: 'center' },
   memo: { flex: 1, color: logInk, fontSize: 16, lineHeight: 21 },
-  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' }, yearCell: { width: '33.33%', minHeight: 60, gap: 4, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: logLine },
+  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' }, yearCell: { width: '33.33%', minHeight: 60, gap: 4, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: logInk },
   menu: { alignSelf: 'flex-end', flexDirection: 'row', paddingHorizontal: 12 }, menuAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
 });

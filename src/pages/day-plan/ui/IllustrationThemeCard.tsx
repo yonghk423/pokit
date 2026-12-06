@@ -43,7 +43,7 @@ function ThemeCardContent({ theme, width, height, dark, selected, error, pro = f
       <ThemedText numberOfLines={2} style={{ color: ink, fontSize: 12, lineHeight: 16, textAlign: 'center' }}>{theme.title}</ThemedText>
       <View style={{ minHeight: 16, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
         {pro ? <ThemedText style={{ color: '#278B77', fontSize: 11, lineHeight: 16 }}>Pro</ThemedText> : null}
-        <ThemedText accessible={selected} accessibilityElementsHidden={!selected} importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'} style={{ color: '#278B77', fontSize: 11, lineHeight: 16, opacity: selected ? 1 : 0 }}>{translateUiText("적용 중")}</ThemedText>
+        <ThemedText accessible={selected} accessibilityElementsHidden={!selected} importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'} style={{ color: ink, fontSize: 11, lineHeight: 16, opacity: selected ? 1 : 0 }}>{translateUiText("적용 중")}</ThemedText>
       </View>
       {error ? <ThemedText accessibilityLiveRegion="polite" style={{ color: ink, fontSize: 12 }}>{translateUiText("적용하지 못했어요. 사진을 눌러 다시 시도해주세요.")}</ThemedText> : null}
     </View>

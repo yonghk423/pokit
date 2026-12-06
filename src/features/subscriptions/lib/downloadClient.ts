@@ -24,5 +24,12 @@ export async function invokeDownload(name: string, options: { body: Record<strin
     body: JSON.stringify({ ...options.body, signedTransactions }),
   });
   const data = await response.json();
+  if (__DEV__ && Platform.OS === 'ios' && isDevice) {
+    console.info('[store-download]', {
+      endpoint: name + suffix, status: response.status, error: data?.error,
+      registeredTestDevice: customer ? localDeviceCustomers.includes(customer) : null,
+      appleProofCount: signedTransactions.length,
+    });
+  }
   return response.ok ? { data, error: null } : { data: null, error: { context: { json: async () => data } } };
 }

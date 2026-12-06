@@ -1,3 +1,5 @@
+import { StoreAppliedLabel } from './StoreAppliedLabel';
+import { StoreShelf } from './StoreShelf';
 import { colorCalendars, colorCalendar, isPlainCalendar, type ColorCalendar } from '../model/colorCalendars';
 import { IllustrationPlanner } from './IllustrationPlanner';
 import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
@@ -162,7 +164,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
   return frame(paper);
 }
 
-export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate: (date: string) => void }) {
+export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?: boolean; accessFilter?: StoreAccessFilter; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate: (date: string) => void }) {
   const lock = useRef(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const selected = useHeroCalendarDesign() ?? 'bold';
@@ -175,8 +177,12 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
   const previewLayoutHeight = previewLayoutWidth * 540 / 330;
   const previewTopPadding = 4 + Math.ceil(previewLayoutWidth * kraftClipLiftRatio);
   const previewStageHeight = previewTopPadding + previewLayoutHeight + 4;
-  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
-    <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start', justifyContent: 'flex-start' }}>{CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) && matchesStoreAccess(props.accessFilter ?? 'all', !!colorCalendar(item.id) || !!(freePhotoCalendar(item.id) as { pro?: boolean } | undefined)?.pro)).map(item => {
+  const visibleDesigns = CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) && matchesStoreAccess(props.accessFilter ?? 'all', !!colorCalendar(item.id) || !!(freePhotoCalendar(item.id) as { pro?: boolean } | undefined)?.pro));
+  const rows = Array.from({ length: Math.ceil(visibleDesigns.length / 3) }, (_, index) => visibleDesigns.slice(index * 3, index * 3 + 3));
+  const content = <>
+    <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={styles.storeFrame}>
+      {rows.map(row => <View key={row[0].id}>
+      <View style={{ flexDirection: 'row', columnGap: 12 }}>{row.map(item => {
       // Align the clipboard's 1298-unit board with the shared paper edges.
       // Its canvas is 1340 units tall and the board starts 41 units below its top.
       const paperHeight = item.id === 'clipboard' ? previewLayoutHeight * 1340 / 1298 : previewLayoutHeight;
@@ -212,15 +218,24 @@ export function HeroCalendarDesigns(props: { accessFilter?: StoreAccessFilter; m
           setDownloading(null);
         }
       }} style={{ width: previewWidth }}>
+      {applied && downloading !== item.id ? <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+        <ThemedText numberOfLines={1} style={[styles.access, { marginTop: 0, marginRight: 0 }]}>{proTheme ? 'Pro' : translateUiText("무료")} ·</ThemedText>
+        <StoreAppliedLabel ink="#242321" style={[styles.access, { marginHorizontal: 0, marginTop: 0 }]} />
+      </View> : <ThemedText numberOfLines={1} style={styles.access}>{proTheme ? 'Pro' : translateUiText("무료")}{downloading === item.id ? ` · ${status}` : ''}</ThemedText>}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
         {isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
-      <View style={styles.caption}><ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText><ThemedText numberOfLines={1} style={[styles.free, selected === item.id && { color: '#278B77' }]}>{status}</ThemedText></View>
+      <View style={styles.caption}><ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText></View>
     </Pressable>;
     })}</View>
+      <StoreShelf />
+      </View>)}
+      <View pointerEvents="none" accessible={false} style={styles.storeGridLines} />
+    </View>
     {paywall.modal}
-  </ScrollView>;
+  </>;
+  return embedded ? content : <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>{content}</ScrollView>;
 }
 function BasicCreamStorePreview({ design, width, height, month, today }: { design: ColorCalendar | 'basic-cream'; width: number; height: number; month: Date; today: Date }) {
   const palette = colorCalendar(design);
@@ -237,9 +252,11 @@ function BasicCreamStorePreview({ design, width, height, month, today }: { desig
   </View>;
 }
 const styles = StyleSheet.create({
+  storeGridLines: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#302F2B' },
+  storeFrame: { paddingTop: 8, paddingBottom: 3, borderTopWidth: 6, borderBottomWidth: 2, borderColor: '#242321' },
+  access: { marginHorizontal: 5, marginTop: 4, fontSize: 10, lineHeight: 15, color: '#242321' },
   paper: { backgroundColor: '#FAFAF6', shadowColor: '#34362E', shadowOpacity: 0.15, shadowRadius: 5, shadowOffset: { width: 1, height: 4 }, elevation: 3 },
   clip: { position: 'absolute', alignSelf: 'center', borderRadius: 1 },
-  caption: { marginTop: 8, height: 50, gap: 2, alignItems: 'center' },
-  label: { width: '100%', height: 28, fontSize: 10, lineHeight: 14, color: '#3E4439', textAlign: 'center' },
-  free: { width: '100%', height: 18, lineHeight: 18, fontSize: 11, color: '#73796C', textAlign: 'center' },
+  caption: { marginHorizontal: 4, paddingVertical: 3, minHeight: 32, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#716F69', alignItems: 'center' },
+  label: { fontSize: 13, lineHeight: 16, color: '#242321', textAlign: 'center' },
 });

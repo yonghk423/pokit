@@ -11,12 +11,13 @@ import { prepareIllustrations } from '@shared/ui/icon-symbol/illustrationCache';
 import { prepareSurfaceTextures } from '@shared/ui/surface-texture/textureCache';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { I18nextProvider } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
+import { LaunchArtwork } from '@app/LaunchArtwork';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AnalyticsScreenTracker } from '@app/AnalyticsScreenTracker';
@@ -50,6 +51,11 @@ export default function RootLayout() {
   const isDark = colorScheme === 'dark';
   const [splashMinimumElapsed, setSplashMinimumElapsed] = useState(false);
   const [appPresented, setAppPresented] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const animateLaunchArtwork = Platform.OS === 'ios' && !reduceMotion;
+  const revealLaunchArtwork = useCallback(() => {
+    void SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   const navigationTheme = isDark
     ? {
@@ -85,7 +91,7 @@ export default function RootLayout() {
     return () => { active = false; clearTimeout(timeout); };
   }, []);
   const contentReady = appReady && fontsReady && iconsReady;
-  const showSplash = !contentReady || !splashMinimumElapsed;
+  const showSplash = !contentReady || (Platform.OS !== 'ios' && !splashMinimumElapsed);
   useHeroAiNotifications(contentReady && !showSplash);
   useDailyRecommendationPrefetch(contentReady && !showSplash);
 
@@ -94,7 +100,6 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
-  // The native launch screen is the only splash artwork; drawing it again in JS doubles it during the hand-off.
   useEffect(() => {
     if (showSplash) return;
     let active = true;
@@ -193,6 +198,7 @@ export default function RootLayout() {
                 <PaperGrain opacity={0.24} />
               </View>
             ) : null}
+            {showSplash && animateLaunchArtwork && <LaunchArtwork onReady={revealLaunchArtwork} />}
           </AppAlertRoot>
           </AppPresentationReadyContext.Provider>
         </SafeAreaProvider>

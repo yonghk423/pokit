@@ -139,13 +139,13 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const [saved, setSaved] = useState(false);
   const [saveDate, setSaveDate] = useState(getLocalDateKey());
   const dateLabel = (key: string) => parseLocalDateKeyToDate(key)!.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave', inline = false) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={styles.cardAction} onPress={() => {
+  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave', inline = false, scheduleStyle = false) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={[styles.cardAction, scheduleStyle && [styles.scheduleSaveAction, { borderColor: ink }]]} onPress={() => {
       setSaved(false);
       setSaveDate(getLocalDateKey());
       setPending(recommendation);
     }}>
-      {!inline && <SketchOutline ink="#EEE8AA" />}
+      {!inline && !scheduleStyle && <SketchOutline ink="#EEE8AA" />}
       {!inline && <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>}
       <Svg accessible={false} width={14} height={14} viewBox="0 0 20 20" fill="none" stroke={ink} strokeWidth={1.6}>
         <Rect x={2.5} y={4} width={15} height={13} rx={2} />
@@ -164,7 +164,6 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const [presented, setPresented] = useState(false);
   const [askingLocation, setAskingLocation] = useState(false);
   const showingLocationPrompt = askingLocation || (promptForLocationOnOpen && locationChoice === null);
-  const waitingForLocationChoice = promptForLocationOnOpen && locationChoice === null;
   const storageKey = neighborhoodKey + ':' + locale;
   const [neighborhood, setNeighborhood] = useState(() => localStorageClient.getJson<Neighborhood>(storageKey));
   const [exhibitionArea, setExhibitionArea] = useState(() => readExhibitionRegion(locale));
@@ -289,7 +288,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   }, [locale, generalPlaceRegion, dailyDay]);
 
   useEffect(() => {
-    if (!presented || waitingForLocationChoice) return;
+    if (!presented) return;
     const cached = readCachedDailyRecommendation(dailyDay, locale);
     if (cached) return;
     let active = true;
@@ -328,7 +327,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       finishPending?.();
       finishPending = undefined;
     };
-  }, [attempt, presented, waitingForLocationChoice, locale, dailyDay, generalPlaceRegion]);
+  }, [attempt, presented, locale, dailyDay, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
@@ -571,7 +570,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(true)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.useArea')}</ThemedText></Pressable>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(false)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.skipArea')}</ThemedText></Pressable>
           </View>}
-          {!waitingForLocationChoice && state === 'loading' && <ThemedText accessibilityLiveRegion="polite" style={{ color: ink }}>{t('common.loading')}</ThemedText>}
+          {state === 'loading' && <ThemedText accessibilityLiveRegion="polite" style={{ color: ink }}>{t('assistant.preparingDailyRecommendations')}</ThemedText>}
           {state === 'error' && <>
             <ThemedText style={{ color: ink }}>{t('assistant.loadError')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => { setState('loading'); setAttempt(a => a + 1); }} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
@@ -604,7 +603,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                 {section.key === 'reading' && count === 0 ? (
                   <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: muted }]}>
                     {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'
-                      : waitingForLocationChoice ? 'assistant.readingChooseLocation' : 'common.loading')}
+                      : 'common.loading')}
                   </ThemedText>
                 ) : section.key === 'outing' ? <>
                   {seoul && <ThemedText style={{ color: muted }}>{t('assistant.seoulBasis')}</ThemedText>}
@@ -648,7 +647,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
               <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.netflixSection')}</ThemedText>
               {netflix.updating && updatingLabel()}
             </View>
-            <ThemedText style={[styles.sectionCount, { color: muted }]}>{netflix.list ? '03' : '–'}</ThemedText>
+            <ThemedText style={[styles.sectionCount, { color: muted }]}>{netflix.list ? String(netflix.list.picks.length).padStart(2, '0') : '–'}</ThemedText>
             <AccordionToggle open={openSection === 'netflix'} size={toggleSize} color={muted} />
           </Pressable>
           <AccordionBody open={openSection === 'netflix'}>{() => <View style={styles.sectionBody}>
@@ -666,11 +665,10 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason[locale]}</ThemedText>
                   <View style={styles.actionRow}>
                     <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.netflixOpen')} style={styles.cardAction} onPress={() => void openWebLink(pick.url, { preferInstalledApp: true }).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); })}>
-                      <SketchOutline ink="#B1A0CD" />
                       <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.netflixOpen')}</ThemedText>
                       <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
                     </Pressable>
-                    {saveButton({ name: pick.title, description: pick.reason[locale], url: pick.url, linkLabel: 'assistant.netflixOpen' }, 'assistant.saveToCalendar')}
+                    {saveButton({ name: pick.title, description: pick.reason[locale], url: pick.url, linkLabel: 'assistant.netflixOpen' }, 'assistant.compactSave', false, true)}
                   </View>
                 </View>)}
               </View>
@@ -813,6 +811,7 @@ const styles = StyleSheet.create({
   detail: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   actionRow: { flexDirection: 'row', gap: 6 },
   cardAction: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 6 },
+  scheduleSaveAction: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10 },
   actionLabel: { fontSize: 13, flexShrink: 1, textAlign: 'center' },
   detailContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailText: { fontSize: 14, fontWeight: '700' },

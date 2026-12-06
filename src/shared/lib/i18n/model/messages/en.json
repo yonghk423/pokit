@@ -68,6 +68,7 @@
   "assistant.cafe": "A cafe",
   "assistant.performance": "A show or exhibition",
   "assistant.openShelf": "View in my library",
+  "assistant.preparingDailyRecommendations": "Preparing recommendations…",
   "assistant.weeklyRecommendations": "This week’s recommendations ({count})",
   "assistant.viewTabelog": "View on Tabelog",
   "assistant.reserveFood": "Book a table",

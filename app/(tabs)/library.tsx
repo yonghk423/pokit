@@ -1,10 +1,9 @@
-import { LibraryReadingSummary, ProLabel } from '@pages/day-plan/ui/LibraryReadingSummary';
+import { LibraryReadingSummary, ProLabel, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
 import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
 import { usePremiumPackPaywall } from '@pages/day-plan/ui/usePremiumPackPaywall';
 import { currentBookPage, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
-import { shareLibraryBook } from '@features/library-share/shareLibraryBook';
 import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
@@ -36,6 +35,7 @@ import { libraryBooksKey as key, type Book, type Placement } from '@entities/day
 const pageBadgeEnter = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
 const pageBadgeExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 const ink = '#3D3934';
+const detailInk = '#24201D';
 const paper = '#F7F4EE';
 const bookTilts = [-5, 4, -3, 3, -4, 5];
 const boardPadding = 20;
@@ -426,16 +426,6 @@ export default function Library() {
   function titleFor(book: Book) {
     return book.id.startsWith('yes24:') ? getYes24DisplayTitle(book.title, locale).title : book.title;
   }
-  async function shareSelectedBook() {
-    if (!selected) return;
-    tapHaptic('select');
-    try {
-      await shareLibraryBook({ title: titleFor(selected), author: selected.author, link: yes24Url ?? selected.link });
-    } catch {
-      AppAlert.alert(t('goalDetail.reading.shareFailTitle'), t('goalDetail.reading.shareFailBody'));
-    }
-  }
-
   function saveReview() {
     if (!selected) return;
     save(booksRef.current.map(book => book.id === selected.id ? { ...book, review: draft.trim(), updatedAt: Date.now() } : book));
@@ -590,16 +580,11 @@ export default function Library() {
     {sharing && <LibraryShareSheet placementFor={placementFor} bookWidth={columnWidth * shelfCoverPercent / 100} renderBook={(book, onReady) => <LibraryBookArt share onReady={onReady} book={book} displayTitle={titleFor(book)} />} books={visibleBooks} heading={period === 'Yearly' ? String(cursor.getFullYear()) : monthFormatter.format(cursor)} titleFor={titleFor} close={() => setSharing(false)} />}
     {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedId(null)}>
       <SafeAreaView style={styles.page}>
-        <PaperGrain opacity={0.42} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.detailHeader}>
-            <Pressable testID="library-book-share" accessibilityRole="button" accessibilityLabel={t('library.share')}
-              style={styles.closeButton} onPress={() => void shareSelectedBook()}>
-              <IconSymbol name="square.and.arrow.up" size={22} color={ink} />
-            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('dayPlan.close')}
               style={styles.closeButton} onPress={() => setSelectedId(null)}>
-              <IconSymbol name="xmark" size={24} color={ink} />
+              <IconSymbol name="xmark" size={24} color={detailInk} />
             </Pressable>
           </View>
         <ScrollView ref={reviewScrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.detailContent}>
@@ -611,13 +596,13 @@ export default function Library() {
               {yes24Url && (
                 <Pressable accessibilityRole="link" style={styles.action}
                   onPress={() => void Linking.openURL(yes24Url).catch(() => undefined)}>
-                  <ThemedText style={styles.author}>{mockSearch ? t('library.searchYes24') : selected.id.startsWith('apple-books:') ? 'Apple Books' : 'YES24'}</ThemedText>
-                  <Svg width={17} height={17} viewBox="0 0 20 20"><Path d="M4.8 15.2Q9.6 10.1 15.1 4.9M6.9 5.2Q11 5 15.3 4.7Q15 8.8 15.1 13" stroke="#746D63" strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+                  <ThemedText style={[styles.author, styles.detailText]}>{mockSearch ? t('library.searchYes24') : selected.id.startsWith('apple-books:') ? 'Apple Books' : 'YES24'}</ThemedText>
+                  <Svg width={17} height={17} viewBox="0 0 20 20"><Path d="M4.8 15.2Q9.6 10.1 15.1 4.9M6.9 5.2Q11 5 15.3 4.7Q15 8.8 15.1 13" stroke={detailInk} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
                 </Pressable>
               )}
             </View>
           </View>
-          <ThemedText style={styles.text}>{t('library.shortReview')}</ThemedText>
+          <ThemedText style={[styles.text, styles.detailText]}>{t('library.shortReview')}</ThemedText>
           <View style={styles.reviewPaper}>
             <View pointerEvents="none" style={styles.rule} />
             <ThemedTextInput multiline maxLength={240} value={draft} onChangeText={setDraft}
@@ -628,19 +613,20 @@ export default function Library() {
               onBlur={() => { reviewInputFocused.current = false; }}
               onContentSizeChange={() => { if (reviewInputFocused.current) requestAnimationFrame(() => reviewScrollRef.current?.scrollToEnd({ animated: true })); }}
               accessibilityLabel={t('library.shortReview')} placeholder={t('library.reviewPlaceholder')}
-              placeholderTextColor="#746D63" style={styles.reviewInput} />
+              placeholderTextColor="rgba(36,32,29,0.68)" style={styles.reviewInput} />
           </View>
           <View style={styles.reviewActions}>
             <Pressable accessibilityRole="button" style={[styles.saveButton, styles.cancelButton]} onPress={() => {
               setDraft(selected.review ?? '');
               setSelectedId(null);
             }}>
-              <ThemedText style={styles.text}>{t('common.cancel')}</ThemedText>
+              <HanddrawnFrame color="#8D847A" />
+              <ThemedText style={[styles.text, styles.detailText]}>{t('common.cancel')}</ThemedText>
             </Pressable>
             <Pressable accessibilityRole="button" style={styles.saveButton} onPress={saveReview}>
               <PaperGrain opacity={0.46} />
-              <HanddrawnFrame color={ink} />
-              <ThemedText style={styles.text}>{t('common.save')}</ThemedText>
+              <HanddrawnFrame color="#A49A90" />
+              <ThemedText style={[styles.text, { color: paper }]}>{t('common.save')}</ThemedText>
             </Pressable>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={t('library.log.history')} style={styles.historyButton}
@@ -652,7 +638,9 @@ export default function Library() {
               setLogBookId(selected.id);
             })()}>
             <PaperGrain opacity={0.46} />
-            <ThemedText style={styles.text}>{t('library.log.history')}</ThemedText>
+            <HanddrawnFrame color="#96AB9F" />
+            <ReadingIcon name="book" size={20} color={detailInk} />
+            <ThemedText style={[styles.text, styles.detailText]}>{t('library.log.history')}</ThemedText>
             {!isPro && <ProLabel />}
           </Pressable>
         </ScrollView>
@@ -666,7 +654,7 @@ export default function Library() {
   </View>;
 }
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: paper },
+  page: { flex: 1, backgroundColor: '#F7F6F4' },
   header: { paddingHorizontal: 12, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: ink, fontSize: 26, lineHeight: 34 },
   text: { color: ink, fontSize: 17 },
@@ -678,8 +666,8 @@ const styles = StyleSheet.create({
   activeMode: { borderColor: ink },
   count: { textAlign: 'center', color: '#746D63', fontSize: 14, marginVertical: 6 },
   scroll: { flex: 1 },
-  pageBadge: { position: 'absolute', bottom: 4, alignSelf: 'center', paddingHorizontal: 7, borderRadius: 8, maxWidth: '94%', backgroundColor: '#D9EBD8', borderWidth: StyleSheet.hairlineWidth, borderColor: '#B9CDB8', shadowColor: '#364B36', shadowOpacity: 0.18, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
-  pageBadgeText: { fontSize: 11, lineHeight: 15, textAlign: 'center', color: '#34513A' },
+  pageBadge: { position: 'absolute', bottom: 4, alignSelf: 'center', paddingHorizontal: 7, borderRadius: 8, maxWidth: '94%', backgroundColor: '#24201D', borderWidth: StyleSheet.hairlineWidth, borderColor: '#403832', shadowColor: '#24201D', shadowOpacity: 0.18, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  pageBadgeText: { fontSize: 11, lineHeight: 15, textAlign: 'center', color: paper },
   selectedBadge: { position: 'absolute', top: 3, right: '11%', borderRadius: 12, padding: 3, backgroundColor: ink },
   shelfTools: { minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bookPicksButton: {
@@ -723,17 +711,18 @@ const styles = StyleSheet.create({
   detailContent: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
   bookSummary: { gap: 16, alignItems: 'center', marginBottom: 24 },
   bookInfo: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },
-  detailTitle: { textAlign: 'center', color: ink, fontSize: 24, lineHeight: 31 },
-  detailAuthor: { textAlign: 'center', color: '#746D63', fontSize: 16 },
+  detailText: { color: detailInk },
+  detailTitle: { textAlign: 'center', color: detailInk, fontSize: 24, lineHeight: 31 },
+  detailAuthor: { textAlign: 'center', color: detailInk, fontSize: 16 },
   largeBook: { width: '42%', maxWidth: 176, marginBottom: 0 },
-  closeButton: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  reviewPaper: { minHeight: 88, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#C8C1B4' },
-  rule: { position: 'absolute', top: 56, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: '#C8C1B4' },
-  reviewInput: { minHeight: 88, color: ink, paddingHorizontal: 4, paddingVertical: 4, fontSize: 17, lineHeight: 24, textAlignVertical: 'top', backgroundColor: 'transparent' },
+  closeButton: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
+  reviewPaper: { minHeight: 88, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(36,32,29,0.42)' },
+  rule: { position: 'absolute', top: 56, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(36,32,29,0.42)' },
+  reviewInput: { minHeight: 88, color: detailInk, paddingHorizontal: 4, paddingVertical: 4, fontSize: 17, lineHeight: 24, textAlignVertical: 'top', backgroundColor: 'transparent' },
   reviewActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
-  historyButton: { minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, overflow: 'hidden', backgroundColor: '#E7EEE5', borderWidth: 1, borderColor: '#B8CFC1' },
-  cancelButton: { backgroundColor: '#ECE8E0', borderWidth: 1, borderColor: '#C8C1B6' },
-  saveButton: { paddingHorizontal: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F2ECDF', borderRadius: 4, overflow: 'hidden' },
+  historyButton: { minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#E7EEE5' },
+  cancelButton: { backgroundColor: 'transparent' },
+  saveButton: { paddingHorizontal: 24, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: detailInk, borderRadius: 4, overflow: 'hidden' },
   coverSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#E8E5DE', paddingHorizontal: '13%', paddingTop: '25%', gap: 5 },
   skeletonTitle: { width: '82%', height: 5, borderRadius: 2, backgroundColor: '#D2CEC6' },
   skeletonAuthor: { width: '52%', height: 3, borderRadius: 2, backgroundColor: '#D8D4CC' },

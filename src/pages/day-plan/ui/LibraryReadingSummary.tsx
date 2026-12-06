@@ -6,9 +6,9 @@ import type { Book } from '@entities/day-plan/lib/libraryBooks';
 import { readingTotals, type ReadingPeriod } from '@entities/day-plan/lib/libraryReadingLog';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 
-export const logInk = '#3D3934';
-export const logMint = '#78A88A';
-export const logLine = '#B8CFC1';
+export const logInk = '#24201D';
+export const logAccent = '#24201D';
+export const logLine = '#C8BFB4';
 
 const symbols = {
   books: 'M2 10 12 5l9 3.5-10 5ZM2 10v3l9 4 10-5v-3.5M3 15l-1 1 9 4 10-5M2 16v2.5l9 4 10-5M4 4l2 2M9 1l1 2M14 1v2',
@@ -45,7 +45,7 @@ export function LibraryReadingSummary({ books, period, cursor, isPro, onOpen, hi
   const length = yearly ? (new Date(year, 1, 29).getMonth() === 1 ? 366 : 365) : new Date(year, month + 1, 0).getDate();
   return <View style={s.summary}>
     <Pressable onPress={onOpen} accessibilityRole="button" style={s.openSummary}>
-    <ReadingIcon name="books" size={25} color="#73927C" />
+    <ReadingIcon name="books" size={25} color={logInk} />
     <View style={s.column}>
       <ThemedText allowFontScaling={false} style={s.caption} numberOfLines={1} adjustsFontSizeToFit>{t('library.log.period', { period: label }).toLocaleUpperCase(locale)}</ThemedText>
       <ThemedText allowFontScaling={false} style={s.small} numberOfLines={2}>{isPro
@@ -66,7 +66,7 @@ export function LibraryReadingSummary({ books, period, cursor, isPro, onOpen, hi
       <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26">
         <Path d="M11 6V3q0-1 1-1h11q1 0 1 1v12q0 1-1 1h-7 M3 8h10q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V9q0-1 1-1Z"
           fill="none" stroke={hidePageBadges ? '#77746D' : logInk} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-        {!hidePageBadges && <Path d="M3 24h10 M17 19h6" stroke={logMint} strokeWidth={2.4} strokeLinecap="round" />}
+        {!hidePageBadges && <Path d="M3 24h10 M17 19h6" stroke={logAccent} strokeWidth={2.4} strokeLinecap="round" />}
       </Svg>
     </Pressable>}
   </View>;
@@ -75,14 +75,14 @@ export function LibraryReadingSummary({ books, period, cursor, isPro, onOpen, hi
 const s = StyleSheet.create({
   badgeToggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   openSummary: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center' },
-  summary: { marginHorizontal: 12, marginTop: 8, marginBottom: 2, minHeight: 60, borderWidth: 1, borderColor: logLine, borderRadius: 13, paddingVertical: 8, paddingHorizontal: 10, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: 'rgba(231,238,229,0.22)' },
-  column: { flex: 1, minWidth: 0, gap: 2, paddingLeft: 8, borderLeftWidth: 1, borderColor: logLine },
+  summary: { marginHorizontal: 12, marginTop: 8, marginBottom: 2, minHeight: 60, borderWidth: 1, borderColor: logInk, borderRadius: 13, paddingVertical: 8, paddingHorizontal: 10, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: 'rgba(235,229,221,0.22)' },
+  column: { flex: 1, minWidth: 0, gap: 2, paddingLeft: 8, borderLeftWidth: 1, borderColor: logInk },
   caption: { fontSize: 14, lineHeight: 17, letterSpacing: 0.8, color: logInk },
   small: { fontSize: 13, lineHeight: 16, color: logInk },
-  track: { height: 5, borderRadius: 4, backgroundColor: '#D4D9CF', overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: logMint, borderRadius: 4 },
-  button: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 18, borderWidth: 1, borderColor: '#99B8A5', paddingHorizontal: 7, paddingVertical: 5 },
+  track: { height: 5, borderRadius: 4, backgroundColor: 'rgba(36,32,29,0.26)', overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: logAccent, borderRadius: 4 },
+  button: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 18, borderWidth: 1, borderColor: logInk, paddingHorizontal: 7, paddingVertical: 5 },
   label: { fontSize: 14, lineHeight: 17, color: logInk },
-  pro: { borderRadius: 8, backgroundColor: '#719F82', paddingHorizontal: 5, paddingVertical: 1 },
+  pro: { borderRadius: 8, backgroundColor: '#24201D', paddingHorizontal: 5, paddingVertical: 1 },
   proText: { fontSize: 10, lineHeight: 13, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.4 },
 });

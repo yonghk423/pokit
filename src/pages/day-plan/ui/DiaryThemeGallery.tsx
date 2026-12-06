@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { StoreShelfRows } from './StoreShelf';
 import { matchesStoreAccess, type StoreAccessFilter } from '../model/storeAccessFilter';
 import { BASIC_STORE_THUMBNAILS } from '../lib/basicStoreThumbnails';
 import { useTranslation } from '@shared/lib/i18n';
@@ -18,7 +20,8 @@ function StoreItemThumbnail({ source, style }: { source: number; style?: StylePr
   </View>;
 }
 
-export function DiaryThemeGallery({ category, ink, choose, status, itemWidth, accessFilter = 'all' }: {
+export function DiaryThemeGallery({ before, after, category, ink, choose, status, itemWidth, accessFilter = 'all' }: {
+  before?: ReactNode; after?: ReactNode;
   accessFilter?: StoreAccessFilter; itemWidth?: number; category: ThemeSlot; ko: boolean; ink: string;
   choose: (id: string, pro: boolean, apply: () => void) => Promise<void>;
   status: (id: string) => string;
@@ -26,7 +29,8 @@ export function DiaryThemeGallery({ category, ink, choose, status, itemWidth, ac
   const { locale } = useTranslation();
   const active = useDiaryTheme(category);
   const clearSelection = () => resetDiaryItem(category);
-  return <>
+  return <StoreShelfRows ink={ink} gap={category === 'trash' ? 8 : 12}>
+    {before}
     {classicDiaryCatalog.filter(item => item.category === category && matchesStoreAccess(accessFilter, false)).map(item => {
       const selected = active?.id === item.id;
       const title = locale === 'en' ? item.titleEn : item.title;
@@ -38,7 +42,7 @@ export function DiaryThemeGallery({ category, ink, choose, status, itemWidth, ac
           </View>
         </View> : <StoreItemThumbnail source={BASIC_STORE_THUMBNAILS[item.id] ?? item.preview} />}
         <ThemedText style={{ color: ink, textAlign: 'center', fontSize: 13 }}>{title}</ThemedText>
-        <ThemedText style={{ color: selected ? '#278B77' : ink, fontSize: 12 }}>{selected ? (translateUiText("적용 중")) : (translateUiText("무료"))}</ThemedText>
+        <ThemedText style={{ color: ink, fontSize: 12 }}>{selected ? (translateUiText("적용 중")) : (translateUiText("무료"))}</ThemedText>
       </Pressable>;
     })}
     {proDiaryCatalog.filter(item => item.category === category && matchesStoreAccess(accessFilter, true)).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)).map(item => {
@@ -49,8 +53,9 @@ export function DiaryThemeGallery({ category, ink, choose, status, itemWidth, ac
           {[item.preview, item.filledPreview].map((source, index) => <StoreItemThumbnail key={index} source={source} style={{ flex: 1, maxWidth: 44 }} />)}
         </View> : <StoreItemThumbnail source={item.preview} />}
         <ThemedText style={{ color: ink, textAlign: 'center', fontSize: 13 }}>{title}{item.id.startsWith('decor-') ? ' ' + (locale === 'en' ? category === 'camera' ? 'Camera' : category === 'trash' ? 'Bin' : categoryNames[category][1] : translateUiText(categoryNames[category][0])) : ''}</ThemedText>
-        <ThemedText style={{ color: selected ? '#278B77' : ink, fontSize: 12 }}>{selected ? (translateUiText("적용 중")) : status(item.id)}</ThemedText>
+        <ThemedText style={{ color: ink, fontSize: 12 }}>{selected ? (translateUiText("적용 중")) : status(item.id)}</ThemedText>
       </Pressable>;
     })}
-  </>;
+    {after}
+  </StoreShelfRows>;
 }

@@ -14,7 +14,7 @@ type ProviderPayload = {
 export type UsageRecorder = (feature: string, response: Response, payload: ProviderPayload) => Promise<void>;
 
 const table = 'daylight_recommendation_openai_usage';
-export function recorder(db: SupabaseClient, userId: string): UsageRecorder {
+export function recorder(db: SupabaseClient, userId: string | null): UsageRecorder {
   return async (feature, response, payload) => {
     try {
       const { error } = await db.from(table).insert({
