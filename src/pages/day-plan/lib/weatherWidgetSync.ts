@@ -15,12 +15,12 @@ export type WeatherWidgetPayload = {
 };
 
 /** Push the latest in-app weather snapshot to the comic scene home widgets. */
-export function syncWeatherToWidget(payload: WeatherWidgetPayload): void {
+export function syncWeatherToWidget(payload: WeatherWidgetPayload | null): void {
   if (Platform.OS !== 'ios') return;
   const module = NativeModules.PokitWidgetSync as WeatherWidgetNativeModule | undefined;
   if (!module?.syncWeatherWidgetJson) return;
   try {
-    module.syncWeatherWidgetJson(JSON.stringify(payload));
+    module.syncWeatherWidgetJson(payload ? JSON.stringify(payload) : '');
   } catch {
     // Widget refresh is best-effort.
   }

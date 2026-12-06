@@ -1,3 +1,4 @@
+import { foodSearchArea } from './foodSearchArea';
 import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
@@ -105,15 +106,16 @@ export function isFoodPick(pick: AssistantPick) {
 
 export async function requestNeighborhoodFood(area: string, recent: { name: string; url: string | null }[] = [], day = kstDayKey()) {
   const locale = getAppLocale();
+  const searchArea = foodSearchArea(area);
   const token = await getHeroAiAccessToken();
   const { data, error } = await trackRecommendation(recommendationActivityKey('food', locale), () => getHeroAiAuthClient().functions.invoke<{
     area: string;
     recommendations: AssistantPick[];
   }>('daily-recommendation', {
     headers: { Authorization: `Bearer ${token}` },
-    body: { mode: 'neighborhood_food', day, locale, nearbyArea: area, recent },
+    body: { mode: 'neighborhood_food', day, locale, nearbyArea: searchArea, recent },
   }));
-  if (error || data?.area !== area || !Array.isArray(data.recommendations)) {
+  if (error || data?.area !== searchArea || !Array.isArray(data.recommendations)) {
     throw error ?? new Error('neighborhood_food_unavailable');
   }
   return data.recommendations.filter(isFoodPick).map(withCleanCopy);

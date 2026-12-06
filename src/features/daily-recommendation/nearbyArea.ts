@@ -28,11 +28,16 @@ function withTimeout<T>(task: Promise<T>, ms: number, fallback: T): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
-export async function readNearbyArea(requestPermission = false, requireFreshLocation = false): Promise<string> {
+export async function readNearbyArea(
+  requestPermission = false,
+  requireFreshLocation = false,
+  onOpeningSettings?: () => void,
+): Promise<string> {
   try {
     let permission = await Location.getForegroundPermissionsAsync();
     if (requestPermission && !permission.granted) {
       if (!permission.canAskAgain) {
+        onOpeningSettings?.();
         await Linking.openSettings();
         return '';
       }
@@ -49,7 +54,8 @@ export async function readNearbyArea(requestPermission = false, requireFreshLoca
     const places = await withTimeout(Location.reverseGeocodeAsync(fix.coords), 2500, []);
     const [place] = places;
     if (!place) return requireFreshLocation ? '' : readRecentArea();
-    const area = [...new Set([place.region, place.city, place.district].filter(Boolean))].join(' ').slice(0, 120);
+    const nyZip = /뉴욕|New York/i.test(place.city ?? '') && /^\d{5}$/.test(place.postalCode ?? '') ? place.postalCode : undefined;
+    const area = [...new Set([place.region, place.city, place.district, nyZip].filter(Boolean))].join(' ').slice(0, 120);
     if (area) saveRecentArea(area);
     return area || (requireFreshLocation ? '' : readRecentArea());
   } catch {

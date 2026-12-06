@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { fetchMusicChart, musicMarkets, type MusicChart, type MusicMarket, type MusicPick } from './catalog.ts';
+import { fetchMusicCandidates, musicMarkets, rotateMusicCandidates, type MusicChart, type MusicMarket, type MusicPick } from './catalog.ts';
+import { dailyMusicPickCount, dailyMusicPolicyVersion, genrePolicyVersion, musicChartDay } from './chartDay.ts';
 import { isIdolMusic } from './idolArtists.ts';
 
 const headers = {
@@ -10,21 +11,24 @@ const headers = {
 };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
 
-const refreshAfter = 7 * 86400000;
-const staleLimit = 14 * 86400000;
-const policyVersion = 3;
-const pending = new Map<MusicMarket, Promise<MusicChart>>();
+const legacyPickCount = 5;
+const pending = new Map<string, Promise<MusicChart>>();
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-async function refreshChart(market: MusicMarket) {
+async function refreshChart(market: MusicMarket, previous: MusicPick[], previousCount: number, now: Date) {
   const key = Deno.env.get('YOUTUBE_DATA_API_KEY');
   if (!key) throw Error('youtube_key_missing');
-  const chart = await fetchMusicChart(key, market);
+  const previousIds = new Set(previous.slice(0, previousCount).map(pick => pick.id));
+  const fresh = await fetchMusicCandidates(key, market, previousIds);
+  const picks = rotateMusicCandidates(fresh, previous, previousCount);
+  const published = picks.slice(0, dailyMusicPickCount);
+  if (published.length < dailyMusicPickCount) throw Error('youtube_chart_insufficient_tracks');
+  const fetchedAt = now.toISOString();
   const { error } = await db.from('music_recommendation_cache').upsert({
-    market, fetched_at: chart.fetchedAt, picks: chart.picks, policy_version: policyVersion,
+    market, fetched_at: fetchedAt, picks, policy_version: genrePolicyVersion,
   });
   if (error) throw Error('music_cache_write_failed');
-  return chart;
+  return { fetchedAt, picks: published };
 }
 
 Deno.serve(async req => {
@@ -38,27 +42,34 @@ Deno.serve(async req => {
   const body = await req.json().catch(() => null);
   const locale = body?.locale;
   if (typeof locale !== 'string' || !Object.hasOwn(musicMarkets, locale)) return json({ error: 'invalid_locale' }, 400);
-  const market = musicMarkets[locale as keyof typeof musicMarkets];
+  const supportedLocale = locale as keyof typeof musicMarkets;
+  const market = musicMarkets[supportedLocale];
+  const now = new Date();
+  const day = musicChartDay(supportedLocale, now);
   const { data: stored, error: cacheError } = await db.from('music_recommendation_cache')
     .select('fetched_at,picks,policy_version').eq('market', market).maybeSingle();
   if (cacheError) return json({ error: 'music_cache_unavailable' }, 503);
-  const stale = stored && {
-    fetchedAt: new Date(stored.fetched_at).toISOString(),
-    picks: (stored.picks as MusicPick[]).filter(pick => !isIdolMusic(pick.title, pick.channel)),
-  };
-  const age = stale ? Date.now() - Date.parse(stale.fetchedAt) : Infinity;
-  if (stale?.picks.length && stored?.policy_version === policyVersion && age < refreshAfter) return json({ ...stale, policyVersion });
+  const previous = (stored?.picks as MusicPick[] | undefined) ?? [];
+  const requestedCount = body.count === dailyMusicPickCount ? dailyMusicPickCount : legacyPickCount;
+  const report = (chart: MusicChart) => json({ ...chart, picks: chart.picks.slice(0, requestedCount), policyVersion: genrePolicyVersion });
+  const previousCount = (stored?.policy_version ?? 0) >= dailyMusicPolicyVersion ? dailyMusicPickCount : legacyPickCount;
+  const published = previous.slice(0, dailyMusicPickCount);
+  if (stored?.policy_version === genrePolicyVersion && published.length === dailyMusicPickCount &&
+      musicChartDay(supportedLocale, new Date(stored.fetched_at)) === day &&
+      published.every(pick => !isIdolMusic(pick.title, pick.channel))) {
+    return report({ fetchedAt: stored.fetched_at, picks: published });
+  }
 
+  const key = `${market}:${day}`;
   try {
-    let task = pending.get(market);
+    let task = pending.get(key);
     if (!task) {
-      task = refreshChart(market).finally(() => pending.delete(market));
-      pending.set(market, task);
+      task = refreshChart(market, previous, previousCount, now).finally(() => pending.delete(key));
+      pending.set(key, task);
     }
-    return json({ ...await task, policyVersion });
+    return report(await task);
   } catch (cause) {
     console.warn('music chart refresh failed', market, cause instanceof Error ? cause.message : 'unknown_error');
-    if (stale?.picks.length && age < staleLimit) return json({ ...stale, policyVersion });
     return json({ error: 'music_chart_unavailable' }, 503);
   }
 });

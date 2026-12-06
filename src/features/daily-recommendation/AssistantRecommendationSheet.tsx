@@ -1,6 +1,7 @@
 import { diarySheetBackground } from '@shared/config/theme';
 import { chartLabels, useNetflixWatchlist } from './netflixWatchlist';
 import { useRecommendationDay } from './recommendationDay';
+import { seoulAttractions, seoulDistrict } from './seoulAttractions';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
 import { planSearchUrl, planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
@@ -29,8 +30,8 @@ import { RecommendationSectionIcon } from './RecommendationSectionIcon';
 import { AssistantMark } from './AssistantMark';
 import { usePlannerEvents } from '@pages/day-plan/model/linkedEventStars';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { AppState, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { AccordionBody, AccordionToggle } from './AccordionBody';
 import { useRouter } from 'expo-router';
@@ -45,6 +46,7 @@ import { ThemedText } from '@shared/ui/themed-text';
 import { AppAlert } from '@shared/lib/app-alert';
 import { isFoodPick, requestDailyRecommendation, requestNeighborhoodFood, type AssistantPick } from './requestDailyRecommendation';
 
+const pendingLocationSettingsKey = 'pokit:diary-assistant:pending-location-settings';
 const exhibitionEntities: Record<string, string> = {
   quot: '"', apos: "'", amp: '&', lt: '<', gt: '>', ndash: '–', mdash: '—',
 };
@@ -113,7 +115,10 @@ function ExhibitionPoster({ url, title }: { url?: string; title: string }) {
   </View>;
 }
 
-export function AssistantRecommendationSheet({ onClose }: { onClose: () => void }) {
+export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen = true }: {
+  onClose: () => void;
+  promptForLocationOnOpen?: boolean;
+}) {
   const { t, locale } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -134,18 +139,19 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [saved, setSaved] = useState(false);
   const [saveDate, setSaveDate] = useState(getLocalDateKey());
   const dateLabel = (key: string) => parseLocalDateKeyToDate(key)!.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave') {
+  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave', inline = false) {
     return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={styles.cardAction} onPress={() => {
       setSaved(false);
       setSaveDate(getLocalDateKey());
       setPending(recommendation);
     }}>
-      <SketchOutline ink="#EEE8AA" />
-      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>
+      {!inline && <SketchOutline ink="#EEE8AA" />}
+      {!inline && <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>}
       <Svg accessible={false} width={14} height={14} viewBox="0 0 20 20" fill="none" stroke={ink} strokeWidth={1.6}>
         <Rect x={2.5} y={4} width={15} height={13} rx={2} />
         <Path d="M6 2v4m8-4v4M3 8h14m-7 2v5m-2.5-2.5h5" />
       </Svg>
+      {inline && <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>}
     </Pressable>;
   }
 
@@ -157,6 +163,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || !(pick.category === 'nearby_place' || isFoodPick(pick))) ?? []);
   const [presented, setPresented] = useState(false);
   const [askingLocation, setAskingLocation] = useState(false);
+  const showingLocationPrompt = askingLocation || (promptForLocationOnOpen && locationChoice === null);
+  const waitingForLocationChoice = promptForLocationOnOpen && locationChoice === null;
   const storageKey = neighborhoodKey + ':' + locale;
   const [neighborhood, setNeighborhood] = useState(() => localStorageClient.getJson<Neighborhood>(storageKey));
   const [exhibitionArea, setExhibitionArea] = useState(() => readExhibitionRegion(locale));
@@ -201,6 +209,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }
   const [locationError, setLocationError] = useState<'assistant.locationUnavailable' | 'assistant.foodRefreshError' | null>(null);
   const [locating, setLocating] = useState(false);
+  const locationInFlight = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState<SectionKey | 'netflix' | null | undefined>(undefined);
   const today = getLocalDateKey(useTodayDate());
@@ -245,10 +254,10 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   });
   plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
-  const localFood = locationChoice === true ? (neighborhood?.picks ?? []).filter(pick =>
-    !remaining.some(general => general.category === pick.category && general.url && general.url === pick.url)
-  ) : [];
-  const items = [...plans, ...remaining, ...localFood];
+  const localFood = locationChoice ? neighborhood?.picks ?? [] : [];
+  const seoul = generalPlaceRegion === '서울';
+  const items = [...plans, ...(seoul ? seoulAttractions(remaining, dailyDay) : []),
+    ...remaining.filter(pick => !(seoul && pick.category === 'nearby_place') && !(locationChoice && neighborhood && isFoodPick(pick))), ...localFood];
   const showFoodControls = locationChoice !== null && !askingLocation;
   const grouped = sections
     .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
@@ -280,7 +289,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
   }, [locale, generalPlaceRegion, dailyDay]);
 
   useEffect(() => {
-    if (!presented || locationChoice === null) return;
+    if (!presented || waitingForLocationChoice) return;
     const cached = readCachedDailyRecommendation(dailyDay, locale);
     if (cached) return;
     let active = true;
@@ -319,38 +328,49 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       finishPending?.();
       finishPending = undefined;
     };
-  }, [attempt, presented, locationChoice, locale, dailyDay, generalPlaceRegion]);
+  }, [attempt, presented, waitingForLocationChoice, locale, dailyDay, generalPlaceRegion]);
   function chooseLocation(allowed: boolean) {
     setAskingLocation(false);
     localStorageClient.setJson(assistantLocationChoiceKey, allowed);
     setLocationChoice(allowed);
-    if (allowed) void refreshNeighborhood();
+    if (allowed) {
+      setGeneralPlaceRegion(readGeneralPlaceRegion(locale));
+      void refreshNeighborhood(true);
+    }
     else {
+      localStorageClient.removeItem(pendingLocationSettingsKey);
       setExhibitionArea(readExhibitionRegion(locale));
       prefetchExhibitions(locale, new Date());
     }
   }
 
-  async function refreshNeighborhood() {
-    if (locating) return;
+  async function refreshNeighborhood(initializeRegion = false, requestPermission = true) {
+    if (locationInFlight.current) return;
+    locationInFlight.current = true;
     setLocating(true);
     setLocationError(null);
     try {
-      const area = await readNearbyArea(true, true);
+      const area = requestPermission
+        ? await readNearbyArea(true, true, () => localStorageClient.setJson(pendingLocationSettingsKey, true))
+        : await readNearbyArea(false, true);
       if (!area) {
         setLocationError('assistant.locationUnavailable');
         return;
       }
       if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
-      setExhibitionArea(rememberExhibitionRegion(area));
-      const region = readGeneralPlaceRegion(locale);
-      if (region !== generalPlaceRegion) {
-        setItems(items => items.filter(pick => !(pick.category === 'nearby_place' || isFoodPick(pick))));
-        setGeneralPlaceRegion(region);
+      localStorageClient.removeItem(pendingLocationSettingsKey);
+      if (initializeRegion || !generalPlaceRegion) {
+        setExhibitionArea(rememberExhibitionRegion(area));
+        setGeneralPlaceRegion(readGeneralPlaceRegion(locale));
+        prefetchExhibitions(locale, new Date());
       }
-      prefetchExhibitions(locale, new Date());
       const previous = neighborhood?.area === area ? neighborhood : undefined;
-      const recent = [...(previous?.history ?? []), ...dailyItems.filter(isFoodPick), ...(previous?.picks ?? [])]
+      if (!previous) {
+        const pendingArea: Neighborhood = { area, picks: [] };
+        localStorageClient.setJson(storageKey, pendingArea);
+        setNeighborhood(pendingArea);
+      }
+      const recent = [...(previous?.history ?? []), ...dailyItems.filter(isFoodPick), ...(neighborhood?.picks ?? [])]
         .slice(-48).map(({ name, url }) => ({ name, url }));
       const picks = await requestNeighborhoodFood(area, recent);
       if (picks.length < 3 || new Set(picks.map(pick => pick.category)).size < 2) {
@@ -364,9 +384,25 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     } catch {
       setLocationError('assistant.foodRefreshError');
     } finally {
+      locationInFlight.current = false;
       setLocating(false);
     }
   }
+
+  const refreshAfterLocationSettings = useEffectEvent(() => {
+    if (locationChoice === true && localStorageClient.getJson<boolean>(pendingLocationSettingsKey) === true) {
+      void refreshNeighborhood(true, false);
+    }
+  });
+  useEffect(() => {
+    if (!presented) return;
+    // iOS can relaunch the app after a permission change in Settings.
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshAfterLocationSettings();
+    });
+    if (AppState.currentState === 'active') refreshAfterLocationSettings();
+    return () => subscription.remove();
+  }, [presented]);
 
   function open(pick: AssistantPick, url: string) {
     if (pick.category === 'next_book' && pick.source === 'shelf' && pick.bookId) {
@@ -390,7 +426,11 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
     const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
     const searchUrl = pick.category === 'event_prep' && !url ? planSearchUrl(pick.searchQuery, locale) : null;
     const bookingUrl = googleLink?.bookingUrl;
-    const venueSource = naverUrl && naverUrl !== pick.url && isPublicRecommendationUrl(pick.url) ? pick.url : null;
+    const inlineActions = isFoodPick(pick) || pick.category === 'nearby_place';
+    const map = naverUrl || googleLink || japanLink?.label === 'assistant.viewGoogleMaps';
+    const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
+    const venueSource = map && url !== pick.url && pick.url !== bookingUrl && isPublicRecommendationUrl(pick.url) ? pick.url : null;
+    const savedVenueSource = (googleLink || japanLink?.label === 'assistant.viewGoogleMaps') ? null : venueSource;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
     const link = japanLink?.label ?? (naverUrl ? 'assistant.viewNaverMap'
       : googleLink ? 'assistant.viewGoogleMaps'
@@ -401,7 +441,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       : 'assistant.details');
     const fromEvent = 'event' in pick;
     const createdDate = pick.createdOn ? parseLocalDateKeyToDate(pick.createdOn) : null;
-    const title = fromEvent ? source : pick.name;
+    const district = seoul && pick.category === 'nearby_place' ? seoulDistrict(pick.nearbyArea) : undefined;
+    const title = fromEvent ? source : district ? pick.name + ' · ' + district : pick.name;
     const subtitle = fromEvent ? pick.name : pick.category === 'nearby_place' && generalPlaceRegion ? t('assistant.neighborhoodBasis', { area: generalPlaceRegion }) : source;
     const portrait = sectionOf(pick) === 'reading';
     const shelfCover = shelfBook
@@ -416,13 +457,19 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       <View style={styles.cardSummary}>
         <View style={styles.cardCopy}>
           <View style={styles.titleWrap}>
-            <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
+            {isFoodPick(pick) ? (
+              <Svg accessible={false} width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.4}>
+                <Path d={pick.category === 'restaurant' ? 'M2 10h20c-1 9-6 10-10 10S3 19 2 10Zm6 11h8M8 7c2-2-1-3 1-5m5 5c2-2-1-3 1-5' : 'M3 9h14v5a7 7 0 0 1-14 0Zm14 1h2a3 3 0 0 1 0 6h-2M2 22h18M7 6c2-2-1-3 1-5m4 5c2-2-1-3 1-5'} />
+              </Svg>
+            ) : (
+              <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
+            )}
             {createdDate && <ThemedText style={[styles.eventDate, { color: muted }]}>
               {`${createdDate.getMonth() + 1}/${createdDate.getDate()}`}
             </ThemedText>}
             <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading, flexShrink: 1 }]}>{title}</ThemedText>
           </View>
-          <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>
+          {!district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
           {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
         </View>
         <RecommendationThumbnail key={pick.category + ':' + (area ?? '') + ':' + (url ?? '')}
@@ -436,19 +483,22 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
       {(shelfBook || isPublicRecommendationUrl(url) || searchUrl) && <View style={styles.actionRow}>
         <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(searchUrl ? 'assistant.searchPlanInfo' : link)}
           onPress={() => open(pick, searchUrl ?? url ?? '')} style={styles.cardAction}>
-          <SketchOutline ink="#B1A0CD" />
-          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link)}</ThemedText>
-          <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
+          {inlineActions ? <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}>
+            <Path d={map || pick.category === 'nearby_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
+          </Svg> : <SketchOutline ink="#B1A0CD" />}
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
+          {!inlineActions && <IconSymbol name="arrow.up.right.square" size={14} color={ink} />}
         </Pressable>
+        {venueSource && divider}
         {venueSource && <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.viewVenueSource')} style={styles.cardAction} onPress={() => open(pick, venueSource)}>
-          <SketchOutline ink="#A7C4BC" />
+          <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}><Path d="M3 9l3-6h12l3 6v2H3Zm2 2v10h14V11M9 21v-7h5v7" /></Svg>
           <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.compactVenue')}</ThemedText>
-          <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
         </Pressable>}
+        {inlineActions && isPublicRecommendationUrl(url) && divider}
         {sectionOf(pick) !== 'reading' && isPublicRecommendationUrl(url) && saveButton({
-          name: pick.name, description: pick.reason, url: venueSource ?? url,
-          linkLabel: venueSource ? 'assistant.viewVenueSource' : pick.category === 'birthday' ? 'assistant.viewProduct' : link,
-        })}
+          name: pick.name, description: pick.reason, url: savedVenueSource ?? url,
+          linkLabel: savedVenueSource ? 'assistant.viewVenueSource' : pick.category === 'birthday' ? 'assistant.viewProduct' : link,
+        }, 'assistant.compactSave', inlineActions)}
       </View>}
       {bookingUrl && <Pressable testID={'qa-reserve-' + pick.category} accessibilityRole="link"
         onPress={() => open(pick, bookingUrl)} style={styles.detail}>
@@ -501,7 +551,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
         <View style={styles.header}>
           <AssistantMark badge color={heading} />
           <View style={styles.headerActions}>
-            {locationChoice !== null && !askingLocation && (
+            {!showingLocationPrompt && (
               <Pressable testID="assistant-enable-location" accessibilityRole="button" accessibilityLabel={t('assistant.useArea')}
                 onPress={showLocationSettings} style={styles.close}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.7}>
@@ -516,12 +566,12 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           </View>
         </View>
         <ScrollView ref={listScroll} showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: state === 'ready' && items.length > 0 ? 0 : 14, paddingBottom: 12 }}>
-          {(locationChoice === null || askingLocation) && <View style={[styles.item, state === 'ready' && items.length > 0 && styles.locationPromptSpacing]}>
+          {showingLocationPrompt && <View style={[styles.item, state === 'ready' && items.length > 0 && styles.locationPromptSpacing]}>
             <ThemedText style={{ color: ink }}>{t('assistant.locationPrompt')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(true)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.useArea')}</ThemedText></Pressable>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(false)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.skipArea')}</ThemedText></Pressable>
           </View>}
-          {locationChoice !== null && state === 'loading' && <ThemedText accessibilityLiveRegion="polite" style={{ color: ink }}>{t('common.loading')}</ThemedText>}
+          {!waitingForLocationChoice && state === 'loading' && <ThemedText accessibilityLiveRegion="polite" style={{ color: ink }}>{t('common.loading')}</ThemedText>}
           {state === 'error' && <>
             <ThemedText style={{ color: ink }}>{t('assistant.loadError')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={() => { setState('loading'); setAttempt(a => a + 1); }} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
@@ -536,7 +586,7 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
             const isOpen = openSection === section.key;
             const title = t(section.title);
             const updating = updatingSections[section.key];
-            const count = section.picks.length;
+            const count = section.key === 'outing' && seoul ? section.picks.filter(pick => pick.category === 'nearby_place').length : section.picks.length;
             const countPending = section.key === 'reading' && count === 0 && state !== 'ready';
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen, busy: updating }}
@@ -554,22 +604,16 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                 {section.key === 'reading' && count === 0 ? (
                   <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: muted }]}>
                     {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'
-                      : locationChoice === null ? 'assistant.readingChooseLocation' : 'common.loading')}
+                      : waitingForLocationChoice ? 'assistant.readingChooseLocation' : 'common.loading')}
                   </ThemedText>
                 ) : section.key === 'outing' ? <>
+                  {seoul && <ThemedText style={{ color: muted }}>{t('assistant.seoulBasis')}</ThemedText>}
                   {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
                   <View style={[styles.neighborhood, { borderColor: rule }]}>
                     <View style={styles.locationRow}>
                       <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>
                         {t('assistant.foodHeading')}
                       </ThemedText>
-                      <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} disabled={locating} accessibilityState={{ busy: locating }} onPress={() => locationChoice && !askingLocation ? void refreshNeighborhood() : showLocationSettings()}
-                        style={({ pressed }) => [styles.locationRefreshButton, { borderColor: dark ? ink : '#000' }, pressed && styles.locationRefreshPressed]}>
-                        <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
-                          <Path d="M2 9.5 17 3l-6 15-1.9-6.9Z" fill={dark ? ink : '#000'} />
-                        </Svg>
-                        <ThemedText style={[styles.detailText, { color: dark ? ink : '#000', flexShrink: 1 }]}>{t(locating ? 'assistant.refreshingFood' : 'assistant.useCurrentLocation')}</ThemedText>
-                      </Pressable>
                     </View>
                     {locationChoice && neighborhood && <ThemedText style={{ color: muted }}>
                       {t('assistant.neighborhoodBasis', { area: neighborhood.area })}
@@ -578,7 +622,21 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
                       {t(locationError)}
                     </ThemedText>}
                   </View>
-                  {section.picks.filter(isFoodPick).map(renderPick)}
+                  {(['restaurant', 'cafe'] as const).map(category => {
+                    const picks = section.picks.filter(pick => pick.category === category);
+                    if (!picks.length) return null;
+                    return <View key={category}>
+                      <ThemedText accessibilityRole="header" style={[styles.foodHeading, { color: heading }]}>{t(sourceLabels[category])}</ThemedText>
+                      {picks.map(renderPick)}
+                    </View>;
+                  })}
+                  <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} disabled={locating} accessibilityState={{ busy: locating }} onPress={() => locationChoice && !askingLocation ? void refreshNeighborhood() : showLocationSettings()}
+                    style={({ pressed }) => [styles.locationRefreshButton, { borderColor: dark ? ink : '#000' }, pressed && styles.locationRefreshPressed]}>
+                    <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
+                      <Path d="M2 9.5 17 3l-6 15-1.9-6.9Z" fill={dark ? ink : '#000'} />
+                    </Svg>
+                    <ThemedText style={[styles.detailText, { color: dark ? ink : '#000', flexShrink: 1 }]}>{t(locating ? 'assistant.refreshingFood' : 'assistant.useCurrentLocation')}</ThemedText>
+                  </Pressable>
                 </> : section.picks.map(renderPick)}
               </View>}</AccordionBody>
             </View>;
@@ -623,7 +681,8 @@ export function AssistantRecommendationSheet({ onClose }: { onClose: () => void 
           <Pressable testID="assistant-open-music" accessibilityRole="button" accessibilityLabel={t('assistant.musicHeading')}
             accessibilityState={{ busy: updatingMusic }}
             accessibilityValue={musicCount ? { text: String(musicCount).padStart(2, '0') } : undefined}
-            style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]} onPress={() => setMusicGallery(true)}>
+            style={[styles.sectionHeader, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}
+            onPress={() => { music.checkDay(); setMusicGallery(true); }}>
             {({ pressed }) => <>
               <RecommendationSectionIcon section="music" color={ink} active={pressed || viewingMusic} />
               <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
@@ -728,7 +787,7 @@ const styles = StyleSheet.create({
   item: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#AC83774A' },
   neighborhood: { gap: 6, paddingTop: 12, paddingBottom: 2, borderTopWidth: StyleSheet.hairlineWidth },
   locationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  locationRefreshButton: { flexShrink: 1, marginLeft: 'auto', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 24, borderWidth: 1 },
+  locationRefreshButton: { alignSelf: 'stretch', justifyContent: 'center', marginVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 24, borderWidth: 1 },
   locationRefreshPressed: { opacity: 0.75 },
   foodHeading: { fontSize: 16, fontWeight: '700' },
   locationPromptSpacing: { marginBottom: 16 },

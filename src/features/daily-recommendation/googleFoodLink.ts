@@ -2,12 +2,12 @@ import { isFoodReservationUrl } from '../../../supabase/functions/daily-recommen
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import type { AssistantPick } from './requestDailyRecommendation';
 
-const taiwanArea = /台北|臺北|台灣|臺灣|타이베이|타이페이|대만|\b(?:Taipei|Taiwan)\b/i;
+export const taiwanArea = /台北|臺北|台灣|臺灣|타이베이|타이페이|대만|\b(?:Taipei|Taiwan)\b/i;
 
 export function googleFoodLink(pick: AssistantPick, locale: string) {
   if (pick.category !== 'restaurant' && pick.category !== 'cafe') return null;
   const area = pick.nearbyArea?.trim() ?? '';
-  if (locale !== 'en' && !taiwanArea.test(area) && (area || locale !== 'zh-TW')) return null;
+  if (!area && locale !== 'en' && locale !== 'zh-TW') return null;
   const name = pick.name.trim();
   if (!name) return null;
   const bookingUrl = isFoodReservationUrl(pick.bookingUrl) ? pick.bookingUrl

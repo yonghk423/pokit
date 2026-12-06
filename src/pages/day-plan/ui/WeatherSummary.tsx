@@ -7,7 +7,7 @@ import { PenFrame } from '@shared/ui/pen-frame';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, Easing, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Animated, AppState, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { syncWeatherToWidget } from '../lib/weatherWidgetSync';
@@ -24,6 +24,7 @@ const SHOW_WEATHER_CHARACTER = true;
 
 const OPENWEATHER_KEY = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY?.trim();
 const CACHE_MS = 15 * 60 * 1000;
+const STALE_DISPLAY_MS = 60 * 60 * 1000;
 const GPS_WATCH_MS = 12_000;
 const GPS_RETRY_MS = 8_000;
 const GPS_RETRY_LIMIT = 1;
@@ -98,13 +99,22 @@ function publishWeather(report: WeatherReport, fetchedAt: number) {
   });
 }
 
-let cachedReport: { report: WeatherReport; fetchedAt: number } | null = null;
+type WeatherCoords = { lat: number; lon: number };
+type WeatherSnapshot = { report: WeatherReport; coords: WeatherCoords; fetchedAt: number };
+const weatherSnapshotKey = 'pokit:weather-snapshot:v1';
+let cachedReport: WeatherSnapshot | null = null;
 const calendarWeatherListeners = new Set<() => void>();
 export function subscribeCalendarWeather(listener: () => void) {
   calendarWeatherListeners.add(listener);
   return () => { calendarWeatherListeners.delete(listener); };
 }
 export function getCalendarWeatherReport() { return cachedReport?.report ?? null; }
+
+function setCalendarWeatherSnapshot(snapshot: WeatherSnapshot | null) {
+  if (cachedReport === snapshot) return;
+  cachedReport = snapshot;
+  calendarWeatherListeners.forEach(listener => listener());
+}
 
 function gridCell(lat: number, lon: number) {
   return { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 };
@@ -131,7 +141,7 @@ function englishPlaceName(place: OpenWeatherGeoPlace): string {
 }
 
 /** 동 이름은 버리고, 영문 지역명(시·도)만 고른다. */
-async function resolveRegionName(coords: { lat: number; lon: number }): Promise<string> {
+async function resolveRegionName(coords: WeatherCoords, signal: AbortSignal): Promise<string> {
   if (!OPENWEATHER_KEY) return '';
   try {
     const query = new URLSearchParams({
@@ -140,7 +150,7 @@ async function resolveRegionName(coords: { lat: number; lon: number }): Promise<
       limit: '1',
       appid: OPENWEATHER_KEY,
     });
-    const response = await fetch(`https://api.openweathermap.org/geo/1.0/reverse?${query.toString()}`);
+    const response = await fetch(`https://api.openweathermap.org/geo/1.0/reverse?${query.toString()}`, { signal });
     if (!response.ok) return '';
     const places = await response.json() as OpenWeatherGeoPlace[];
     const closest = Array.isArray(places) ? places[0] : undefined;
@@ -155,21 +165,29 @@ async function resolveRegionName(coords: { lat: number; lon: number }): Promise<
 }
 
 /** Wait for the first real fix — getCurrentPosition often fails with kCLErrorLocationUnknown on cold start. */
-async function watchFirstFix(timeoutMs: number): Promise<{ lat: number; lon: number } | null> {
+async function watchFirstFix(signal: AbortSignal): Promise<WeatherCoords | null> {
+  if (signal.aborted) return null;
+  const requestedAt = Date.now();
   return await new Promise(resolve => {
     let settled = false;
     let subscription: Location.LocationSubscription | null = null;
-    const finish = (coords: { lat: number; lon: number } | null) => {
+    const finish = (coords: WeatherCoords | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
       subscription?.remove();
       resolve(coords);
     };
-    const timer = setTimeout(() => finish(null), timeoutMs);
+    const cancel = () => finish(null);
+    const timer = setTimeout(cancel, GPS_WATCH_MS);
+    signal.addEventListener('abort', cancel);
     void Location.watchPositionAsync(
       { accuracy: Location.Accuracy.Low, distanceInterval: 0, timeInterval: 1000, mayShowUserSettingsDialog: false },
-      position => finish(gridCell(position.coords.latitude, position.coords.longitude)),
+      position => {
+        // iOS can emit a cached fix before it delivers a new location.
+        if (position.timestamp >= requestedAt) finish(gridCell(position.coords.latitude, position.coords.longitude));
+      },
       () => undefined,
     ).then(next => {
       subscription = next;
@@ -178,37 +196,28 @@ async function watchFirstFix(timeoutMs: number): Promise<{ lat: number; lon: num
   });
 }
 
-/** Real device coords only — never invent a city. */
-async function resolveCoords(): Promise<{ lat: number; lon: number } | null> {
-  try {
-    const last = await Location.getLastKnownPositionAsync({ maxAge: 60 * 60 * 1000, requiredAccuracy: 5000 });
-    if (last) return gridCell(last.coords.latitude, last.coords.longitude);
-  } catch {
-    // Some devices cannot return a cached fix; still request a live location.
-  }
+const weatherLocationChoiceKey = 'pokit:weather-location-opt-in';
+let pendingWeatherLocationChoice: Promise<void> | undefined;
 
-  return watchFirstFix(GPS_WATCH_MS);
+function canUseWeatherLocation(): boolean {
+  return localStorageClient.getJson<boolean>(weatherLocationChoiceKey) === true;
 }
 
-const weatherConsentKey = 'pokit:weather-location-opt-in';
-let pendingConsent: Promise<boolean> | undefined;
-
-function weatherConsent(askAgain: boolean): Promise<boolean> {
-  const saved = localStorageClient.getJson<boolean>(weatherConsentKey);
-  if (saved === true || (saved === false && !askAgain)) return Promise.resolve(saved);
-  if (!pendingConsent) {
-    pendingConsent = new Promise<boolean>(resolve => {
-      const choose = (allowed: boolean) => {
-        localStorageClient.setJson(weatherConsentKey, allowed);
-        resolve(allowed);
-      };
-      Alert.alert(t('weather.locationTitle'), t('weather.locationPrompt'), [
-        { text: t('common.cancel'), style: 'cancel', onPress: () => choose(false) },
-        { text: t('weather.allowLocation'), onPress: () => choose(true) },
-      ]);
-    }).finally(() => { pendingConsent = undefined; });
-  }
-  return pendingConsent;
+async function requestWeatherLocationChoice() {
+  if (pendingWeatherLocationChoice) return pendingWeatherLocationChoice;
+  if (localStorageClient.getJson<boolean>(weatherLocationChoiceKey) !== null) return;
+  pendingWeatherLocationChoice = new Promise<boolean>(resolve => {
+    Alert.alert(t('weather.locationTitle'), t('weather.locationPrompt'), [
+      { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+      { text: t('weather.allowLocation'), onPress: () => resolve(true) },
+    ]);
+  }).then(async allowed => {
+    localStorageClient.setJson(weatherLocationChoiceKey, allowed);
+    if (!allowed) return;
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (!permission.granted && permission.canAskAgain) await Location.requestForegroundPermissionsAsync();
+  }).finally(() => { pendingWeatherLocationChoice = undefined; });
+  return pendingWeatherLocationChoice;
 }
 
 export function WeatherSummary({ ink, muted, showUnavailable = false, presentation = 'summary', scale = 1, summaryInk }: {
@@ -229,10 +238,10 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
   const [loading, setLoading] = useState(false);
   const [detailsVisible, setDetailsVisible] = useState(false);
   const [selectedOutfit, setSelectedOutfit] = useState<number | null>(null);
-  const [permissionBlocked, setPermissionBlocked] = useState(false);
+  const [permissionBlocked, setPermissionBlocked] = useState(() => !canUseWeatherLocation());
   const [refreshRotation] = useState(() => new Animated.Value(0));
   const refreshAnimation = useRef<Animated.CompositeAnimation | null>(null);
-  const requestInFlight = useRef(false);
+  const requestInFlight = useRef<AbortController | null>(null);
   const loadWeatherRef = useRef<(force?: boolean) => Promise<void>>(async () => undefined);
   const alive = useRef(true);
   const retryCount = useRef(0);
@@ -289,50 +298,63 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     refreshRotation.stopAnimation();
   }, [refreshRotation]);
 
-  const loadWeather = useCallback(async (force = false, askAgain = false) => {
-    if (!OPENWEATHER_KEY || requestInFlight.current) return;
-    requestInFlight.current = true;
+  const hideWeather = useCallback(() => {
+    setReport(null);
+    setDetailsVisible(false);
+    setPermissionBlocked(true);
+    setCalendarWeatherSnapshot(null);
+    localStorageClient.removeItem(weatherSnapshotKey);
+    syncWeatherToWidget(null);
+  }, []);
+
+  const loadWeather = useCallback(async (force = false) => {
+    if (!OPENWEATHER_KEY || !alive.current || !focusedRef.current) return;
+    requestInFlight.current?.abort();
+    const request = new AbortController();
+    requestInFlight.current = request;
+    const { signal } = request;
     setLoading(true);
     clearRetry();
     try {
-      if (!await weatherConsent(askAgain) || !alive.current || !focusedRef.current) return;
-      const cachedCity = cachedReport?.report.city ?? '';
-      const cachedDescription = cachedReport?.report.description ?? '';
-      const cachedInEnglish = !isNeighborhoodName(cachedCity) && !isLocalizedWeatherText(`${cachedCity} ${cachedDescription}`);
-      if (!force && cachedReport && cachedInEnglish && (presentation !== 'calendar' || cachedReport.report.forecast) && Date.now() - cachedReport.fetchedAt < CACHE_MS) {
-        if (alive.current) setReport(cachedReport.report);
-        publishWeather(cachedReport.report, cachedReport.fetchedAt);
-        retryCount.current = 0;
+      await requestWeatherLocationChoice();
+      if (signal.aborted) return;
+      if (!canUseWeatherLocation()) {
+        hideWeather();
         return;
       }
-
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (signal.aborted) return;
       if (!permission.granted) {
-        setReport(null);
-        setPermissionBlocked(!permission.canAskAgain);
+        hideWeather();
+        return;
+      }
+      const services = await Location.getProviderStatusAsync();
+      if (signal.aborted) return;
+      if (!services.locationServicesEnabled) {
+        hideWeather();
         return;
       }
       setPermissionBlocked(false);
+      const saved = localStorageClient.getJson<WeatherSnapshot>(weatherSnapshotKey);
+      const previous = saved && Date.now() - saved.fetchedAt < STALE_DISPLAY_MS ? saved : null;
+      setReport(previous?.report ?? null);
+      setCalendarWeatherSnapshot(previous);
 
-      const services = await Location.getProviderStatusAsync();
-      if (!services.locationServicesEnabled) {
-        if (__DEV__) console.warn('[weather] location services are off');
-        if (alive.current) setReport(null);
-        return;
-      }
-
-      const coords = await resolveCoords();
+      const coords = await watchFirstFix(signal);
+      if (signal.aborted) return;
       if (!coords) {
-        if (alive.current) setReport(null);
-        if (alive.current && retryCount.current < GPS_RETRY_LIMIT) {
+        if (retryCount.current < GPS_RETRY_LIMIT) {
           retryCount.current += 1;
           retryTimer.current = setTimeout(() => {
-            if (alive.current) void loadWeatherRef.current(true);
+            void loadWeatherRef.current(force);
           }, GPS_RETRY_MS);
         }
         return;
       }
       retryCount.current = 0;
+      if (!force && previous && Date.now() - previous.fetchedAt < CACHE_MS &&
+        previous.coords.lat === coords.lat && previous.coords.lon === coords.lon &&
+        (presentation !== 'calendar' || previous.report.forecast)) return;
       const query = new URLSearchParams({
         lat: String(coords.lat),
         lon: String(coords.lon),
@@ -340,7 +362,7 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
         lang: 'en',
         appid: OPENWEATHER_KEY,
       });
-      const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?${query.toString()}`);
+      const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?${query.toString()}`, { signal });
       if (!response.ok) throw new Error(`weather-request-failed:${response.status}`);
       const data = await response.json() as OpenWeatherResponse;
       const temperature = Number(data.main?.temp);
@@ -348,7 +370,8 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
       const icon = typeof data.weather?.[0]?.icon === 'string' ? data.weather[0].icon : '';
       if (!Number.isFinite(temperature) || !description) throw new Error('weather-response-invalid');
 
-      const city = await resolveRegionName(coords);
+      const city = await resolveRegionName(coords, signal);
+      if (signal.aborted) return;
       const rain = optionalNumber(data.rain?.['1h']);
       const snow = optionalNumber(data.snow?.['1h']);
       const nextReport: WeatherReport = {
@@ -373,31 +396,35 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
       };
       if (presentation === 'calendar') {
         try {
-          const forecast = await fetch(`https://api.openweathermap.org/data/2.5/forecast?${query.toString()}`);
+          const forecast = await fetch(`https://api.openweathermap.org/data/2.5/forecast?${query.toString()}`, { signal });
           if (forecast.ok) nextReport.forecast = weatherForecastDays(await forecast.json());
         } catch { /* Current conditions remain available when forecast fails. */ }
       }
-      const fetchedAt = Date.now();
-      cachedReport = { report: nextReport, fetchedAt };
-      calendarWeatherListeners.forEach(listener => listener());
-      publishWeather(nextReport, fetchedAt);
-      if (alive.current) {
-        setReport(nextReport);
-      }
+      if (signal.aborted || !canUseWeatherLocation()) return;
+      const snapshot = { report: nextReport, coords, fetchedAt: Date.now() };
+      localStorageClient.setJson(weatherSnapshotKey, snapshot);
+      setCalendarWeatherSnapshot(snapshot);
+      publishWeather(nextReport, snapshot.fetchedAt);
+      setReport(nextReport);
     } catch (error) {
-      if (__DEV__) console.warn('[weather]', error instanceof Error ? error.message : error);
+      if (__DEV__ && !signal.aborted) console.warn('[weather]', error instanceof Error ? error.message : error);
       // A temporary network failure must not erase the last successful weather.
     } finally {
-      requestInFlight.current = false;
-      if (alive.current) setLoading(false);
+      if (requestInFlight.current === request) {
+        requestInFlight.current = null;
+        if (alive.current) setLoading(false);
+      }
     }
-  }, [clearRetry, presentation]);
+  }, [clearRetry, hideWeather, presentation]);
 
   useEffect(() => {
     const returned = !focusedRef.current && focused;
     focusedRef.current = focused;
-    if (!focused) clearRetry();
-    if (returned) { retryCount.current = 0; void loadWeather(true); }
+    if (!focused) {
+      clearRetry();
+      requestInFlight.current?.abort();
+    }
+    if (returned) { retryCount.current = 0; void loadWeather(); }
   }, [focused, loadWeather, clearRetry]);
 
   useEffect(() => {
@@ -405,11 +432,16 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     alive.current = true;
     if (__DEV__ && !OPENWEATHER_KEY) console.warn('[weather] EXPO_PUBLIC_OPENWEATHER_API_KEY is missing from the bundle');
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active' && focusedRef.current) { retryCount.current = 0; void loadWeather(true); }
+      if (state === 'background') {
+        clearRetry();
+        requestInFlight.current?.abort();
+      }
+      if (state === 'active' && focusedRef.current) { retryCount.current = 0; void loadWeather(); }
     });
     const initialLoadTimer = OPENWEATHER_KEY ? setTimeout(() => { if (focusedRef.current) void loadWeather(); }, 0) : null;
     return () => {
       alive.current = false;
+      requestInFlight.current?.abort();
       clearRetry();
       subscription.remove();
       if (initialLoadTimer) clearTimeout(initialLoadTimer);
@@ -428,9 +460,15 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     if (weatherTutorialActive) useServiceTutorial.getState().advance('comicWeather', 'comicTools');
   }, [weatherTutorialActive]);
 
-  if (!report) return showUnavailable ? <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("날씨 다시 불러오기")} disabled={loading} onPress={() => { if (permissionBlocked) void Linking.openSettings(); else void loadWeather(true, true); }}>
-    {presentation === 'calendar' ? <WeatherCalendarHeader scale={scale} statusMessage={loading ? translateUiText("날씨 불러오는 중…") : permissionBlocked ? translateUiText("위치 권한을 허용하면 날씨를 볼 수 있어요") : translateUiText("눌러서 현재 날씨 불러오기")} /> : <ThemedText style={{ color: muted, fontSize: 14 }}>{loading ? translateUiText("날씨 불러오는 중…") : permissionBlocked ? translateUiText("위치 권한을 허용하면 날씨를 볼 수 있어요") : translateUiText("날씨를 불러오려면 눌러주세요")}</ThemedText>}
-  </Pressable> : null;
+  if (!report) {
+    if (!showUnavailable) return null;
+    const statusMessage = loading ? translateUiText("날씨 불러오는 중…") : permissionBlocked
+      ? translateUiText("위치 권한을 허용하면 날씨를 볼 수 있어요") : translateUiText("눌러서 현재 날씨 불러오기");
+    const status = presentation === 'calendar' ? <WeatherCalendarHeader scale={scale} statusMessage={statusMessage} />
+      : <ThemedText style={{ color: muted, fontSize: 14 }}>{statusMessage}</ThemedText>;
+    return permissionBlocked ? status : <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("날씨 다시 불러오기")}
+      disabled={loading} onPress={() => void loadWeather(true)}>{status}</Pressable>;
+  }
 
   const labels = locale === 'zh-TW'
     ? weatherDetailCopy['zh-TW']
@@ -521,15 +559,12 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={labels.refresh}
-              disabled={loading}
+              disabled={loading || permissionBlocked}
               onPress={() => {
-                if (!permissionBlocked && requestInFlight.current) return;
+                if (permissionBlocked || requestInFlight.current) return;
                 tapHaptic();
-                if (permissionBlocked) void Linking.openSettings();
-                else if (!requestInFlight.current) {
-                  startRefreshAnimation();
-                  void loadWeather(true).finally(finishRefreshAnimation);
-                }
+                startRefreshAnimation();
+                void loadWeather(true).finally(finishRefreshAnimation);
               }}
               style={[styles.refreshButton, { opacity: loading ? 0.55 : 1 }]}>
               <PenFrame color={muted} />

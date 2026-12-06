@@ -94,9 +94,6 @@ export function ComicDayPage() {
     router.setParams({ calendarWidget: undefined });
   }, [calendarWidget, photoActive, router]));
   const [assistantOpen, setAssistantOpen] = useState<string | null>(null);
-  // QA_LANGUAGE_START
-  useEffect(() => { if (__DEV__) setAssistantOpen('calendar'); }, []);
-  // QA_LANGUAGE_END
   useFocusEffect(useCallback(() => {
     if (!assistantReminder || photoActive) return;
     Keyboard.dismiss();
@@ -261,7 +258,7 @@ export function ComicDayPage() {
         muted={muted}
         isDark={isDark}
       />
-      {assistantOpen && diaryFocused && <AssistantRecommendationSheet key={assistantOpen + locale} onClose={() => setAssistantOpen(null)} />}
+      {assistantOpen && diaryFocused && <AssistantRecommendationSheet key={assistantOpen + locale} promptForLocationOnOpen={assistantOpen === 'calendar'} onClose={() => setAssistantOpen(null)} />}
       {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant openEvents={hasPlanner && eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
     </View>
   );

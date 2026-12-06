@@ -95,7 +95,7 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function readHeroCalendarDesign(): HeroCalendarDesign {
   const saved = localStorageClient.getJson<string>(KEY);
   if (saved && RETIRED_CALENDAR_DESIGNS.has(saved)) return 'cream-kitten';
-  return freePhotoCalendar(saved) || isPremiumPaper(saved) || isPlainCalendar(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : 'cream-kitten';
+  return freePhotoCalendar(saved) || isPremiumPaper(saved) || isPlainCalendar(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : 'basic-cream';
 }
 export const isProCalendarDesign = (design: HeroCalendarDesign) => {
   const theme = freePhotoCalendar(design);

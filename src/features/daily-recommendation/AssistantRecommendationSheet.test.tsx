@@ -1,6 +1,6 @@
 import { chartWeek } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
-import { Linking } from 'react-native';
+import { AppState, Linking, type AppStateStatus } from 'react-native';
 import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -81,6 +81,8 @@ beforeEach(() => {
   localStorageClient.removeItem('pokit:diary-assistant:general-place-region');
   localStorageClient.removeItem('pokit:diary-assistant:detected-exhibition-region');
   localStorageClient.removeItem('pokit:diary-assistant:location-consent');
+  localStorageClient.removeItem('pokit:diary-assistant:pending-location-settings');
+  localStorageClient.removeItem('pokit:weather-location-opt-in');
   localStorageClient.removeItem('pokit:diary-assistant:recommendation-neighborhood:ko');
   clearCachedDailyRecommendation();
 });
@@ -180,7 +182,24 @@ it('retries a failed load and opens the matching detail for each recommendation'
 });
 
 
-it('remembers skipping location and lets the header enable it for later visits', async () => {
+it('opens from a reminder without asking for location or blocking recommendations', async () => {
+  jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: recommendationDay(), recommendation: null, recommendations: [] });
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      tree = create(<AssistantRecommendationSheet onClose={jest.fn()} promptForLocationOnOpen={false} />);
+    });
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+    expect(tree.root.findAll(node => node.props.children === 'assistant.locationPrompt')).toHaveLength(0);
+    expect(readNearbyArea).not.toHaveBeenCalled();
+    expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day: recommendationDay() });
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+it('asks for AI location separately from weather and remembers the AI choice', async () => {
+  localStorageClient.setJson('pokit:weather-location-opt-in', true);
   jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: '2026-11-29', recommendation: null, recommendations: [] });
   jest.mocked(readNearbyArea).mockResolvedValue('부산 해운대구');
   jest.mocked(requestNeighborhoodFood).mockResolvedValue(['식당 A', '식당 B', '카페 C'].map((name, i) => ({
@@ -209,7 +228,7 @@ it('remembers skipping location and lets the header enable it for later visits',
   await act(async () => {
     tree.root.find(node => typeof node.props.onPress === 'function' && node.props.children?.props?.children === 'assistant.useArea').props.onPress();
   });
-  expect(readNearbyArea).toHaveBeenLastCalledWith(true, true);
+  expect(readNearbyArea).toHaveBeenLastCalledWith(true, true, expect.any(Function));
   expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구', []);
   act(() => tree.unmount());
 
@@ -218,6 +237,42 @@ it('remembers skipping location and lets the header enable it for later visits',
   expect(readNearbyArea).toHaveBeenCalledTimes(1);
   expect(tree.root.findAll(node => node.props.children === 'assistant.neighborhoodBasis').length).toBeGreaterThan(0);
   act(() => tree.unmount());
+  expect(localStorageClient.getJson('pokit:weather-location-opt-in')).toBe(true);
+});
+
+it('reads location on return from Settings without requesting permission again', async () => {
+  const listeners: ((state: AppStateStatus) => void)[] = [];
+  const originalAddEventListener = AppState.addEventListener;
+  AppState.addEventListener = (_, listener) => {
+    listeners.push(listener);
+    return { remove: jest.fn() };
+  };
+  jest.mocked(readNearbyArea).mockImplementation(async (ask, _fresh, onOpeningSettings) => {
+    if (!ask) return '부산 해운대구';
+    onOpeningSettings?.();
+    return '';
+  });
+  jest.mocked(requestNeighborhoodFood).mockResolvedValue(['식당 A', '식당 B', '카페 C'].map((name, i) => ({
+    category: i === 2 ? 'cafe' : 'restaurant', name, reason: name,
+    url: 'https://example.com/' + i, nearbyArea: '부산 해운대구',
+  })));
+  let tree!: ReactTestRenderer;
+  try {
+    localStorageClient.setJson('pokit:diary-assistant:location-consent', true);
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => tree.root.find(node => typeof node.props.onShow === 'function').props.onShow());
+    act(() => tree.root.findAllByProps({ testID: 'assistant-enable-location' })[0].props.onPress());
+    await act(async () => pressable(tree, 'assistant.useArea').props.onPress());
+    await act(async () => listeners.forEach(listener => listener('active')));
+    expect(readNearbyArea).toHaveBeenLastCalledWith(false, true);
+    expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구', []);
+    expect(tree.root.findAll(node => node.props.children === 'assistant.neighborhoodBasis').length).toBeGreaterThan(0);
+    await act(async () => listeners.forEach(listener => listener('active')));
+    expect(readNearbyArea).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    AppState.addEventListener = originalAddEventListener;
+  }
 });
 
 it('renders a cached recommendation immediately without waiting for location or network', async () => {
@@ -332,7 +387,7 @@ it('saves the selected recommendation and original URL only after confirming a d
   localStorageClient.removeItem(target);
 });
 
-it('uses the saved user area and updates the exhibition city even when food refresh returns nothing', async () => {
+it('keeps the exhibition city when only neighborhood food is refreshed', async () => {
   const regionKey = 'pokit:diary-assistant:exhibition-region';
   const detectedKey = 'pokit:diary-assistant:detected-exhibition-region';
   localStorageClient.removeItem(detectedKey);
@@ -352,15 +407,15 @@ it('uses the saved user area and updates the exhibition city even when food refr
     expect(load).toHaveBeenLastCalledWith('서울', kstDayKey());
     expect(readNearbyArea).not.toHaveBeenCalled();
     await act(async () => { pressable(tree, 'assistant.useCurrentLocation').props.onPress(); });
-    expect(load).toHaveBeenLastCalledWith('인천', kstDayKey());
-    expect(localStorageClient.getJson(detectedKey)).toBe('인천');
+    expect(load).toHaveBeenLastCalledWith('서울', kstDayKey());
+    expect(localStorageClient.getJson(detectedKey)).toBeNull();
     const recommendationSheet = tree.root.findByProps({ testID: 'assistant-recommendation-sheet' });
     const listStyle = recommendationSheet.props.style;
     act(() => pressable(tree, 'assistant.exhibitionHeading').props.onPress());
     expect(recommendationSheet.props.style).toEqual(listStyle);
     expect(recommendationSheet.props.pointerEvents).toBe('none');
     expect(tree.root.findByProps({ testID: 'assistant-recommendation-gallery' }).props.accessibilityViewIsModal).toBe(true);
-    expect(tree.root.findAllByProps({ children: '인천 전시' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ children: '서울 전시' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'exhibition-poster-skeleton' }).length).toBeGreaterThan(0);
     const image = tree.root.findAll(node => node.props.source?.uri === poster && typeof node.props.onLoad === 'function')[0];
     act(() => image.props.onLoad());
@@ -581,36 +636,49 @@ it('shows Netflix updating before expansion, reuses this week and saves the offi
   }
 });
 
-it('opens the selected music recommendation as an exact YouTube watch link', async () => {
+it('opens an exact YouTube link and refreshes music on reopening across midnight without closing the assistant', async () => {
   const cacheKey = 'pokit:music-recommendations:v2:ko';
   localStorageClient.removeItem(cacheKey);
   const picks = [
     { id: 'mockVideo01', title: 'First song', channel: 'First artist', thumbnail: 'https://i.ytimg.com/vi/mockVideo01/hqdefault.jpg' },
     { id: 'mockVideo02', title: 'Second song with an extra long name that does not fit on a single line', channel: 'Second artist with a long channel name', thumbnail: 'https://i.ytimg.com/vi/mockVideo02/hqdefault.jpg' },
+    ...[3, 4, 5, 6, 7].map(i => ({
+      id: `mockVideo0${i}`, title: `Song ${i}`, channel: `Artist ${i}`,
+      thumbnail: `https://i.ytimg.com/vi/mockVideo0${i}/hqdefault.jpg`,
+    })),
   ];
   mockPlanToken.mockResolvedValue('test');
+  jest.useFakeTimers({ now: new Date('2026-12-06T14:59:59Z') });
   const fetchedAt = new Date().toISOString();
-  localStorageClient.setJson(cacheKey, { fetchedAt, policyVersion: 2, picks });
-  mockPlanInvoke.mockResolvedValue({ data: { fetchedAt, policyVersion: 3, picks } });
+  localStorageClient.setJson(cacheKey, {
+    fetchedAt: new Date(Date.now() - 86_400_000).toISOString(), policyVersion: 7, picks,
+  });
+  mockPlanInvoke.mockResolvedValue({ data: { fetchedAt, policyVersion: 7, picks } });
   const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const closeAssistant = jest.fn();
   let tree!: ReactTestRenderer;
   try {
-    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={closeAssistant} />); });
     await act(async () => tree.root.findAll(node => typeof node.props.onShow === 'function')[0].props.onShow());
-    expect(pressable(tree, 'assistant.musicHeading').props.accessibilityValue).toEqual({ text: '02' });
+    expect(pressable(tree, 'assistant.musicHeading').props.accessibilityValue).toEqual({ text: '07' });
     await act(async () => pressable(tree, 'assistant.musicHeading').props.onPress());
-    expect(mockPlanInvoke).toHaveBeenCalledWith('music-recommendations', expect.objectContaining({ body: { locale: 'ko' } }));
+    expect(mockPlanInvoke).toHaveBeenCalledWith('music-recommendations', expect.objectContaining({ body: { locale: 'ko', count: 7 } }));
     expect(tree.root.findAllByProps({ children: 'First song' }).length).toBeGreaterThan(0);
     const thumbnails = picks.map(pick =>
       tree.root.findAllByType(Image).find(node => node.props.source?.uri === pick.thumbnail)!,
     );
-    const skeletons = () => tree.root.findAllByProps({ testID: 'music-thumbnail-skeleton' }).length;
-    const initialSkeletons = skeletons();
-    expect(initialSkeletons).toBeGreaterThan(0);
+    const skeletons = (index: number) => {
+      const pick = picks[index];
+      return pressable(tree, `${pick.title}, ${pick.channel}, assistant.musicYouTubeOpen`)
+        .findAllByProps({ testID: 'music-thumbnail-skeleton' }).length;
+    };
+    expect(skeletons(0)).toBeGreaterThan(0);
+    expect(skeletons(1)).toBeGreaterThan(0);
     act(() => thumbnails[0].props.onDisplay());
-    expect(skeletons()).toBe(initialSkeletons / 2);
+    expect(skeletons(0)).toBe(0);
+    expect(skeletons(1)).toBeGreaterThan(0);
     act(() => thumbnails[1].props.onError());
-    expect(skeletons()).toBe(0);
+    expect(skeletons(1)).toBe(0);
     for (const [text, lines] of [[picks[1].title, 3], [picks[1].channel, 1]] as const) {
       expect(tree.root.findAllByProps({ children: text }).some(node =>
         node.props.numberOfLines === lines && node.props.ellipsizeMode === 'tail' && node.props.accessibilityLabel === text,
@@ -623,9 +691,51 @@ it('opens the selected music recommendation as an exact YouTube watch link', asy
     act(() => closeGallery.props.onPress());
     expect(tree.root.findAllByProps({ testID: 'assistant-recommendation-gallery' })).toHaveLength(0);
     expect(tree.root.findByProps({ testID: 'assistant-recommendation-sheet' }).props.pointerEvents).toBe('auto');
+    const musicRequestCount = () => mockPlanInvoke.mock.calls.filter(([name]) => name === 'music-recommendations').length;
+    expect(musicRequestCount()).toBe(1);
+
+    const nextPicks = picks.map(pick => ({ ...pick, title: 'New day · ' + pick.title }));
+    jest.setSystemTime(new Date('2026-12-06T15:00:01Z'));
+    mockPlanInvoke.mockResolvedValue({ data: { fetchedAt: new Date().toISOString(), policyVersion: 7, picks: nextPicks } });
+    await act(async () => pressable(tree, 'assistant.musicHeading').props.onPress());
+    expect(closeAssistant).not.toHaveBeenCalled();
+    expect(musicRequestCount()).toBe(2);
+    expect(tree.root.findAllByProps({ children: picks[0].title })).toHaveLength(0);
+    for (const pick of nextPicks) {
+      expect(tree.root.findAllByProps({ children: pick.title }).length).toBeGreaterThan(0);
+    }
   } finally {
     act(() => tree?.unmount());
     openUrl.mockRestore();
     localStorageClient.removeItem(cacheKey);
+    jest.useRealTimers();
   }
+});
+
+it('preserves the three Seoul districts and replaces both food lists on a neighborhood refresh', async () => {
+  const keys = 'pokit:diary-assistant:';
+  localStorageClient.setJson(keys + 'location-consent', true);
+  localStorageClient.setJson(keys + 'general-place-region', '서울');
+  const food = (category: 'restaurant' | 'cafe', name: string) => ({
+    category, name, reason: '추천', nearbyArea: '서울 종로구', url: 'https://example.com/' + name,
+  });
+  localStorageClient.setJson(keys + 'recommendation-neighborhood:ko', {
+    area: '서울 종로구', picks: [food('restaurant', '이전 식당'), food('cafe', '이전 카페')],
+  });
+  jest.mocked(readNearbyArea).mockResolvedValue('서울 성동구');
+  jest.mocked(requestNeighborhoodFood).mockResolvedValue([
+    food('restaurant', '새 식당'), food('restaurant', '두 번째 식당'), food('cafe', '새 카페'),
+  ]);
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+  const titles = () => tree.root.findAll(node => String(node.type) === 'Text' &&
+    typeof node.props.children === 'string' && / · [가-힣]+구$/.test(node.props.children)).map(node => node.props.children as string);
+  const before = titles();
+  expect(new Set(before.map(value => value.split(' · ')[1])).size).toBe(3);
+  expect(before).toHaveLength(3);
+  await act(async () => { pressable(tree, 'assistant.useCurrentLocation').props.onPress(); });
+  expect(titles()).toEqual(before);
+  for (const name of ['새 식당', '새 카페']) expect(tree.root.findAllByProps({ children: name }).length).toBeGreaterThan(0);
+  for (const name of ['이전 식당', '이전 카페']) expect(tree.root.findAllByProps({ children: name })).toHaveLength(0);
+  act(() => tree.unmount());
 });

@@ -23,6 +23,13 @@ beforeEach(() => {
   jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { data.set(key, value); });
 });
 
+it('defaults to the basic cream calendar without a saved choice and respects a saved kitten calendar', () => {
+  const { applyHeroCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign');
+  expect(readHeroCalendarDesign()).toBe('basic-cream');
+  applyHeroCalendarDesign('cream-kitten');
+  expect(readHeroCalendarDesign()).toBe('cream-kitten');
+});
+
 it('builds Monday-first leap months and year boundaries without duplicate dates', () => {
   const leap = calendarPaperDays(new Date(2024, 1, 15));
   expect(leap[0].getDay()).toBe(1);

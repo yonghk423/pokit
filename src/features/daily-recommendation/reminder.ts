@@ -75,7 +75,7 @@ async function scheduleDates(notifications: Notifications, time: string) {
   }
 }
 
-export async function scheduleReminder(time: string) {
+export async function scheduleReminder(time: string, { askPermission = true } = {}) {
   if (!validTime(time)) throw Error('invalid_time');
   const notifications = nativeNotifications();
   if (Platform.OS === 'android') {
@@ -84,7 +84,7 @@ export async function scheduleReminder(time: string) {
     });
   }
   let permission = await notifications.getPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain) {
+  if (askPermission && !permission.granted && permission.canAskAgain) {
     permission = await notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
   }
   if (!permission.granted) return false;
@@ -97,6 +97,7 @@ export async function scheduleReminder(time: string) {
     const deniedByScheduler = (reason: unknown) =>
       Platform.OS === 'ios' && reason instanceof Error && reason.message.includes('UNAuthorizationStatus=Denied');
     if (!deniedByScheduler(error)) throw error;
+    if (!askPermission) return false;
     const current = await notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     if (!current.granted) return false;
     try {
@@ -110,13 +111,14 @@ export async function scheduleReminder(time: string) {
   return true;
 }
 
-/** Turns the daily alarm on at 08:00 until the user chooses otherwise. A saved time means they already turned it on or off. */
+/** Uses the default time when notification permission was already granted. */
 export async function ensureDefaultReminder() {
   if (Platform.OS === 'web') return;
   if (localStorageClient.getItemRaw(storageKey) || localStorageClient.getItemRaw(defaultAttemptKey)) return;
   const current = await readReminder();
   if (current.enabled) return;
-  if (!await scheduleReminder(defaultReminderTime)) localStorageClient.setItemRaw(defaultAttemptKey, '1');
+  if (current.blocked) return;
+  await scheduleReminder(defaultReminderTime, { askPermission: false });
 }
 
 /** Extends an enabled reminder without prompting. The message stays the same so a new recommendation does not send another alert. */

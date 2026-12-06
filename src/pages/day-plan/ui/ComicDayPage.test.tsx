@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { ComicDayPage } from './ComicDayPage';
 import { HeroCalendarBackground } from './HeroCalendarBackground';
+import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
 
 jest.mock('expo-router', () => ({ useFocusEffect: () => {}, useIsFocused: () => true, useRouter: () => ({}), useLocalSearchParams: () => ({}) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -33,6 +34,7 @@ it('keeps month arrows, period swipes and returning from a diary on the same sel
     expect(getLocalDateKey(calendar().month)).toBe(key);
   };
   try {
+    expect(tree.root.findAllByType(AssistantRecommendationSheet)).toHaveLength(0);
     expectDate('2026-12-03');
     act(() => calendar().onNextMonth());
     expectDate('2027-01-03');
