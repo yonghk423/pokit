@@ -104,10 +104,10 @@ it('shows the current calendar week and switches to the new week when Sunday end
     expect(titles(days[0]).length).toBeGreaterThan(0);
     expect(titles(days[1]).length).toBeGreaterThan(0);
     expect(titles(days[2])).toHaveLength(0);
-    expect(dates('12/27').length).toBeGreaterThan(0);
-    expect(dates('12/28')).toHaveLength(0);
-    expect(dates('12/26').length).toBeGreaterThan(0);
-    expect(dates('1/3')).toHaveLength(0);
+    expect(dates('12/27')).toHaveLength(0);
+    expect(dates('12/28').length).toBeGreaterThan(0);
+    expect(dates('12/26')).toHaveLength(0);
+    expect(dates('1/3').length).toBeGreaterThan(0);
     expect(dates('1/4')).toHaveLength(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
     expect(titles(days[0])).toHaveLength(0);
@@ -115,10 +115,26 @@ it('shows the current calendar week and switches to the new week when Sunday end
     expect(titles(days[2]).length).toBeGreaterThan(0);
     expect(dates('12/27')).toHaveLength(0);
     expect(dates('12/26')).toHaveLength(0);
-    expect(dates('1/4')).toHaveLength(0);
+    expect(dates('1/4').length).toBeGreaterThan(0);
   } finally {
     act(() => tree?.unmount());
     for (const day of days) localStorageClient.removeItem('pokit:canvas-events:' + day);
+    jest.useRealTimers();
+  }
+});
+
+it('labels a December 8 event with its scheduled day when registered on December 7', async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 7, 12));
+  const key = 'pokit:canvas-events:2026-12-08';
+  localStorageClient.setJson(key, [{ id: 'dinner', title: '저녁 약속', createdOn: '2026-12-07' }]);
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    expect(tree.root.findAllByProps({ children: '12/8' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ children: '12/7' })).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem(key);
     jest.useRealTimers();
   }
 });
@@ -149,12 +165,13 @@ it('sorts every event by registration date descending with undated events last',
   }
 });
 
-it('retries a failed load and opens the matching detail for each recommendation', async () => {
+it('automatically resolves a pending first load after a transient failure and opens both results', async () => {
+  jest.useFakeTimers();
   const close = jest.fn();
   const date = getLocalDateKey();
   localStorageClient.setJson('pokit:canvas-events:' + date, [{ id: 'birthday', title: '생신' }]);
   const url = 'https://example.com/gifts/tea';
-  jest.mocked(requestDailyRecommendation).mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce({
+  jest.mocked(requestDailyRecommendation).mockResolvedValueOnce({ day: date, status: 'pending' }).mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce({
     day: date, recommendation: null, recommendations: [
       { category: 'birthday', event: { date, title: '생신' }, name: '차', reason: '따뜻한 차를 즐기세요.', url },
       { category: 'next_book', source: 'shelf', bookId: '2', finishedId: '1', completedAt: 1, name: '데미안', author: '헤르만 헤세', reason: '이어서 읽어 보세요.', url: 'pokit://library?bookId=2' },
@@ -166,7 +183,12 @@ it('retries a failed load and opens the matching detail for each recommendation'
   await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
   expect(requestDailyRecommendation).toHaveBeenCalledTimes(1);
   expect(readNearbyArea).not.toHaveBeenCalled();
-  await act(async () => { pressable(tree, 'common.retry').props.onPress(); });
+  expect(tree.root.findAllByProps({ children: 'assistant.loadError' })).toHaveLength(0);
+  await act(async () => { jest.advanceTimersByTime(2000); });
+  expect(tree.root.findAllByProps({ children: 'assistant.loadError' })).toHaveLength(0);
+  await act(async () => { jest.advanceTimersByTime(2000); });
+  expect(requestDailyRecommendation).toHaveBeenCalledTimes(3);
+  jest.useRealTimers();
   expect(tree.root.findAll(node => typeof node.props.children === 'string' && /^assistant\.weeklyRecommendations · (?:\d{4}\/)?\d{1,2}\/\d{1,2}–(?:\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(node.props.children)).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ children: 'assistant.details' })).toHaveLength(0);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
@@ -237,6 +259,7 @@ it('asks for AI location separately from weather and remembers the AI choice', a
   await show();
   expect(prompt()).toHaveLength(0);
   expect(readNearbyArea).toHaveBeenCalledTimes(1);
+  act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
   expect(tree.root.findAll(node => node.props.children === 'assistant.neighborhoodBasis').length).toBeGreaterThan(0);
   act(() => tree.unmount());
   expect(localStorageClient.getJson('pokit:weather-location-opt-in')).toBe(true);
@@ -311,6 +334,9 @@ it('labels general picks shown when there are no personal records', async () => 
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   const shown = (text: string) => tree.root.findAll(node => node.props.children === text).length > 0;
+  expect(shown('assistant.addPlanByDate')).toBe(true);
+  act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
+  expect(pressable(tree, 'assistant.sectionPlans').props.accessibilityState.expanded).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
   const outingOrder = ['서울숲', 'assistant.foodHeading', '성수 국밥', '성수 커피'];
   const orderedText = tree.root.findAll(node => String(node.type) === 'Text' && outingOrder.includes(node.props.children));
@@ -322,7 +348,10 @@ it('labels general picks shown when there are no personal records', async () => 
   await act(async () => { pressable(tree, 'assistant.viewVenueSource').props.onPress(); });
   expect(openWebLink).toHaveBeenCalledWith('https://example.com/cafe');
   jest.mocked(openWebLink).mockClear();
-  expect(shown('assistant.sectionPlans')).toBe(false);
+  expect(shown('assistant.noPlansThisWeek')).toBe(true);
+  act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
+  expect(shown('assistant.addPlanByDate')).toBe(true);
+  expect(shown('assistant.addPlanFromHome')).toBe(true);
   expect(shown('assistant.dailyPrompt')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionWriting').props.onPress(); });
   for (const label of ['assistant.dailyPrompt', 'assistant.seasonIdea']) {
@@ -408,6 +437,7 @@ it('keeps the exhibition city when only neighborhood food is refreshed', async (
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
     expect(load).toHaveBeenLastCalledWith('서울', kstDayKey());
     expect(readNearbyArea).not.toHaveBeenCalled();
+  act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
     await act(async () => { pressable(tree, 'assistant.useCurrentLocation').props.onPress(); });
     expect(load).toHaveBeenLastCalledWith('서울', kstDayKey());
     expect(localStorageClient.getJson(detectedKey)).toBeNull();
@@ -472,18 +502,20 @@ it('replaces the visible recommendation when the next revision arrives with the 
   }
 });
 
-it('opens an action-specific search for a pickup and prefers the sourced link for dinner', async () => {
+it('keeps preparation searches alongside the sourced dinner venue', async () => {
   const day = getLocalDateKey();
+  const dateLabel = `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+  const dinnerTime = '19:30';
   const key = 'pokit:assistant:event-preparations:ko';
   const search = '케이크 픽업 후 보관 방법';
   const venue = 'https://example.com/restaurant';
   localStorageClient.setJson('pokit:canvas-events:' + day, [
     { id: 'pickup', title: '지수 케이크 픽업' },
-    { id: 'dinner', title: '가족 식사' },
+    { id: 'dinner', title: '가족 식사', time: dinnerTime },
   ]);
   localStorageClient.setJson(key, {
     pickup: { signature: planSignature(day, '지수 케이크 픽업'), name: '픽업 준비', reason: '주문번호를 확인하세요', searchQuery: search },
-    dinner: { signature: planSignature(day, '가족 식사'), name: '예약 확인', reason: '시간을 확인하세요', searchQuery: '가족 식사 예약 팁' },
+    dinner: { signature: planSignature(day, '가족 식사', dinnerTime), name: '예약 확인', reason: '시간을 확인하세요', searchQuery: '가족 식사 예약 팁' },
   });
   saveCachedDailyRecommendation(getLocalDateKey(), [{
     category: 'anniversary', event: { date: day, title: '가족 식사' }, name: '식당', reason: '가족 모임에 적합해요', url: venue,
@@ -491,9 +523,14 @@ it('opens an action-specific search for a pickup and prefers the sourced link fo
   let tree!: ReactTestRenderer;
   try {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
-    act(() => { pressable(tree, 'assistant.searchPlanInfo').props.onPress(); });
+    expect(tree.root.findAllByProps({ children: dateLabel }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ children: `${dateLabel} · ${dinnerTime}` }).length).toBeGreaterThan(0);
+    for (const action of tree.root.findAll(node => node.props.accessibilityLabel === 'assistant.searchPlanInfo' && typeof node.props.onPress === 'function')) {
+      act(() => action.props.onPress());
+    }
+    expect(openWebLink).toHaveBeenCalledWith('https://search.naver.com/search.naver?query=' + encodeURIComponent('가족 식사 예약 팁'));
     expect(openWebLink).toHaveBeenCalledWith('https://search.naver.com/search.naver?query=' + encodeURIComponent(search));
-    expect(tree.root.findAllByProps({ children: 'assistant.searchPlanInfo' })).toHaveLength(1);
+    
     expect(tree.root.findAllByProps({ testID: 'qa-anniversary' }).length).toBeGreaterThan(0);
   } finally {
     if (tree) act(() => tree.unmount());
@@ -735,6 +772,7 @@ it('preserves the three Seoul districts and replaces both food lists on a neighb
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   const titles = () => tree.root.findAll(node => String(node.type) === 'Text' &&
     typeof node.props.children === 'string' && / · [가-힣]+구$/.test(node.props.children)).map(node => node.props.children as string);
+  act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
   const before = titles();
   expect(new Set(before.map(value => value.split(' · ')[1])).size).toBe(3);
   expect(before).toHaveLength(3);

@@ -1,6 +1,8 @@
 import { SettingsPenIcon } from './settingsPen';
 import { Children, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useMeasuredAccordion } from '@shared/lib/hooks/useMeasuredAccordion';
 
 import { CityPopSpacing, RetroFlatColors } from '@shared/config/retroFlat';
 
@@ -100,6 +102,22 @@ export function SettingsSection({
   );
 }
 
+export function SettingsAccordionBody({ open, children }: { open: boolean; children: ReactNode }) {
+  const { mounted, panelStyle, onContentLayout } = useMeasuredAccordion(open, 0);
+  if (!mounted) return null;
+  return (
+    <Animated.View
+      style={panelStyle}
+      pointerEvents={open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
+      <View style={styles.accordionContent} onLayout={event => onContentLayout(event.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 function isSectionHeading(style: unknown): boolean {
   return Array.isArray(style) && style.includes(settingsChromeStyles.sectionTitle);
 }
@@ -196,6 +214,7 @@ export const settingsChromeStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  accordionContent: { position: 'absolute', top: 0, left: 0, right: 0 },
   section: {
     gap: 10,
     overflow: 'visible',

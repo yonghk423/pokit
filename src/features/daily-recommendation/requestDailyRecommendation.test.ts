@@ -30,6 +30,13 @@ it('shares generation across simultaneous launch and sheet requests and reuses t
   }
 });
 
+it('treats a generation conflict on the first uncached request as pending', async () => {
+  clearCachedDailyRecommendation();
+  const day = getLocalDateKey();
+  mockInvoke.mockResolvedValueOnce({ data: null, error: { context: { status: 409 } } });
+  await expect(requestDailyRecommendation(undefined, '', { day })).resolves.toEqual({ day, status: 'pending' });
+});
+
 it.each([
   ['도쿄 시부야구 진난', '東京 渋谷区'],
   ['도쿄 신주쿠구 신주쿠', '東京 新宿区'],

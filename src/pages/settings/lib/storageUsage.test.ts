@@ -2,6 +2,7 @@ import * as fs from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { clearHeroPhotoPreviews } from '../../day-plan/lib/heroPhotoPreview';
+import { readHeroCalendarDesign } from '../../day-plan/model/heroCalendarDesign';
 import { deleteStorageSelection } from './removeStorageItems';
 import { readStorageItems } from './storageItems';
 import { clearStorageImageCache, formatStorageBytes, measureStorageUsage } from './storageUsage';
@@ -105,6 +106,21 @@ it('lists downloaded calendar and decoration files only, leaving bundled default
   jest.mocked(fs.readDirectoryAsync).mockResolvedValueOnce(['bundle-assets', 'unrelated']);
   expect(await readStorageItems('diary')).toEqual([]);
   expect(fs.getInfoAsync).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['mallard-green', 'basic-cream'],
+  ['bold', 'bold'],
+])('removes a downloaded calendar while the selected %s resolves to %s', async (selected, expected) => {
+  const designKey = 'pokit:calendar-design';
+  const values = new Map<string, unknown>([[designKey, selected]]);
+  jest.mocked(localStorageClient.getJson).mockImplementation(key => values.get(key) ?? null);
+  jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { values.set(key, value); });
+
+  await deleteStorageSelection('calendars', new Set(['store:mallard-green']));
+
+  expect(fs.deleteAsync).toHaveBeenCalledWith('doc/diary-store-v2/mallard-green', { idempotent: true });
+  expect(readHeroCalendarDesign()).toBe(expected);
 });
 
 it('combines current and older files of each series and deletes only the chosen season', async () => {

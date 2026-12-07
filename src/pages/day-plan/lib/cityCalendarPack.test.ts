@@ -115,7 +115,7 @@ it('downloads, deletes and restores a whole series without touching another seri
   expect(removeIllustrationCalendarThemes).toHaveBeenCalledTimes(1);
   expect(removeIllustrationCalendarThemes).toHaveBeenCalledWith(ids);
   expect([...files]).toEqual([other.themeId]);
-  expect(values.get('pokit:calendar-design')).toBe('bold');
+  expect(values.get('pokit:calendar-design')).toBe('basic-cream');
   expect(await isCityCalendarPackReady('season-spring')).toBe(false);
   await downloadCityCalendarPack(jest.fn(), 'season-spring');
   expect(await isCityCalendarPackReady('season-spring')).toBe(true);

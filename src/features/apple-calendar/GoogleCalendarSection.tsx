@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
-import { SettingsRowIcon, buildSettingsPalette, settingsChromeStyles as chrome } from '../../pages/settings/lib/settingsChrome';
+import { buildSettingsPalette, settingsChromeStyles as chrome } from '../../pages/settings/lib/settingsChrome';
+import { CalendarProviderIcon } from './CalendarProviderIcon';
 import { connectGoogleCalendar, selectGoogleCalendar, useGoogleCalendar } from './googleCalendar';
 
 export function GoogleCalendarSection({ isDark }: { isDark: boolean }) {
@@ -39,7 +40,7 @@ export function GoogleCalendarSection({ isDark }: { isDark: boolean }) {
 
   return <View><Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy }} onPress={() => void toggleConnection()} style={chrome.item}>
       <View style={chrome.itemLeft}>
-        <SettingsRowIcon name="calendar" color={p.icon} boxBg={p.iconBoxBg} border={p.iconBorder} shadow={p.shadow} />
+        <CalendarProviderIcon provider="google" />
         <View style={chrome.itemTextWrap}>
           <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{t(complete ? 'settings.googleCalendar.disconnect' : email ? 'settings.googleCalendar.upgrade' : 'settings.googleCalendar.connect')}{!canConnect && !complete ? ' · Pro' : ''}</ThemedText>
           <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{email ?? t('settings.googleCalendar.description')}</ThemedText>

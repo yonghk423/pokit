@@ -2,6 +2,7 @@ import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/Cale
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { buildSettingsPalette, settingsChromeStyles as chrome } from '../../pages/settings/lib/settingsChrome';
 import { calendarDisplayTitle } from './calendarDisplayTitle';
+import { CalendarProviderIcon } from './CalendarProviderIcon';
 import type { DeviceEvent } from './calendarDates';
 import { calendarSourceLabel } from './calendarSourceLabel';
 import { useEffect, useRef, useState } from 'react';
@@ -46,7 +47,12 @@ export function AppleCalendarSection({ isDark }: { isDark: boolean }) {
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, busy }}
       onPress={() => { setOpen(value => !value); if (!open && !loaded.current && !disconnected) void load(true); }}
       style={chrome.item}>
-      <ThemedText style={[chrome.itemTitle, { color: ink }]}>{t('settings.deviceCalendar.manage')}</ThemedText>
+      <View style={chrome.itemLeft}>
+        <CalendarProviderIcon provider="apple" tintColor={ink} />
+        <View style={chrome.itemTextWrap}>
+          <ThemedText style={[chrome.itemTitle, { color: ink }]}>{t('settings.deviceCalendar.manage')}</ThemedText>
+        </View>
+      </View>
       <ThemedText style={{ color: p.desc }}>{open ? '−' : '+'}</ThemedText>
     </Pressable>
     {open ? <View accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 10 }}>

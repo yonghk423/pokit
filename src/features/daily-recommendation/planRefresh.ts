@@ -15,7 +15,7 @@ import { readNearbyArea } from './nearbyArea';
 
 type EventPick = Extract<AssistantPick, { event: { date: string; title: string } }>;
 type PlanCopy = { name: string; reason: string; searchQuery?: string | null; links?: EventPick[] };
-type Plan = PlanCopy & { signature: string; searchQueryVersion?: number };
+type Plan = PlanCopy & { signature: string; nearbyArea?: string; searchQueryVersion?: number };
 const searchQueryVersion = 1;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
@@ -40,28 +40,28 @@ export function usePreparedPlans(locale: string): Record<string, Plan> {
 }
 
 let pending = Promise.resolve();
-export function refreshPlansOnEntry(now = new Date()) {
-  const request = pending.then(() => refreshChangedPlans(now));
+export function refreshPlansOnEntry(now = new Date(), appliedArea?: string) {
+  const request = pending.then(() => refreshChangedPlans(now, appliedArea));
   pending = request.catch(() => undefined);
   return request;
 }
 
-async function refreshChangedPlans(now: Date) {
+async function refreshChangedPlans(now: Date, appliedArea?: string) {
   const locale = getAppLocale();
   const key = keyFor(locale);
   const records = storage.getJson<Record<string, Plan>>(key) ?? {};
   const attemptedKey = 'pokit:assistant:requested-plan-ids';
   const attempted = new Set(storage.getJson<string[]>(attemptedKey) ?? []);
   const current = new Set<string>();
-  const changed: { id: string; signature: string; date: string; title: string; time: string }[] = [];
+  const candidates: { id: string; signature: string; date: string; title: string; time: string }[] = [];
   const today = getLocalDateKey(now);
   for (const date of buildWeekCalendarRow(now)) {
     const day = getLocalDateKey(date);
     for (const event of readCanvasEvents(day)) {
       current.add(event.id);
       const signature = planSignature(day, event.title, event.time, today);
-      if (event.needsPlanRecommendation && !attempted.has(event.id) && event.title.trim() && changed.length < 64)
-        changed.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
+      if (event.needsPlanRecommendation && event.title.trim() && (!attempted.has(event.id) || appliedArea || !records[event.id]?.nearbyArea))
+        candidates.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
     }
   }
   for (const language of SUPPORTED_APP_LOCALES) {
@@ -80,11 +80,15 @@ async function refreshChangedPlans(now: Date) {
     for (const id of staleIds) attempted.delete(id);
     storage.setJson(attemptedKey, [...attempted]);
   }
+  if (!candidates.length) return;
+  const useLocation = storage.getJson<boolean>(assistantLocationChoiceKey) === true;
+  const area = useLocation ? (appliedArea ?? await readNearbyArea()) : '';
+  const nearbyArea = storage.getJson<boolean>(assistantLocationChoiceKey) === true ? area : '';
+  const changed = candidates.filter(event => !attempted.has(event.id) ||
+    (nearbyArea && records[event.id]?.nearbyArea !== nearbyArea)).slice(0, 64);
   if (!changed.length) return;
   const token = await getHeroAiAccessToken();
-  const useLocation = storage.getJson<boolean>(assistantLocationChoiceKey) === true;
-  const area = useLocation ? await readNearbyArea() : '';
-  const nearbyArea = storage.getJson<boolean>(assistantLocationChoiceKey) === true ? area : '';
+  if (nearbyArea && storage.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
   for (const event of changed) attempted.add(event.id);
   storage.setJson(attemptedKey, [...attempted]);
   const { data, error } = await trackRecommendation(recommendationActivityKey('plans', locale, today), () => getHeroAiAuthClient().functions.invoke<{plans: PlanCopy[]}>('daily-recommendation', {
@@ -96,7 +100,7 @@ async function refreshChangedPlans(now: Date) {
   changed.forEach(({ id, signature }, i) => {
     const { name, reason, searchQuery, links } = data.plans[i];
     records[id] = {
-      signature, name, reason, links, searchQuery: normalizePlanSearchQuery(searchQuery),
+      signature, name, reason, links, nearbyArea, searchQuery: normalizePlanSearchQuery(searchQuery),
       searchQueryVersion: searchQuery === null || typeof searchQuery === 'string' ? searchQueryVersion : undefined,
     };
   });

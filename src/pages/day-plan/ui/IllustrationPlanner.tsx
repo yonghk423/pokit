@@ -3,7 +3,7 @@ import { EventStar } from './EventStar';
 import { CalendarEventEditor } from './CalendarEventEditor';
 import { appendCanvasEvent, useRangeCanvasEvents } from '../model/heroCanvasEvents';
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
-import { CalendarAgendaSummary } from './CalendarAgendaSummary';
+import { CalendarAddIcon, CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -149,7 +149,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const [agendaHeight, setAgendaHeight] = useState(0);
   // Wait for the grid measured with its final thumbnail size.
   const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
-  const showSummary = !adding && (preview || spaciousFourWeeks || (layoutReady && gridLayout.height + agendaHeight > bodyHeight + 1));
+  const showSummary = !adding && (preview || spaciousFourWeeks || (!layoutReady || gridLayout.height + agendaHeight > bodyHeight + 1));
   const showInline = !adding && layoutReady && !showSummary;
 
   return <>
@@ -232,7 +232,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
 
             <ThemedText accessibilityRole="header" style={[styles.agendaTitle, { color: agendaInk }]}>{periodTitle}</ThemedText>
             <Pressable testID={showInline ? "calendar-quick-add" : undefined} accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={openEditor} style={styles.add}>
-              <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: ink, alignItems: 'center', justifyContent: 'center' }}><ThemedText style={{ color: ink, fontSize: 19 }}>+</ThemedText></View>
+              <CalendarAddIcon ink={ink} />
             </Pressable>
         </View>
         {agenda.length === 0 && <ThemedText style={[styles.empty, { color: agendaInk }]}>{t('calendar.range.empty')}</ThemedText>}

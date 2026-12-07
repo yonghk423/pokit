@@ -1,3 +1,4 @@
+import { ThemedText } from '@shared/ui/themed-text';
 import { colorCalendar } from '../model/colorCalendars';
 import { AssistantMark } from '@features/daily-recommendation/AssistantMark';
 import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
@@ -235,7 +236,7 @@ export function ComicDayPage() {
         ref={plannerRef}
         pendingPrintUri={printingUri}
         homeCalendarVisible={calendarVisible}
-        homeCalendar={diaries => <HeroCalendarBackground
+        homeCalendar={diaries => <><HeroCalendarBackground
           focused={diaryFocused && !photoActive} lastVisibleSize={calendarSize} visible={calendarVisible}
           bottomInset={Math.max(tabBarHeight, 56 + Math.max(insets.bottom, 34) + 8) + 12}
           date={today} month={calendarMonth} selectedDate={selectedDate} isDark={isDark} diaries={diaries}
@@ -243,7 +244,12 @@ export function ComicDayPage() {
             period, selectedDate, onOpenEvents: (date, tab) => selectCalendarDate(date, tab ?? true),
             onPeriodChange: next => { setGridAnchor(null); setPeriod(next); }, onMovePeriod: movePeriod,
           } : undefined}
-          onSelectDate={date => { setGridAnchor(anchorDate); selectCalendarDate(date); }} onPreviousMonth={() => moveMonth(-1)} onNextMonth={() => moveMonth(1)} />}
+          onSelectDate={date => { setGridAnchor(anchorDate); selectCalendarDate(date); }} onPreviousMonth={() => moveMonth(-1)} onNextMonth={() => moveMonth(1)} />
+          {!hasPlanner && <Pressable accessibilityRole="button" onPress={() => selectCalendarDate(selectedDate, true)}
+            style={{ position: 'absolute', bottom: Math.max(tabBarHeight, 56 + Math.max(insets.bottom, 34) + 8) + 8, alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 22, backgroundColor: calendarSurface }}>
+            <ThemedText style={{ color: '#302F2B' }}>{t('calendar.range.add')}</ThemedText>
+          </Pressable>}
+        </>}
         overviewOpen={overviewOpen}
         onOverviewChange={setOverviewOpen}
         onDiarySaved={uri => { setCalendarVisible(false); setOverviewOpen(true); setPrintingUri(uri); }}
@@ -259,7 +265,7 @@ export function ComicDayPage() {
         isDark={isDark}
       />
       {assistantOpen && diaryFocused && <AssistantRecommendationSheet key={assistantOpen + locale} promptForLocationOnOpen={assistantOpen === 'calendar'} onClose={() => setAssistantOpen(null)} />}
-      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant openEvents={hasPlanner && eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
+      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant openEvents={eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
     </View>
   );
 }

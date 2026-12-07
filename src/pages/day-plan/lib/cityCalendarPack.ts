@@ -1,6 +1,6 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THEMES, TEXTURED_WATERCOLOR_THEMES, CITY_ANIMATION_THEMES, readHeroCalendarDesign, applyHeroCalendarDesign } from '../model/heroCalendarDesign';
+import { EVERYDAY_CINEMA_THEMES, WARM_SEPIA_OPEN_PANEL_THEMES, CITYPOP_RETRO_THEMES, TEXTURED_WATERCOLOR_THEMES, CITY_ANIMATION_THEMES, DEFAULT_HERO_CALENDAR_DESIGN, readHeroCalendarDesign, applyHeroCalendarDesign } from '../model/heroCalendarDesign';
 import { isStoredIllustrationCalendarCurrent, downloadIllustrationCalendarAssets, removeIllustrationCalendarDownloads, removeIllustrationCalendarThemes, removeRetiredEverydayFiles } from './illustrationCalendarAssets';
 import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
@@ -99,7 +99,8 @@ async function removePackFiles(pack: CalendarPackId) {
   localStorageClient.setJson(key(pack), false);
   if (pack === 'everyday') localStorageClient.removeItem(oldEverydayKey);
   const themes = calendarPackThemes(pack);
-  if (themes.some(t => t.design === readHeroCalendarDesign())) applyHeroCalendarDesign('bold');
+  const selected = readHeroCalendarDesign();
+  if (themes.some(theme => theme.design === selected)) applyHeroCalendarDesign(DEFAULT_HERO_CALENDAR_DESIGN);
   await removeIllustrationCalendarThemes(themes.map(theme => theme.themeId));
 }
 

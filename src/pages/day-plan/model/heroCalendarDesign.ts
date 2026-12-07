@@ -83,6 +83,7 @@ export const CITY_CALENDAR_THEMES = [
   ...POSTER_COLLECTION_THEMES,
 ] as const;
 export type HeroCalendarDesign = ColorCalendar | FreePhotoCalendar | PremiumPaper | 'basic-cream' | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
+export const DEFAULT_HERO_CALENDAR_DESIGN = 'basic-cream';
 const monthOnlyIllustrationDesigns = new Set<string>(CITY_ANIMATION_THEMES.map(theme => theme.design));
 export const supportsCalendarPlanner = (design: HeroCalendarDesign) => design !== 'illustration' && !monthOnlyIllustrationDesigns.has(design);
 
@@ -95,7 +96,7 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function readHeroCalendarDesign(): HeroCalendarDesign {
   const saved = localStorageClient.getJson<string>(KEY);
   if (saved && RETIRED_CALENDAR_DESIGNS.has(saved)) return 'cream-kitten';
-  return freePhotoCalendar(saved) || isPremiumPaper(saved) || isPlainCalendar(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : 'basic-cream';
+  return freePhotoCalendar(saved) || isPremiumPaper(saved) || isPlainCalendar(saved) || saved === 'clipboard' || saved === 'bold' || saved === 'photo' || saved === 'weather' || CITY_CALENDAR_THEMES.some(theme => theme.design === saved) ? saved as HeroCalendarDesign : DEFAULT_HERO_CALENDAR_DESIGN;
 }
 export const isProCalendarDesign = (design: HeroCalendarDesign) => {
   const theme = freePhotoCalendar(design);

@@ -27,6 +27,7 @@ import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import { AppAlert } from '@shared/lib/app-alert';
 import { useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { applyHeroCalendarDesign, useHeroCalendarDesign, useHeroCalendarCover, saveHeroCalendarCover } from '../model/heroCalendarDesign';
 import { calendarPaperDays, groupCalendarDiaries } from '../lib/heroCalendar';
@@ -226,7 +227,16 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
         {isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
-      <View style={styles.caption}><ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText></View>
+      <View style={styles.caption}>
+        <View style={styles.captionTitle}>
+          {applied && <View testID="calendar-store-applied-title-mark" pointerEvents="none" style={styles.titleMark}>
+            <Svg accessible={false} width="100%" height={8} viewBox="0 0 100 8" preserveAspectRatio="none">
+              <Path d="M1 3L6 2L33 2.5L58 1.5L82 1.7L98 1L100 3.6L98.5 6L78 6.4L49 6.1L23 7L3 7.3L0 5.8Z" fill="#A9DCC7" />
+            </Svg>
+          </View>}
+          <ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText>
+        </View>
+      </View>
     </Pressable>;
     })}</View>
       <StoreShelf />
@@ -258,5 +268,7 @@ const styles = StyleSheet.create({
   paper: { backgroundColor: '#FAFAF6', shadowColor: '#34362E', shadowOpacity: 0.15, shadowRadius: 5, shadowOffset: { width: 1, height: 4 }, elevation: 3 },
   clip: { position: 'absolute', alignSelf: 'center', borderRadius: 1 },
   caption: { marginHorizontal: 4, paddingVertical: 3, minHeight: 32, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#716F69', alignItems: 'center' },
+  captionTitle: { maxWidth: '100%' },
+  titleMark: { position: 'absolute', left: -3, right: -3, bottom: 0 },
   label: { fontSize: 13, lineHeight: 16, color: '#242321', textAlign: 'center' },
 });

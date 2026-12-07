@@ -197,6 +197,7 @@ async function fetchDailyRecommendation(
       })),
     },
   }));
+  if (error?.context?.status === 409) return { day: targetDay, status: 'pending' };
   if (error || !data) throw error ?? new Error('recommendation_unavailable');
   if ('status' in data) return data;
   if (data.day !== targetDay) throw new Error('recommendation_day_mismatch');

@@ -52,9 +52,15 @@ it('applies and persists the selected free design', () => {
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCalendarDesigns month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={[]} onSelectDate={jest.fn()} />); });
   const button = tree.root.findByProps({ accessibilityLabel: 'Photo Paper, 무료, 한 장의 사진을 담은 달력' });
+  const basicCard = tree.root.findAllByProps({ testID: 'calendar-store-item-basic-cream' })[0];
+  const titleMark = { testID: 'calendar-store-applied-title-mark' };
+  expect(basicCard.findAllByProps(titleMark).length).toBeGreaterThan(0);
+  expect(button.findAllByProps(titleMark)).toHaveLength(0);
   act(() => { void button.props.onPress(); });
   expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:calendar-design', 'photo');
   expect(button.props.accessibilityState.selected).toBe(true);
+  expect(button.findAllByProps(titleMark).length).toBeGreaterThan(0);
+  expect(basicCard.findAllByProps(titleMark)).toHaveLength(0);
   expect(tree.root.findAllByType(CalendarPaper).map(paper => paper.props.design)).toContain('cream-kitten');
   expect(tree.root.findAllByType(CalendarPaper).every(paper => paper.props.miniature)).toBe(true);
   expect(tree.root.findAllByType(CalendarPaper).every(paper => paper.props.layoutWidth > 0)).toBe(true);

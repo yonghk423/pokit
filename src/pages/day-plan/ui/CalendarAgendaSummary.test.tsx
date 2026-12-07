@@ -124,7 +124,7 @@ it('uses the selected dark calendar ink for the compact agenda', () => {
       .toContainEqual({ color: theme.ink });
     const add = tree.root.findByProps({ testID: 'calendar-quick-add' });
     expect(add.findAllByProps({ cx: 13, cy: 13, stroke: theme.accent }).length).toBeGreaterThan(0);
-    expect(add.findAllByProps({ d: 'M8.5 13h9 M13 8.5v9', stroke: theme.ink }).length).toBeGreaterThan(0);
+    expect(add.findAllByProps({ d: 'M6.5 13h13 M13 6.5v13', stroke: theme.ink }).length).toBeGreaterThan(0);
   } finally {
     act(() => tree.unmount());
   }

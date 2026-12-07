@@ -3,7 +3,7 @@ import { flushLocalStorageClientWrites, localStorageClient } from '@shared/lib/s
 import { removeCityCalendarPack } from '../../day-plan/lib/cityCalendarPack';
 import { uninstallDiaryStoreItem } from '../../day-plan/lib/calendarStoreDownload';
 import { waitForPremiumPackDownload } from '../../day-plan/lib/heroPremiumPack';
-import { applyHeroCalendarDesign, readHeroCalendarDesign, removeHeroCalendarCoverReferences } from '../../day-plan/model/heroCalendarDesign';
+import { applyHeroCalendarDesign, DEFAULT_HERO_CALENDAR_DESIGN, readHeroCalendarDesign, removeHeroCalendarCoverReferences } from '../../day-plan/model/heroCalendarDesign';
 import { unapplyDiaryStoreItem } from '../../day-plan/model/diaryTheme';
 import { resetDownloadedClip } from '../../day-plan/model/heroDiaryClip';
 import { resetDownloadedCamera } from '../../day-plan/model/heroCameraStyle';
@@ -31,7 +31,7 @@ async function removeStoredItem(item: StorageItem) {
       else for (const path of item.paths) await fs.deleteAsync(docs + path, { idempotent: true });
       return;
     case 'store':
-      if (readHeroCalendarDesign() === item.name) applyHeroCalendarDesign('bold');
+      if (readHeroCalendarDesign() === item.name) applyHeroCalendarDesign(DEFAULT_HERO_CALENDAR_DESIGN);
       unapplyDiaryStoreItem(item.name);
       resetDownloadedClip(item.name);
       resetDownloadedCamera(item.name);

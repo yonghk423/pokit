@@ -127,7 +127,7 @@ it('keeps events hidden until each period has a measured layout and then shows o
       act(() => tree.update(render(period)));
       expect(agenda().props.accessibilityElementsHidden).toBe(true);
       expect(StyleSheet.flatten(agenda().props.style).opacity).toBe(0);
-      expect(summaries()).toHaveLength(0);
+      expect(summaries().length).toBeGreaterThan(0);
       const grid = 24 + period / 7 * 58;
       act(() => { measure('planner-body', 300); measure('planner-weekdays', 24); measure('planner-agenda', 170); });
       expect(agenda().props.accessibilityElementsHidden).toBe(true);

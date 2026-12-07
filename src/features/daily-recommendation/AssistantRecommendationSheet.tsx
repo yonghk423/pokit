@@ -55,13 +55,36 @@ function exhibitionTitle(title: string) {
   return title.replace(/&(quot|apos|amp|lt|gt|ndash|mdash);/g, (_, entity: string) => exhibitionEntities[entity]);
 }
 
+function MarkedInstruction({ sentence, phrase, ink, circle = false }: {
+  sentence: string; phrase: string; ink: string; circle?: boolean;
+}) {
+  const start = sentence.indexOf(phrase);
+  const textStyle = [styles.reason, { color: ink }];
+  if (start < 0) return <ThemedText style={textStyle}>{sentence}</ThemedText>;
+  const words = (part: string) => part.match(/[^\s]+\s*|\s+/gu)?.map((word, index) =>
+    <ThemedText key={index} style={textStyle}>{word}</ThemedText>);
+  return <View accessible accessibilityLabel={sentence} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+    {words(sentence.slice(0, start))}
+    <View style={{ paddingHorizontal: circle ? 3 : 0, paddingVertical: 2, maxWidth: '100%' }}>
+      <ThemedText style={textStyle}>{phrase}</ThemedText>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%" viewBox="0 0 100 30" preserveAspectRatio="none">
+          <Path d={circle ? 'M51 2 C24 0 2 5 2 15 C1 24 24 29 52 28 C79 29 98 23 98 15 C98 6 75 1 48 2' : 'M1 27 Q48 22 99 26'}
+            fill="none" stroke={circle ? '#D86E57' : '#719367'} strokeWidth={circle ? 1.3 : 2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </Svg>
+      </View>
+    </View>
+    {words(sentence.slice(start + phrase.length))}
+  </View>;
+}
+
 const galleryMint = '#B9E4CD';
 const saveConfirmationFade = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 
 const galleryEnter = FadeIn.duration(280).reduceMotion(ReduceMotion.System);
 const galleryExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 
-type SheetPick = AssistantPick & { createdOn?: string };
+type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string };
 
 type Neighborhood = { area: string; picks: AssistantPick[]; history?: { name: string; url: string | null }[] };
 
@@ -234,7 +257,10 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     if (presented) void refreshPlansOnEntry().catch(() => undefined);
   }, [presented, today]);
   const plans: SheetPick[] = agenda.flatMap(({ date, event, linked }): SheetPick[] => {
-    const createdOn = linked ? undefined : canvasEventCreatedOn(event);
+    const eventContext = {
+      createdOn: linked ? undefined : canvasEventCreatedOn(event),
+      eventTime: event.time,
+    };
     const suggestions = dailyItems.filter(pick => 'event' in pick && pick.event.date === date && pick.event.title === event.title);
     const plan = prepared[event.id];
     if (plan?.signature === planSignature(date, event.title, event.time, today)) {
@@ -243,13 +269,13 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
         (other.category === 'birthday') === (pick.category === 'birthday')
       ) === index);
       return [{
-        category: 'event_prep', createdOn, event: { date, title: event.title }, name: plan.name, reason: plan.reason,
-        url: null, searchQuery: links.length ? null : plan.searchQuery,
-      }, ...links.map(pick => ({ ...pick, createdOn }))];
+        category: 'event_prep', ...eventContext, event: { date, title: event.title }, name: plan.name, reason: plan.reason,
+        url: null, searchQuery: plan.searchQuery,
+      }, ...links.map(pick => ({ ...pick, ...eventContext }))];
     }
-    if (suggestions.length) return suggestions.map(pick => ({ ...pick, createdOn }));
-    return [{ category: 'event_prep', createdOn, event: { date, title: event.title },
-      name: [date, event.time].filter(Boolean).join(' · '), reason: '', url: null }];
+    if (suggestions.length) return suggestions.map(pick => ({ ...pick, ...eventContext }));
+    return [{ category: 'event_prep', ...eventContext, event: { date, title: event.title },
+      name: '', reason: '', url: null }];
   });
   plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
@@ -260,10 +286,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const showFoodControls = locationChoice !== null && !askingLocation;
   const grouped = sections
     .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
-    .filter(section => updatingSections[section.key] || section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
-  const availableSections = grouped.filter(section => section.key !== 'reading' || section.picks.length > 0);
+    .filter(section => section.key === 'plans' || updatingSections[section.key] || section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
+  const availableSections = grouped.filter(section => (section.key !== 'reading' && section.key !== 'plans') || section.picks.length > 0 || updatingSections[section.key]);
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
-  const openSection = expanded === undefined ? (onlySection === 'reading' ? null : onlySection) : expanded;
+  const defaultSection = agenda.length === 0 ? 'plans' : onlySection === 'reading' ? null : onlySection;
+  const openSection = expanded === undefined ? defaultSection : expanded;
   const netflix = useNetflixWatchlist(presented);
   function toggleSection(key: SectionKey | 'netflix') {
     setExpanded(openSection === key ? null : key);
@@ -293,12 +320,14 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     if (cached) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
     const deadline = Date.now() + 90000;
     let finishPending: (() => void) | undefined;
     async function load() {
       try {
         const result = await requestDailyRecommendation(undefined, '', { day: dailyDay });
         if (!active) return;
+        failures = 0;
         if ('status' in result) {
           if (Date.now() >= deadline) {
             finishPending?.();
@@ -315,6 +344,12 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
           setState('ready');
         }
       } catch {
+        if (active && !readCachedDailyRecommendation(dailyDay, locale) && Date.now() < deadline && failures < 2) {
+          failures += 1;
+          finishPending ??= startRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
+          timer = setTimeout(load, failures * 2000);
+          return;
+        }
         finishPending?.();
         finishPending = undefined;
         if (active && !readCachedDailyRecommendation(dailyDay, locale)) setState('error');
@@ -358,6 +393,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       }
       if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
       localStorageClient.removeItem(pendingLocationSettingsKey);
+      void refreshPlansOnEntry(new Date(), area).catch(() => undefined);
       if (initializeRegion || !generalPlaceRegion) {
         setExhibitionArea(rememberExhibitionRegion(area));
         setGeneralPlaceRegion(readGeneralPlaceRegion(locale));
@@ -425,7 +461,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
     const searchUrl = pick.category === 'event_prep' && !url ? planSearchUrl(pick.searchQuery, locale) : null;
     const bookingUrl = googleLink?.bookingUrl;
-    const inlineActions = isFoodPick(pick) || pick.category === 'nearby_place';
+    const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
     const map = naverUrl || googleLink || japanLink?.label === 'assistant.viewGoogleMaps';
     const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
     const venueSource = map && url !== pick.url && pick.url !== bookingUrl && isPublicRecommendationUrl(pick.url) ? pick.url : null;
@@ -436,10 +472,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       : pick.category === 'season_book' ? 'assistant.viewBook'
       : pick.category === 'next_book'
       ? pick.source === 'shelf' ? 'assistant.openShelf' : 'assistant.viewBook'
-      : pick.category === 'anniversary' || pick.category === 'friend_meal' || pick.category === 'restaurant' ? 'assistant.viewRestaurant'
+      : pick.category === 'friend_meal' ? 'assistant.viewVenueSource'
+      : pick.category === 'anniversary' || pick.category === 'restaurant' ? 'assistant.viewRestaurant'
       : 'assistant.details');
     const fromEvent = 'event' in pick;
-    const createdDate = pick.createdOn ? parseLocalDateKeyToDate(pick.createdOn) : null;
+    const eventDate = 'event' in pick ? parseLocalDateKeyToDate(pick.event.date) : null;
     const district = seoul && pick.category === 'nearby_place' ? seoulDistrict(pick.nearbyArea) : undefined;
     const title = fromEvent ? source : district ? pick.name + ' · ' + district : pick.name;
     const subtitle = fromEvent ? pick.name : pick.category === 'nearby_place' && generalPlaceRegion ? t('assistant.neighborhoodBasis', { area: generalPlaceRegion }) : source;
@@ -463,12 +500,12 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             ) : (
               <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
             )}
-            {createdDate && <ThemedText style={[styles.eventDate, { color: muted }]}>
-              {`${createdDate.getMonth() + 1}/${createdDate.getDate()}`}
+            {eventDate && <ThemedText style={[styles.eventDate, { color: muted }]}>
+              {[`${eventDate.getMonth() + 1}/${eventDate.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}
             </ThemedText>}
             <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading, flexShrink: 1 }]}>{title}</ThemedText>
           </View>
-          {!district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
+          {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
           {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
         </View>
         <RecommendationThumbnail key={pick.category + ':' + (area ?? '') + ':' + (url ?? '')}
@@ -483,7 +520,9 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
         <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(searchUrl ? 'assistant.searchPlanInfo' : link)}
           onPress={() => open(pick, searchUrl ?? url ?? '')} style={styles.cardAction}>
           {inlineActions ? <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}>
-            <Path d={map || pick.category === 'nearby_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
+            <Path strokeLinecap="round" strokeLinejoin="round" d={searchUrl ? 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 5 6 6'
+              : pick.category === 'birthday' ? 'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0s2-5 4-5c3-1 4 5-4 5Z'
+              : map || pick.category === 'nearby_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
           </Svg> : <SketchOutline ink="#B1A0CD" />}
           <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
           {!inlineActions && <IconSymbol name="arrow.up.right.square" size={14} color={ink} />}
@@ -509,6 +548,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     </View>;
   }
 
+  const recommendationCount = items.length + exhibitions.length + (netflix.list?.picks.length ?? 0) + musicCount;
+  function retryDaily() {
+    setState('loading');
+    setAttempt(value => value + 1);
+  }
   return <AppModal transparent visible nativeAnimation="slide" onShow={() => setPresented(true)} onRequestClose={closePanel}>
     <View style={styles.overlay}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closePanel} />
@@ -570,15 +614,14 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(true)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.useArea')}</ThemedText></Pressable>
             <Pressable accessibilityRole="button" onPress={() => chooseLocation(false)} style={styles.action}><ThemedText style={styles.actionText}>{t('assistant.skipArea')}</ThemedText></Pressable>
           </View>}
-          {state === 'loading' && <ThemedText accessibilityLiveRegion="polite" style={{ color: ink }}>{t('assistant.preparingDailyRecommendations')}</ThemedText>}
-          {state === 'error' && <>
+          {state === 'error' && recommendationCount === 0 && <>
             <ThemedText style={{ color: ink }}>{t('assistant.loadError')}</ThemedText>
-            <Pressable accessibilityRole="button" onPress={() => { setState('loading'); setAttempt(a => a + 1); }} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
+            <Pressable accessibilityRole="button" onPress={retryDaily} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
           </>}
           {state === 'ready' && items.length === 0 && exhibitions.length === 0 && !netflix.list && musicCount === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
-          {state === 'ready' && items.length + exhibitions.length + (netflix.list?.picks.length ?? 0) + musicCount > 0 && <ThemedText accessibilityRole="header"
+          {recommendationCount > 0 && <ThemedText accessibilityRole="header"
             style={[styles.recommendations, { color: heading }]}>
-            {`${t('assistant.weeklyRecommendations', { count: items.length + exhibitions.length + (netflix.list?.picks.length ?? 0) + musicCount })} · ${formatPlannerAgendaRange(days)}`}
+            {`${t('assistant.weeklyRecommendations', { count: recommendationCount })} · ${formatPlannerAgendaRange(days)}`}
           </ThemedText>}
           {grouped.filter(section => updatingSections[section.key] || section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
             (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
@@ -587,19 +630,28 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             const updating = updatingSections[section.key];
             const count = section.key === 'outing' && seoul ? section.picks.filter(pick => pick.category === 'nearby_place').length : section.picks.length;
             const countPending = section.key === 'reading' && count === 0 && state !== 'ready';
+            const emptyPlans = section.key === 'plans' && count === 0 && !updating;
+            const countLabel = emptyPlans ? t('assistant.noPlansThisWeek') : countPending ? '–' : String(count).padStart(2, '0');
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen, busy: updating }}
-                accessibilityLabel={[title, countPending ? null : count, updating ? t('assistant.plansUpdating') : null].filter(value => value !== null).join(' ')}
+                accessibilityLabel={[title, emptyPlans ? countLabel : countPending ? null : count, updating ? t('assistant.plansUpdating') : null].filter(value => value !== null).join(' ')}
                 onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
                 <RecommendationSectionIcon section={section.key} color={ink} active={isOpen} />
                 <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
                   <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
                   {updating && updatingLabel()}
                 </View>
-                <ThemedText style={[styles.sectionCount, { color: muted }]}>{countPending ? '–' : String(count).padStart(2, '0')}</ThemedText>
+                <ThemedText style={[styles.sectionCount, { color: muted }]}>{countLabel}</ThemedText>
                 <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
               </Pressable>
               <AccordionBody open={isOpen}>{() => <View style={styles.sectionBody}>
+                {emptyPlans && <View style={{ gap: 8, paddingVertical: 8 }}>
+                  <ThemedText style={[styles.reason, { color: ink }]}>{t('assistant.emptyPlansIntro')}</ThemedText>
+                  <ThemedText style={{ color: heading, fontWeight: '700' }}>{t('assistant.addPlanHeading')}</ThemedText>
+                  <MarkedInstruction sentence={t('assistant.addPlanByDate')} phrase={t('assistant.planDatePhrase')} ink={ink} circle />
+                  <MarkedInstruction sentence={t('assistant.addPlanFromHome')} phrase={t('assistant.planButtonPhrase')} ink={ink} />
+                </View>}
+                {section.key === 'reading' && state === 'error' && recommendationCount > 0 && <Pressable accessibilityRole="button" onPress={retryDaily}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
                 {section.key === 'reading' && count === 0 ? (
                   <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: muted }]}>
                     {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'

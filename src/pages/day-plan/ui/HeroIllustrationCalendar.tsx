@@ -8,7 +8,7 @@ import { DateInk } from './CalendarRangePlans';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { CalendarPaper } from './HeroCalendarDesigns';
-import { applyHeroCalendarDesign, CITY_CALENDAR_THEMES, readHeroCalendarDesign, useHeroCalendarDesign } from '../model/heroCalendarDesign';
+import { applyHeroCalendarDesign, CITY_CALENDAR_THEMES, DEFAULT_HERO_CALENDAR_DESIGN, readHeroCalendarDesign, useHeroCalendarDesign } from '../model/heroCalendarDesign';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
 import { useEffect, useState } from 'react';
@@ -82,12 +82,12 @@ export function HeroIllustrationCalendar(props: Props) {
       const selected = readHeroCalendarDesign();
       const selectedTheme = CITY_CALENDAR_THEMES.find(theme => theme.design === selected)?.themeId;
       // A missing gallery preview must not reset a different, working selection.
-      if (selectedTheme === themeId || selected === 'illustration') applyHeroCalendarDesign('bold');
+      if (selectedTheme === themeId || selected === 'illustration') applyHeroCalendarDesign(DEFAULT_HERO_CALENDAR_DESIGN);
     });
     return () => { active = false; };
   }, [themeId]);
   const assets = loaded.themeId === themeId ? loaded.assets : getLoadedIllustrationCalendarAssets(themeId);
-  if (failed) return <CalendarPaper widgetSize={props.widget ? (props.height > props.width ? 'large' : 'small') : undefined} design="bold" month={props.month} today={props.today} diaries={props.diaries} eventDates={props.eventDates} onSelectDate={props.onSelectDate} onPreviousMonth={() => props.onMoveMonth?.(-1)} onNextMonth={() => props.onMoveMonth?.(1)} layoutWidth={props.width} layoutHeight={Math.max(1, props.height - (props.bottomInset ?? 0))} wallpaper hideMonthHeading={props.hideMonthHeading} />;
+  if (failed) return <CalendarPaper widgetSize={props.widget ? (props.height > props.width ? 'large' : 'small') : undefined} design={DEFAULT_HERO_CALENDAR_DESIGN} month={props.month} today={props.today} diaries={props.diaries} eventDates={props.eventDates} onSelectDate={props.onSelectDate} onPreviousMonth={() => props.onMoveMonth?.(-1)} onNextMonth={() => props.onMoveMonth?.(1)} layoutWidth={props.width} layoutHeight={Math.max(1, props.height - (props.bottomInset ?? 0))} wallpaper hideMonthHeading={props.hideMonthHeading} />;
   if (!assets) return <View style={{ width: props.width, height: props.height, backgroundColor: '#F7F6F4' }} />;
   const layout = CALENDAR_ARTWORK_LAYOUTS[themeId] ?? CALENDAR_ARTWORK_LAYOUTS[DEFAULT_THEME];
   // The widget contains the calendar itself, without the phone artwork's surrounding scene.

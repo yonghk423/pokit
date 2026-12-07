@@ -16,6 +16,13 @@ import { formatPlannerAgendaRange, type PlannerControls } from '../model/illustr
 
 type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; today: Date; bottom?: number; accent: string; onAdd?: () => void };
 
+export function CalendarAddIcon({ ink, ring = ink }: { ink: string; ring?: string }) {
+  return <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26">
+    <Circle cx={13} cy={13} r={12.5} fill="none" stroke={ring} />
+    <Path d="M6.5 13h13 M13 6.5v13" stroke={ink} strokeWidth={1.15} strokeLinecap="round" />
+  </Svg>;
+}
+
 function AgendaListIcon({ color }: { color: string }) {
   return <Svg accessible={false} width={18} height={20} viewBox="0 0 22 24" fill="none">
     <Rect x={1.5} y={1.5} width={19} height={21} rx={1.7} stroke={color} strokeWidth={1.3} />
@@ -62,10 +69,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
           <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{t('calendar.range.compactCount', { count: events.length })}</ThemedText>
         </Pressable>
         {onAdd && <Pressable testID="calendar-quick-add" accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={onAdd} style={styles.close}>
-          <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26" fill="none">
-            <Circle cx={13} cy={13} r={12.5} stroke={buttonPalette.accent} />
-            <Path d="M8.5 13h9 M13 8.5v9" stroke={buttonPalette.ink} strokeWidth={1.6} strokeLinecap="round" />
-          </Svg>
+          <CalendarAddIcon ink={buttonPalette.ink} ring={buttonPalette.accent} />
         </Pressable>}
     </View>
     {open && <AppModal visible transparent nativeAnimation="slide" onRequestClose={() => setOpen(false)}>

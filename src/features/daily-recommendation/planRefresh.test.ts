@@ -1,3 +1,4 @@
+import { assistantLocationChoiceKey } from './cache';
 import { appendCanvasEvent, saveCanvasEvents, readCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { planSignature, refreshPlansOnEntry } from './planRefresh';
@@ -44,4 +45,23 @@ it('only requests newly added events; cached, legacy and edited entries do not r
   expect(localStorageClient.getJson('pokit:assistant:requested-plan-ids')).toEqual([]);
   expect(readCanvasEvents(day).map(event => event.id)).toContain('mom');
   for (const date of ['2026-11-30', day, '2026-12-07']) saveCanvasEvents(date, []);
+});
+
+it('refreshes an existing plan once when a consenting user applies a neighborhood', async () => {
+  mockInvoke.mockClear();
+  mockInvoke.mockResolvedValue({ data: { plans: [{ name: '준비', reason: '이유', links: [] }] } });
+  const now = new Date(2026, 11, 7, 9);
+  const date = '2026-12-07';
+  try {
+    localStorageClient.setJson(assistantLocationChoiceKey, false);
+    appendCanvasEvent(date, { title: '친구랑 밥 먹기' }, 'friend-meal');
+    await refreshPlansOnEntry(now);
+    await refreshPlansOnEntry(now, '성수동');
+    localStorageClient.setJson(assistantLocationChoiceKey, true);
+    await Promise.all([refreshPlansOnEntry(now, '성수동'), refreshPlansOnEntry(now, '성수동')]);
+    expect(mockInvoke.mock.calls.map(([, { body }]) => body.nearbyArea)).toEqual(['', '성수동']);
+  } finally {
+    saveCanvasEvents(date, []);
+    localStorageClient.removeItem(assistantLocationChoiceKey);
+  }
 });

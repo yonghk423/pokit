@@ -123,7 +123,7 @@ it('restores the default calendar when the selected illustration files are missi
   let tree!: ReactTestRenderer;
   try {
     await act(async () => { tree = create(<HeroIllustrationCalendar themeId="04-lunch-rooftop" width={390} height={844} month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={[]} onSelectDate={jest.fn()} />); });
-    expect(readHeroCalendarDesign()).toBe('bold');
+    expect(readHeroCalendarDesign()).toBe('basic-cream');
     expect(tree.root.findAllByProps({ testID: 'illustration-calendar-artwork' })).toHaveLength(0);
   } finally { act(() => tree?.unmount()); }
 });
