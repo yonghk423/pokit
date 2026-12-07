@@ -89,7 +89,7 @@
   "assistant.sectionPlans": "行程準備",
   "assistant.sectionOuting": "值得去的地方",
   "assistant.sectionWriting": "今天寫一寫",
-  "assistant.readingEmpty": "今天暫時沒有推薦書籍。",
+  "assistant.readingEmpty": "本週沒有推薦的書籍。",
   "assistant.readingLoadError": "無法載入推薦書籍。",
   "assistant.readingChooseLocation": "選擇是否使用位置資訊後，即可查看推薦書籍。",
   "assistant.sectionReading": "讀一讀",

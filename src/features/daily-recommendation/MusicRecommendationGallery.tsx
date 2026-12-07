@@ -71,11 +71,11 @@ export function MusicRecommendationGallery({ music, onClose }: { music: ReturnTy
         <Pressable accessibilityRole="button" onPress={retry} style={styles.listen}>
           <ThemedText style={styles.listenLabel}>{t('common.retry')}</ThemedText>
         </Pressable>
-      </> : <>
+      </> : chart ? <ThemedText style={styles.muted}>{t('assistant.empty')}</ThemedText> : <>
         <View style={styles.card}>
           <RecommendationSkeleton testID="music-cover-skeleton" style={styles.cover} animate={false} />
         </View>
-        <ThemedText accessibilityLiveRegion="polite" style={styles.muted}>{t('common.loading')}</ThemedText>
+        <ThemedText accessibilityLiveRegion="polite" style={styles.muted}>{t('assistant.plansUpdating')}</ThemedText>
       </>}
     </ScrollView>
   );

@@ -89,7 +89,7 @@
   "assistant.sectionPlans": "Plans",
   "assistant.sectionOuting": "Places to go",
   "assistant.sectionWriting": "Write today",
-  "assistant.readingEmpty": "There are no book recommendations today.",
+  "assistant.readingEmpty": "There are no book recommendations this week.",
   "assistant.readingLoadError": "Couldn’t load book recommendations.",
   "assistant.readingChooseLocation": "Choose a location preference to see book recommendations.",
   "assistant.sectionReading": "Something to read",

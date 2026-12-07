@@ -18,10 +18,10 @@ const requests = new Map<string, Promise<List | null>>();
 const retryMs = 5 * 60_000;
 
 function validList(list: List, week: string) {
-  return list.week === week && list.picks?.length === netflixWeeklyCount &&
+  return list.week === week && Array.isArray(list.picks) && (list.picks.length === 0 || list.picks.length === netflixWeeklyCount) &&
     list.picks.every(p => p.category in chartLabels && /^https:\/\/www\.netflix\.com\/title\/\d+$/.test(p.url)) &&
-    new Set(list.picks.map(p => p.url)).size === netflixWeeklyCount &&
-    new Set(list.picks.map(p => p.title)).size === netflixWeeklyCount;
+    new Set(list.picks.map(p => p.url)).size === list.picks.length &&
+    new Set(list.picks.map(p => p.title)).size === list.picks.length;
 }
 
 function readWeek(week: string) {

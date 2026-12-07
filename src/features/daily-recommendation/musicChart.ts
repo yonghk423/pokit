@@ -14,7 +14,7 @@ const cacheKey = (locale: AppLocale) => `pokit:music-recommendations:v2:${locale
 function isChart(data: PublishedMusicChart | null): data is PublishedMusicChart {
   return !!data && Number.isInteger(data.policyVersion) && data.policyVersion >= genrePolicyVersion &&
     Number.isFinite(Date.parse(data.fetchedAt)) &&
-    Array.isArray(data.picks) && data.picks.length === dailyMusicPickCount &&
+    Array.isArray(data.picks) && (data.picks.length === 0 || data.picks.length === dailyMusicPickCount) &&
     data.picks.every(pick => /^[\w-]{11}$/.test(pick.id) && typeof pick.title === 'string' &&
       typeof pick.channel === 'string' && pick.thumbnail?.startsWith('https://i.ytimg.com/'));
 }

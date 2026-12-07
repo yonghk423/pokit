@@ -348,7 +348,7 @@ it('labels general picks shown when there are no personal records', async () => 
   await act(async () => { pressable(tree, 'assistant.viewVenueSource').props.onPress(); });
   expect(openWebLink).toHaveBeenCalledWith('https://example.com/cafe');
   jest.mocked(openWebLink).mockClear();
-  expect(shown('assistant.noPlansThisWeek')).toBe(true);
+  expect(shown('assistant.noPlansThisWeek')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
   expect(shown('assistant.addPlanByDate')).toBe(true);
   expect(shown('assistant.addPlanFromHome')).toBe(true);

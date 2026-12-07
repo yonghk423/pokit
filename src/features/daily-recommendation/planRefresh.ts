@@ -89,14 +89,14 @@ async function refreshChangedPlans(now: Date, appliedArea?: string) {
   if (!changed.length) return;
   const token = await getHeroAiAccessToken();
   if (nearbyArea && storage.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
-  for (const event of changed) attempted.add(event.id);
-  storage.setJson(attemptedKey, [...attempted]);
   const { data, error } = await trackRecommendation(recommendationActivityKey('plans', locale, today), () => getHeroAiAuthClient().functions.invoke<{plans: PlanCopy[]}>('daily-recommendation', {
     headers: { Authorization: 'Bearer ' + token },
     body: { mode: 'plan_refresh', locale, nearbyArea, day: today, utcOffsetMinutes: -now.getTimezoneOffset(),
       events: changed.map(({ date, title, time }) => ({ date, title, time })) },
   }));
-  if (error || !data || data.plans?.length !== changed.length) return;
+  if (error || !data || data.plans?.length !== changed.length) throw error ?? new Error('plan_refresh_failed');
+  for (const event of changed) attempted.add(event.id);
+  storage.setJson(attemptedKey, [...attempted]);
   changed.forEach(({ id, signature }, i) => {
     const { name, reason, searchQuery, links } = data.plans[i];
     records[id] = {

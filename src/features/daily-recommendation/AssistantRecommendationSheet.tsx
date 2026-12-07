@@ -244,18 +244,25 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const updatingFood = useRecommendationActivity(recommendationActivityKey('food', locale));
   const updatingExhibitions = useRecommendationActivity(recommendationActivityKey('exhibitions', exhibitionArea, exhibitionDay));
   const updatingMusic = useRecommendationActivity(recommendationActivityKey('music', locale));
+  const dailyBusy = updatingDaily || (presented && state === 'loading');
   const updatingSections = {
     plans: updatingPlans,
-    outing: updatingDaily || updatingFood,
-    writing: updatingDaily,
-    reading: updatingDaily,
+    outing: dailyBusy || updatingFood,
+    writing: dailyBusy,
+    reading: dailyBusy,
   };
   function updatingLabel() {
     return <ThemedText accessibilityLiveRegion="polite" style={[styles.sectionCount, { color: muted }]}>{t('assistant.plansUpdating')}</ThemedText>;
   }
+  const [planAttempt, setPlanAttempt] = useState(0);
+  const [planFailed, setPlanFailed] = useState(false);
   useEffect(() => {
-    if (presented) void refreshPlansOnEntry().catch(() => undefined);
-  }, [presented, today]);
+    if (!presented) return;
+    let active = true;
+    setPlanFailed(false);
+    void refreshPlansOnEntry().catch(() => { if (active) setPlanFailed(true); });
+    return () => { active = false; };
+  }, [presented, today, locale, planAttempt]);
   const plans: SheetPick[] = agenda.flatMap(({ date, event, linked }): SheetPick[] => {
     const eventContext = {
       createdOn: linked ? undefined : canvasEventCreatedOn(event),
@@ -283,11 +290,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const seoul = generalPlaceRegion === '서울';
   const items = [...plans, ...(seoul ? seoulAttractions(remaining, dailyDay) : []),
     ...remaining.filter(pick => !(seoul && pick.category === 'nearby_place') && !(locationChoice && neighborhood && isFoodPick(pick))), ...localFood];
-  const showFoodControls = locationChoice !== null && !askingLocation;
-  const grouped = sections
-    .map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }))
-    .filter(section => section.key === 'plans' || updatingSections[section.key] || section.key === 'reading' || section.picks.length > 0 || (section.key === 'outing' && (showFoodControls || showExhibitionControls)));
-  const availableSections = grouped.filter(section => (section.key !== 'reading' && section.key !== 'plans') || section.picks.length > 0 || updatingSections[section.key]);
+  const grouped = sections.map(section => ({ ...section, picks: items.filter(pick => sectionOf(pick) === section.key) }));
+  const availableSections = grouped.filter(section => section.picks.length > 0 || updatingSections[section.key] || (section.key === 'outing' && locationChoice !== null && !askingLocation));
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
   const defaultSection = agenda.length === 0 ? 'plans' : onlySection === 'reading' ? null : onlySection;
   const openSection = expanded === undefined ? defaultSection : expanded;
@@ -618,30 +622,27 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             <ThemedText style={{ color: ink }}>{t('assistant.loadError')}</ThemedText>
             <Pressable accessibilityRole="button" onPress={retryDaily} style={styles.action}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>
           </>}
-          {state === 'ready' && items.length === 0 && exhibitions.length === 0 && !netflix.list && musicCount === 0 && <ThemedText style={{ color: ink }}>{t('assistant.empty')}</ThemedText>}
           {recommendationCount > 0 && <ThemedText accessibilityRole="header"
             style={[styles.recommendations, { color: heading }]}>
             {`${t('assistant.weeklyRecommendations', { count: recommendationCount })} · ${formatPlannerAgendaRange(days)}`}
           </ThemedText>}
-          {grouped.filter(section => updatingSections[section.key] || section.key === 'plans' || section.key === 'reading' || state === 'ready' ||
-            (section.key === 'outing' && (showFoodControls || showExhibitionControls))).map(section => {
+          {grouped.map(section => {
             const isOpen = openSection === section.key;
             const title = t(section.title);
             const updating = updatingSections[section.key];
             const count = section.key === 'outing' && seoul ? section.picks.filter(pick => pick.category === 'nearby_place').length : section.picks.length;
-            const countPending = section.key === 'reading' && count === 0 && state !== 'ready';
             const emptyPlans = section.key === 'plans' && count === 0 && !updating;
-            const countLabel = emptyPlans ? t('assistant.noPlansThisWeek') : countPending ? '–' : String(count).padStart(2, '0');
+            const countLabel = count > 0 ? String(count).padStart(2, '0') : null;
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen, busy: updating }}
-                accessibilityLabel={[title, emptyPlans ? countLabel : countPending ? null : count, updating ? t('assistant.plansUpdating') : null].filter(value => value !== null).join(' ')}
+                accessibilityLabel={[title, countLabel, updating ? t('assistant.plansUpdating') : null].filter(value => value !== null).join(' ')}
                 onPress={() => toggleSection(section.key)} style={styles.sectionHeader}>
                 <RecommendationSectionIcon section={section.key} color={ink} active={isOpen} />
                 <View style={[styles.sectionTitleRow, styles.sectionHeading]}>
                   <ThemedText style={[styles.sectionTitle, { color: heading }]}>{title}</ThemedText>
                   {updating && updatingLabel()}
                 </View>
-                <ThemedText style={[styles.sectionCount, { color: muted }]}>{countLabel}</ThemedText>
+                {countLabel && <ThemedText style={[styles.sectionCount, { color: muted }]}>{countLabel}</ThemedText>}
                 <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
               </Pressable>
               <AccordionBody open={isOpen}>{() => <View style={styles.sectionBody}>
@@ -651,13 +652,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   <MarkedInstruction sentence={t('assistant.addPlanByDate')} phrase={t('assistant.planDatePhrase')} ink={ink} circle />
                   <MarkedInstruction sentence={t('assistant.addPlanFromHome')} phrase={t('assistant.planButtonPhrase')} ink={ink} />
                 </View>}
-                {section.key === 'reading' && state === 'error' && recommendationCount > 0 && <Pressable accessibilityRole="button" onPress={retryDaily}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
-                {section.key === 'reading' && count === 0 ? (
-                  <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: muted }]}>
-                    {t(state === 'ready' ? 'assistant.readingEmpty' : state === 'error' ? 'assistant.readingLoadError'
-                      : 'common.loading')}
-                  </ThemedText>
-                ) : section.key === 'outing' ? <>
+                {section.key === 'plans' && planFailed && <Pressable accessibilityRole="button" onPress={() => setPlanAttempt(value => value + 1)}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
+                {section.key !== 'plans' && state === 'error' && <Pressable accessibilityRole="button" onPress={retryDaily}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
+                {section.key !== 'plans' && section.picks.length === 0 && state === 'ready' && !updating &&
+                  <ThemedText style={[styles.reason, { color: muted }]}>{t(section.key === 'reading' ? 'assistant.readingEmpty' : 'assistant.empty')}</ThemedText>}
+                {section.key === 'outing' ? <>
                   {seoul && <ThemedText style={{ color: muted }}>{t('assistant.seoulBasis')}</ThemedText>}
                   {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
                   <View style={[styles.neighborhood, { borderColor: rule }]}>
@@ -699,11 +698,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
               <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.netflixSection')}</ThemedText>
               {netflix.updating && updatingLabel()}
             </View>
-            <ThemedText style={[styles.sectionCount, { color: muted }]}>{netflix.list ? String(netflix.list.picks.length).padStart(2, '0') : '–'}</ThemedText>
+            {!!netflix.list?.picks.length && <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(netflix.list.picks.length).padStart(2, '0')}</ThemedText>}
             <AccordionToggle open={openSection === 'netflix'} size={toggleSize} color={muted} />
           </Pressable>
           <AccordionBody open={openSection === 'netflix'}>{() => <View style={styles.sectionBody}>
-            {netflix.list ? <>
+            {netflix.list && !netflix.list.picks.length ? <ThemedText style={{ color: muted }}>{t('assistant.empty')}</ThemedText> : netflix.list ? <>
               <ThemedText style={[styles.sectionCount, {color:muted}]}>{t('assistant.netflixPeriod', {
                 range: formatPlannerAgendaRange([parseLocalDateKeyToDate(addDaysToLocalDateKey(netflix.list.week,-6))!, parseLocalDateKeyToDate(netflix.list.week)!]),
               })}</ThemedText>
@@ -752,7 +751,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                 <ThemedText style={[styles.sectionTitle, { color: heading }]}>{t('assistant.exhibitionHeading')}</ThemedText>
                 {updatingExhibitions && updatingLabel()}
               </View>
-              <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(exhibitions.length).padStart(2, '0')}</ThemedText>
+              {exhibitions.length > 0 && <ThemedText style={[styles.sectionCount, { color: muted }]}>{String(exhibitions.length).padStart(2, '0')}</ThemedText>}
               <Svg accessible={false} width={toggleSize} height={toggleSize} viewBox="0 0 18 18">
                 <Path d="M6 3 L12 9 L6 15" fill="none" stroke={muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
@@ -798,7 +797,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                 <Pressable accessibilityRole="button" style={[styles.galleryButton, styles.gallerySaveButton]} onPress={() => { setSaved(false); setSaveDate(getLocalDateKey()); setPending({ name: exhibitionTitle(exhibit.title), description: exhibit.venue, url: exhibit.url!, linkLabel: 'assistant.exhibitionDetails' }); }}><ThemedText style={[styles.galleryText, styles.gallerySaveLabel]}>{t('assistant.saveToCalendar')}</ThemedText></Pressable>
               </View>}
               <ThemedText style={styles.galleryText}>{t(exhibit.source === 'seoul' ? 'assistant.exhibitionSeoulSource' : 'assistant.exhibitionCultureSource')}</ThemedText>
-            </> : <><ThemedText style={styles.galleryText}>{t(exhibitionFailed ? 'assistant.exhibitionLoadError' : exhibitionResult ? 'assistant.exhibitionEmpty' : 'common.loading')}</ThemedText>
+            </> : <><ThemedText style={styles.galleryText}>{t(exhibitionFailed ? 'assistant.exhibitionLoadError' : exhibitionResult ? 'assistant.exhibitionEmpty' : 'assistant.plansUpdating')}</ThemedText>
               {exhibitionFailed && <Pressable onPress={() => setExhibitionAttempt(n => n + 1)}><ThemedText style={styles.galleryText}>{t('common.retry')}</ThemedText></Pressable>}</>}
           </ScrollView>
           : <MusicRecommendationGallery music={music} onClose={closePanel} />}

@@ -89,7 +89,7 @@
   "assistant.sectionPlans": "予定の準備",
   "assistant.sectionOuting": "出かけたい場所",
   "assistant.sectionWriting": "今日書いてみる",
-  "assistant.readingEmpty": "今日のおすすめの本はありません。",
+  "assistant.readingEmpty": "今週のおすすめの本はありません。",
   "assistant.readingLoadError": "おすすめの本を読み込めませんでした。",
   "assistant.readingChooseLocation": "位置情報の利用設定を選ぶと、おすすめの本を表示できます。",
   "assistant.sectionReading": "読んでみる",

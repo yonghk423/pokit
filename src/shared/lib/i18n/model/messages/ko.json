@@ -89,7 +89,7 @@
   "assistant.sectionPlans": "일정 준비",
   "assistant.sectionOuting": "가 볼 만한 곳",
   "assistant.sectionWriting": "오늘 써 보기",
-  "assistant.readingEmpty": "오늘의 도서 추천이 없어요.",
+  "assistant.readingEmpty": "이번 주에는 추천할 책이 없어요.",
   "assistant.readingLoadError": "도서 추천을 불러오지 못했어요.",
   "assistant.readingChooseLocation": "위치 사용 여부를 선택하면 도서 추천을 볼 수 있어요.",
   "assistant.sectionReading": "도서 추천",
