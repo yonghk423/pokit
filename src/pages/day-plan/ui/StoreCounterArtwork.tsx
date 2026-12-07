@@ -1,22 +1,21 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import Svg, { Defs, Image, LinearGradient, Mask, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, Image, LinearGradient, Mask, Rect, Stop } from 'react-native-svg';
 import Animated, {
   cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 
-const width = 920;
-const height = 613;
+const width = 1040;
+const height = 397;
 const revealWidth = width + 240;
-const inkArtwork = require('../../../../assets/store-previews/daylight-store-counter.webp');
-const colorArtwork = require('../../../../assets/store-previews/daylight-store-counter-color.webp');
+const inkArtwork = require('../../../../assets/store-previews/daylight-neighborhood-ink.webp');
+const colorArtwork = require('../../../../assets/store-previews/daylight-neighborhood-color.webp');
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 // Shared across the Store galleries, including headers that are remounted on category changes.
 let revealStarted = false;
 
-export function StoreCounterArtwork({ dark }: { dark: boolean }) {
+export function StoreCounterArtwork({ maxHeight }: { maxHeight: number }) {
   const reduceMotion = useReducedMotion();
   const [showColor, setShowColor] = useState(() => revealStarted || reduceMotion);
   const edge = useSharedValue(-revealWidth);
@@ -28,20 +27,19 @@ export function StoreCounterArtwork({ dark }: { dark: boolean }) {
       return;
     }
     revealStarted = true;
-    edge.value = withTiming(0, {
+    edge.set(withTiming(0, {
       duration: 3000,
       easing: Easing.linear,
       reduceMotion: ReduceMotion.System,
-    });
+    }));
     return () => {
       cancelAnimation(edge);
-      edge.value = 0;
+      edge.set(0);
     };
   }, [edge, reduceMotion]));
 
-  return <View pointerEvents="none" style={{ width: '100%', aspectRatio: width / height, mixBlendMode: dark ? 'normal' : 'multiply' }}>
-    <ExpoImage accessible={false} source={showColor ? colorArtwork : inkArtwork} contentFit="contain" transition={0} style={{ width: '100%', height: '100%' }} />
-    {!showColor && <Svg accessible={false} width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0 }}>
+  return <View pointerEvents="none" style={{ width: '100%', maxWidth: maxHeight * width / height, aspectRatio: width / height }}>
+    <Svg accessible={false} width="100%" height="100%" viewBox={`0 0 ${width} ${height}`}>
       <Defs>
         <LinearGradient id="storeCounterColorEdge" x1="0%" y1="0%" x2="100%" y2="0%">
           <Stop offset="80%" stopColor="white" stopOpacity={1} />
@@ -51,7 +49,10 @@ export function StoreCounterArtwork({ dark }: { dark: boolean }) {
           <AnimatedRect animatedProps={reveal} y={0} width={revealWidth} height={height} fill="url(#storeCounterColorEdge)" />
         </Mask>
       </Defs>
-      <Image href={colorArtwork} width={width} height={height} mask="url(#storeCounterColorMask)" />
-    </Svg>}
+      <Image href={showColor ? colorArtwork : inkArtwork} width={width} height={height} />
+      {!showColor && <G mask="url(#storeCounterColorMask)">
+        <Image href={colorArtwork} width={width} height={height} />
+      </G>}
+    </Svg>
   </View>;
 }

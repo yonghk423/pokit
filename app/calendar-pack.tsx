@@ -3,7 +3,7 @@ import { CALENDAR_ARTWORK_LAYOUTS } from '../src/pages/day-plan/lib/illustration
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IllustrationThemeCard, type CityTheme } from '../src/pages/day-plan/ui/IllustrationThemeCard';
 import { calendarPackThemes, calendarPackTitle, isCityCalendarPackReady } from '../src/pages/day-plan/lib/cityCalendarPack';
 import { EVERYDAY_CINEMA_GEOMETRY } from '../src/pages/day-plan/lib/everydayCinemaLayouts';
@@ -44,7 +44,11 @@ export default function CalendarPackPage() {
   const dark = useColorScheme() === 'dark';
   const ink = dark ? '#E8E5DF' : '#242321';
   const { width } = useWindowDimensions();
-  const cardWidth = Math.max(1, (width - 32) / 2);
+  const { left, right } = useSafeAreaInsets();
+  const columns = 3;
+  const gap = 8;
+  const inset = 12;
+  const cardWidth = Math.max(1, Math.floor((width - left - right - 2 * inset - (columns - 1) * gap) / columns));
   const [artWidth, artHeight] = EVERYDAY_CINEMA_GEOMETRY.size;
   const cardHeight = cardWidth * (pack === 'city' ? 1640 / 959 : artHeight / artWidth);
   const [error, setError] = useState<string | null>(null);
@@ -68,8 +72,8 @@ export default function CalendarPackPage() {
       <ThemedText accessibilityRole="header" style={{ flex: 1, color: ink, fontSize: 18, lineHeight: 26, textAlign: 'center' }}>{title}{proPack ? ' · Pro' : ''}</ThemedText>
       <View accessible={false} style={{ width: 44 }} />
     </View>
-    <FlatList data={ready ? themes as readonly CityTheme[] : []} numColumns={2} keyExtractor={theme => theme.design}
-      contentContainerStyle={{ padding: 12 }} columnWrapperStyle={{ gap: 8 }}
+    <FlatList data={ready ? themes as readonly CityTheme[] : []} numColumns={columns} keyExtractor={theme => theme.design}
+      contentContainerStyle={{ padding: inset }} columnWrapperStyle={{ gap }}
       ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
       renderItem={({ item }) => <IllustrationThemeCard theme={item} pro={proPack} width={cardWidth} height={CALENDAR_ARTWORK_LAYOUTS[item.themeId] ? cardWidth * CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[1] / CALENDAR_ARTWORK_LAYOUTS[item.themeId].size[0] : cardHeight} dark={dark} selected={selected === item.design} error={error === item.themeId} onApply={apply} />}
     />

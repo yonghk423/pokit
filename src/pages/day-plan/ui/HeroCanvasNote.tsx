@@ -1,3 +1,4 @@
+import { diaryItemSize, flatDiaryClipSize } from '../model/diaryItemSize';
 import { EventStar } from './EventStar';
 import { useWritingPromptsEnabled } from '@shared/lib/writingPromptPreferences';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
@@ -372,7 +373,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
       </View> : null}
       {!editing && !archiveView ? <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, width: 76, height: 44, top: expansion.interpolate({ inputRange: [-1, 0, 1], outputRange: [hiddenTop - clipOffset, collapsedTop - clipOffset, expandedTop - clipOffset], extrapolate: 'clamp' }), zIndex: 31, elevation: 31 }}>
           <View testID="hero-canvas-clip-handle"  {...clipGesture.panHandlers} accessible accessibilityRole="button" accessibilityLabel={translateUiText("내용 영역 펼치기 또는 접기")} accessibilityHint={translateUiText("위로 끌면 펼쳐지고 아래로 끌면 접힙니다")} accessibilityState={{ expanded }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => settlePanel(!expanded)} style={{ width: 76, height: 44, justifyContent: 'center', alignItems: 'center', zIndex: 1 }}>
-            <Image testID="hero-canvas-blue-clip" source={bookmark?.source ?? proClip?.source ?? appliedClip} contentFit="contain" transition={0} cachePolicy="memory-disk" useAppleWebpCodec={false} accessible={false} pointerEvents="none" style={isBookmark ? { width: 26, height: 48 } : { width: 60, height: proClip || diaryClip === 'cherry-binder' ? 36 : 20 }} />
+            <Image testID="hero-canvas-blue-clip" source={bookmark?.source ?? proClip?.source ?? appliedClip} contentFit="contain" transition={0} cachePolicy="memory-disk" useAppleWebpCodec={false} accessible={false} pointerEvents="none" style={isBookmark ? diaryItemSize.mark : proClip || diaryClip === 'cherry-binder' ? diaryItemSize.clip : flatDiaryClipSize} />
           </View>
       </Animated.View> : null}
       {editing && illustrationsOpen ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 54, height: 216, backgroundColor: dark ? '#323433' : '#F5F3F0' }}>

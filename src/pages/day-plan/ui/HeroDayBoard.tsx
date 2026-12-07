@@ -1,3 +1,4 @@
+import { diaryItemSize } from '../model/diaryItemSize';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintBorder } from './HeroPrintBorder';
@@ -363,9 +364,9 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
     testID="hero-duvet-camera" accessibilityRole="button" accessibilityLabel={t('comicDay.photo.choose')}
     onPress={() => { tapHaptic(); (onAddPhoto ?? onAdd)(); }}
     style={{ position: 'absolute', right: 20, bottom: dockBottom, zIndex: 3, width: 75, height: 53 }}>
-    {({ pressed }) => <View style={{ position: 'absolute', right: 0, bottom: 0, width: photoWallActive ? 51 : 64, height: photoWallActive ? 36 : 45.2 }}>{pendingPrintUri && <HeroCameraPrintAnimation key={pendingPrintUri} uri={pendingPrintUri} />}<HeroRestingCamera active={pressed || !!pendingPrintUri} dark={isDark} raised={historyOverview} onPhotoWall={photoWallActive} /></View>}
+    {({ pressed }) => <View style={{ position: 'absolute', right: 0, bottom: 0, width: photoWallActive ? 51 : diaryItemSize.camera.width, height: photoWallActive ? 36 : diaryItemSize.camera.height }}>{pendingPrintUri && <HeroCameraPrintAnimation key={pendingPrintUri} uri={pendingPrintUri} />}<HeroRestingCamera active={pressed || !!pendingPrintUri} dark={isDark} raised={historyOverview} onPhotoWall={photoWallActive} /></View>}
   </Pressable> : null;
-  const trashIconSize = photoWallActive ? 32 : 35;
+  const trashIconSize = photoWallActive ? 32 : diaryItemSize.trash.width;
   const cameraGroundInset = (53 - cameraFootprints[cameraStyle].y) * (photoWallActive ? 0.8 : 1);
   const trashGroundInset = 49 - (3 + trashIconSize * 0.86);
   const trashBottom = dockBottom + cameraGroundInset - trashGroundInset;

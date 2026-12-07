@@ -1,5 +1,4 @@
-import { StoreAppliedLabel } from './StoreAppliedLabel';
-import { StoreShelf } from './StoreShelf';
+import { StoreProductContent } from './StoreProductContent';
 import { colorCalendars, colorCalendar, isPlainCalendar, type ColorCalendar } from '../model/colorCalendars';
 import { IllustrationPlanner } from './IllustrationPlanner';
 import { CalendarAgendaToggleButton, type CalendarAgendaControl } from './CalendarAgendaToggle';
@@ -27,7 +26,6 @@ import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import { AppAlert } from '@shared/lib/app-alert';
 import { useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { applyHeroCalendarDesign, useHeroCalendarDesign, useHeroCalendarCover, saveHeroCalendarCover } from '../model/heroCalendarDesign';
 import { calendarPaperDays, groupCalendarDiaries } from '../lib/heroCalendar';
@@ -182,7 +180,7 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
   const rows = Array.from({ length: Math.ceil(visibleDesigns.length / 3) }, (_, index) => visibleDesigns.slice(index * 3, index * 3 + 3));
   const content = <>
     <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={styles.storeFrame}>
-      {rows.map(row => <View key={row[0].id}>
+      {rows.map(row => <View key={row[0].id} style={{ paddingBottom: 7 }}>
       <View style={{ flexDirection: 'row', columnGap: 12 }}>{row.map(item => {
       // Align the clipboard's 1298-unit board with the shared paper edges.
       // Its canvas is 1340 units tall and the board starts 41 units below its top.
@@ -219,29 +217,15 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
           setDownloading(null);
         }
       }} style={{ width: previewWidth }}>
-      {applied && downloading !== item.id ? <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-        <ThemedText numberOfLines={1} style={[styles.access, { marginTop: 0, marginRight: 0 }]}>{proTheme ? 'Pro' : translateUiText("무료")} ·</ThemedText>
-        <StoreAppliedLabel ink="#242321" style={[styles.access, { marginHorizontal: 0, marginTop: 0 }]} />
-      </View> : <ThemedText numberOfLines={1} style={styles.access}>{proTheme ? 'Pro' : translateUiText("무료")}{downloading === item.id ? ` · ${status}` : ''}</ThemedText>}
+      <StoreProductContent title={item.name} access={proTheme ? 'Pro' : translateUiText("무료")} status={downloading === item.id ? (proTheme ? 'Pro' : translateUiText("무료")) + ' · ' + status : undefined} applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
         {isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
-      <View style={styles.caption}>
-        <View style={styles.captionTitle}>
-          {applied && <View testID="calendar-store-applied-title-mark" pointerEvents="none" style={styles.titleMark}>
-            <Svg accessible={false} width="100%" height={8} viewBox="0 0 100 8" preserveAspectRatio="none">
-              <Path d="M1 3L6 2L33 2.5L58 1.5L82 1.7L98 1L100 3.6L98.5 6L78 6.4L49 6.1L23 7L3 7.3L0 5.8Z" fill="#A9DCC7" />
-            </Svg>
-          </View>}
-          <ThemedText numberOfLines={2} style={styles.label}>{item.name}</ThemedText>
-        </View>
-      </View>
+      </StoreProductContent>
     </Pressable>;
     })}</View>
-      <StoreShelf />
       </View>)}
-      <View pointerEvents="none" accessible={false} style={styles.storeGridLines} />
     </View>
     {paywall.modal}
   </>;
@@ -262,13 +246,7 @@ function BasicCreamStorePreview({ design, width, height, month, today }: { desig
   </View>;
 }
 const styles = StyleSheet.create({
-  storeGridLines: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#302F2B' },
-  storeFrame: { paddingTop: 8, paddingBottom: 3, borderTopWidth: 6, borderBottomWidth: 2, borderColor: '#242321' },
-  access: { marginHorizontal: 5, marginTop: 4, fontSize: 10, lineHeight: 15, color: '#242321' },
+  storeFrame: { paddingTop: 8, paddingBottom: 3 },
   paper: { backgroundColor: '#FAFAF6', shadowColor: '#34362E', shadowOpacity: 0.15, shadowRadius: 5, shadowOffset: { width: 1, height: 4 }, elevation: 3 },
   clip: { position: 'absolute', alignSelf: 'center', borderRadius: 1 },
-  caption: { marginHorizontal: 4, paddingVertical: 3, minHeight: 32, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#716F69', alignItems: 'center' },
-  captionTitle: { maxWidth: '100%' },
-  titleMark: { position: 'absolute', left: -3, right: -3, bottom: 0 },
-  label: { fontSize: 13, lineHeight: 16, color: '#242321', textAlign: 'center' },
 });
