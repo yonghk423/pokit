@@ -56,7 +56,7 @@ export function RecommendationThumbnail({ url, fallbackUrl, request, portrait, s
     : !primary && kind === 'book' && !lookupComplete);
   if (!hasImage && !loading) return null;
 
-  return <View style={styles.container}>
+  return <View style={[styles.container, portrait && styles.bookContainer]}>
     <View style={[styles.image, portrait && styles.portrait]}>
       {loading && <RecommendationSkeleton testID="recommendation-cover-skeleton"
         style={[styles.placeholder, { backgroundColor: ink + '26' }]}>
@@ -79,9 +79,10 @@ export function RecommendationThumbnail({ url, fallbackUrl, request, portrait, s
 
 const styles = StyleSheet.create({
   container: { width: 76, flexShrink: 0, alignItems: 'flex-end', gap: 4 },
+  bookContainer: { width: 120, alignSelf: 'center' },
   image: { width: 76, height: 76, borderRadius: 8, overflow: 'hidden' },
   placeholder: { ...StyleSheet.absoluteFill, paddingHorizontal: 12, paddingTop: 26, gap: 7 },
   placeholderLine: { height: 5, borderRadius: 3 },
-  portrait: { height: 100 },
+  portrait: { width: 120, height: 166 },
   credit: { fontSize: 10, lineHeight: 14, textAlign: 'right', textDecorationLine: 'underline' },
 });

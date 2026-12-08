@@ -2,7 +2,7 @@ import { googleFoodLink } from './googleFoodLink';
 import { naverFoodLink } from './naverFoodLink';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
-import { clearCachedDailyRecommendation } from './cache';
+import { clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
 
 const mockInvoke = jest.fn();
@@ -35,6 +35,26 @@ it('treats a generation conflict on the first uncached request as pending', asyn
   const day = getLocalDateKey();
   mockInvoke.mockResolvedValueOnce({ data: null, error: { context: { status: 409 } } });
   await expect(requestDailyRecommendation(undefined, '', { day })).resolves.toEqual({ day, status: 'pending' });
+});
+
+it.each(['new response', 'existing cache'])('cleans book description markup from a %s and keeps its chart rank', async source => {
+  clearCachedDailyRecommendation();
+  const day = getLocalDateKey();
+  const pick = {
+    category: 'season_book' as const, name: '독서의 기술', author: '작가',
+    url: 'https://www.yes24.com/product/goods/192555379',
+    reason: '<b>&ldquo;더 이상 독서는 취미가 아니다.&rdquo;</b><br>&lt;b&gt;*** 올해의 작가상 ***&lt;/b&gt; <b',
+    bookChartPosition: { field: '에세이', rank: 16 },
+  };
+  if (source === 'existing cache') saveCachedDailyRecommendation(day, [pick], '');
+  else mockInvoke.mockResolvedValueOnce({ data: { day, locale: getAppLocale(), recommendations: [pick] } });
+  try {
+    await expect(requestDailyRecommendation(undefined, '', { day })).resolves.toMatchObject({
+      recommendations: [{ ...pick, reason: '“더 이상 독서는 취미가 아니다.” 올해의 작가상' }],
+    });
+  } finally {
+    clearCachedDailyRecommendation();
+  }
 });
 
 it.each([

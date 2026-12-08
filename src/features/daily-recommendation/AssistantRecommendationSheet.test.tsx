@@ -512,7 +512,7 @@ it('keeps the exhibition city when only neighborhood food is refreshed', async (
   }
 });
 
-it('keeps a placeholder in the book cover slot until the cover loads', async () => {
+it('shows the book cover before the description and keeps its placeholder until it loads', async () => {
   const day = getLocalDateKey();
   const cover = 'https://image.yes24.com/sample.jpg';
   localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
@@ -527,6 +527,11 @@ it('keeps a placeholder in the book cover slot until the cover loads', async () 
     expect(tree.root.findAllByProps({ testID: 'recommendation-cover-skeleton' }).length).toBeGreaterThan(0);
     const image = tree.root.findByType(Image);
     expect(image.props.source.uri).toBe(cover);
+    const cardContent = tree.root.findAll(node =>
+      node.type === Image || (String(node.type) === 'Text' && ['겨울 산책', '산책에 어울려요.'].includes(node.props.children))
+    );
+    expect(cardContent.map(node => node.type === Image ? 'cover' : node.props.children))
+      .toEqual(['겨울 산책', 'cover', '산책에 어울려요.']);
     act(() => image.props.onLoad());
     expect(tree.root.findAllByProps({ testID: 'recommendation-cover-skeleton' })).toHaveLength(0);
   } finally {

@@ -13,7 +13,8 @@ for (const ranked of [false, true]) {
           assert.equal(new URL(url).pathname, '/v1/category/bestseller');
           const items = new URL(url).searchParams.get('categoryId') === '001001046' ? [
             { title: '순위 없는 책', itemId: 1 },
-            { title: '추천 소설', itemId: 2, sortOrder: 3 },
+            { title: '추천 소설', itemId: 2, sortOrder: 3,
+              contentDetail: { bookIntroduction: '<b>*** 올해의 작가 ***</b><br>&ldquo;새로운 이야기&rdquo;' } },
           ] : [];
           return Response.json({ success: true, data: { items } });
         }
@@ -34,5 +35,6 @@ for (const ranked of [false, true]) {
     assert.equal(aiCalls,1);
     assert.equal(chartCalls, ranked ? 6 : 8);
     assert.deepEqual(picks.at(-1).bookChartPosition, ranked ? { field: '소설/시/희곡', rank: 3 } : undefined);
+    if (ranked) assert.equal(picks.at(-1).reason, '올해의 작가 “새로운 이야기”');
   });
 }

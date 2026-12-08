@@ -3,6 +3,7 @@ import { recommendationActivityKey, trackRecommendation } from './recommendation
 import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
 import type { BookChartPosition } from '../../../supabase/functions/daily-recommendation/books';
+import { cleanBookDescription } from '../../../supabase/functions/daily-recommendation/bookDescription';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import {
@@ -98,7 +99,8 @@ export function cleanAssistantCopy(raw: string) {
 
 function withCleanCopy(pick: AssistantPick): AssistantPick {
   if (!('reason' in pick) || typeof pick.reason !== 'string') return pick;
-  const reason = cleanAssistantCopy(pick.reason);
+  const reason = cleanAssistantCopy(pick.category === 'season_book' || pick.category === 'next_book'
+    ? cleanBookDescription(pick.reason) : pick.reason);
   const name = typeof pick.name === 'string' ? cleanAssistantCopy(pick.name) : pick.name;
   return { ...pick, name, reason } as AssistantPick;
 }

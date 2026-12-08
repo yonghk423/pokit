@@ -1,6 +1,7 @@
 import { isExamPrepBook } from './bookRecommendationPolicy.ts';
 import type { BookChartPosition, Candidate } from './books.ts';
 import type { RecommendationLocale } from './locale.ts';
+import { cleanBookDescription } from './bookDescription.ts';
 
 const storefronts = { en: 'us', ja: 'jp', 'zh-TW': 'tw' } as const;
 const genres = [
@@ -56,7 +57,7 @@ async function loadChart(storefront: string, genre: number, field: string, chart
       title,
       author: entry['im:artist']?.label ?? '',
       url: link,
-      description: entry.summary?.label?.slice(0, 240),
+      description: typeof entry.summary?.label === 'string' ? cleanBookDescription(entry.summary.label).slice(0, 240) : undefined,
       imageUrl: cover?.startsWith('https://') ? cover : undefined,
       bookChartPosition: { field, rank: index + 1, appleChart: chart },
     }];

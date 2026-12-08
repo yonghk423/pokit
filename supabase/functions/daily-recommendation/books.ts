@@ -2,6 +2,7 @@ import { isExamPrepBook } from './bookRecommendationPolicy.ts';
 import { seededShuffle } from './seed.ts';
 import type { RecommendationLocale } from './locale.ts';
 import { loadAppleBookCharts } from './appleBookCharts.ts';
+import { cleanBookDescription } from './bookDescription.ts';
 
 type ShelfEntry = {
   id: string;
@@ -109,7 +110,7 @@ async function searchBooks(
   ).map((b) => ({
     title: b.title,
     author: b.author ?? '',
-    description: b.description?.slice(0, 240),
+    description: typeof b.description === 'string' ? cleanBookDescription(b.description).slice(0, 240) : undefined,
     imageUrl: typeof b.coverUrl === 'string' && b.coverUrl.startsWith('https://') ? b.coverUrl : undefined,
     url: useYes24 ? 'https://www.yes24.com/product/goods/' + b.itemId : b.link!,
   }));
@@ -158,7 +159,7 @@ async function yes24FieldChart(categoryId: string, field: string, apiKey: string
     books.push({
       title: item.title,
       author: typeof item.author === 'string' ? item.author : '',
-      description: typeof description === 'string' ? description.slice(0, 240) : undefined,
+      description: typeof description === 'string' ? cleanBookDescription(description).slice(0, 240) : undefined,
       imageUrl: typeof item.cover === 'string' && item.cover.startsWith('https://') ? item.cover : undefined,
       url: 'https://www.yes24.com/product/goods/' + item.itemId,
       bookChartPosition: { field, rank: item.sortOrder },

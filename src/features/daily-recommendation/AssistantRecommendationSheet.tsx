@@ -514,10 +514,14 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const primaryCover = portrait && cover ? preferredAppleBookCover(cover) : cover;
     const area = 'nearbyArea' in pick ? pick.nearbyArea : undefined;
     const venue = isFoodPick(pick) || ['anniversary', 'friend_meal', 'nearby_place'].includes(pick.category);
+    const description = <>
+      {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
+      {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
+    </>;
 
     return <View key={pick.category + ':' + pick.name + ':' + index} style={[styles.recommendation, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
-      <View style={styles.cardSummary}>
-        <View style={styles.cardCopy}>
+      <View style={portrait ? styles.bookSummary : styles.cardSummary}>
+        <View style={portrait ? styles.bookCopy : styles.cardCopy}>
           <View style={styles.titleWrap}>
             {isFoodPick(pick) ? (
               <Svg accessible={false} width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.4}>
@@ -536,8 +540,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
               : chartPosition.appleChart === 'free' ? 'assistant.appleFreeBookRank'
               : 'assistant.bookFieldRank', { field: chartPosition.field, rank: chartPosition.rank })}
           </ThemedText>}
-          {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
-          {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
+          {!portrait && description}
         </View>
         <RecommendationThumbnail key={pick.category + ':' + (area ?? '') + ':' + (url ?? '')}
           url={primaryCover} fallbackUrl={cover} portrait={portrait} showPlaceholder={portrait} locale={locale} ink={muted}
@@ -546,6 +549,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             : venue && area ? { kind: 'place', name: pick.name, area }
             : portrait && !shelfBook && isPublicRecommendationUrl(pick.url)
               ? { kind: 'book', url: pick.url, name: pick.name } : undefined} />
+        {portrait && <View style={styles.bookCopy}>{description}</View>}
       </View>
       {(shelfBook || isPublicRecommendationUrl(url) || searchUrl) && <View style={styles.actionRow}>
         <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(searchUrl ? 'assistant.searchPlanInfo' : link)}
@@ -877,6 +881,8 @@ const styles = StyleSheet.create({
   sectionBody: { paddingTop: 2, paddingBottom: 8 },
   cardSummary: { flexDirection: 'row', gap: 12 },
   cardCopy: { flex: 1, minWidth: 0, gap: 4 },
+  bookSummary: { gap: 12 },
+  bookCopy: { gap: 4 },
   recommendation: { gap: 4, paddingTop: 14, paddingBottom: 14 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
   titleAccent: { width: 3, height: 13, borderRadius: 2 },

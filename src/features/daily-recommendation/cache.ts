@@ -1,4 +1,5 @@
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
+import { cleanBookDescription } from '../../../supabase/functions/daily-recommendation/bookDescription';
 import type { AppLocale } from '@shared/lib/i18n/model/locale';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -129,7 +130,8 @@ export function readCachedDailyRecommendation(
       return {
         ...pick,
         name: typeof pick.name === 'string' ? cleanAssistantCopy(pick.name) : pick.name,
-        reason: cleanAssistantCopy(pick.reason),
+        reason: cleanAssistantCopy(pick.category === 'season_book' || pick.category === 'next_book'
+          ? cleanBookDescription(pick.reason) : pick.reason),
       } as AssistantPick;
     }),
   };
