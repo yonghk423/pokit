@@ -3,7 +3,7 @@ import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { eventsOnDay, type DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { useRangeCanvasEvents, type CanvasEvent } from './heroCanvasEvents';
+import { toggleCanvasEventStar, useRangeCanvasEvents, type CanvasEvent } from './heroCanvasEvents';
 
 const storageKey = 'pokit:linked-calendar-stars-v1';
 const listeners = new Set<() => void>();
@@ -17,12 +17,20 @@ export const linkedEventKey = (event: DeviceEvent) =>
   JSON.stringify([event.calendarId, event.id, event.occurrenceStart ? +new Date(event.occurrenceStart) : null]);
 
 export function toggleLinkedEventStar(event: DeviceEvent) {
+  toggleLinkedStar(linkedEventKey(event));
+}
+
+function toggleLinkedStar(key: string) {
   const stars = new Set<string>(localStorageClient.getJson<string[]>(storageKey) ?? []);
-  const key = linkedEventKey(event);
   if (stars.has(key)) stars.delete(key);
   else stars.add(key);
   localStorageClient.setJson(storageKey, [...stars]);
   listeners.forEach(listener => listener());
+}
+
+export function togglePlannerEventStar(date: string, id: string, linked?: boolean) {
+  if (linked) toggleLinkedStar(id);
+  else toggleCanvasEventStar(date, id);
 }
 
 export function useLinkedEventStars() {

@@ -1,5 +1,5 @@
 import { diaryItemSize, flatDiaryClipSize } from '../model/diaryItemSize';
-import { EventStar } from './EventStar';
+import { ImportantEventStar } from './EventStar';
 import { useWritingPromptsEnabled } from '@shared/lib/writingPromptPreferences';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
@@ -27,7 +27,7 @@ import { AppModal } from '@shared/ui/app-modal';
 import { AppAlert } from '@shared/lib/app-alert';
 import { DIARY_CLIP_IMAGES, useHeroDiaryClip } from '../model/heroDiaryClip';
 import { Image } from 'expo-image';
-import { createCanvasEventId, appendCanvasEvent, readCanvasEvents, subscribeCanvasEvents, saveCanvasEvents, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
+import { createCanvasEventId, appendCanvasEvent, readCanvasEvents, subscribeCanvasEvents, saveCanvasEvents, toggleCanvasEventStar, type CanvasEvent as OwnCanvasEvent } from '../model/heroCanvasEvents';
 import { calendarSourceLabel } from '@features/apple-calendar/calendarSourceLabel';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { eventsOnDay } from '@features/apple-calendar/calendarDates';
@@ -61,15 +61,6 @@ function paperInk(paper: string) {
 }
 
 type CanvasColors = Partial<Record<NoteColor, string>>;
-function ImportantEventStar({ active, ink, eventId, onPress }: { active: boolean; ink: string; eventId?: string; onPress: () => void }) {
-  const { t } = useTranslation();
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: active }}
-    accessibilityLabel={t('canvas.event.important')} onPress={onPress}
-    style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-    <EventStar eventId={eventId} ink={ink} important={active} />
-  </Pressable>;
-}
-
 const CanvasEventRow = memo(function CanvasEventRow({ event, ink, onDelete, onEdit, onToggleImportant }: {
   event: OwnCanvasEvent; ink: string; onDelete: (id: string) => void; onEdit: (event: OwnCanvasEvent) => void; onToggleImportant?: (id: string) => void;
 }) {
@@ -153,9 +144,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
     { text: t('common.delete'), style: 'destructive', onPress: () => { const next = readCanvasEvents(date).filter(item => item.id !== id); saveCanvasEvents(date, next); setOwnEvents(next); } },
   ]), [date, t]);
   const toggleImportant = useCallback((id: string) => {
-    const next = readCanvasEvents(date).map(event => event.id === id ? { ...event, important: !event.important } : event);
-    saveCanvasEvents(date, next);
-    setOwnEvents(next);
+    setOwnEvents(toggleCanvasEventStar(date, id));
   }, [date]);
   const addEvent = () => {
     const title = eventTitle.replace(/\uFFFC/g, '').trim();
@@ -433,7 +422,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'center', backgroundColor: '#00000055', padding: 20 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-          <CalendarEventEditor date={date} initial={eventToEdit}
+          <CalendarEventEditor date={date} initial={eventToEdit} allowImportant={enableImportant}
             colors={{ paper: panelPaper ?? canvasPaper, ink: eventInk, rule: eventInk + '44' }}
             onCancel={() => setEventToEdit(null)} onSave={(_date, changes) => {
               const next = readCanvasEvents(date).map(event => {

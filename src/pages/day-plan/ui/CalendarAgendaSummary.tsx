@@ -1,7 +1,7 @@
 import { diarySheetBackground } from '@shared/config/theme';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { EventStar } from './EventStar';
+import { ImportantEventStar } from './EventStar';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@shared/lib/i18n';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
-import { usePlannerEvents } from '../model/linkedEventStars';
+import { togglePlannerEventStar, usePlannerEvents } from '../model/linkedEventStars';
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { formatPlannerAgendaRange, type PlannerControls } from '../model/illustrationPlanner';
 
@@ -18,8 +18,9 @@ type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; today: D
 
 export function CalendarAddIcon({ ink, ring = ink }: { ink: string; ring?: string }) {
   return <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26">
-    <Circle cx={13} cy={13} r={12.5} fill="none" stroke={ring} />
-    <Path d="M6.5 13h13 M13 6.5v13" stroke={ink} strokeWidth={1.15} strokeLinecap="round" />
+    <Path d="M15.6 2.3C10.4 1.1 5.1 4.1 3.2 9.1C1.4 13.3 2.3 19 6.6 22.1C10.4 25 16 24.7 20.1 21.6C24.1 18.4 25 12.6 22.9 8.1C21.6 5.2 18.7 3.2 15.2 2.8" fill="none" stroke={ring} strokeWidth={1.25} strokeLinecap="round" />
+    <Path d="M12.4 6.9Q12 6.4 11.8 7.3C11.6 10.5 12.3 15.4 12.1 19.1Q12.5 20.2 13.4 19.2C13.8 15.6 13.1 10.7 13.2 7.6Q13.1 7 12.4 6.9Z" fill={ink} />
+    <Path d="M6.7 13.1Q6 13.6 6.9 14.1C10.4 14.3 15.6 13.4 19.3 13.4Q20.3 12.8 19.3 12.2C15.6 12 10.4 13 6.7 13.1Z" fill={ink} />
   </Svg>;
 }
 
@@ -80,12 +81,16 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {newestFirst.map(({ date, event, linked }) => <Pressable accessibilityRole="button" key={date + event.id} testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={[styles.event, { borderColor: palette.rule }]}>
-              <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
-              {event.important && <EventStar eventId={event.id} ink={palette.ink} important size={16} />}
-              <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
-              {!!event.time && <ThemedText style={[styles.count, textColor]}>{event.time}</ThemedText>}
-            </Pressable>)}
+            {newestFirst.map(({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
+              <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>
+                <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
+                <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
+                {!!event.time && <ThemedText style={[styles.count, textColor]}>{event.time}</ThemedText>}
+              </Pressable>
+              <ImportantEventStar testID={`calendar-agenda-star-${event.id}`} eventId={event.id}
+                title={event.title} ink={palette.ink} active={event.important === true}
+                onPress={() => togglePlannerEventStar(date, event.id, linked)} />
+            </View>)}
           </ScrollView>
         </View>
       </View>
@@ -105,5 +110,6 @@ const styles = StyleSheet.create({
   headingLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, fontSize: 19, fontWeight: '600' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  event: { minHeight: 48, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 14, alignItems: 'center' },
+  event: { borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center' },
+  eventContent: { flex: 1, minHeight: 48, paddingVertical: 8, flexDirection: 'row', gap: 14, alignItems: 'center' },
 });

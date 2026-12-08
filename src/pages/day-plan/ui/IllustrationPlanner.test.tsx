@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 import { IllustrationPlanner } from './IllustrationPlanner';
 
@@ -47,6 +48,11 @@ it('reads events across months, keeps events after unstar and opens the selected
     const agenda = tree.root.findByProps({ testID: 'planner-agenda' });
     expect((StyleSheet.flatten(agenda.props.style)?.backgroundColor ?? 'transparent')).toBe('transparent');
     const row = tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-01-birthday' });
+    const star = tree.root.findByProps({ testID: 'illustration-planner-star-2026-12-01-birthday', accessibilityRole: 'checkbox' });
+    act(() => star.props.onPress());
+    expect(star.props.accessibilityState.checked).toBe(false);
+    expect(readCanvasEvents('2026-12-01')[0].important).toBe(false);
+    expect(open).not.toHaveBeenCalled();
     act(() => row.props.onPress());
     expect(open).toHaveBeenCalledWith('2026-12-01');
     const oneDay = tree.root.findByProps({ testID: 'illustration-planner-period-1D' });
@@ -165,17 +171,28 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
         node(id).props.onLayout({ nativeEvent: { layout: { height } } });
       }
     });
+    jest.mocked(tapHaptic).mockClear();
     act(() => node('calendar-quick-add').props.onPress());
+    expect(tapHaptic).toHaveBeenLastCalledWith();
     expect(node('calendar-event-save').props.disabled).toBe(true);
     act(() => node('calendar-event-date').props.onPress());
     act(() => node('polaroid-date-next').props.onPress());
     act(() => node('polaroid-date-day-5').props.onPress());
     act(() => node('calendar-event-title').props.onChangeText('  Family dinner  '));
+    const draftStar = tree.root.findByProps({ testID: 'calendar-event-important', accessibilityRole: 'checkbox' });
+    act(() => draftStar.props.onPress());
     act(() => node('calendar-event-time').props.onPress());
+    expect(tapHaptic).toHaveBeenLastCalledWith();
+    const columns = node('calendar-event-time-wheel').findAllByType(View)
+      .filter(column => column.props.accessibilityRole === 'adjustable');
+    expect(columns.map(column => column.props.accessibilityValue.text).slice(1)).toEqual(['9', '00']);
+    act(() => columns.forEach(column => column.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } })));
+    jest.mocked(tapHaptic).mockClear();
     act(() => node('calendar-event-save').props.onPress());
+    expect(tapHaptic).not.toHaveBeenCalled();
     expect(readCanvasEvents('2026-11-29')).toEqual([]);
     const [event] = readCanvasEvents('2026-12-05');
-    expect(event).toMatchObject({ title: 'Family dinner', time: '09:00' });
+    expect(event).toMatchObject({ title: 'Family dinner', time: '22:01', important: true });
     expect(open).not.toHaveBeenCalled();
     act(() => tree.update(screen('2026-12-05', new Date(2026, 11, 3, 12))));
     expect(node('planner-scroll').findAllByProps({ testID: 'calendar-agenda-summary' })).toHaveLength(0);

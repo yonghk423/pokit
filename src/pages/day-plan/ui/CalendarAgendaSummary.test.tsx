@@ -2,9 +2,9 @@ import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { EventStar } from './EventStar';
+import { ImportantEventStar } from './EventStar';
 import { CalendarAgendaSummary } from './CalendarAgendaSummary';
-import { saveCanvasEvents } from '../model/heroCanvasEvents';
+import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
@@ -26,8 +26,13 @@ it('opens events with or without stars in the current week and navigates to the 
     const rowIds = tree.root.findAll(node => typeof node.props.onPress === 'function' &&
       node.props.testID?.startsWith('calendar-agenda-item-')).map(node => node.props.testID);
     expect([...new Set(rowIds)]).toEqual(['calendar-agenda-item-a', 'calendar-agenda-item-b', 'calendar-agenda-item-earlier']);
-    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' }).findAllByType(EventStar)).toHaveLength(1);
-    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-b' }).findAllByType(EventStar)).toHaveLength(0);
+    const star = (id: string) => tree.root.findAllByType(ImportantEventStar).find(node => node.props.testID === 'calendar-agenda-star-' + id)!;
+    expect(star('a').props.active).toBe(true);
+    expect(star('b').props.active).toBe(false);
+    act(() => star('b').props.onPress());
+    expect(star('b').props.active).toBe(true);
+    expect(readCanvasEvents('2026-11-29').find(event => event.id === 'b')?.important).toBe(true);
+    expect(open).not.toHaveBeenCalled();
     act(() => saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner' }, { id: 'b', title: 'Shopping' }, { id: 'new', title: 'New event' }]));
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-new' })).toBeDefined();
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-d' })).toHaveLength(0);
@@ -101,7 +106,10 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     act(() => tree.root.findByProps({ testID: item(apple) }).props.onPress());
     expect(open).toHaveBeenCalledWith('2026-11-29', 'calendar');
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
-    act(() => toggleLinkedEventStar(apple));
+    const appleStar = tree.root.findAllByType(ImportantEventStar).find(node => node.props.testID === 'calendar-agenda-star-' + linkedEventKey(apple))!;
+    act(() => appleStar.props.onPress());
+    expect(appleStar.props.active).toBe(false);
+    expect(localStorageClient.getJson<string[]>('pokit:linked-calendar-stars-v1')).toEqual([linkedEventKey(google)]);
     expect(tree.root.findByProps({ testID: item(apple) })).toBeDefined();
     act(() => tree.update(screen([])));
     expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
@@ -123,8 +131,8 @@ it('uses the selected dark calendar ink for the compact agenda', () => {
     expect(tree.root.findByProps({ testID: 'calendar-agenda-range' }).props.style)
       .toContainEqual({ color: theme.ink });
     const add = tree.root.findByProps({ testID: 'calendar-quick-add' });
-    expect(add.findAllByProps({ cx: 13, cy: 13, stroke: theme.accent }).length).toBeGreaterThan(0);
-    expect(add.findAllByProps({ d: 'M6.5 13h13 M13 6.5v13', stroke: theme.ink }).length).toBeGreaterThan(0);
+    expect(add.findAllByProps({ stroke: theme.accent }).length).toBeGreaterThan(0);
+    expect(add.findAllByProps({ fill: theme.ink }).length).toBeGreaterThan(0);
   } finally {
     act(() => tree.unmount());
   }

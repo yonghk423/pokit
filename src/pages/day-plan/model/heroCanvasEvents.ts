@@ -34,6 +34,14 @@ export function saveCanvasEvents(date: string, events: CanvasEvent[]) {
   monthSnapshots.delete(date.slice(0, 7));
   notify(date);
 }
+export function toggleCanvasEventStar(date: string, id: string) {
+  const events = readCanvasEvents(date);
+  const index = events.findIndex(event => event.id === id);
+  if (index === -1) return events;
+  events[index] = { ...events[index], important: !events[index].important };
+  saveCanvasEvents(date, events);
+  return events;
+}
 export function createCanvasEventId() {
   return `${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }

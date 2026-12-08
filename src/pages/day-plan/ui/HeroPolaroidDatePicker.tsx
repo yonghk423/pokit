@@ -36,11 +36,11 @@ export function MonthDateGrid({ date, showDate = true, onSelect, ink = '#292D28'
   </>;
 }
 
-export function HeroPolaroidDatePicker({ date, showDate, onSelect, onHide, onClose, title }: {
-  date: string; showDate: boolean; onSelect: (date: string) => void; title?: string; onHide?: () => void; onClose: () => void;
+export function HeroPolaroidDatePicker({ date, showDate, onSelect, onHide, onClose, title, visible = true }: {
+  date: string; showDate: boolean; onSelect: (date: string) => void; title?: string; visible?: boolean; onHide?: () => void; onClose: () => void;
 }) {
   const { t } = useTranslation();
-  return <AppModal visible transparent animationType="none" onRequestClose={onClose}>
+  return <AppModal visible={visible} transparent nativeAnimation="fade" onRequestClose={onClose}>
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#00000066' }}>
       <Pressable accessibilityLabel={t('polaroid.editor.close_date_picker')} onPress={onClose} style={{ position: 'absolute', inset: 0 }} />
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 380, alignSelf: 'center', backgroundColor: '#F9F9F6', borderRadius: 20, padding: 16 }}>

@@ -1,4 +1,6 @@
 import Svg, { Path } from 'react-native-svg';
+import { Pressable, StyleSheet } from 'react-native';
+import { useTranslation } from '@shared/lib/i18n';
 
 const eventStarPastels = ['#F4BACB', '#FFD49D', '#F5E699', '#ADE1CA', '#B3DAF5', '#D8C9F3'];
 
@@ -20,3 +22,23 @@ export function EventStar({ eventId, ink, important, size = 22 }: { eventId?: st
       stroke={ink} strokeWidth={1.25} strokeLinejoin="round" />
   </Svg>;
 }
+
+export function ImportantEventStar({ active, ink, eventId, title, testID, onPress }: {
+  active: boolean;
+  ink: string;
+  eventId?: string;
+  title?: string;
+  testID?: string;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = t('canvas.event.important');
+  return <Pressable testID={testID} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+    accessibilityLabel={title ? label + ', ' + title : label} onPress={onPress} style={styles.toggle}>
+    <EventStar eventId={eventId} ink={ink} important={active} />
+  </Pressable>;
+}
+
+const styles = StyleSheet.create({
+  toggle: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});

@@ -1,27 +1,40 @@
 import { useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { useTranslation } from '@shared/lib/i18n';
+import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { HeroPolaroidDatePicker } from './HeroPolaroidDatePicker';
+import { CalendarEventTimeWheel } from './CalendarEventTimeWheel';
+import { ImportantEventStar } from './EventStar';
+import { CalendarEventReveal } from './CalendarEventReveal';
+
+import { createCanvasEventId } from '../model/heroCanvasEvents';
 
 type Props = {
   date: string;
-  initial?: { title: string; time?: string };
+  initial?: { id: string; title: string; time?: string; important?: boolean };
+  allowImportant?: boolean;
   colors: { paper: string; ink: string; rule: string };
   onCancel: () => void;
-  onSave: (date: string, event: { title: string; time?: string }) => void;
-  onLayout?: () => void;
+  onSave: (date: string, event: { title: string; time?: string; important?: boolean }, eventId: string) => void;
 };
 
-export function CalendarEventEditor({ date, initial, colors, onCancel, onSave, onLayout }: Props) {
+export function CalendarEventEditor({ date, initial, allowImportant = false, colors, onCancel, onSave }: Props) {
   const { locale, t } = useTranslation();
+  const [eventId] = useState(() => initial?.id ?? createCanvasEventId());
   const [selectedDate, setSelectedDate] = useState(date);
   const [title, setTitle] = useState(initial?.title ?? '');
+  const canSave = title.trim().length > 0;
+  const saveStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(canSave ? 1 : 0.45, { duration: 200, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System }),
+  }), [canSave]);
   const [time, setTime] = useState(initial?.time);
+  const [important, setImportant] = useState(initial?.important === true);
   const [choosingDate, setChoosingDate] = useState(false);
   const [choosingTime, setChoosingTime] = useState(false);
   const saved = useRef(false);
@@ -37,10 +50,10 @@ export function CalendarEventEditor({ date, initial, colors, onCancel, onSave, o
     if (!trimmed || saved.current) return;
     saved.current = true;
     Keyboard.dismiss();
-    onSave(selectedDate, { title: trimmed, time });
+    onSave(selectedDate, { title: trimmed, time, ...(allowImportant && (important || initial?.important) ? { important } : {}) }, eventId);
   };
 
-  return <View testID="calendar-event-editor" onLayout={onLayout} style={[styles.card, { backgroundColor: colors.paper }, border]}>
+  return <View testID="calendar-event-editor" style={[styles.card, { backgroundColor: colors.paper }, border]}>
     <PaperGrain />
     <View style={styles.row}>
       <ThemedText accessibilityRole="header" style={[styles.heading, text]}>{heading}</ThemedText>
@@ -51,33 +64,41 @@ export function CalendarEventEditor({ date, initial, colors, onCancel, onSave, o
     </View>
     <ThemedTextInput testID="calendar-event-title" accessibilityLabel={t('canvas.event.title')} placeholder={t('canvas.event.title')}
       value={title} onChangeText={setTitle} multiline returnKeyType="done" submitBehavior="submit" onSubmitEditing={save} placeholderTextColor={colors.ink + '99'} style={[styles.input, text, border]} />
-    {choosingTime && <NativeHhmmWheelPicker valueHhmm={time ?? '09:00'} onChangeHhmm={setTime}
-      ink={colors.ink} textColor={colors.ink} surface={colors.paper} accessibilityLabelPrefix={t('canvas.event.addTime')} />}
-    <View style={styles.row}>
-      <View style={styles.row}>
+    <CalendarEventReveal open={choosingTime}>{Platform.OS === 'web'
+      ? <NativeHhmmWheelPicker valueHhmm={time ?? '09:00'} onChangeHhmm={setTime}
+        ink={colors.ink} textColor={colors.ink} surface={colors.paper} accessibilityLabelPrefix={t('canvas.event.addTime')} />
+      : <CalendarEventTimeWheel value={time ?? '09:00'} onChange={setTime} />}
+    </CalendarEventReveal>
+    <View style={[styles.row, styles.footer]}>
+      <View style={styles.eventOptions}>
+        {allowImportant && <ImportantEventStar testID="calendar-event-important" eventId={eventId} active={important} ink={colors.ink}
+          onPress={() => setImportant(value => !value)} />}
         <Pressable testID="calendar-event-time" accessibilityRole="button" accessibilityState={{ expanded: choosingTime }}
-          onPress={() => { Keyboard.dismiss(); setTime(value => value ?? '09:00'); setChoosingTime(value => !value); }} style={styles.button}>
+          onPress={() => { tapHaptic(); Keyboard.dismiss(); setTime(value => value ?? '09:00'); setChoosingTime(value => !value); }} style={styles.button}>
           <ThemedText style={[styles.label, text]}>{time ?? t('canvas.event.addTime')}</ThemedText>
         </Pressable>
         {time && <Pressable accessibilityRole="button" accessibilityLabel={t('canvas.event.removeTime')}
           onPress={() => { setTime(undefined); setChoosingTime(false); }} style={styles.button}><ThemedText style={text}>×</ThemedText></Pressable>}
       </View>
-      <View style={styles.row}>
-        <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); onCancel(); }} style={styles.button}>
-          <ThemedText style={[styles.label, text]}>{t('common.cancel')}</ThemedText>
+      <View style={styles.footerActions}>
+        <Pressable testID="calendar-event-cancel" accessibilityRole="button" onPress={() => { tapHaptic(); Keyboard.dismiss(); onCancel(); }}
+          style={[styles.footerButton, border]}>
+          <ThemedText style={[styles.footerLabel, text]}>{t('common.cancel')}</ThemedText>
         </Pressable>
-        <Pressable testID="calendar-event-save" accessibilityRole="button" disabled={!title.trim()} onPress={save}
-          style={[styles.pill, border, !title.trim() && styles.disabled]}>
-          <ThemedText style={[styles.label, text]}>{t('common.save')}</ThemedText>
-        </Pressable>
+        <Animated.View style={saveStyle}>
+          <Pressable testID="calendar-event-save" accessibilityRole="button" disabled={!canSave} onPress={save}
+            style={[styles.footerButton, border]}>
+            <ThemedText style={[styles.footerLabel, text]}>{t('common.save')}</ThemedText>
+          </Pressable>
+        </Animated.View>
       </View>
     </View>
-    {choosingDate && <HeroPolaroidDatePicker date={selectedDate} showDate title={t('polaroid.editor.choose_date')}
+    <HeroPolaroidDatePicker visible={choosingDate} date={selectedDate} showDate title={t('polaroid.editor.choose_date')}
       onClose={() => setChoosingDate(false)} onSelect={value => {
         const next = parseLocalDateKeyToDate(value.replace(/\.\s*/g, '-'));
         if (next) setSelectedDate(getLocalDateKey(next));
         setChoosingDate(false);
-      }} />}
+      }} />
   </View>;
 }
 
@@ -88,6 +109,11 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, lineHeight: 19 },
   pill: { minHeight: 44, justifyContent: 'center', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10 },
   button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 3 },
+  footer: { gap: 8, marginTop: 6 },
+  eventOptions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
+  footerActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' },
+  footerButton: { minWidth: 68, minHeight: 52, paddingHorizontal: 12, paddingVertical: 8,
+    borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  footerLabel: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
   input: { minHeight: 44, fontSize: 16, lineHeight: 24, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
-  disabled: { opacity: .45 },
 });

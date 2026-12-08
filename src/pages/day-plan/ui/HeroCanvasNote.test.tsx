@@ -50,7 +50,7 @@ it('opens the requested event day and stars an existing event without losing its
     act(() => star().props.onPress());
     expect(star().findByType(Path).props.fill).toMatch(/^#[A-F0-9]{6}$/);
     expect(star().findByType(Path).props.fill).not.toBe('#222222');
-    expect(saveCanvasEvents).toHaveBeenLastCalledWith(day, [{ ...event, important: true }]);
+    expect(localStorageClient.setJson).toHaveBeenLastCalledWith('pokit:canvas-events:' + day, [{ ...event, important: true }]);
     expect(star().props.accessibilityState.checked).toBe(true);
   } finally {
     act(() => tree.unmount());
