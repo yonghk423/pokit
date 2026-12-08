@@ -11,7 +11,6 @@ import { dateOf, collectDate, mergeDate, type DateData, validDate } from './date
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const API = 'https://www.googleapis.com/drive/v3/files';
 export async function connectDrive() {
-  if (Platform.OS === 'ios' && !process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID) throw new Error(t('drive.backup.oauth'));
   const google = sdk();
   await google.hasPlayServices();
   const result = await google.signIn();
