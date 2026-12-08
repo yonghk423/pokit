@@ -5,6 +5,7 @@ import { COMIC_DIARY_STORAGE_KEY, type ComicDiary, type ComicDiaryLibrary } from
 import { mockCopy } from './mockCopy';
 import { MOCK_PROTAGONISTS, getMockProtagonist, getMockProtagonistName, getMockSceneImages } from './mockProtagonists';
 import type { ComicDayScene } from '@pages/day-plan/lib/heroDayStorage';
+import { readCanvasEvents, saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { developmentArtworkUriAt } from './mockArtwork';
 const koreanCharacterStories: Record<string, Pick<ComicDayScene, 'image' | 'title' | 'memo'>[]> = {
   'protagonist-5': [
@@ -103,13 +104,29 @@ function buildArchiveMockDiaries(locale: AppLocale, date: string): ComicDiary[] 
   }
   return diaries;
 }
-/** Keep existing mock calendar records and refresh only their character artwork once. */
+const ENGLISH_EVENT_WEEK_KEY = 'pokit:mock-calendar-events:seeded-week';
+function removeSeededEnglishMockEvents(): boolean {
+  const monday = localStorageClient.getItemRaw(ENGLISH_EVENT_WEEK_KEY);
+  if (!monday) return false;
+
+  for (const offset of [1, 3, 5, 6]) {
+    const day = addDaysToLocalDateKey(monday, offset);
+    const events = readCanvasEvents(day);
+    const remaining = events.filter(event => event.id !== `mock-calendar-event:en:${day}`);
+    if (remaining.length !== events.length) saveCanvasEvents(day, remaining);
+  }
+  localStorageClient.removeItem(ENGLISH_EVENT_WEEK_KEY);
+  return true;
+}
+
+/** Populate the active development profile with calendar fixtures. */
 export function addDevelopmentCalendarMockData(date = getLocalDateKey()): boolean {
   if (!__DEV__) return false;
   const locale = getDevelopmentStorageProfile();
   if (!locale) return false;
   const library = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY);
   if (!Array.isArray(library?.diaries)) return false;
+  const eventsRemoved = locale === 'en' && removeSeededEnglishMockEvents();
   const samples = [...buildCalendarMockDiaries(locale, date), ...buildArchiveMockDiaries(locale, date)];
   const sampleById = new Map(samples.map(diary => [diary.id, diary]));
   const datasetVersion = `${CALENDAR_MOCK_CHARACTER_VERSION}:${date}`;
@@ -149,5 +166,5 @@ export function addDevelopmentCalendarMockData(date = getLocalDateKey()): boolea
   const missing = samples.filter(diary => !ids.has(diary.id));
   if (updated || missing.length) localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { ...library, diaries: [...diaries, ...missing] });
   localStorageClient.setItemRaw(CALENDAR_MOCK_CHARACTER_VERSION_KEY, datasetVersion);
-  return updated || missing.length > 0;
+  return eventsRemoved || updated || missing.length > 0;
 }

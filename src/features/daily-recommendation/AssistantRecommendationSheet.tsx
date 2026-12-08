@@ -11,6 +11,7 @@ import { MusicRecommendationGallery } from './MusicRecommendationGallery';
 import { useMusicChart } from './musicChart';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
+import { appleBookChartPosition, loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { canvasEventCreatedOn, saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
@@ -295,6 +296,24 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const onlySection = availableSections.length === 1 ? availableSections[0].key : null;
   const defaultSection = agenda.length === 0 ? 'plans' : onlySection === 'reading' ? null : onlySection;
   const openSection = expanded === undefined ? defaultSection : expanded;
+  const [appleCharts, setAppleCharts] = useState<{
+    day: string;
+    locale: typeof locale;
+    books: Awaited<ReturnType<typeof loadAppleBookCharts>>;
+  }>();
+  const currentAppleCharts = appleCharts?.locale === locale && appleCharts.day === dailyDay ? appleCharts.books : undefined;
+  const needsAppleCharts = locale !== 'ko' && dailyItems.some(pick =>
+    (pick.category === 'season_book' || pick.category === 'next_book') &&
+    !pick.bookChartPosition && parseAppleBookEdition(pick.url)
+  );
+  useEffect(() => {
+    if (openSection !== 'reading' || !needsAppleCharts || currentAppleCharts) return;
+    let active = true;
+    void loadAppleBookCharts(locale).then(books => {
+      if (active) setAppleCharts({ day: dailyDay, locale, books });
+    });
+    return () => { active = false; };
+  }, [openSection, needsAppleCharts, currentAppleCharts, locale, dailyDay]);
   const netflix = useNetflixWatchlist(presented);
   function toggleSection(key: SectionKey | 'netflix') {
     setExpanded(openSection === key ? null : key);
@@ -485,6 +504,9 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const title = fromEvent ? source : district ? pick.name + ' · ' + district : pick.name;
     const subtitle = fromEvent ? pick.name : pick.category === 'nearby_place' && generalPlaceRegion ? t('assistant.neighborhoodBasis', { area: generalPlaceRegion }) : source;
     const portrait = sectionOf(pick) === 'reading';
+    const chartPosition = pick.category === 'season_book' || pick.category === 'next_book'
+      ? pick.bookChartPosition ?? (currentAppleCharts && appleBookChartPosition(currentAppleCharts, pick.url))
+      : undefined;
     const shelfCover = shelfBook
       ? localStorageClient.getJson<Book[]>(libraryBooksKey)?.find(book => book.id === pick.bookId)?.cover
       : undefined;
@@ -509,6 +531,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             </ThemedText>}
             <ThemedText style={[fromEvent ? styles.eventTitle : styles.placeName, { color: heading, flexShrink: 1 }]}>{title}</ThemedText>
           </View>
+          {chartPosition && <ThemedText style={[styles.context, { color: muted }]}>
+            {t(chartPosition.appleChart === 'paid' ? 'assistant.applePaidBookRank'
+              : chartPosition.appleChart === 'free' ? 'assistant.appleFreeBookRank'
+              : 'assistant.bookFieldRank', { field: chartPosition.field, rank: chartPosition.rank })}
+          </ThemedText>}
           {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
           {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
         </View>

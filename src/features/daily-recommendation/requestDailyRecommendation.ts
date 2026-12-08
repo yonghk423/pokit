@@ -2,6 +2,7 @@ import { foodSearchArea } from './foodSearchArea';
 import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { isExcludedBookRecommendation } from '../../../supabase/functions/daily-recommendation/bookRecommendationPolicy';
+import type { BookChartPosition } from '../../../supabase/functions/daily-recommendation/books';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import {
@@ -45,6 +46,7 @@ type NextBook = {
   reason: string;
   url: string;
   bookId?: string;
+  bookChartPosition?: BookChartPosition;
 };
 export type AssistantPick = (DailyPick | NextBook | {
   category: 'diary';
@@ -63,6 +65,7 @@ export type AssistantPick = (DailyPick | NextBook | {
   author: string;
   reason: string;
   url: string;
+  bookChartPosition?: BookChartPosition;
 } | {
   category: 'nearby_place' | 'restaurant' | 'cafe' | 'performance';
   name: string;

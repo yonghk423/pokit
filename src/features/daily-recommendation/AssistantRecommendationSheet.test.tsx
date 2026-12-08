@@ -14,6 +14,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AssistantRecommendationSheet } from './AssistantRecommendationSheet';
 import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
 import { openWebLink } from '@shared/lib/url/openWebLink';
+import { loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
 
 const mockPlanToken = jest.fn();
 const mockPlanInvoke = jest.fn();
@@ -22,6 +23,11 @@ jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
   getHeroAiAuthClient: () => ({ functions: { invoke: mockPlanInvoke } }),
 }));
 const mockNavigate = jest.fn();
+let mockLocale = 'ko';
+jest.mock('../../../supabase/functions/daily-recommendation/appleBookCharts', () => ({
+  ...jest.requireActual('../../../supabase/functions/daily-recommendation/appleBookCharts'),
+  loadAppleBookCharts: jest.fn(),
+}));
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [] }) }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
 jest.mock('@shared/ui/icon-symbol', () => ({ IconSymbol: 'Icon' }));
@@ -54,7 +60,19 @@ jest.mock('@shared/lib/hooks', () => ({
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 jest.mock('@shared/lib/hooks/use-color-scheme', () => ({ useColorScheme: () => 'light' }));
-jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key, locale: 'ko' }) }));
+jest.mock('@shared/lib/i18n', () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: { field: string; rank: number }) => {
+      const messages = mockLocale === 'en'
+        ? jest.requireActual('../../shared/lib/i18n/model/messages/en.json')
+        : jest.requireActual('../../shared/lib/i18n/model/messages/ko.json');
+      return params?.field
+        ? messages[key].replace('{field}', params.field).replace('{rank}', String(params.rank))
+        : key;
+    },
+    locale: mockLocale,
+  }),
+}));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: 'Modal' }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: 'Text' }));
 jest.mock('@shared/lib/url/openWebLink', () => ({ openWebLink: jest.fn().mockResolvedValue(true) }));
@@ -325,7 +343,7 @@ it('labels general picks shown when there are no personal records', async () => 
   saveCachedDailyRecommendation(today, [
     { category: 'daily_prompt', name: '창밖 풍경 찍기', reason: '오늘 하늘을 남겨 보세요.', url: null },
     { category: 'season_idea', name: '군고구마 먹기', reason: '따뜻한 간식이 좋아요.', url: null },
-    { category: 'season_book', name: '겨울 책', author: 'B', reason: '긴 밤에 읽기 좋아요.', url: book },
+    { category: 'season_book', name: '겨울 책', author: 'B', reason: '긴 밤에 읽기 좋아요.', url: book, bookChartPosition: { field: '소설/시/희곡', rank: 3 } },
     { category: 'nearby_place', name: '서울숲', reason: '산책하기 좋아요.', url: 'https://example.com/park', nearbyArea: '서울 성동구' },
     { category: 'restaurant', name: '성수 국밥', reason: '국물이 진해요.', url: 'https://example.com/restaurant', nearbyArea: '서울 성동구' },
     { category: 'cafe', name: '성수 커피', reason: '창가가 좋아요.', url: 'https://example.com/cafe', nearbyArea: '서울 성동구' },
@@ -358,32 +376,65 @@ it('labels general picks shown when there are no personal records', async () => 
     expect(shown(label)).toBe(true);
   }
   expect(shown('assistant.seasonBook')).toBe(false);
+  expect(shown('예스24 · 소설/시/희곡 분야 3위')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
   expect(shown('assistant.seasonBook')).toBe(true);
+  const bookText = tree.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
+  expect(bookText[bookText.indexOf('겨울 책') + 1]).toBe('예스24 · 소설/시/희곡 분야 3위');
   await act(async () => { pressable(tree, 'assistant.viewBook').props.onPress(); });
   expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/library', params: { recommendedBookTitle: '겨울 책' } });
   expect(openWebLink).not.toHaveBeenCalled();
   act(() => tree.unmount());
 });
 
-it.each(['jp', 'tw', 'us'])('opens the exact Apple Books edition in the %s storefront', async country => {
-  const today = getLocalDateKey();
-  const title = 'Recommended edition';
-  const url = `https://books.apple.com/${country}/book/recommended-edition/id123456`;
+it.each([['jp', 'paid', '유료'], ['tw', 'free', '무료'], ['us', 'paid', '유료']] as const)(
+  'shows the Apple Books chart position and opens the exact edition in the %s storefront',
+  async (country, appleChart, label) => {
+    const today = getLocalDateKey();
+    const title = 'Recommended edition';
+    const url = `https://books.apple.com/${country}/book/recommended-edition/id123456`;
+    localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+    saveCachedDailyRecommendation(today, [
+      { category: 'season_book', name: title, author: 'Author', reason: 'Recommended', url: url + '?uo=4',
+        bookChartPosition: { field: '소설', rank: 3, appleChart } },
+    ], '', 'ko', currentRecommendationCacheVersion);
+    let tree!: ReactTestRenderer;
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    act(() => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
+    const bookText = tree.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
+    expect(bookText[bookText.indexOf(title) + 1]).toBe(`Apple Books · 소설 분야 ${label} 3위`);
+    act(() => { pressable(tree, 'assistant.viewBook').props.onPress(); });
+    expect(mockNavigate).toHaveBeenCalledWith({
+      pathname: '/(tabs)/library',
+      params: { recommendedBookTitle: title, recommendedBookAuthor: 'Author', recommendedAppleBook: url },
+    });
+    expect(openWebLink).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  },
+);
+
+it('looks up the real Romance chart position when a saved Apple Books pick has no rank', async () => {
+  const url = 'https://books.apple.com/us/book/hard-to-fake/id6463030270';
+  mockLocale = 'en';
+  jest.mocked(loadAppleBookCharts).mockResolvedValueOnce([{
+    title: 'Hard to Fake', author: 'Piper Lawson', url,
+    bookChartPosition: { field: 'Romance', rank: 1, appleChart: 'free' },
+  }]);
   localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
-  saveCachedDailyRecommendation(today, [
-    { category: 'season_book', name: title, author: 'Author', reason: 'Recommended', url: url + '?uo=4' },
-  ], '', 'ko', currentRecommendationCacheVersion);
+  saveCachedDailyRecommendation(getLocalDateKey(), [
+    { category: 'season_book', name: 'Hard to Fake', author: 'Piper Lawson', reason: 'Recommended', url },
+  ], '', 'en', currentRecommendationCacheVersion);
   let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
-  act(() => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
-  act(() => { pressable(tree, 'assistant.viewBook').props.onPress(); });
-  expect(mockNavigate).toHaveBeenCalledWith({
-    pathname: '/(tabs)/library',
-    params: { recommendedBookTitle: title, recommendedBookAuthor: 'Author', recommendedAppleBook: url },
-  });
-  expect(openWebLink).not.toHaveBeenCalled();
-  act(() => tree.unmount());
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
+    const bookText = tree.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
+    expect(bookText[bookText.indexOf('Hard to Fake') + 1]).toBe('Apple Books · #1 in Romance (Free)');
+    expect(requestDailyRecommendation).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+    mockLocale = 'ko';
+  }
 });
 
 it('saves the selected recommendation and original URL only after confirming a date', async () => {

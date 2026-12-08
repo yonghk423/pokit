@@ -362,6 +362,31 @@ test('general book candidates: eight charts merged, shuffled per user and day, r
   assert.equal(onlyRecent.length, 8);
 });
 
+test('Apple Books field charts keep source positions and match only the exact storefront edition', async t => {
+  const { chartBooks } = await import('../functions/daily-recommendation/books.ts');
+  const { loadAppleBookCharts, appleBookChartPosition } = await import('../functions/daily-recommendation/appleBookCharts.ts');
+  t.mock.method(globalThis, 'fetch', async url => {
+    const storefront = new URL(url).pathname.split('/')[1];
+    const link = `https://books.apple.com/${storefront}/book/id123456`;
+    const entry = url.includes('/topfreeebooks/') && url.includes('genre=9002') ? [
+      { id: { label: link } },
+      { id: { label: 'https://books.apple.com/gb/book/id000000' }, 'im:name': { label: 'Wrong storefront' } },
+      { id: { label: link }, 'im:name': { label: 'Ranked book' } },
+    ] : [];
+    return Response.json({ feed: { id: { label: url }, entry } });
+  });
+  for (const [locale, storefront, field] of [
+    ['en', 'us', 'Nonfiction'], ['ja', 'jp', 'ノンフィクション'], ['zh-TW', 'tw', '非小說'],
+  ]) {
+    const appleBooks = loadAppleBookCharts(locale);
+    const [book] = await chartBooks([], 'seed', 1, locale, { appleBooks });
+    const position = { field, rank: 3, appleChart: 'free' };
+    assert.deepEqual(book.bookChartPosition, position);
+    assert.deepEqual(appleBookChartPosition(await appleBooks, `https://books.apple.com/${storefront}/book/renamed/id123456?uo=4`), position);
+    assert.equal(appleBookChartPosition(await appleBooks, 'https://books.apple.com/gb/book/id123456'), undefined);
+  }
+});
+
 test('overseas reading recommendations use Apple Books for searches and chart fallback', async t => {
   const {bookChoices, chartBooks} = await import('../functions/daily-recommendation/books.ts');
   const requests = [];
@@ -388,7 +413,8 @@ test('overseas reading recommendations use Apple Books for searches and chart fa
   const next = await bookChoices(shelf, [], 'ja');
   assert.equal(next.source, 'search');
   assert.equal(next.candidates[0].url, 'https://books.apple.com/jp/book/id1');
-  assert.ok(requests.every(url => url.pathname === '/api/library-books'));
+  assert.ok(requests.some(url => url.hostname === 'itunes.apple.com' && url.pathname.includes('/rss/')));
+  assert.ok(requests.filter(url => !url.pathname.includes('/rss/')).every(url => url.pathname === '/api/library-books'));
   assert.ok(requests.some(url => url.searchParams.get('query') === 'Author'));
   const taiwan = await bookChoices(shelf, [], 'zh-TW');
   assert.equal(taiwan.candidates[0].url, 'https://books.apple.com/tw/book/id1');

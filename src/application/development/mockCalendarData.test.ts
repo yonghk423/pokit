@@ -3,9 +3,23 @@ import { ensureDevelopmentMockData } from './mockData';
 import { groupCalendarDiaries } from '@pages/day-plan/lib/heroCalendar';
 import { COMIC_DIARY_STORAGE_KEY, type ComicDiaryLibrary } from '@pages/day-plan/lib/heroDiaryStorage';
 import { normalizeComicScenes } from '@pages/day-plan/lib/heroDayStorage';
+import { readCanvasEvents, saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { localStorageClient, setDevelopmentStorageProfile } from '@shared/lib/storage/localStorageClient';
 import type { AppLocale } from '@shared/lib/i18n';
 afterEach(() => setDevelopmentStorageProfile(null));
+
+it('removes the English screenshot fixtures and preserves manually added events', () => {
+  const date = '2026-12-08';
+  const existing = { id: 'existing', title: 'Coffee with Mia' };
+  setDevelopmentStorageProfile('en');
+  ensureDevelopmentMockData(true, date);
+  localStorageClient.setItemRaw('pokit:mock-calendar-events:seeded-week', '2026-12-07');
+  saveCanvasEvents(date, [existing, { id: `mock-calendar-event:en:${date}`, title: existing.title }]);
+  expect(addDevelopmentCalendarMockData(date)).toBe(true);
+  expect(readCanvasEvents(date)).toEqual([existing]);
+  expect(addDevelopmentCalendarMockData(date)).toBe(false);
+  expect(readCanvasEvents(date)).toEqual([existing]);
+});
 it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds dense editable %s calendar entries, with multiple diaries and many scenes per date', locale => {
   const diaries = buildCalendarMockDiaries(locale, '2026-10-29');
   const grouped = groupCalendarDiaries(diaries);

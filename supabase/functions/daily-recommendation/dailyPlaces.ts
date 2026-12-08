@@ -1,6 +1,6 @@
 import type { UsageRecorder } from './openaiUsage.ts';
 import { koreanExhibitionRegion } from './exhibitionRegion.ts';
-import { chartBooks } from './books.ts';
+import { chartBooks, type BookChartOptions, type BookChartPosition } from './books.ts';
 import { sourcedPlaceUrl } from './fallback.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import { model, cleanCopy } from './recommend.ts';
@@ -9,12 +9,12 @@ const idea = { type: 'object', additionalProperties: false, required: ['name','r
   properties: { name: { type: 'string' }, reason: { type: 'string' } } };
 const place = { ...idea, required: ['name','reason','url','area'], properties: {
   ...idea.properties, url: { type: 'string' }, area: { type: 'string' } } };
-type Pick = { category: string; name: string; reason: string; url: string | null; author?: string; imageUrl?: string; nearbyArea?: string };
+type Pick = { category: string; name: string; reason: string; url: string | null; author?: string; imageUrl?: string; nearbyArea?: string; bookChartPosition?: BookChartPosition };
 
-export async function generateDailyPlaces(day: string, user: string, locale: RecommendationLocale, recent: string[], key: string, region: string, record?: UsageRecorder) {
+export async function generateDailyPlaces(day: string, user: string, locale: RecommendationLocale, recent: string[], key: string, region: string, record?: UsageRecorder, chartOptions?: BookChartOptions) {
   const attractionCount = region === '서울' ? 3 : 1;
   const [books, response] = await Promise.all([
-    chartBooks(recent, user + day, 1, locale),
+    chartBooks(recent, user + day, 1, locale, chartOptions),
     fetch('https://api.openai.com/v1/responses', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(85000),
@@ -51,6 +51,14 @@ export async function generateDailyPlaces(day: string, user: string, locale: Rec
     picks.push({ category: kind === 'place' ? 'nearby_place' : kind, name, reason, url: venue.url, nearbyArea: venue.area });
   }
   const book = books[0];
-  if (book) picks.push({ category:'season_book', name:book.title, author:book.author, reason:book.description || book.author || book.title, url:book.url, imageUrl:book.imageUrl });
+  if (book) picks.push({
+    category: 'season_book',
+    name: book.title,
+    author: book.author,
+    reason: book.description || book.author || book.title,
+    url: book.url,
+    imageUrl: book.imageUrl,
+    bookChartPosition: book.bookChartPosition,
+  });
   return picks;
 }

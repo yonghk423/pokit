@@ -1,6 +1,7 @@
 import { isExamPrepBook } from './bookRecommendationPolicy.ts';
 import { seededShuffle } from './seed.ts';
 import type { RecommendationLocale } from './locale.ts';
+import { loadAppleBookCharts } from './appleBookCharts.ts';
 
 type ShelfEntry = {
   id: string;
@@ -31,13 +32,16 @@ export function parseShelf(raw: unknown): FinishedShelf | undefined {
   return s;
 }
 
-type Candidate = {
+export type BookChartPosition = { field: string; rank: number; appleChart?: 'paid' | 'free' };
+
+export type Candidate = {
   title: string;
   author: string;
   url: string;
   description?: string;
   imageUrl?: string;
   id?: string;
+  bookChartPosition?: BookChartPosition;
 };
 export function isTaiwanAppleBookLink(link: unknown): boolean {
   return typeof link === 'string' && link.startsWith('https://books.apple.com/tw/book/');
@@ -124,24 +128,74 @@ const chartFeeds = [
 
 const appleChartFeeds = ['toppaidebooks', 'topfreeebooks'];
 
-export async function chartBooks(recent: string[], seed: string, size = 8, locale: RecommendationLocale = 'ko') {
+const yes24BookFields = [
+  ['001001046', '소설/시/희곡'],
+  ['001001047', '에세이'],
+  ['001001019', '인문'],
+  ['001001025', '경제/경영'],
+  ['001001026', '자기계발'],
+  ['001001010', '역사'],
+] as const;
+
+async function yes24FieldChart(categoryId: string, field: string, apiKey: string): Promise<Candidate[]> {
+  const url = new URL('https://apis.yes24.com/v1/category/bestseller');
+  url.search = new URLSearchParams({ categoryId, page: '1', pageSize: '20' }).toString();
+  const response = await fetch(url, {
+    headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(6000),
+    redirect: 'error',
+  });
+  if (!response.ok) return [];
+  const payload = await response.json();
+  if (payload?.success !== true || !Array.isArray(payload.data?.items)) return [];
+
+  const books: Candidate[] = [];
+  for (const item of payload.data.items) {
+    if (!Number.isSafeInteger(item?.itemId) || item.itemId <= 0 ||
+      !Number.isSafeInteger(item.sortOrder) || item.sortOrder <= 0 ||
+      typeof item.title !== 'string' || !item.title.trim() || isExamPrepBook(item.title)) continue;
+    const description = item.contentDetail?.bookIntroduction || item.contentDetail?.bookSummary;
+    books.push({
+      title: item.title,
+      author: typeof item.author === 'string' ? item.author : '',
+      description: typeof description === 'string' ? description.slice(0, 240) : undefined,
+      imageUrl: typeof item.cover === 'string' && item.cover.startsWith('https://') ? item.cover : undefined,
+      url: 'https://www.yes24.com/product/goods/' + item.itemId,
+      bookChartPosition: { field, rank: item.sortOrder },
+    });
+  }
+  return books;
+}
+
+export type BookChartOptions = {
+  yes24ApiKey?: string;
+  appleBooks?: Promise<Candidate[]>;
+};
+
+export async function chartBooks(recent: string[], seed: string, size = 8, locale: RecommendationLocale = 'ko', options: BookChartOptions = {}) {
   const skip = new Set(recent.map(work));
   const seen = new Set<string>();
   const repeated: Candidate[] = [];
-  const lists = await Promise.allSettled(
+  const { yes24ApiKey } = options;
+  const fieldCharts = yes24ApiKey && locale === 'ko'
+    ? await Promise.allSettled(yes24BookFields.map(([id, field]) => yes24FieldChart(id, field, yes24ApiKey)))
+    : [];
+  const rankedBooks = locale === 'ko'
+    ? fieldCharts.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+    : await (options.appleBooks ?? loadAppleBookCharts(locale));
+  const candidates = rankedBooks.length ? rankedBooks : (await Promise.allSettled(
     (locale === 'ko' ? chartFeeds : appleChartFeeds).map((feed) => searchBooks(null, feed, locale)),
-  );
-  const pool = lists.flatMap((r) => r.status === 'fulfilled' ? r.value : [])
-    .filter((b) => {
-      const key = work(b.title);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      if (skip.has(key)) {
-        repeated.push(b);
-        return false;
-      }
-      return true;
-    });
+  )).flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  const pool = candidates.filter((book) => {
+    const key = work(book.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (skip.has(key)) {
+      repeated.push(book);
+      return false;
+    }
+    return true;
+  });
   const fresh = seededShuffle(pool, seed);
   return (fresh.length ? fresh : seededShuffle(repeated, seed)).slice(0, size);
 }
@@ -150,6 +204,7 @@ export async function bookChoices(
   shelf: FinishedShelf,
   recent: string[],
   locale: RecommendationLocale = 'ko',
+  chartOptions?: BookChartOptions,
 ) {
   const finished = shelf.books.find((b) => b.id === shelf.finishedId)!;
   const excluded = new Set([
@@ -184,7 +239,7 @@ export async function bookChoices(
     if (!candidates.length) {
       const chart = locale === 'ko'
         ? await searchBooks(null)
-        : await chartBooks([], String(shelf.completedAt), 40, locale);
+        : await chartBooks([], String(shelf.completedAt), 40, locale, chartOptions);
       candidates = chart.filter(isNew);
       if (!candidates.length) {
         candidates = (byAuthor.length ? byAuthor : chart).filter(notOwned);

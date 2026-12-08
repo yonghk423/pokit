@@ -10,6 +10,7 @@ import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 import { parseLocale, type RecommendationLocale } from './locale.ts';
 import { generateDailyPlaces } from './dailyPlaces.ts';
 import { isTaiwanAppleBookLink, parseShelf } from './books.ts';
+import { loadAppleBookCharts } from './appleBookCharts.ts';
 import { generateDailyBatch } from './batch.ts';
 import { combineDailyPicks, generateNeighborhoodFood } from './fallback.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -169,13 +170,17 @@ Deno.serve(async (req) => {
   if (error) return json({ error: 'claim_unavailable' }, 503);
   if (!acquired) return json({ error: 'generation_in_progress' }, 409);
   try {
+    const chartOptions = {
+      yes24ApiKey: Deno.env.get('YES24_API_KEY')?.trim(),
+      appleBooks: loadAppleBookCharts(locale),
+    };
     const personalShelf = locale === 'ko' ? undefined : shelf;
     const personalTask = events.length || personalShelf
-      ? generateDailyBatch(events, day, recent, personalShelf, [], key, locale, record)
+      ? generateDailyBatch(events, day, recent, personalShelf, [], key, locale, record, chartOptions)
       : Promise.resolve([]);
     const [personal, general] = await Promise.all([
       personalTask.catch(() => []),
-      generateDailyPlaces(day, user, locale, recent, key, region, record),
+      generateDailyPlaces(day, user, locale, recent, key, region, record, chartOptions),
     ]);
     return bundle(combineDailyPicks(locale === 'ko' ? personal.filter(p => p.category !== 'next_book') : personal, general, true));
   } catch {

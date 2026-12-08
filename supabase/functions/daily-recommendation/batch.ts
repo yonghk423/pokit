@@ -1,6 +1,7 @@
 import type { UsageRecorder } from './openaiUsage.ts';
 import type { RecommendationLocale } from './locale.ts';
-import { bookChoices, type FinishedShelf } from './books.ts';
+import { bookChoices, type BookChartOptions, type FinishedShelf } from './books.ts';
+import { appleBookChartPosition } from './appleBookCharts.ts';
 import { discoverMenus } from './mealDirectory.ts';
 import {
   celebrationEvent,
@@ -44,10 +45,11 @@ export async function generateDailyBatch(
   key: string,
   locale: RecommendationLocale = 'ko',
   record?: UsageRecorder,
+  chartOptions?: BookChartOptions,
 ) {
   const [offers, books] = await Promise.all([
     discoverMenus(events),
-    shelf ? bookChoices(shelf, recent, locale).catch(() => null) : null,
+    shelf ? bookChoices(shelf, recent, locale, chartOptions).catch(() => null) : null,
   ]);
   const base = requestBody(events, day, recent, offers, locale);
   const scalar = { type: 'string' };
@@ -168,6 +170,8 @@ Return ONE leisure choice overall across books, ordinary events and diary intent
       reason: leisureReason,
       url: candidate.url,
       imageUrl: candidate.imageUrl,
+      bookChartPosition: candidate.bookChartPosition ??
+        appleBookChartPosition(await (chartOptions?.appleBooks ?? []), candidate.url),
       bookId: candidate.id,
     }];
   }

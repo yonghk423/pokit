@@ -3,7 +3,7 @@ import { isFoodReservationUrl } from './foodReservationUrl.ts';
 import { isTabelogRestaurantUrl } from './japanFoodUrl.ts';
 import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
-import { chartBooks } from './books.ts';
+import { chartBooks, type Candidate } from './books.ts';
 import { cleanCopy, model } from './recommend.ts';
 import { seededShuffle } from './seed.ts';
 
@@ -13,7 +13,7 @@ type Output = {
   content?: { type: string; text?: string; annotations?: { url?: string }[] }[];
 };
 type Idea = { name: string; reason: string };
-type Book = { title: string; author: string; url: string; description?: string; imageUrl?: string };
+type Book = Candidate;
 
 // Angles only; the model still chooses the actual idea, book and place.
 const themeChoices = {
@@ -182,6 +182,7 @@ export function readFallback(
       reason: bookReason,
       url: book.url,
       imageUrl: book.imageUrl,
+      bookChartPosition: book.bookChartPosition,
     });
   }
   const district = nearbyArea.split(/\s+/).filter(Boolean).at(-1);
