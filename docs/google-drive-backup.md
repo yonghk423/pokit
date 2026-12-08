@@ -9,7 +9,7 @@
 3. iOS OAuth 클라이언트를 생성한다. Bundle ID는 `com.yonghee.pokit`이다.
 4. Android OAuth 클라이언트를 생성하고 실제 패키지명과 개발/배포 서명 SHA-1을 각각 등록한다. Play App Signing 서명도 포함한다.
 5. 필요 시 Web OAuth 클라이언트도 생성한다. 클라이언트 시크릿은 앱에 넣지 않는다.
-6. `.env.local` 또는 빌드 환경에 `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`를 설정한다.
+6. iOS 클라이언트 ID는 `src/shared/config/googleOAuth.json`에서 관리한다. Web 클라이언트를 사용하는 경우 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`를 빌드 환경에 설정한다.
 7. `npx expo prebuild`로 네이티브 Google 로그인 플러그인을 반영하고 iOS/Android 앱을 다시 빌드한다. 기존 네이티브 수정 사항은 먼저 검토한다. Expo Go는 지원하지 않는다.
 
 `app.config.ts`는 iOS 클라이언트 ID로 URL scheme을 생성한다. 실제 기기에서 연결 → 날짜 백업 → 다른 기기에서 복구까지 확인해야 한다. pokit-dc0f7 프로젝트의 OAuth 동의 화면과 iOS·Android 개발용 클라이언트를 등록했다. 실제 계정 왕복 검증 결과는 아래 진행 상태를 참고한다.

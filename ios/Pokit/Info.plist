@@ -28,9 +28,11 @@
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.5.20</string>
+    <string>2.5.21</string>
     <key>CFBundleSignature</key>
     <string>????</string>
+    <key>GIDClientID</key>
+    <string>369601261739-c26jr4a2kkfrrenofrn3b23hclpga9ed.apps.googleusercontent.com</string>
     <key>CFBundleURLTypes</key>
     <array>
       <dict>
@@ -54,7 +56,7 @@
       </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>172</string>
+    <string>173</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>LSApplicationQueriesSchemes</key>

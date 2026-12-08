@@ -1,7 +1,7 @@
 import googleOAuth from '../src/shared/config/googleOAuth.json';
 /** GoogleSignIn consumes its OAuth callback; it must not navigate the router away. */
 export function redirectSystemPath({ path, initial }: { path: string | null; initial: boolean }): string | null {
-  const clientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || googleOAuth.iosClientId;
+  const clientId = googleOAuth.iosClientId;
   if (path && clientId) {
     const scheme = clientId.split('.').reverse().join('.');
     if (path.startsWith(`${scheme}:/`)) return initial ? '/settings' : null;
