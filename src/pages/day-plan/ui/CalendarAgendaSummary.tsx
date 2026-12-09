@@ -33,15 +33,16 @@ function AgendaListIcon({ color }: { color: string }) {
   </Svg>;
 }
 
-export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEvents = [] }: Props) {
+export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, linkedEvents = [] }: Props) {
   const { t } = useTranslation();
   const dark = useColorScheme() === 'dark';
-  const buttonPalette = controls.agendaSummaryTheme ?? { ink: '#574E43', rule: '#E5E2DE', accent: '#8B6A54' };
+  const buttonPalette = controls.agendaSummaryTheme ?? { ink: '#574E43', rule: '#E5E2DE', accent: '#242321' };
   const palette = {
     paper: diarySheetBackground[dark ? 'dark' : 'light'],
     ink: dark ? '#F2EFE7' : '#574E43',
     rule: dark ? '#F2EFE755' : '#574E4326',
   };
+  const highlight = controls.agendaSummaryTheme?.accent ?? controls.agendaActionsTheme?.accent ?? accent;
   const buttonText = { color: buttonPalette.ink };
   const textColor = { color: palette.ink };
   const insets = useSafeAreaInsets();
@@ -52,6 +53,8 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
   const todayKey = getLocalDateKey(today);
   const newestFirst = open ? [...events].sort((a, b) => b.date.localeCompare(a.date)) : [];
   const range = formatPlannerAgendaRange(days);
+  const summaryLabel = t('calendar.range.agendaTitle');
+  const countLabel = t('calendar.range.compactCount', { count: events.length });
   const title = t('calendar.range.agendaCount', { count: events.length });
   const openDay = (date: string, linked = false) => {
     setOpen(false);
@@ -61,13 +64,26 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
   const formatDay = (date: string) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8));
   return <>
     <View
-      style={[styles.summary, { borderColor: buttonPalette.rule }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
+      style={[styles.summary, { borderColor: buttonPalette.rule, backgroundColor: controls.agendaSummaryTheme?.paper }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
 
         <Pressable testID="calendar-agenda-summary" accessibilityRole="button" accessibilityState={{ expanded: open }}
           accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => events.length ? setOpen(true) : openDay(todayKey)}>
           <AgendaListIcon color={buttonPalette.ink} />
-          <ThemedText testID="calendar-agenda-range" numberOfLines={1} adjustsFontSizeToFit style={[styles.count, styles.range, buttonText]}>{range}</ThemedText>
-          <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{t('calendar.range.compactCount', { count: events.length })}</ThemedText>
+          <View style={styles.range}>
+            <Svg width="100%" height={9} viewBox="0 0 100 9" preserveAspectRatio="none" style={styles.marker}>
+              <Path d="M2 5 Q49 1 98 4" stroke={highlight} strokeOpacity={0.34} strokeWidth={7} strokeLinecap="round" fill="none" />
+            </Svg>
+            <ThemedText testID="calendar-agenda-range" numberOfLines={1} adjustsFontSizeToFit style={[styles.count, buttonText]}>{range}</ThemedText>
+          </View>
+          <View style={styles.range}>
+            <Svg width="100%" height={4} viewBox="0 0 100 4" preserveAspectRatio="none" style={styles.marker}>
+              <Path d="M2 3 Q52 0 98 2" stroke={highlight} strokeWidth={2} strokeLinecap="round" fill="none" />
+            </Svg>
+            <ThemedText numberOfLines={1} adjustsFontSizeToFit style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>
+          </View>
+          <View style={[styles.countCircle, { borderColor: highlight }]}>
+            <ThemedText numberOfLines={1} style={[styles.count, buttonText]}>{countLabel}</ThemedText>
+          </View>
         </Pressable>
         {onAdd && <Pressable testID="calendar-quick-add" accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={onAdd} style={styles.close}>
           <CalendarAddIcon ink={buttonPalette.ink} ring={buttonPalette.accent} />
@@ -84,12 +100,12 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
             {newestFirst.map(({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
               <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>
                 <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
-                <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
                 {!!event.time && <ThemedText style={[styles.count, textColor]}>{event.time}</ThemedText>}
+                <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
               </Pressable>
-              <ImportantEventStar testID={`calendar-agenda-star-${event.id}`} eventId={event.id}
-                title={event.title} ink={palette.ink} active={event.important === true}
-                onPress={() => togglePlannerEventStar(date, event.id, linked)} />
+              {event.important === true && <ImportantEventStar testID={`calendar-agenda-star-${event.id}`} eventId={event.id}
+                title={event.title} ink={palette.ink} active
+                onPress={() => togglePlannerEventStar(date, event.id, linked)} />}
             </View>)}
           </ScrollView>
         </View>
@@ -101,9 +117,11 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, linkedEv
 const styles = StyleSheet.create({
   summary: { minHeight: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center' },
   summaryContent: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 16 },
-  range: { flexShrink: 1 },
+  range: { flexShrink: 1, minWidth: 0 },
+  marker: { position: 'absolute', bottom: 0, left: 0 },
+  countCircle: { flexShrink: 0, borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 8, paddingVertical: 2 },
   count: { fontSize: 14, fontWeight: '600' },
-  preview: { flex: 1, fontSize: 15 },
+  preview: { flexShrink: 1, fontSize: 15 },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12 },
   heading: { marginBottom: 6, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -111,5 +129,5 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, fontSize: 19, fontWeight: '600' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   event: { borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center' },
-  eventContent: { flex: 1, minHeight: 48, paddingVertical: 8, flexDirection: 'row', gap: 14, alignItems: 'center' },
+  eventContent: { flexShrink: 1, minHeight: 48, paddingVertical: 8, flexDirection: 'row', gap: 14, alignItems: 'center' },
 });

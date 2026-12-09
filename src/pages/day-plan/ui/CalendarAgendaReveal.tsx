@@ -5,6 +5,6 @@ export function CalendarAgendaReveal({ collapsed, children }: { collapsed: boole
   return <View style={collapsed ? { height: 0, overflow: 'hidden' } : undefined}
     pointerEvents={collapsed ? 'none' : 'auto'}
     accessibilityElementsHidden={collapsed} importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}>
-    <View collapsable={false}>{children}</View>
+    <View collapsable={false} style={collapsed ? { position: 'absolute', top: 0, left: 0, right: 0 } : { flexShrink: 0 }}>{children}</View>
   </View>;
 }

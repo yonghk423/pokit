@@ -161,6 +161,9 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const diaryCategoryScroll = useRef({ height: 0, content: 0, offset: 0 });
   const updateCategoryHint = () => { const { height, content, offset } = diaryCategoryScroll.current; setMoreDiaryCategories(height > 0 && content - height - offset > 4); };
   const [accessFilter, setAccessFilter] = useState<StoreAccessFilter>('all');
+  const categoryPastels = ['#F7CDD7', '#F8D5BF', '#F5E5AA', '#DCE9B8', '#C4E8D7',
+    '#C7EAF0', '#CDDEF8', '#DDD3F5', '#ECD1EF', '#F2D7CC'];
+  const [categoryColor, setCategoryColor] = useState(0);
   const [diaryCategory, setDiaryCategory] = useState<ThemeSlot | 'wall' | 'background'>('mark');
   const wallpaper = useWallpaperStore(state => state.wallpaper);
   const setWallpaper = useWallpaperStore(state => state.setWallpaper);
@@ -206,14 +209,18 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
     return () => registerCenter?.(null);
   }, [registerCenter]);
   const openDate = (diaryDate: string) => router.navigate({ pathname: '/(tabs)', params: { diaryDate } });
+  const changeCategoryColor = () => {
+    const step = 1 + Math.floor(Math.random() * (categoryPastels.length - 1));
+    setCategoryColor(previous => (previous + step) % categoryPastels.length);
+  };
   const categoryButtonStyle = (selected: boolean) => ({
     width: '32%' as const, minHeight: 44, paddingHorizontal: 4,
     alignItems: 'center' as const, justifyContent: 'center' as const,
     borderWidth: 1, borderColor: ink, borderRadius: 4, borderTopLeftRadius: 8,
-    borderBottomRightRadius: 7, backgroundColor: selected ? ink : 'transparent',
+    borderBottomRightRadius: 7, backgroundColor: selected ? categoryPastels[categoryColor] : 'transparent',
   });
   const categoryLabelStyle = (selected: boolean) => ({
-    color: selected ? (isDark ? '#181818' : '#fff') : ink, fontSize: 14, textAlign: 'center' as const,
+    color: selected ? '#242321' : ink, fontSize: 14, textAlign: 'center' as const,
   });
   const [storeHeight, setStoreHeight] = useState(0);
   const artworkHeight = Math.min(214, (storeHeight || windowSize.height) * 0.29);
@@ -296,7 +303,9 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
                 <View style={{ width: '100%' }}>
                 <ScrollView onLayout={event => { diaryCategoryScroll.current.height = event.nativeEvent.layout.height; updateCategoryHint(); }} onContentSizeChange={(_, height) => { diaryCategoryScroll.current.content = height; updateCategoryHint(); }} onScroll={event => { diaryCategoryScroll.current.offset = event.nativeEvent.contentOffset.y; updateCategoryHint(); }} scrollEventThrottle={32} testID="diary-category-grid" nestedScrollEnabled showsVerticalScrollIndicator style={{ height: categoryHeight, flexGrow: 0, flexShrink: 0, marginHorizontal: 0 }} contentContainerStyle={{ paddingVertical: 4, paddingRight: 14 }}>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, columnGap: '1.25%' }}>
-                  {([['mark', categoryNames.mark], ['clip', categoryNames.clip], ['trash', categoryNames.trash], ['camera', categoryNames.camera], ['wall', ['벽장식', 'Wall decor']], ['background', ['배경', 'Backgrounds']], ...Object.entries(categoryNames).filter(([key]) => !['mark','clip','trash','camera','photoWall'].includes(key) && proDiaryCatalog.some(item => item.category === key))] as [ThemeSlot | 'wall' | 'background', string[]][]).map(([category, labels]) => <Pressable key={category} testID={`diary-category-${category}`} accessibilityRole="tab" accessibilityLabel={locale === 'en' ? labels[1] : translateUiText(labels[0])} accessibilityState={{ selected: diaryCategory === category }} onPress={() => { tapHaptic('select'); setDiaryCategory(category); }} hitSlop={{ top: 3, bottom: 3 }} style={[categoryButtonStyle(diaryCategory === category), { width: '24%', minHeight: 36, paddingVertical: 2 }]}>
+                  {([['mark', categoryNames.mark], ['clip', categoryNames.clip], ['trash', categoryNames.trash], ['camera', categoryNames.camera], ['wall', ['벽장식', 'Wall decor']], ['background', ['배경', 'Backgrounds']], ...Object.entries(categoryNames).filter(([key]) => !['mark','clip','trash','camera','photoWall'].includes(key) && proDiaryCatalog.some(item => item.category === key))] as [ThemeSlot | 'wall' | 'background', string[]][]).map(([category, labels]) => <Pressable key={category} testID={`diary-category-${category}`} accessibilityRole="tab" accessibilityLabel={locale === 'en' ? labels[1] : translateUiText(labels[0])} accessibilityState={{ selected: diaryCategory === category }} onPress={() => { tapHaptic('select'); setDiaryCategory(category);
+                    changeCategoryColor();
+                  }} hitSlop={{ top: 3, bottom: 3 }} style={[categoryButtonStyle(diaryCategory === category), { width: '24%', minHeight: 36, paddingVertical: 2 }]}>
                     <ThemedText numberOfLines={2} style={[categoryLabelStyle(diaryCategory === category), { fontSize: 13 }]}>{locale === 'en' ? labels[1] : translateUiText(labels[0])}</ThemedText>
                   </Pressable>)}
                   </View>
@@ -320,7 +329,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
                 {ILLUSTRATION_CALENDAR_CATEGORIES.map(category => {
                   const selected = illustrationCategory === category.id;
                   const label = t(category.labelKey);
-                  return <Pressable key={category.id} testID={`illustration-category-${category.id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setIllustrationCategory(category.id); }} style={categoryButtonStyle(selected)}>
+                  return <Pressable key={category.id} testID={`illustration-category-${category.id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setIllustrationCategory(category.id); changeCategoryColor(); }} hitSlop={{ top: 4, bottom: 4 }} style={[categoryButtonStyle(selected), { width: '31%', minHeight: 36 }]}>
                     <ThemedText style={categoryLabelStyle(selected)}>{label}</ThemedText>
                   </Pressable>;
                 })}

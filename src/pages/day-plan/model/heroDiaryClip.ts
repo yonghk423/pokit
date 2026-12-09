@@ -3,18 +3,19 @@ import { applyTheme } from './diaryTheme';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 export type DiaryClip = keyof typeof DIARY_CLIP_IMAGES;
+const DEFAULT_CLIP: DiaryClip = 'cherry-binder';
 const KEY = 'yourday:diary-clip';
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const read = (): DiaryClip => {
   const saved = localStorageClient.getJson(KEY);
-  return DIARY_CLIPS.some(clip => clip.id === saved) ? saved as DiaryClip : 'rose-pink-bookmark';
+  return DIARY_CLIPS.some(clip => clip.id === saved) ? saved as DiaryClip : DEFAULT_CLIP;
 };
 export const isProDiaryClip = (clip: DiaryClip) => DIARY_CLIPS.some(item => item.id === clip && item.pro);
 export function useHeroDiaryClip() {
   const clip = useSyncExternalStore(subscribe, read, read);
   const pro = useSubscriptionStore(selectCanTestProStoreItems);
-  return !pro && isProDiaryClip(clip) ? 'rose-pink-bookmark' : clip;
+  return !pro && isProDiaryClip(clip) ? DEFAULT_CLIP : clip;
 }
 export function applyHeroDiaryClip(clip: DiaryClip) { if (isProDiaryClip(clip) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return; applyTheme(null, 'mark'); applyTheme(null, 'clip'); localStorageClient.setJson(KEY, clip); listeners.forEach(listener => listener()); }
 export const DIARY_CLIP_IMAGES = {
@@ -59,6 +60,6 @@ export const DIARY_CLIPS: { id: DiaryClip; name: string; english: string; pro: b
 
 export function resetDownloadedClip(id: string) {
   if (id !== 'clip-' + read()) return;
-  localStorageClient.setJson(KEY, 'rose-pink-bookmark');
+  localStorageClient.setJson(KEY, DEFAULT_CLIP);
   listeners.forEach(listener => listener());
 }

@@ -81,7 +81,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const ownEvents = useRangeCanvasEvents(keys);
   const { agenda } = usePlannerEvents(agendaDays, agendaLinkedEvents);
   const agendaColors = agendaSurface ?? controls.agendaTheme;
-  const agendaInk = ink;
+  const agendaInk = agendaSurface?.ink ?? ink;
   const marked = new Set(ownEvents.map(({ date }) => date));
   for (const day of weeks.flat()) {
     if (eventsOnDay(linkedEvents, day).length) marked.add(getLocalDateKey(day));
@@ -232,13 +232,17 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         <View testID="planner-agenda-container" style={!showInline && styles.hiddenAgenda} pointerEvents={showInline ? 'auto' : 'none'}
           accessibilityElementsHidden={!showInline} importantForAccessibility={showInline ? 'auto' : 'no-hide-descendants'}>
         <CalendarAgendaReveal collapsed={agendaCollapsed}>
-        <View testID="planner-agenda" onLayout={e => setAgendaHeight(e.nativeEvent.layout.height)}
-          style={agendaColors && { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 }}>
+        <View testID="planner-agenda" onLayout={e => {
+            const height = e.nativeEvent.layout.height;
+            if (height > 0) setAgendaHeight(height);
+          }}
+          style={[agendaColors && { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
+            agendaSurface && { backgroundColor: agendaSurface.paper, borderRadius: 16 }]}>
         <View style={styles.agendaHeader}>
 
             <ThemedText accessibilityRole="header" style={[styles.agendaTitle, { color: agendaInk }]}>{periodTitle}</ThemedText>
             <Pressable testID={showInline ? "calendar-quick-add" : undefined} accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={openEditor} style={styles.add}>
-              <CalendarAddIcon ink={ink} />
+              <CalendarAddIcon ink={agendaInk} />
             </Pressable>
         </View>
         {agenda.length === 0 && <ThemedText style={[styles.empty, { color: agendaInk }]}>{t('calendar.range.empty')}</ThemedText>}
@@ -247,12 +251,12 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
           <Pressable accessibilityRole="button" testID={`illustration-planner-event-${date}-${event.id}`}
             onPress={() => linked ? onOpenEvents(date, 'calendar') : onOpenEvents(date)} style={styles.agendaEvent}>
             <ThemedText style={[styles.agendaDate, { color: agendaInk }]}>{Number(date.slice(5, 7))}/{Number(date.slice(8))}</ThemedText>
-            <ThemedText style={[styles.agendaLabel, { color: agendaInk }]}>{event.title}</ThemedText>
             {!!event.time && <ThemedText style={{ color: agendaInk, fontSize: 12 }}>{event.time}</ThemedText>}
+            <ThemedText style={[styles.agendaLabel, { color: agendaInk }]}>{event.title}</ThemedText>
           </Pressable>
-          <ImportantEventStar testID={`illustration-planner-star-${date}-${event.id}`} eventId={event.id}
-            title={event.title} ink={agendaInk} active={event.important === true}
-            onPress={() => togglePlannerEventStar(date, event.id, linked)} />
+          {event.important === true && <ImportantEventStar testID={`illustration-planner-star-${date}-${event.id}`} eventId={event.id}
+            title={event.title} ink={agendaInk} active
+            onPress={() => togglePlannerEventStar(date, event.id, linked)} />}
         </View>)}
         </View>
         </CalendarAgendaReveal>
@@ -305,7 +309,7 @@ const styles = StyleSheet.create({
   add: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   empty: { opacity: .84, fontSize: 14, lineHeight: 21 },
   agendaRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#92796A55' },
-  agendaEvent: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  agendaEvent: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
   agendaDate: { minWidth: 38, fontSize: 13, fontVariant: ['tabular-nums'] },
-  agendaLabel: { flex: 1, fontSize: 15 },
+  agendaLabel: { flexShrink: 1, fontSize: 15 },
 });

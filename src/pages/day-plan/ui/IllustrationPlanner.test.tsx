@@ -44,13 +44,13 @@ it('reads events across months, keeps events after unstar and opens the selected
     expect(labels('Shopping')).toHaveLength(1);
     expect(labels('Outside range')).toHaveLength(0);
     expect(labels('Birthday')).toHaveLength(1);
-    expect(StyleSheet.flatten(labels('Birthday')[0].props.style).color).toBe('#28231D');
+    expect(StyleSheet.flatten(labels('Birthday')[0].props.style).color).toBe('#345B70');
     const agenda = tree.root.findByProps({ testID: 'planner-agenda' });
-    expect((StyleSheet.flatten(agenda.props.style)?.backgroundColor ?? 'transparent')).toBe('transparent');
+    expect((StyleSheet.flatten(agenda.props.style)?.backgroundColor ?? 'transparent')).toBe('#E8F3FAEF');
     const row = tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-01-birthday' });
     const star = tree.root.findByProps({ testID: 'illustration-planner-star-2026-12-01-birthday', accessibilityRole: 'checkbox' });
     act(() => star.props.onPress());
-    expect(star.props.accessibilityState.checked).toBe(false);
+    expect(tree.root.findAllByProps({ testID: 'illustration-planner-star-2026-12-01-birthday' })).toHaveLength(0);
     expect(readCanvasEvents('2026-12-01')[0].important).toBe(false);
     expect(open).not.toHaveBeenCalled();
     act(() => row.props.onPress());
@@ -118,7 +118,7 @@ it('shows only the current week in the agenda across all five layouts', () => {
 
 it('keeps events hidden until each period has a measured layout and then shows only the matching presentation', () => {
   const anchor = new Date(2026, 10, 29, 12);
-  const props = { anchor, today: anchor, width: 340, ink: '#222', diaries: [], linkedEvents: [], onSelectDate: jest.fn() };
+  const props = { anchor, today: anchor, width: 340, ink: '#222', diaries: [], linkedEvents: [], onMove: jest.fn(), onSelectDate: jest.fn() };
   const render = (period: 7 | 14 | 21 | 28, selectedDate = '2026-11-29') => <IllustrationPlanner {...props} controls={{
     period, selectedDate, onOpenEvents: jest.fn(), onPeriodChange: jest.fn(),
   }} />;
@@ -139,6 +139,12 @@ it('keeps events hidden until each period has a measured layout and then shows o
       expect(agenda().props.accessibilityElementsHidden).toBe(true);
       act(() => measure('planner-date-grid', grid));
       const compact = grid + 170 > 301;
+      expect(agenda().props.accessibilityElementsHidden).toBe(compact);
+      expect(summaries().length > 0).toBe(compact);
+      const toggle = () => tree.root.findByProps({ testID: 'planner-agenda-toggle', accessibilityRole: 'button' }).props.onPress();
+      act(toggle);
+      act(() => measure('planner-agenda', 0));
+      act(toggle);
       expect(agenda().props.accessibilityElementsHidden).toBe(compact);
       expect(summaries().length > 0).toBe(compact);
       const scroll = () => tree.root.findByProps({ testID: 'planner-scroll' }).props;

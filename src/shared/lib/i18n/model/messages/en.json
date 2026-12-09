@@ -3309,7 +3309,7 @@
   "calendar.range.count": "Important events ({count})",
   "calendar.range.dayCount": "Important events for this day ({count})",
   "calendar.range.agendaTitle": "Events",
-  "calendar.range.compactCount": "({count})",
+  "calendar.range.compactCount": "{count}",
   "calendar.range.agendaCount": "Events ({count})",
   "calendar.range.weekCount": "Important events for the selected week ({count})",
   "calendar.range.add": "+ Add event",

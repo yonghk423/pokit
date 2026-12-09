@@ -28,10 +28,10 @@ it('opens events with or without stars in the current week and navigates to the 
     expect([...new Set(rowIds)]).toEqual(['calendar-agenda-item-a', 'calendar-agenda-item-b', 'calendar-agenda-item-earlier']);
     const star = (id: string) => tree.root.findAllByType(ImportantEventStar).find(node => node.props.testID === 'calendar-agenda-star-' + id)!;
     expect(star('a').props.active).toBe(true);
-    expect(star('b').props.active).toBe(false);
-    act(() => star('b').props.onPress());
-    expect(star('b').props.active).toBe(true);
-    expect(readCanvasEvents('2026-11-29').find(event => event.id === 'b')?.important).toBe(true);
+    expect(star('b')).toBeUndefined();
+    act(() => star('a').props.onPress());
+    expect(star('a')).toBeUndefined();
+    expect(readCanvasEvents('2026-11-29').find(event => event.id === 'a')?.important).toBeFalsy();
     expect(open).not.toHaveBeenCalled();
     act(() => saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner' }, { id: 'b', title: 'Shopping' }, { id: 'new', title: 'New event' }]));
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-new' })).toBeDefined();
@@ -106,9 +106,10 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     act(() => tree.root.findByProps({ testID: item(apple) }).props.onPress());
     expect(open).toHaveBeenCalledWith('2026-11-29', 'calendar');
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
-    const appleStar = tree.root.findAllByType(ImportantEventStar).find(node => node.props.testID === 'calendar-agenda-star-' + linkedEventKey(apple))!;
+    const appleStarId = 'calendar-agenda-star-' + linkedEventKey(apple);
+    const appleStar = tree.root.findAllByType(ImportantEventStar).find(node => node.props.testID === appleStarId)!;
     act(() => appleStar.props.onPress());
-    expect(appleStar.props.active).toBe(false);
+    expect(tree.root.findAllByType(ImportantEventStar).some(node => node.props.testID === appleStarId)).toBe(false);
     expect(localStorageClient.getJson<string[]>('pokit:linked-calendar-stars-v1')).toEqual([linkedEventKey(google)]);
     expect(tree.root.findByProps({ testID: item(apple) })).toBeDefined();
     act(() => tree.update(screen([])));

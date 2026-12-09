@@ -85,7 +85,7 @@ import { PHOTO_CALENDARS } from './freePhotoCalendars';
 import { applyHeroCalendarDesign, useHeroCalendarDesign } from './heroCalendarDesign';
 
 const selections = [
-  ...DIARY_CLIPS.map(item => ({ id: item.id, paid: item.pro, key: 'yourday:diary-clip', fallback: 'rose-pink-bookmark', apply: () => applyHeroDiaryClip(item.id), useSelected: useHeroDiaryClip })),
+  ...DIARY_CLIPS.map(item => ({ id: item.id, paid: item.pro, key: 'yourday:diary-clip', fallback: 'cherry-binder', apply: () => applyHeroDiaryClip(item.id), useSelected: useHeroDiaryClip })),
   ...PHOTO_CALENDARS.map(item => ({ id: item.id, paid: 'pro' in item && item.pro, key: 'pokit:calendar-design', fallback: 'cream-kitten', apply: () => applyHeroCalendarDesign(item.id), useSelected: useHeroCalendarDesign })),
 ];
 it.each(selections)('gates saved $id on expiry and restores on renewal', async item => {

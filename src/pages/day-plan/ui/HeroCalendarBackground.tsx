@@ -196,7 +196,15 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const [agendaCollapsed, setAgendaCollapsed] = useState(false);
   const toggleAgenda = useCallback(() => setAgendaCollapsed(value => !value), []);
   const agendaControl = planner ? { collapsed: agendaCollapsed, onToggle: toggleAgenda } : undefined;
-  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme: colorCalendar(design), agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive };
+  const photoSummaryThemes: Partial<Record<string, PlannerControls['agendaSummaryTheme']>> = {
+    'jet-black-still-life': { paper, ink, rule: '#777777', accent },
+    'mono-cafe': { ink: '#FAF3E7', rule: '#AAA49B', accent: '#DDD5C9' },
+    'pink-vinyl': { ink: '#FFF7F0', rule: '#FFD5E3', accent: '#FFE1EB' },
+    'daylight-cassette': { paper, ink, rule, accent: '#477F9B' },
+    'mint-sneakers': { ink: '#42685E', rule: '#C9DCD1', accent: '#548978' },
+  };
+  const agendaSummaryTheme = photoSummaryThemes[design] ?? colorCalendar(design);
+  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive };
   // Non-illustrated papers extend 24pt below the shell. Measure tab clearance
   // from the shell edge even when the opening hint is dismissed.
   const paperBleed = illustrated || basicCream ? 0 : 24;
@@ -211,7 +219,8 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const tabAccent = noteStyle.id === 'city' ? undefined : noteStyle.accent;
   const renderRange: RenderCalendarRange | undefined = rangeControls ? (width, ink) => (
     <IllustrationPlanner controls={rangeControls} anchor={month} today={date} diaries={displayDiaries}
-      agendaSurface={freePhoto && 'calendarLift' in freePhoto ? agendaTheme : undefined}
+      agendaSurface={design === 'kissing-shadows' ? { paper: '#FAEBCBD9', ink }
+        : design === 'daylight-cassette' ? { paper, ink } : undefined}
       linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} width={width} ink={ink} tabAccent={design === 'basic-cream' ? '#A78968' : tabAccent} gridRule={basicCream ? rule : undefined} onSelectDate={onSelectDate}
       onMove={basicCream ? delta => { tapHaptic('select'); if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); } : undefined} />
   ) : undefined;

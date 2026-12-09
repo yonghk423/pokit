@@ -28,8 +28,8 @@ type Props = {
 function PenFrame({ ink, paper }: { ink: string; paper?: string }) {
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, '') + '-paper';
   const outline = paper
-    ? 'M1 2 Q106 0 208 2 T406 2 Q419 1 419 11 L418 133 Q418 143 406 143 Q210 141 14 144 Q1 144 1 133 Q3 71 1 2Z'
-    : 'M7 2 Q48 0 91 2 Q99 2 99 10 L98 35 Q98 42 91 42 L9 43 Q2 43 2 36 L1 11 Q1 4 7 2Z';
+    ? 'M2 2.5 Q108 0.5 209 2.5 Q313 3.5 418 2 L418.5 72 L417.5 142 Q312 141 211 143 Q106 142 2 143 L2.5 71Z'
+    : 'M2 2.5 Q26 1 51 2 Q73 3 98 2 L97.5 22 L98 41.5 Q73 40.5 50 42 Q27 41 2 42 L2.5 22Z';
   return <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
     <Svg width="100%" height="100%" viewBox={paper ? '0 0 420 145' : '0 0 100 44'} preserveAspectRatio="none">
       {paper && <>
@@ -129,7 +129,7 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 4, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
+  card: { borderRadius: 4, paddingHorizontal: 14, paddingVertical: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
   heading: { flexShrink: 1, fontSize: 16, lineHeight: 24 },
   label: { fontSize: 13, lineHeight: 19 },
