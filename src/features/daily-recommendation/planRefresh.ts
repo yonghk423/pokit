@@ -1,3 +1,4 @@
+import { isWorkPlaceCandidate } from '../../../supabase/functions/daily-recommendation/workPlaceIntent';
 import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
 import { useSyncExternalStore } from 'react';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -15,7 +16,7 @@ import { readNearbyArea } from './nearbyArea';
 
 type EventPick = Extract<AssistantPick, { event: { date: string; title: string } }>;
 type PlanCopy = { name: string; reason: string; searchQuery?: string | null; links?: EventPick[] };
-type Plan = PlanCopy & { signature: string; nearbyArea?: string; searchQueryVersion?: number };
+type Plan = PlanCopy & { signature: string; nearbyArea?: string; searchQueryVersion?: number; workPlaceChecked?: boolean };
 const searchQueryVersion = 1;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
@@ -53,15 +54,16 @@ async function refreshChangedPlans(now: Date, appliedArea?: string) {
   const attemptedKey = 'pokit:assistant:requested-plan-ids';
   const attempted = new Set(storage.getJson<string[]>(attemptedKey) ?? []);
   const current = new Set<string>();
-  const candidates: { id: string; signature: string; date: string; title: string; time: string }[] = [];
+  const candidates: { id: string; signature: string; date: string; title: string; time: string; checkWorkPlace: boolean }[] = [];
   const today = getLocalDateKey(now);
   for (const date of buildWeekCalendarRow(now)) {
     const day = getLocalDateKey(date);
     for (const event of readCanvasEvents(day)) {
       current.add(event.id);
       const signature = planSignature(day, event.title, event.time, today);
-      if (event.needsPlanRecommendation && event.title.trim() && (!attempted.has(event.id) || appliedArea || !records[event.id]?.nearbyArea))
-        candidates.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '' });
+      const checkWorkPlace = day >= today && isWorkPlaceCandidate(event.title);
+      if (event.needsPlanRecommendation && event.title.trim() && (!attempted.has(event.id) || checkWorkPlace || appliedArea || !records[event.id]?.nearbyArea))
+        candidates.push({ id: event.id, signature, date: day, title: event.title.slice(0, 180), time: event.time ?? '', checkWorkPlace });
     }
   }
   for (const language of SUPPORTED_APP_LOCALES) {
@@ -85,6 +87,7 @@ async function refreshChangedPlans(now: Date, appliedArea?: string) {
   const area = useLocation ? (appliedArea ?? await readNearbyArea()) : '';
   const nearbyArea = storage.getJson<boolean>(assistantLocationChoiceKey) === true ? area : '';
   const changed = candidates.filter(event => !attempted.has(event.id) ||
+    (event.checkWorkPlace && (!records[event.id]?.workPlaceChecked || records[event.id]?.signature !== event.signature)) ||
     (nearbyArea && records[event.id]?.nearbyArea !== nearbyArea)).slice(0, 64);
   if (!changed.length) return;
   const token = await getHeroAiAccessToken();
@@ -97,9 +100,10 @@ async function refreshChangedPlans(now: Date, appliedArea?: string) {
   if (error || !data || data.plans?.length !== changed.length) throw error ?? new Error('plan_refresh_failed');
   for (const event of changed) attempted.add(event.id);
   storage.setJson(attemptedKey, [...attempted]);
-  changed.forEach(({ id, signature }, i) => {
+  changed.forEach(({ id, signature, checkWorkPlace }, i) => {
     const { name, reason, searchQuery, links } = data.plans[i];
     records[id] = {
+      ...(checkWorkPlace ? { workPlaceChecked: true } : {}),
       signature, name, reason, links, nearbyArea, searchQuery: normalizePlanSearchQuery(searchQuery),
       searchQueryVersion: searchQuery === null || typeof searchQuery === 'string' ? searchQueryVersion : undefined,
     };

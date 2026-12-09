@@ -89,6 +89,8 @@
   "assistant.addPlanByDate": "Tap the date on the calendar, then add your event.",
   "assistant.addPlanFromHome": "You can also use the add event button at the bottom of the home screen.",
   "assistant.plansUpdating": "Updating",
+  "assistant.planRetryPrompt": "We couldn’t load suggestions for your plans. Would you like to ask AI again?",
+  "assistant.planRetryAction": "Ask AI again",
   "assistant.sectionPlans": "Plans",
   "assistant.sectionOuting": "Places to go",
   "assistant.sectionWriting": "Write today",

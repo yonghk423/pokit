@@ -89,6 +89,8 @@
   "assistant.addPlanByDate": "在行事曆中點選對應日期，再新增活動行程。",
   "assistant.addPlanFromHome": "也可以使用主畫面底部的新增行程按鈕。",
   "assistant.plansUpdating": "更新中",
+  "assistant.planRetryPrompt": "無法載入行程準備建議。要再請 AI 推薦一次嗎？",
+  "assistant.planRetryAction": "再次請 AI 推薦",
   "assistant.sectionPlans": "行程準備",
   "assistant.sectionOuting": "值得去的地方",
   "assistant.sectionWriting": "今天寫一寫",

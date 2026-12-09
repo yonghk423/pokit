@@ -89,6 +89,8 @@
   "assistant.addPlanByDate": "カレンダーで該当する日付をタップして、予定を追加してください。",
   "assistant.addPlanFromHome": "ホーム画面下部の予定追加ボタンからも登録できます。",
   "assistant.plansUpdating": "更新中",
+  "assistant.planRetryPrompt": "予定の準備に役立つ提案を読み込めませんでした。AIにもう一度リクエストしますか？",
+  "assistant.planRetryAction": "AIにもう一度依頼する",
   "assistant.sectionPlans": "予定の準備",
   "assistant.sectionOuting": "出かけたい場所",
   "assistant.sectionWriting": "今日書いてみる",

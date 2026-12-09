@@ -545,3 +545,32 @@ test('neighborhood refresh skips previous venues and tops up with sourced local 
   assert.deepEqual(picks.map(p => p.name),[first.name,second.name,third.name]);
   assert.equal(calls,2);
 });
+
+test('work venues are an additional intent; dates, celebrations and ordinary cafe outings keep their original schema', async () => {
+  const { isWorkPlaceCandidate } = await import('../functions/daily-recommendation/workPlaceIntent.ts');
+  for (const title of ['이태원 작업', '카페에서 공부', '홍대 일', '일하기', '성수에서 일']) {
+    assert.ok(isWorkPlaceCandidate(title), title);
+  }
+  for (const title of ['생일', '내일', '12월 9일', '성수 카페', '카페 데이트', '기념일 식사', '공부 끝나고 데이트']) {
+    const body = requestBody([{ date: '2026-12-09', title }], '2026-12-09', []);
+    assert.ok(!body.text.format.schema.properties.category.enum.includes('work_place'), title);
+  }
+});
+
+test('work place requires a sourced venue and fit, in the destination or the consenting neighborhood', async () => {
+  const { validateEventPick } = await import('../functions/daily-recommendation/recommend.ts');
+  const url = 'https://place.map.kakao.com/12345';
+  const evidenceUrl = 'https://example.com/study-space';
+  const pick = { category: 'work_place', eventIndex: 0, name: '예시 공간', reason: '개인 열람석이 있어요.', url, evidenceUrl };
+  const checked = (title, nearbyArea, titleArea, venueArea, evidence = evidenceUrl) => validateEventPick(
+    { ...pick, titleArea, venueArea }, [{ type: 'web_search_call', action: { sources: [{ url }, { url: evidence }] } }],
+    [{ date: '2026-12-09', title, nearbyArea }], [], [],
+  );
+  assert.ok(checked('이태원 작업', '성수', '이태원', '서울 이태원동'));
+  assert.ok(checked('이태원 작업', '', '이태원', '서울 이태원동'));
+  assert.equal(checked('이태원 작업', '성수', '이태원', '서울 성수동'), null);
+  assert.ok(checked('공부', '서울 성수', '', '서울 성동구 성수동'));
+  assert.equal(checked('공부', '', '', '서울 성수동'), null);
+  assert.equal(checked('공부', '성수', '', '서울 성수동', ''), null);
+  assert.equal(checked('성수 카페 데이트', '', '성수', '서울 성수동'), null);
+});

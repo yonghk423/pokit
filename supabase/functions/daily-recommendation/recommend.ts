@@ -1,3 +1,5 @@
+import { isWorkPlaceCandidate } from './workPlaceIntent.ts';
+import { verifiedWorkPlace, workPlaceInstructions } from './workPlace.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import type { MenuOffer } from './mealDirectory.ts';
 import { type MealPreferences, mealPreferences } from './preferences.ts';
@@ -175,6 +177,7 @@ export function requestBody(
   offers: MenuOffer[] = [],
   locale: RecommendationLocale = 'ko',
 ) {
+  const workIndices = events.flatMap((event, index) => (event.daysLeft ?? 0) >= 0 && isWorkPlaceCandidate(event.title) ? [index] : []);
   const search = events.length > 0
     ? {
       tools: [{ type: 'web_search' }],
@@ -187,7 +190,8 @@ export function requestBody(
     store: false,
     reasoning: { effort: 'low' },
     max_output_tokens: 650,
-    instructions: instructions.replace('SOURCE_LINKS', sourceInstruction(locale)) + " " + languageInstruction(locale),
+    instructions: instructions.replace('SOURCE_LINKS', sourceInstruction(locale)) + " " + languageInstruction(locale) +
+      (workIndices.length ? workPlaceInstructions + " Eligible eventIndex values: " + workIndices.join(", ") : ""),
     input: JSON.stringify({ day, events, recent, offers }),
     ...search,
     text: {
@@ -219,6 +223,7 @@ export function requestBody(
                 'birthday',
                 'anniversary',
                 'friend_meal',
+                ...(workIndices.length ? ['work_place'] : []),
                 'event_prep',
                 'none',
               ],
@@ -308,6 +313,14 @@ export function validateEventPick(
   const sources = output.filter((o) => o.type === 'web_search_call')
     .flatMap((o) => o.action?.sources ?? []);
   const citations = content.flatMap((c) => c.annotations ?? []);
+  if (pick.category === 'work_place') {
+    if (!event || ![pick.name, pick.reason].every(value => typeof value === 'string' && value.length <= 300)) return null;
+    if (!verifiedWorkPlace(pick, event, new Set([...sources, ...citations].map(source => source.url)))) return null;
+    const name = cleanCopy(pick.name);
+    const reason = cleanCopy(pick.reason);
+    if (!name || !reason) return null;
+    return { category: pick.category, event: { date: event.date, title: event.title }, name, reason, url: pick.url, nearbyArea: pick.venueArea };
+  }
   const offer = offers.find((o) =>
     o.eventIndex === pick.eventIndex && o.name === pick.name &&
     o.url === pick.url && o.krw === pick.mealKrw && pick.category !== 'birthday'

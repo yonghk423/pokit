@@ -1,4 +1,5 @@
 import { diarySheetBackground } from '@shared/config/theme';
+import { Image as ExpoImage } from 'expo-image';
 import { chartLabels, useNetflixWatchlist } from './netflixWatchlist';
 import { useRecommendationDay } from './recommendationDay';
 import { seoulAttractions, seoulDistrict } from './seoulAttractions';
@@ -438,7 +439,6 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       const updated = { area, picks, history: recent };
       localStorageClient.setJson(storageKey, updated);
       setNeighborhood(updated);
-      setExpanded('outing');
     } catch {
       setLocationError('assistant.foodRefreshError');
     } finally {
@@ -513,7 +513,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const cover = shelfCover || pick.imageUrl;
     const primaryCover = portrait && cover ? preferredAppleBookCover(cover) : cover;
     const area = 'nearbyArea' in pick ? pick.nearbyArea : undefined;
-    const venue = isFoodPick(pick) || ['anniversary', 'friend_meal', 'nearby_place'].includes(pick.category);
+    const venue = isFoodPick(pick) || ['anniversary', 'friend_meal', 'work_place', 'nearby_place'].includes(pick.category);
     const description = <>
       {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
       {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
@@ -527,6 +527,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
               <Svg accessible={false} width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.4}>
                 <Path d={pick.category === 'restaurant' ? 'M2 10h20c-1 9-6 10-10 10S3 19 2 10Zm6 11h8M8 7c2-2-1-3 1-5m5 5c2-2-1-3 1-5' : 'M3 9h14v5a7 7 0 0 1-14 0Zm14 1h2a3 3 0 0 1 0 6h-2M2 22h18M7 6c2-2-1-3 1-5m4 5c2-2-1-3 1-5'} />
               </Svg>
+            ) : pick.category === 'nearby_place' ? (
+              <ExpoImage accessible={false} source={require('./outing-arch.webp')} tintColor={ink} style={{ width: 24, height: 24 }} />
             ) : (
               <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
             )}
@@ -557,8 +559,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
           {inlineActions ? <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}>
             <Path strokeLinecap="round" strokeLinejoin="round" d={searchUrl ? 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 5 6 6'
               : pick.category === 'birthday' ? 'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0s2-5 4-5c3-1 4 5-4 5Z'
-              : map || pick.category === 'nearby_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
-          </Svg> : <SketchOutline ink="#B1A0CD" />}
+              : map || pick.category === 'nearby_place' || pick.category === 'work_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
+          </Svg> : <SketchOutline ink={link === 'assistant.viewBook' ? (dark ? ink : '#000') : '#B1A0CD'} />}
           <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
           {!inlineActions && <IconSymbol name="arrow.up.right.square" size={14} color={ink} />}
         </Pressable>
@@ -661,7 +663,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             const isOpen = openSection === section.key;
             const title = t(section.title);
             const updating = updatingSections[section.key];
-            const count = section.key === 'outing' && seoul ? section.picks.filter(pick => pick.category === 'nearby_place').length : section.picks.length;
+            const count = section.picks.length;
             const emptyPlans = section.key === 'plans' && count === 0 && !updating;
             const countLabel = count > 0 ? String(count).padStart(2, '0') : null;
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
@@ -677,13 +679,21 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                 <AccordionToggle open={isOpen} size={toggleSize} color={muted} />
               </Pressable>
               <AccordionBody open={isOpen}>{() => <View style={styles.sectionBody}>
-                {emptyPlans && <View style={{ gap: 8, paddingVertical: 8 }}>
+                {emptyPlans && !planFailed && <View style={{ gap: 8, paddingVertical: 8 }}>
                   <ThemedText style={[styles.reason, { color: ink }]}>{t('assistant.emptyPlansIntro')}</ThemedText>
                   <ThemedText style={{ color: heading, fontWeight: '700' }}>{t('assistant.addPlanHeading')}</ThemedText>
                   <MarkedInstruction sentence={t('assistant.addPlanByDate')} phrase={t('assistant.planDatePhrase')} ink={ink} circle />
                   <MarkedInstruction sentence={t('assistant.addPlanFromHome')} phrase={t('assistant.planButtonPhrase')} ink={ink} />
                 </View>}
-                {section.key === 'plans' && planFailed && <Pressable accessibilityRole="button" onPress={() => setPlanAttempt(value => value + 1)}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
+                {section.key === 'plans' && planFailed && !updating && <View style={styles.planRetry}>
+                  <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: ink }]}>
+                    {t('assistant.planRetryPrompt')}
+                  </ThemedText>
+                  <Pressable accessibilityRole="button" onPress={() => setPlanAttempt(value => value + 1)}
+                    hitSlop={6} style={({ pressed }) => [styles.planRetryButton, { opacity: pressed ? 0.75 : 1 }]}>
+                    <ThemedText style={{ color: '#242522', fontSize: 13, lineHeight: 18, fontWeight: '600' }}>{t('assistant.planRetryAction')}</ThemedText>
+                  </Pressable>
+                </View>}
                 {section.key !== 'plans' && state === 'error' && <Pressable accessibilityRole="button" onPress={retryDaily}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
                 {section.key !== 'plans' && section.picks.length === 0 && state === 'ready' && !updating &&
                   <ThemedText style={[styles.reason, { color: muted }]}>{t(section.key === 'reading' ? 'assistant.readingEmpty' : 'assistant.empty')}</ThemedText>}
@@ -900,5 +910,7 @@ const styles = StyleSheet.create({
   detailContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailText: { fontSize: 14, fontWeight: '700' },
   action: { marginTop: 6, backgroundColor: '#E8E2D866', borderColor: '#D8D0C488', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, alignItems: 'center' },
+  planRetry: { gap: 10, paddingVertical: 8 },
+  planRetryButton: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, backgroundColor: galleryMint },
   actionText: { color: '#554B43', fontWeight: '600' },
 });

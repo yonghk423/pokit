@@ -13,7 +13,7 @@ import {
 
 function pickSlot(category: string) {
   if (category === 'birthday') return 'gift';
-  if (category === 'anniversary' || category === 'friend_meal') return 'place';
+  if (category === 'anniversary' || category === 'friend_meal' || category === 'work_place') return 'place';
   return 'prep';
 }
 

@@ -29,7 +29,7 @@ type CalendarEntry = {
   note?: string;
 };
 type DailyPick = {
-  category: 'birthday' | 'anniversary' | 'friend_meal' | 'event_prep';
+  category: 'birthday' | 'anniversary' | 'friend_meal' | 'work_place' | 'event_prep';
   event: { date: string; title: string };
   name: string;
   reason: string;

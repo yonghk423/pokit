@@ -89,6 +89,8 @@
   "assistant.addPlanByDate": "캘린더에서 해당 날짜를 누른 뒤 이벤트 일정을 추가해 주세요.",
   "assistant.addPlanFromHome": "메인 화면 하단의 일정 추가 버튼으로도 등록할 수 있어요.",
   "assistant.plansUpdating": "업데이트 중",
+  "assistant.planRetryPrompt": "일정 준비 추천을 불러오지 못했어요. AI에 다시 요청할까요?",
+  "assistant.planRetryAction": "AI 추천 다시 요청",
   "assistant.sectionPlans": "일정 준비",
   "assistant.sectionOuting": "가 볼 만한 곳",
   "assistant.sectionWriting": "오늘 써 보기",

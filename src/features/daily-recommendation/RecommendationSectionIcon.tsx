@@ -3,6 +3,7 @@ import Svg, { G, Path } from 'react-native-svg';
 import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const AnimatedFill = Animated.createAnimatedComponent(G);
+const footsteps = 'M16 28C11 26 10 19 11 14Q13 7 18 9C23 11 24 19 23 24L22 28Z M16 32L22 32Q23 39 19 38Q16 38 16 32Z M31 34C29 28 32 20 37 18Q43 16 42 24Q41 30 37 35Z M30 38L36 39Q34 46 30 44Q28 43 30 38Z';
 
 const icons = {
   plans: {
@@ -11,9 +12,9 @@ const icons = {
     outline: 'M9 29 Q23 24 43 19 L52 27 Q33 34 10 36Z M10 36 L12 44 Q32 42 52 34 L52 27 M13 39 Q25 38 35 34 T49 30 M6 47 Q27 49 55 37 M30 24 Q27 16 34 16 Q40 17 36 22 Q34 25 30 24Z M33 16 Q32 11 38 9',
   },
   outing: {
-    accent: '#88C8AE',
-    face: 'M22 12 L36 17 L39 47 L24 42Z',
-    outline: 'M8 18 L22 12 L36 17 L50 11 L54 40 L39 47 L24 42 L11 49Z M22 13 L24 41 M36 18 L39 46 M13 36 Q18 27 22 30 M26 31 Q31 35 35 28 M42 25 Q37 20 41 17 Q47 14 47 20 Q47 22 42 25Z',
+    accent: '#82A1BB',
+    face: footsteps,
+    outline: footsteps,
   },
   writing: {
     accent: '#E6BD64',
