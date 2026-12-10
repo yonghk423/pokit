@@ -1,37 +1,25 @@
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
-import { readCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
+import { linkedEventKey } from '@pages/day-plan/model/linkedEventStars';
 import { overlapsCalendarRange } from '@features/apple-calendar/calendarDates';
-import {
-  deviceEvents,
-  useAppleCalendar,
-} from '@features/apple-calendar/appleCalendar';
-export async function localCalendarEntries(anchor: Date) {
-  const days = buildWeekCalendarRow(anchor);
-  const start = new Date(days[0]);
+import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
+import { hasCalendarProAccess, hasGoogleCalendarAccess } from '@features/apple-calendar/calendarProAccess';
+import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
+import { readCalendarRange } from '@features/apple-calendar/readCalendarRange';
+
+export async function linkedCalendarEntries(anchor: Date) {
+  const start = new Date(buildWeekCalendarRow(anchor)[0]);
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(start.getDate() + 7);
-  const entries = [];
-  for (const day of days) {
-    const date = getLocalDateKey(day);
-    for (const event of readCanvasEvents(date)) {
-      entries.push({
-        date,
-        title: event.title.slice(0, 180),
-      });
-    }
-  }
-  const linked = await deviceEvents(useAppleCalendar.getState().ids, start, end).catch(() => []);
-  for (const event of linked) {
-    if (!overlapsCalendarRange(event, start, end)) continue;
-    entries.push({
-      date: getLocalDateKey(new Date(Math.max(+start, +new Date(event.startDate)))),
-      title: event.title.slice(0, 180),
-      location: event.location?.slice(0, 300),
-    });
-  }
-  return entries.filter((e) => e.title.trim()).sort((a, b) =>
-    a.date.localeCompare(b.date)
-  ).slice(0, 64);
+  const { email, tasksEmail } = useGoogleCalendar.getState();
+  const { events: linked } = await readCalendarRange(start, end, hasCalendarProAccess() ? useAppleCalendar.getState().ids : [],
+    email && hasGoogleCalendarAccess() ? email : null, !!email && tasksEmail === email, false);
+  return linked.filter(event => event.title?.trim() && overlapsCalendarRange(event, start, end)).map(event => {
+    const begins = new Date(event.startDate);
+    const date = getLocalDateKey(new Date(Math.max(+start, +begins)));
+    const time = event.allDay || getLocalDateKey(begins) !== date ? '' :
+      [begins.getHours(), begins.getMinutes()].map(part => String(part).padStart(2, '0')).join(':');
+    return { id: linkedEventKey(event), date, time, title: event.title.trim(), location: event.location, savedUrl: event.url };
+  });
 }

@@ -43,7 +43,7 @@ export async function deviceEvents(ids: string[], start: Date, end: Date): Promi
   if (!valid.length) throw new Error('calendar_selection_expired');
   const events = await calendar.getEventsAsync(valid, start, end);
   if (!hasCalendarProAccess()) return [];
-  return events.map(value => ({ id: value.id, calendarId: value.calendarId, occurrenceStart: value.recurrenceRule || value.isDetached ? value.originalStartDate ?? value.startDate : undefined, title: value.title, location: value.location || undefined, startDate: value.startDate, endDate: value.endDate, allDay: value.allDay, calendarTitle: available.find(calendar => calendar.id === value.calendarId)?.title, sourceName: available.find(calendar => calendar.id === value.calendarId)?.source?.name, sourceType: available.find(calendar => calendar.id === value.calendarId)?.source?.type }));
+  return events.map(value => ({ id: value.id, calendarId: value.calendarId, occurrenceStart: value.recurrenceRule || value.isDetached ? value.originalStartDate ?? value.startDate : undefined, title: value.title, location: value.location || undefined, url: value.url || value.notes?.match(/https?:\/\/[^\s<>()"]+/i)?.[0], startDate: value.startDate, endDate: value.endDate, allDay: value.allDay, calendarTitle: available.find(calendar => calendar.id === value.calendarId)?.title, sourceName: available.find(calendar => calendar.id === value.calendarId)?.source?.name, sourceType: available.find(calendar => calendar.id === value.calendarId)?.source?.type }));
 }
 export function calendarError(error: unknown, ko: boolean) {
   const code = error instanceof Error ? error.message : '';

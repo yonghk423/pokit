@@ -62,10 +62,11 @@ export async function googleEvents(email: string, start: Date, end: Date): Promi
     if (!hasGoogleCalendarAccess()) return [];
     const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?' + params, { headers: { Authorization: 'Bearer ' + accessToken } });
     if (!response.ok) throw new Error('google_calendar_fetch');
-    const page = await response.json() as { nextPageToken?: string; items?: { id: string; summary?: string; start?: GoogleDate; end?: GoogleDate; status?: string }[] };
+    const page = await response.json() as { nextPageToken?: string; items?: { id: string; summary?: string; location?: string; hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType: string; uri: string }[] }; start?: GoogleDate; end?: GoogleDate; status?: string }[] };
     for (const item of page.items ?? []) {
       if (!item.start || !item.end || item.status === 'cancelled') continue;
-      events.push({ id: 'google:' + item.id, calendarId: 'google:' + email, sourceName: 'Google', calendarTitle: email, title: item.summary ?? '', startDate: timestamp(item.start), endDate: timestamp(item.end), allDay: !!item.start.date });
+      events.push({ id: 'google:' + item.id, calendarId: 'google:' + email, sourceName: 'Google', calendarTitle: email, title: item.summary ?? '',
+        location: item.location || undefined, url: item.hangoutLink || item.conferenceData?.entryPoints?.find(point => point.entryPointType === 'video')?.uri, startDate: timestamp(item.start), endDate: timestamp(item.end), allDay: !!item.start.date });
     }
     if (!page.nextPageToken) break;
     params.set('pageToken', page.nextPageToken);

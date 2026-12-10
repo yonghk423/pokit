@@ -1,3 +1,5 @@
+import { uuid } from 'expo-modules-core';
+import { randomUUID } from 'node:crypto';
 import { chartWeek, netflixDayIndex } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
 import { AppState, Linking, type AppStateStatus } from 'react-native';
@@ -15,6 +17,8 @@ import { AssistantRecommendationSheet } from './AssistantRecommendationSheet';
 import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
 import { openWebLink } from '@shared/lib/url/openWebLink';
 import { loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
+
+jest.mock('./localInputs', () => ({ linkedCalendarEntries: async () => [] }));
 
 const mockPlanToken = jest.fn();
 const mockPlanInvoke = jest.fn();
@@ -92,8 +96,16 @@ function pressable(tree: ReactTestRenderer, label: string) {
   return node;
 }
 
+function seedGift(date: string, title: string, name: string, detail: string, url: string) {
+  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { birthday: {
+    date, signature: planSignature(date, title), card: { question: '', items: [{ field: 'gift', name, detail, url }] },
+  } });
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(uuid, 'v4').mockImplementation(randomUUID);
+  localStorageClient.removeItem('pokit:assistant:plan-cards:v1:ko');
   mockPlanToken.mockRejectedValue(Error('offline'));
   localStorageClient.removeItem('pokit:canvas-events:' + getLocalDateKey());
   localStorageClient.removeItem('pokit:diary-assistant:general-place-region');
@@ -189,6 +201,7 @@ it('automatically resolves a pending first load after a transient failure and op
   const date = getLocalDateKey();
   localStorageClient.setJson('pokit:canvas-events:' + date, [{ id: 'birthday', title: '생신' }]);
   const url = 'https://example.com/gifts/tea';
+  seedGift(date, '생신', '차', '따뜻한 차를 즐기세요.', url);
   jest.mocked(requestDailyRecommendation).mockResolvedValueOnce({ day: date, status: 'pending' }).mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce({
     day: date, recommendation: null, recommendations: [
       { category: 'birthday', event: { date, title: '생신' }, name: '차', reason: '따뜻한 차를 즐기세요.', url },
@@ -210,7 +223,7 @@ it('automatically resolves a pending first load after a transient failure and op
   expect(tree.root.findAll(node => typeof node.props.children === 'string' && /^assistant\.weeklyRecommendations · (?:\d{4}\/)?\d{1,2}\/\d{1,2}–(?:\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(node.props.children)).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ children: 'assistant.details' })).toHaveLength(0);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
-  await act(async () => { pressable(tree, 'assistant.details').props.onPress(); });
+  await act(async () => { tree.root.findAllByProps({ testID: 'plan-link-gift' })[0].props.onPress(); });
   expect(openWebLink).toHaveBeenCalledWith(url);
   expect(tree.root.findAll(node => node.props.children === 'assistant.openShelf')).toHaveLength(0);
   act(() => { pressable(tree, 'assistant.sectionReading').props.onPress(); });
@@ -309,6 +322,8 @@ it('reads location on return from Settings without requesting permission again',
     await act(async () => listeners.forEach(listener => listener('active')));
     expect(readNearbyArea).toHaveBeenLastCalledWith(false, true);
     expect(requestNeighborhoodFood).toHaveBeenCalledWith('부산 해운대구', []);
+    const outing = pressable(tree, 'assistant.sectionOuting');
+    if (!outing.props.accessibilityState.expanded) act(() => outing.props.onPress());
     expect(tree.root.findAll(node => node.props.children === 'assistant.neighborhoodBasis').length).toBeGreaterThan(0);
     await act(async () => listeners.forEach(listener => listener('active')));
     expect(readNearbyArea).toHaveBeenCalledTimes(2);
@@ -322,9 +337,12 @@ it('renders a cached recommendation immediately without waiting for location or 
   const today = getLocalDateKey();
   localStorageClient.setJson('pokit:diary-assistant:location-consent', true);
   localStorageClient.setJson('pokit:canvas-events:' + today, [{ id: 'birthday', title: '엄마 생신' }]);
-  saveCachedDailyRecommendation(today, [
-    { category: 'birthday', event: { date: today, title: '엄마 생신' }, name: '배 향 티백 세트', reason: '향이 좋은 차예요.', url: 'https://smartstore.naver.com/tea/products/1' },
-  ], '서울 강남구', 'ko', currentRecommendationCacheVersion);
+  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { birthday: {
+    date: today, signature: planSignature(today, '엄마 생신'), card: { question: '', items: [
+      { field: 'gift', name: '배 향 티백 세트', detail: '향이 좋은 차예요.', url: 'https://gift.kakao.com/product/123' },
+    ] },
+  } });
+  saveCachedDailyRecommendation(today, [], '', 'ko', currentRecommendationCacheVersion);
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
   await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
@@ -443,6 +461,7 @@ it('saves the selected recommendation and original URL only after confirming a d
     reason: '생일 선물', url: 'https://example.com/tea' };
   localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
   localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'birthday', title: '생일' }]);
+  seedGift(day, gift.event.title, gift.name, gift.reason, gift.url);
   saveCachedDailyRecommendation(day, [gift], '', 'ko', currentRecommendationCacheVersion);
   let target = '';
   let tree!: ReactTestRenderer;
@@ -558,41 +577,28 @@ it('replaces the visible recommendation when the next revision arrives with the 
   }
 });
 
-it('keeps preparation searches alongside the sourced dinner venue', async () => {
+it('keeps verified and missing fields together without opening a generic search', async () => {
   const day = getLocalDateKey();
-  const dateLabel = `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
-  const dinnerTime = '19:30';
-  const key = 'pokit:assistant:event-preparations:ko';
-  const search = '케이크 픽업 후 보관 방법';
-  const venue = 'https://example.com/restaurant';
-  localStorageClient.setJson('pokit:canvas-events:' + day, [
-    { id: 'pickup', title: '지수 케이크 픽업' },
-    { id: 'dinner', title: '가족 식사', time: dinnerTime },
-  ]);
-  localStorageClient.setJson(key, {
-    pickup: { signature: planSignature(day, '지수 케이크 픽업'), name: '픽업 준비', reason: '주문번호를 확인하세요', searchQuery: search },
-    dinner: { signature: planSignature(day, '가족 식사', dinnerTime), name: '예약 확인', reason: '시간을 확인하세요', searchQuery: '가족 식사 예약 팁' },
-  });
-  saveCachedDailyRecommendation(getLocalDateKey(), [{
-    category: 'anniversary', event: { date: day, title: '가족 식사' }, name: '식당', reason: '가족 모임에 적합해요', url: venue,
-  }], '', 'ko', currentRecommendationCacheVersion);
+  const title = '영화 보고 저녁';
+  localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'movie', title, time: '19:30' }]);
+  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { movie: {
+    date: day, signature: planSignature(day, title, '19:30'), card: { question: '', items: [
+      { field: 'film', name: '선택한 영화', detail: '', url: 'https://cinema.example.com/movie/1' },
+      { field: 'screening', missing: true, name: '', detail: '', url: null },
+      { field: 'meal', name: '근처 식당', detail: '', url: 'https://place.map.kakao.com/123' },
+    ] },
+  } });
   let tree!: ReactTestRenderer;
   try {
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
-    expect(tree.root.findAllByProps({ children: dateLabel }).length).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ children: `${dateLabel} · ${dinnerTime}` }).length).toBeGreaterThan(0);
-    for (const action of tree.root.findAll(node => node.props.accessibilityLabel === 'assistant.searchPlanInfo' && typeof node.props.onPress === 'function')) {
-      act(() => action.props.onPress());
-    }
-    expect(openWebLink).toHaveBeenCalledWith('https://search.naver.com/search.naver?query=' + encodeURIComponent('가족 식사 예약 팁'));
-    expect(openWebLink).toHaveBeenCalledWith('https://search.naver.com/search.naver?query=' + encodeURIComponent(search));
-    
-    expect(tree.root.findAllByProps({ testID: 'qa-anniversary' }).length).toBeGreaterThan(0);
-  } finally {
-    if (tree) act(() => tree.unmount());
-    localStorageClient.removeItem(key);
-    localStorageClient.removeItem('pokit:canvas-events:' + day);
-  }
+    const cards = tree.root.findAllByProps({ testID: 'plan-card' });
+    const card = cards.at(-1)!;
+    expect(card.findAllByProps({ children: 'assistant.planFieldUnavailable' }).length).toBeGreaterThan(0);
+    for (const field of ['film', 'meal']) act(() => card.findAllByProps({ testID: 'plan-link-' + field })[0].props.onPress());
+    expect(openWebLink).toHaveBeenCalledWith('https://place.map.kakao.com/123');
+    expect(openWebLink).toHaveBeenCalledWith('https://cinema.example.com/movie/1');
+    expect(tree.root.findAllByProps({ testID: 'qa-event_prep' })).toHaveLength(0);
+  } finally { act(() => tree?.unmount()); }
 });
 
 it('shows the reading row before recommendations arrive and loads the book in the opened section', async () => {
@@ -639,9 +645,9 @@ it('refreshes the added birthday on sheet entry with an existing daily cache and
   mockPlanInvoke.mockImplementation(async () => {
     await waiting;
     return { data: { plans: [{
-    name: '준비', reason: '미리 준비하세요.', searchQuery: null, links: [
-      { category: 'birthday', event, name: '찻잔', reason: '선물', url: gift },
-      { category: 'anniversary', event, name: '가족 식당', reason: '식사', url: meal },
+    question: '', items: [
+      { field: 'gift', name: '찻잔', detail: '선물', url: gift },
+      { field: 'meal', name: '가족 식당', detail: '식사', url: meal },
     ],
   }] } };
   });
@@ -653,12 +659,12 @@ it('refreshes the added birthday on sheet entry with an existing daily cache and
     await act(async () => finish());
     expect(tree.root.findAllByProps({ children: 'assistant.plansUpdating' })).toHaveLength(0);
     expect(mockPlanInvoke).toHaveBeenCalledWith('daily-recommendation', expect.objectContaining({
-      body: expect.objectContaining({ mode: 'plan_refresh', nearbyArea: '', events: [{ ...event, time: '' }] }),
+      body: expect.objectContaining({ mode: 'plan_cards', nearbyArea: '', events: [{ ...event, time: '' }] }),
     }));
     expect(requestDailyRecommendation).not.toHaveBeenCalled();
     act(() => pressable(tree, 'assistant.sectionPlans').props.onPress());
-    for (const category of ['birthday', 'anniversary']) {
-      await act(async () => tree.root.findAllByProps({ testID: 'qa-' + category })[0].props.onPress());
+    for (const category of ['gift', 'meal']) {
+      await act(async () => tree.root.findAllByProps({ testID: 'plan-link-' + category })[0].props.onPress());
     }
     expect(openWebLink).toHaveBeenCalledWith(gift);
     expect(openWebLink).toHaveBeenCalledWith(meal);
@@ -837,4 +843,46 @@ it('preserves the three Seoul districts and replaces both food lists on a neighb
   for (const name of ['새 식당', '새 카페']) expect(tree.root.findAllByProps({ children: name }).length).toBeGreaterThan(0);
   for (const name of ['이전 식당', '이전 카페']) expect(tree.root.findAllByProps({ children: name })).toHaveLength(0);
   act(() => tree.unmount());
+});
+
+it('publishes work advice and its venue together and never shows the old preparation search', async () => {
+  const day = getLocalDateKey();
+  const event = { date: day, title: '광주 동명동에서 작업' };
+  const key = 'pokit:assistant:event-preparations:ko';
+  const old = { name: '노트북 작업 집중력 높이는 방법', reason: '작업 준비물', searchQuery: '노트북 준비물' };
+  localStorageClient.setJson(key, { studio: { ...old, signature: planSignature(day, event.title), workPlaceChecked: true } });
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', false);
+  appendCanvasEvent(day, { title: event.title }, 'studio');
+  saveCachedDailyRecommendation(day, [{ category: 'event_prep', event, ...old, url: null }], '', 'ko', currentRecommendationCacheVersion);
+  const venue = { category: 'work_place', event, name: '동명 작업 카페', nearbyArea: '광주 동명동', reason: '개인 작업석이 있어요.', url: 'https://place.map.kakao.com/1234' };
+  const advice = '방문 전 노트북 이용 시간을 확인해요.';
+  mockPlanToken.mockResolvedValue('test');
+  let finish!: () => void;
+  const waiting = new Promise<void>(resolve => { finish = resolve; });
+  mockPlanInvoke.mockImplementation(async () => {
+    await waiting;
+    return { data: { plans: [{ question: '', items: [{ field: 'workspace', name: venue.name, detail: advice, url: venue.url }] }] } };
+  });
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+    const session = pressable(tree, 'assistant.sectionPlans');
+    if (!session.props.accessibilityState.expanded) act(() => session.props.onPress());
+    expect(tree.root.findAllByProps({ children: old.name })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'qa-event_prep' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'plan-link-workspace' })).toHaveLength(0);
+    await act(async () => { finish(); });
+    expect(mockPlanInvoke.mock.calls.filter(([, options]) => options.body.mode === 'plan_cards')).toHaveLength(1);
+    expect(mockPlanInvoke.mock.calls.some(([, options]) => options.body.mode === 'recommendation_photo' && options.body.name === venue.name)).toBe(false);
+    expect(requestDailyRecommendation).not.toHaveBeenCalled();
+    expect(tree.root.findAllByProps({ children: venue.name }).length).toBeGreaterThan(0);
+    expect(tree.root.findAll(node => typeof node.props.children === 'string' && node.props.children.includes(advice)).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'qa-event_prep' })).toHaveLength(0);
+    await act(async () => tree.root.findAllByProps({ testID: 'plan-link-workspace' })[0].props.onPress());
+    expect(openWebLink).toHaveBeenCalledWith(venue.url);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem(key);
+  }
 });

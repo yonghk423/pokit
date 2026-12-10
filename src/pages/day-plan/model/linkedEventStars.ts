@@ -42,7 +42,7 @@ export function usePlannerEvents(days: Date[], linked: DeviceEvent[], repeatAcro
   const keys = useMemo(() => days.map(getLocalDateKey), [days]);
   const own = useRangeCanvasEvents(keys);
   const stars = useLinkedEventStars();
-  const agenda: { date: string; event: CanvasEvent; linked?: boolean }[] = [...own];
+  const agenda: { date: string; event: CanvasEvent; linked?: boolean; location?: string; savedUrl?: string }[] = [...own];
   const seen = new Set<string>();
   for (const day of days) {
     const date = getLocalDateKey(day);
@@ -54,7 +54,7 @@ export function usePlannerEvents(days: Date[], linked: DeviceEvent[], repeatAcro
       const start = new Date(event.startDate);
       const time = !event.allDay && getLocalDateKey(start) === date
         ? [start.getHours(), start.getMinutes()].map(n => String(n).padStart(2, '0')).join(':') : undefined;
-      agenda.push({ date, linked: true, event: { id, title: event.title?.trim() || translateUiText("제목 없는 일정"), time, important: stars.has(id) } });
+      agenda.push({ date, linked: true, location: event.location, savedUrl: event.url, event: { id, title: event.title?.trim() || translateUiText("제목 없는 일정"), time, important: stars.has(id) } });
     }
   }
   agenda.sort((a, b) => a.date.localeCompare(b.date) || (a.event.time ?? '').localeCompare(b.event.time ?? ''));

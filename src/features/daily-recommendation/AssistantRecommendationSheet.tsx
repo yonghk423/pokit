@@ -5,7 +5,9 @@ import { useRecommendationDay } from './recommendationDay';
 import { seoulAttractions, seoulDistrict } from './seoulAttractions';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
-import { planSearchUrl, planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
+import { PlanCardBody } from './PlanCardBody';
+import type { PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
+import { planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
 import { MusicRecommendationGallery } from './MusicRecommendationGallery';
@@ -86,7 +88,7 @@ const saveConfirmationFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Syst
 const galleryEnter = FadeIn.duration(280).reduceMotion(ReduceMotion.System);
 const galleryExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 
-type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string };
+type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string; plan?: { id: string; card?: PlanCard; failed: boolean } };
 
 type Neighborhood = { area: string; picks: AssistantPick[]; history?: { name: string; url: string | null }[] };
 
@@ -256,35 +258,26 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   function updatingLabel() {
     return <ThemedText accessibilityLiveRegion="polite" style={[styles.sectionCount, { color: muted }]}>{t('assistant.plansUpdating')}</ThemedText>;
   }
-  const [planAttempt, setPlanAttempt] = useState(0);
   const [planFailed, setPlanFailed] = useState(false);
+  const linkedPlans = JSON.stringify(agenda.flatMap(({ date, event, linked, location, savedUrl }) =>
+    linked && event.title ? [{ id: event.id, title: event.title, time: event.time ?? '', date, location, savedUrl }] : []));
+  const agendaKey = JSON.stringify(agenda.map(({ date, event, location, savedUrl }) =>
+    [event.id, planSignature(date, event.title, event.time, location, savedUrl ?? event.recommendation?.url)]));
   useEffect(() => {
     if (!presented) return;
     let active = true;
-    setPlanFailed(false);
-    void refreshPlansOnEntry().catch(() => { if (active) setPlanFailed(true); });
+    void refreshPlansOnEntry(new Date(), undefined, JSON.parse(linkedPlans)).then(
+      () => { if (active) setPlanFailed(false); },
+      () => { if (active) setPlanFailed(true); },
+    );
     return () => { active = false; };
-  }, [presented, today, locale, planAttempt]);
-  const plans: SheetPick[] = agenda.flatMap(({ date, event, linked }): SheetPick[] => {
-    const eventContext = {
-      createdOn: linked ? undefined : canvasEventCreatedOn(event),
-      eventTime: event.time,
-    };
-    const suggestions = dailyItems.filter(pick => 'event' in pick && pick.event.date === date && pick.event.title === event.title);
-    const plan = prepared[event.id];
-    if (plan?.signature === planSignature(date, event.title, event.time, today)) {
-      const linkedPicks = [...(plan.links ?? []), ...suggestions].filter(pick => isPublicRecommendationUrl(pick.url));
-      const links = linkedPicks.filter((pick, index) => linkedPicks.findIndex(other =>
-        (other.category === 'birthday') === (pick.category === 'birthday')
-      ) === index);
-      return [{
-        category: 'event_prep', ...eventContext, event: { date, title: event.title }, name: plan.name, reason: plan.reason,
-        url: null, searchQuery: plan.searchQuery,
-      }, ...links.map(pick => ({ ...pick, ...eventContext }))];
-    }
-    if (suggestions.length) return suggestions.map(pick => ({ ...pick, ...eventContext }));
-    return [{ category: 'event_prep', ...eventContext, event: { date, title: event.title },
-      name: '', reason: '', url: null }];
+  }, [presented, today, locale, agendaKey, linkedPlans]);
+  const plans: SheetPick[] = agenda.map(({ date, event, linked, location, savedUrl }) => {
+    const stored = prepared[event.id];
+    const matches = stored?.signature === planSignature(date, event.title, event.time, location, savedUrl ?? event.recommendation?.url);
+    return { category: 'event_prep', event: { date, title: event.title }, eventTime: event.time,
+      createdOn: linked ? undefined : canvasEventCreatedOn(event), name: '', reason: '', url: null,
+      plan: { id: event.id, card: matches ? stored.card : undefined, failed: matches && !stored.card } };
   });
   plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
@@ -417,7 +410,6 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       }
       if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) !== true) return;
       localStorageClient.removeItem(pendingLocationSettingsKey);
-      void refreshPlansOnEntry(new Date(), area).catch(() => undefined);
       if (initializeRegion || !generalPlaceRegion) {
         setExhibitionArea(rememberExhibitionRegion(area));
         setGeneralPlaceRegion(readGeneralPlaceRegion(locale));
@@ -477,12 +469,26 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     }
   }
   function renderPick(pick: SheetPick, index: number) {
+    if (pick.plan && 'event' in pick) {
+      const plan = pick.plan;
+      const date = parseLocalDateKeyToDate(pick.event.date);
+      return <View key={plan.id} testID="plan-card" style={[styles.recommendation, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
+        <View style={styles.titleWrap}>
+          <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
+          {date && <ThemedText style={[styles.eventDate, { color: muted }]}>{[`${date.getMonth() + 1}/${date.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}</ThemedText>}
+          <ThemedText style={[styles.eventTitle, { color: heading, flexShrink: 1 }]}>{pick.event.title}</ThemedText>
+        </View>
+        <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted}
+          open={url => open(pick, url)}
+          save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.planOpen' }, 'assistant.compactSave', true)}
+          request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }, JSON.parse(linkedPlans)).catch(() => setPlanFailed(true)); }} />
+      </View>;
+    }
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
     const japanLink = japanFoodLink(pick, locale);
     const naverUrl = japanLink ? null : naverFoodLink(pick, locale);
     const googleLink = japanLink || naverUrl ? null : googleFoodLink(pick, locale);
     const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
-    const searchUrl = pick.category === 'event_prep' && !url ? planSearchUrl(pick.searchQuery, locale) : null;
     const bookingUrl = googleLink?.bookingUrl;
     const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
     const map = naverUrl || googleLink || japanLink?.label === 'assistant.viewGoogleMaps';
@@ -513,7 +519,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const cover = shelfCover || pick.imageUrl;
     const primaryCover = portrait && cover ? preferredAppleBookCover(cover) : cover;
     const area = 'nearbyArea' in pick ? pick.nearbyArea : undefined;
-    const venue = isFoodPick(pick) || ['anniversary', 'friend_meal', 'work_place', 'nearby_place'].includes(pick.category);
+    // Work cards are complete when plan_refresh returns; use an included image if available.
+    const lookupVenuePhoto = isFoodPick(pick) || ['anniversary', 'friend_meal', 'nearby_place'].includes(pick.category);
     const description = <>
       {!!subtitle && !district && !isFoodPick(pick) && <ThemedText style={[fromEvent ? styles.pickName : styles.context, { color: fromEvent ? heading : muted }]}>{subtitle}</ThemedText>}
       {!!pick.reason && <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason}</ThemedText>}
@@ -548,20 +555,19 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
           url={primaryCover} fallbackUrl={cover} portrait={portrait} showPlaceholder={portrait} locale={locale} ink={muted}
           request={pick.category === 'birthday' && isPublicRecommendationUrl(pick.url)
             ? { kind: 'product', url: pick.url }
-            : venue && area ? { kind: 'place', name: pick.name, area }
+            : lookupVenuePhoto && area ? { kind: 'place', name: pick.name, area }
             : portrait && !shelfBook && isPublicRecommendationUrl(pick.url)
               ? { kind: 'book', url: pick.url, name: pick.name } : undefined} />
         {portrait && <View style={styles.bookCopy}>{description}</View>}
       </View>
-      {(shelfBook || isPublicRecommendationUrl(url) || searchUrl) && <View style={styles.actionRow}>
-        <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(searchUrl ? 'assistant.searchPlanInfo' : link)}
-          onPress={() => open(pick, searchUrl ?? url ?? '')} style={styles.cardAction}>
+      {(shelfBook || isPublicRecommendationUrl(url)) && <View style={styles.actionRow}>
+        <Pressable testID={'qa-'+pick.category} accessibilityRole="link" accessibilityLabel={t(link)}
+          onPress={() => open(pick, url ?? '')} style={styles.cardAction}>
           {inlineActions ? <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}>
-            <Path strokeLinecap="round" strokeLinejoin="round" d={searchUrl ? 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 5 6 6'
-              : pick.category === 'birthday' ? 'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0s2-5 4-5c3-1 4 5-4 5Z'
+            <Path strokeLinecap="round" strokeLinejoin="round" d={pick.category === 'birthday' ? 'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0s2-5 4-5c3-1 4 5-4 5Z'
               : map || pick.category === 'nearby_place' || pick.category === 'work_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
           </Svg> : <SketchOutline ink={link === 'assistant.viewBook' ? (dark ? ink : '#000') : '#B1A0CD'} />}
-          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(searchUrl ? 'assistant.searchPlanInfo' : naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
           {!inlineActions && <IconSymbol name="arrow.up.right.square" size={14} color={ink} />}
         </Pressable>
         {venueSource && divider}
@@ -686,10 +692,10 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   <MarkedInstruction sentence={t('assistant.addPlanFromHome')} phrase={t('assistant.planButtonPhrase')} ink={ink} />
                 </View>}
                 {section.key === 'plans' && planFailed && !updating && <View style={styles.planRetry}>
-                  <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: ink }]}>
+                  {planFailed && <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: ink }]}>
                     {t('assistant.planRetryPrompt')}
-                  </ThemedText>
-                  <Pressable accessibilityRole="button" onPress={() => setPlanAttempt(value => value + 1)}
+                  </ThemedText>}
+                  <Pressable accessibilityRole="button" onPress={() => { void refreshPlansOnEntry(new Date(), undefined, JSON.parse(linkedPlans)).then(() => setPlanFailed(false), () => setPlanFailed(true)); }}
                     hitSlop={6} style={({ pressed }) => [styles.planRetryButton, { opacity: pressed ? 0.75 : 1 }]}>
                     <ThemedText style={{ color: '#242522', fontSize: 13, lineHeight: 18, fontWeight: '600' }}>{t('assistant.planRetryAction')}</ThemedText>
                   </Pressable>

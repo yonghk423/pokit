@@ -2,6 +2,7 @@ import { weeklyNetflix } from './netflixWeekly.ts';
 import { chartWeek, netflixWeeklyCount } from './netflixChartWeek.ts';
 import { recorder, readUsage } from './openaiUsage.ts';
 import { koreanExhibitionRegion } from './exhibitionRegion.ts';
+import { preparePlanCards } from './planCards.ts';
 import { preparePlans } from './planRefresh.ts';
 import { recommendationPhoto } from './recommendationPhotos.ts';
 import { isExcludedBookRecommendation } from './bookRecommendationPolicy.ts';
@@ -86,11 +87,20 @@ Deno.serve(async (req) => {
       const count = input.weeklyBundle === true ? netflixWeeklyCount : input.dailyRotation === true ? 7 : 3;
       return json({ week, picks: result.data.picks.slice(0, count) });
     }
-    if (input.mode === 'plan_refresh') {
+    if (input.mode === 'plan_refresh' || input.mode === 'plan_cards') {
       try {
-        return json({ plans: await preparePlans(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '', day, input.nearbyArea, record) });
+        if (input.mode === 'plan_cards') {
+          if (typeof input.requestId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId)) {
+            return json({ error: 'invalid_request_id' }, 400);
+          }
+          const claim = await db.rpc('claim_plan_card_request', { p_user: user, p_request: input.requestId });
+          if (claim.error) return json({ error: 'storage_error' }, 503);
+          if (!claim.data) return json({ error: 'already_requested' }, 409);
+        }
+        const prepare = input.mode === 'plan_cards' ? preparePlanCards : preparePlans;
+        return json({ plans: await prepare(input.events, locale, Deno.env.get('OPENAI_API_KEY') ?? '', day, input.nearbyArea, record, Deno.env.get('GOOGLE_PLACES_API_KEY')) });
       } catch (error) {
-        return error instanceof Error && error.message === 'invalid_events'
+        return error instanceof Error && ['invalid_event', 'invalid_events'].includes(error.message)
           ? json({ error: 'invalid_events' }, 400) : json({ error: 'plans_unavailable' }, 503);
       }
     }

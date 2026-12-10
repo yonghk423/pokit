@@ -574,3 +574,56 @@ test('work place requires a sourced venue and fit, in the destination or the con
   assert.equal(checked('공부', '성수', '', '서울 성수동', ''), null);
   assert.equal(checked('성수 카페 데이트', '', '성수', '서울 성수동'), null);
 });
+
+test('one plan request returns a verified work venue with advice for each destination, suppressing generic searches', async t => {
+  const day = '2026-12-10';
+  const events = ['성수에서 작업', '부산 서면에서 공부', 'Work in Soho', '집에서 작업'].map(title => ({ title, date: day, time: '' }));
+  const areas = ['성수', '서면', 'Soho', null];
+  const venues = ['https://m.place.naver.com/restaurant/123/home', 'https://www.diningcode.com/profile.php?rid=abc123', 'https://www.yelp.com/biz/test-soho'];
+  const source = 'https://example.org/work-seats';
+  const provider = t.mock.method(globalThis, 'fetch', async (_, request) => {
+    assert.equal(JSON.parse(request.body).tools[0].type, 'web_search');
+    const links = venues.map((url, eventIndex) => ({ eventIndex, category: 'work_place', titleArea: areas[eventIndex],
+      venueArea: areas[eventIndex], name: 'Work space ' + eventIndex, reason: '개인 좌석이 있어요.', url, evidenceUrl: source }));
+    links.push({ ...links[0], url: 'https://www.diningcode.com/list.php?query=laptop' });
+    return Response.json({ status: 'completed', output: [
+      { type: 'web_search_call', action: { sources: [...links.map(p => p.url), source].map(url => ({ url })) } },
+      { type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ links, plans: areas.map((area, index) => ({
+        index, name: '이용 시간 확인', reason: '도착 전에 확인하세요.', searchQuery: '노트북 작업 집중력 높이는 방법', workPlaceArea: area,
+      })) }) }] },
+    ] });
+  });
+  const plans = await preparePlans(events, 'ko', 'test', day);
+  assert.equal(provider.mock.callCount(), 1);
+  assert.deepEqual(plans.map(plan => plan.links[0]?.url), [...venues, undefined]);
+  assert.ok(plans.every(plan => plan.searchQuery === null && plan.name === '이용 시간 확인' && !plan.workPlaceUnavailable));
+});
+
+test('uses the same response for a directory fallback and reports unverified locations without an advice link', async t => {
+  const day = '2026-12-10';
+  const events = ['연남 카페에서 작업', '판교에서 작업'].map(title => ({ title, date: day, time: '' }));
+  let aiCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, request) => {
+    if (url === 'https://places.googleapis.com/v1/places:searchText') {
+      const query = JSON.parse(request.body).textQuery;
+      assert.doesNotMatch(query, /강남|에서 작업/);
+      return Response.json({ places: [{
+        displayName: { text: '테스트 스터디카페' }, formattedAddress: '서울 마포구 연남동',
+        googleMapsUri: 'https://maps.google.com/?cid=123456', businessStatus: 'OPERATIONAL',
+        types: ['cafe'], primaryTypeDisplayName: { text: '카페' },
+      }] });
+    }
+    aiCalls++;
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({
+      plans: ['연남', '판교'].map((workPlaceArea, index) => ({ index, workPlaceArea, name: '자리 확인', reason: '방문 전에 확인해요.', searchQuery: '집중력 높이는 법' })),
+      links: [],
+    }) }] }] });
+  });
+  const [found, missing] = await preparePlans(events, 'ko', 'test', day, '강남', undefined, 'directory-key');
+  assert.equal(aiCalls, 1);
+  assert.equal(found.links[0].name, '테스트 스터디카페');
+  assert.equal(found.searchQuery, null);
+  assert.equal(missing.workPlaceUnavailable, true);
+  assert.deepEqual(missing.links, []);
+  assert.equal(missing.searchQuery, null);
+});

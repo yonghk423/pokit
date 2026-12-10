@@ -6,9 +6,6 @@ import type { BookChartPosition } from '../../../supabase/functions/daily-recomm
 import { cleanBookDescription } from '../../../supabase/functions/daily-recommendation/bookDescription';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
-import {
-  localCalendarEntries,
-} from './localInputs';
 import { recentRecommendationNames, kstDayKey, readCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
@@ -172,10 +169,9 @@ async function fetchDailyRecommendation(
     : undefined;
   const now = new Date();
   const targetDay = options?.day ?? getLocalDateKey(now);
-  const calendarAnchor = parseLocalDateKeyToDate(targetDay);
-  if (!calendarAnchor) throw new Error('invalid_day');
-  const agenda: CalendarEntry[] = events ??
-    await localCalendarEntries(calendarAnchor);
+  if (!parseLocalDateKeyToDate(targetDay)) throw new Error('invalid_day');
+  // Calendar cards own the agenda on app entry. Explicit legacy callers can still supply events.
+  const agenda: CalendarEntry[] = events ?? [];
   const generalPlaceRegion = readGeneralPlaceRegion(locale);
   const token = await getHeroAiAccessToken();
   const { data, error } = await trackRecommendation(recommendationActivityKey('daily', locale, targetDay), () => getHeroAiAuthClient().functions.invoke<

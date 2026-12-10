@@ -10,7 +10,6 @@ jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
   getHeroAiAccessToken: async () => 'token',
   getHeroAiAuthClient: () => ({ functions: { invoke: mockInvoke } }),
 }));
-jest.mock('./localInputs', () => ({ localCalendarEntries: async () => [] }));
 
 it('shares generation across simultaneous launch and sheet requests and reuses the saved response', async () => {
   clearCachedDailyRecommendation();
@@ -23,6 +22,7 @@ it('shares generation across simultaneous launch and sheet requests and reuses t
       requestDailyRecommendation(undefined, '', { day }),
     ]);
     expect(results[0]).toEqual(results[1]);
+    expect(mockInvoke.mock.calls[0][1].body.events).toEqual([]);
     expect(await requestDailyRecommendation(undefined, '', { day })).toMatchObject({ recommendations: [pick] });
     expect(mockInvoke).toHaveBeenCalledTimes(1);
   } finally {

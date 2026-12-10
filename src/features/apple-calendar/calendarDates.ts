@@ -1,4 +1,4 @@
-export type DeviceEvent = { id: string; calendarId: string; title: string; location?: string; startDate: string | Date; endDate: string | Date; allDay?: boolean; occurrenceStart?: string | Date; calendarTitle?: string; sourceName?: string; sourceType?: string };
+export type DeviceEvent = { id: string; calendarId: string; title: string; location?: string; url?: string; startDate: string | Date; endDate: string | Date; allDay?: boolean; occurrenceStart?: string | Date; calendarTitle?: string; sourceName?: string; sourceType?: string };
 /** EventKit end dates are exclusive, including multi-day all-day events. */
 export function overlapsCalendarRange(event: DeviceEvent, start: Date, end: Date) {
   const from = new Date(event.startDate).getTime(), to = new Date(event.endDate).getTime();
