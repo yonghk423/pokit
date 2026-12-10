@@ -15,8 +15,8 @@ import { inlineNoteHtml, type InlineNoteDocument } from '../lib/inlineNoteHtml';
 
 export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
-export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, randomPrompts = false, onContentHeight, testID, completed = false, ruled, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
-  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; randomPrompts?: boolean;
+export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, onContentHeight, testID, completed = false, ruled, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
+  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean;
   testID?: string; completed?: boolean; onContentHeight?: (height: number) => void;
   ruled?: { color: string; lineHeight: number };
   initialDocument?: InlineNoteDocument; onDocumentChange?: (document: InlineNoteDocument) => void;
@@ -81,8 +81,8 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     scrollToTop: () => { if (ready.current) send('scrollToTop'); },
   }));
   useEffect(() => {
-    if (ready.current) send('style', { ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed });
-  }, [ink, scale, ruled?.lineHeight, ruled?.color, completed]);
+    if (ready.current) send('style', { promptColor, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed });
+  }, [ink, scale, ruled?.lineHeight, ruled?.color, completed, promptColor, initialized]);
   useEffect(() => {
     if (ready.current) {
       send('placeholder', { text: effectivePlaceholder, dice: randomPrompts, animate: animatePrompt.current });
@@ -128,7 +128,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
         // Paint the text first. Decorations hydrate independently in fixed-size slots.
         void assetDataUri(fontSources[fontId]).catch(() => null).then(fontUri => {
           if (!mounted.current || generation.current !== currentGeneration) return;
-          send('initialize', { document, images: {}, fontUri, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed, placeholder: effectivePlaceholder, dice: randomPrompts });
+          send('initialize', { promptColor, document, images: {}, fontUri, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed, placeholder: effectivePlaceholder, dice: randomPrompts });
           ready.current = true;
           for (const id of new Set(document.icons)) {
             if (!sources[id]) continue;

@@ -3253,7 +3253,7 @@
   "calendar.range.weekCount": "選択した週の大切な予定 {count}件",
   "calendar.range.add": "＋ イベントを追加",
   "calendar.range.empty": "日別のイベントに星を付けると、ここに表示されます。",
-  "canvas.event.add": "イベントを追加",
+  "canvas.event.add": "主な予定を追加",
   "canvas.event.edit": "イベントを編集",
   "canvas.event.title": "イベント名",
   "canvas.event.starHelpTitle": "星マークについて",
@@ -4056,5 +4056,6 @@
   "calendar.clipYellow": "黄色のダブルクリップ",
   "calendar.clipPink": "ピンクのダブルクリップ",
   "calendar.moreCategories": "下にほかのカテゴリーがあります",
-  "notes.insertIcon": "アイコンを追加"
+  "notes.insertIcon": "アイコンを追加",
+  "canvas.event.titlePlaceholder": "入力してください"
 }

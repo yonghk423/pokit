@@ -28,7 +28,7 @@
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.5.23</string>
+    <string>2.5.24</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>GIDClientID</key>
@@ -56,7 +56,7 @@
       </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>175</string>
+    <string>176</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>LSApplicationQueriesSchemes</key>

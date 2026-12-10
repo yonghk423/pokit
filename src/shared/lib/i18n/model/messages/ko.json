@@ -3314,7 +3314,7 @@
   "calendar.range.weekCount": "선택한 주 중요 이벤트 {count}개",
   "calendar.range.add": "+ 이벤트 추가",
   "calendar.range.empty": "날짜별 이벤트를 추가하면 여기에 모여요.",
-  "canvas.event.add": "이벤트 추가",
+  "canvas.event.add": "주요 일정 추가",
   "canvas.event.edit": "이벤트 수정",
   "canvas.event.title": "이벤트 이름",
   "canvas.event.starHelpTitle": "별 표시 안내",
@@ -3324,7 +3324,7 @@
   "canvas.event.important": "중요 이벤트",
   "canvas.event.deleteTitle": "이벤트 삭제",
   "canvas.event.deleteMessage": "이 이벤트를 삭제할까요?",
-  "canvas.event.placeholder": "일정을 계획해 보세요",
+  "canvas.event.placeholder": "화면을 눌러 일정을 계획해 보세요",
   "polaroid.editor.proFilmNotice": "따뜻한 필름·흑백 감성·크림톤은 무료예요. 나머지 필름은 미리보기는 무료이며, 적용·저장·공유할 때 Pro가 필요해요.",
   "polaroid.editor.proFilmPromotionNotice": "따뜻한 필름·흑백 감성·크림톤은 무료예요. 나머지 Pro 필름도 11월 무료 체험 기간에는 적용·저장·공유할 수 있어요.",
   "ui.4af5716ff98e": "삭제 ({count})",
@@ -4056,5 +4056,6 @@
   "calendar.clipYellow": "노란색 바인더 집게",
   "calendar.clipPink": "분홍색 바인더 집게",
   "calendar.moreCategories": "아래에 카테고리가 더 있어요.",
-  "notes.insertIcon": "아이콘 추가"
+  "notes.insertIcon": "아이콘 추가",
+  "canvas.event.titlePlaceholder": "주요 일정을 입력해주세요."
 }

@@ -48,6 +48,9 @@ import { setMonthlyCanvasExpanded } from '../model/monthlyCanvasExpansion';
 
 import { linkedEventKey, toggleLinkedEventStar, useLinkedEventStars } from '../model/linkedEventStars';
 
+const promptPastels = ['#DC9EA9', '#E6AB91', '#DBBB79', '#B7C98C', '#94C4A7',
+  '#89C3BE', '#97B9D7', '#A9ABDA', '#C1A6D5', '#DDAAC8'];
+
 type NoteColor = 'pen' | 'paper';
 const graphiteSources = { ...controlIllustrationArtwork, ...routineIllustrationSources };
 const noteIllustrations = Object.keys(graphiteSources);
@@ -103,6 +106,11 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   const insets = useSafeAreaInsets();
   const ko = locale === 'ko';
   const [tab, setTab] = useState<'story' | 'calendar' | 'event'>(openEvents === 'calendar' ? 'calendar' : openEvents ? 'event' : 'story');
+  const [promptColorIndex, setPromptColorIndex] = useState(() => Math.floor(Math.random() * promptPastels.length));
+  const changePromptColor = useCallback(() => {
+    const step = 1 + Math.floor(Math.random() * (promptPastels.length - 1));
+    setPromptColorIndex(previous => (previous + step) % promptPastels.length);
+  }, []);
   const monthly = monthlyHeight !== undefined;
   const day = parseLocalDateKeyToDate(date)!;
   const linked = useDeviceEvents(day.getFullYear(), day.getMonth(), ko, !monthly);
@@ -184,13 +192,14 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
   }, [expansion]);
   const settlePanel = useCallback((state: boolean | 'hidden') => {
     const open = state === true;
+    if (open || (state === false && currentExpansion.current < 0)) changePromptColor();
     setLowered(state === 'hidden');
     localStorageClient.setJson('pokit:canvas-panel-lowered', state === 'hidden');
     setExpanded(open);
     if (monthly) setMonthlyCanvasExpanded(open);
     localStorageClient.setJson('pokit:canvas-panel-expanded', open);
     Animated.spring(expansion, { toValue: state === 'hidden' ? -1 : open ? 1 : 0, stiffness: 240, damping: 28, mass: 1, useNativeDriver: false }).start();
-  }, [expansion]);
+  }, [changePromptColor, expansion, monthly]);
   const clipGesture = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
@@ -289,9 +298,9 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
         </Animated.View> : null}
         {!editing && !monthly && !panelPaper && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canvasPaper, opacity: paperOpacity, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' }]}><AppWallpaperBackground /></Animated.View>}
 
-      <View style={{ display: tab === 'story' && (!lowered || editing) ? 'flex' : 'none', position: 'absolute', left: 20, right: 28, top: editing ? 0 : 8, bottom: 0 }}>
+      <View style={{ display: tab === 'story' && (!lowered || editing) ? 'flex' : 'none', position: 'absolute', left: 20, right: 28, top: editing ? 0 : 28, bottom: 0 }}>
         <HeroInlineNote key={storageKey} ref={inlineNote} storageKey={storageKey} sources={noteIllustrationSources} ink={noteInk} onIllustrationInserted={rememberIllustration}
-          randomPrompts={!monthly && writingPromptsEnabled}
+          promptColor={promptPastels[promptColorIndex]} randomPrompts={!monthly && writingPromptsEnabled}
           placeholder={monthly ? (translateUiText("이달의 이야기를 적어보세요.")) : t('comicDay.memoHint')}
           onFocusChange={setEditing} />
       </View>
@@ -328,9 +337,9 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
           </View>
         ))}
       </ScrollView> : null}
-      {tab === 'event' ? <View testID="hero-canvas-own-events" style={{ position: 'absolute', left: 28, right: 28, top: editing ? 0 : 8, bottom: 0 }}>
+      {tab === 'event' ? <View testID="hero-canvas-own-events" style={{ position: 'absolute', left: 28, right: 28, top: editing ? 0 : 28, bottom: 0 }}>
         <EventTitleField key={eventKey + ':' + ownEvents.length} webRef={eventInput} initialText={eventTitle} ids={eventIcons} sources={noteIllustrationSources}
-          ink={eventInk} hint={t('canvas.event.placeholder')} label={translateUiText("이벤트 이름")} enabled={eventsReady}
+          promptColor={promptPastels[promptColorIndex]} ink={eventInk} hint={t('canvas.event.placeholder')} label={translateUiText("이벤트 이름")} enabled={eventsReady}
           onFocus={() => { setEditing(true); setShowTime(false); }} onText={doc => { setEventTitle(doc.text); setEventIcons(doc.icons); }} />
         {editing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
@@ -353,6 +362,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
         {(monthly ? ['story'] as const : ['story', 'calendar', 'event'] as const).map(value => <Pressable key={value} testID={`hero-canvas-tab-${value}`} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} onPress={() => {
           void Haptics.selectionAsync();
           Keyboard.dismiss();
+          if (value !== tab) changePromptColor();
           setTab(value);
         }} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><ThemedText style={{ color: ink, fontSize: 15, textAlign: 'center', opacity: tab === value ? 1 : 0.5, textDecorationLine: tab === value ? 'underline' : 'none' }}>{value === 'story' ? (monthly ? (translateUiText("월간 기록")) : (translateUiText("나의 이야기"))) : value === 'calendar' ? (translateUiText("캘린더")) : (translateUiText("이벤트"))}</ThemedText></Pressable>)}
       </View> : null}
@@ -401,7 +411,7 @@ export function HeroCanvasNote({ date, ink, initialHeight = 0, monthlyHeight, ke
           label={picker === 'pen' ? translateUiText("글자색") : translateUiText("배경색")} />
       </Animated.ScrollView> : null}
       {editing && <View style={{ position: 'absolute', left: 20, right: 20, bottom: 0, height: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: `${ink}33`, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable testID="hero-canvas-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={translateUiText("키보드 내리기")} onPress={() => { inlineNote.current?.blur(); Keyboard.dismiss(); setEditing(false); }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable testID="hero-canvas-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={translateUiText("키보드 내리기")} onPress={() => { inlineNote.current?.blur(); eventInput.current?.injectJavaScript("window.note.blur();true;"); Keyboard.dismiss(); setEditing(false); }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={ink} />
         </Pressable>
         {(['pen', 'paper'] as const).map(kind => <Pressable key={kind} accessibilityRole="button" onPress={() => {

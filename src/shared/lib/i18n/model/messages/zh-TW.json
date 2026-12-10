@@ -3253,7 +3253,7 @@
   "calendar.range.weekCount": "所選週的重要行程 {count} 筆",
   "calendar.range.add": "＋ 新增事件",
   "calendar.range.empty": "為日記中的事件加上星號，就會顯示在這裡。",
-  "canvas.event.add": "新增活動",
+  "canvas.event.add": "新增主要行程",
   "canvas.event.edit": "編輯活動",
   "canvas.event.title": "活動名稱",
   "canvas.event.starHelpTitle": "星號說明",
@@ -4056,5 +4056,6 @@
   "calendar.clipYellow": "黃色長尾夾",
   "calendar.clipPink": "粉紅色長尾夾",
   "calendar.moreCategories": "下方還有其他類別",
-  "notes.insertIcon": "插入圖示"
+  "notes.insertIcon": "插入圖示",
+  "canvas.event.titlePlaceholder": "請輸入"
 }

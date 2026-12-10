@@ -3314,7 +3314,7 @@
   "calendar.range.weekCount": "Important events for the selected week ({count})",
   "calendar.range.add": "+ Add event",
   "calendar.range.empty": "Star an event in your diary to see it here.",
-  "canvas.event.add": "Add event",
+  "canvas.event.add": "Add key event",
   "canvas.event.edit": "Edit event",
   "canvas.event.title": "Event name",
   "canvas.event.starHelpTitle": "About event stars",
@@ -4056,5 +4056,6 @@
   "calendar.clipYellow": "Yellow binder clip",
   "calendar.clipPink": "Pink binder clip",
   "calendar.moreCategories": "More categories below",
-  "notes.insertIcon": "Insert icon"
+  "notes.insertIcon": "Insert icon",
+  "canvas.event.titlePlaceholder": "Please enter"
 }

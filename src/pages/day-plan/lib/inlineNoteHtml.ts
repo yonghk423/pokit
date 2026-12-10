@@ -6,6 +6,9 @@ html,body{margin:0;padding:0;background:transparent;height:100%;}body{font:17px/
 #editor[data-empty="true"]:not(:focus)::before{content:attr(data-placeholder);opacity:.55;pointer-events:none;display:block;transition:opacity 220ms ease-out;}
 #editor[data-dice="true"][data-empty="true"]:not(:focus)::before{padding-right:56px;min-height:44px;}
 #editor[data-empty="true"][data-prompt-fading="true"]:not(:focus)::before{opacity:0;transition-duration:120ms;}
+#editor[data-underlined="true"][data-empty="true"]:not(:focus)::before{width:fit-content;max-width:100%;box-sizing:border-box;padding:0 0 4px;min-height:0;background-image:var(--prompt-line);background-size:100% 4px;background-position:left bottom;background-repeat:no-repeat;opacity:1;color:color-mix(in srgb,currentColor 55%,transparent);}
+#editor[data-underlined="true"][data-dice="true"]::before{max-width:calc(100% - 56px)!important;}
+#editor[data-underlined="true"][data-prompt-fading="true"][data-empty="true"]:not(:focus)::before{opacity:0;}
 @media(prefers-reduced-motion:reduce){#editor[data-empty="true"]:not(:focus)::before{transition:none;}}
 </style></head><body><div id="editor" role="textbox" aria-multiline="true"></div><style id="font"></style><script>
 const editor=document.getElementById('editor');let savedRange=null,promptTimer=null;
@@ -65,7 +68,13 @@ window.note={
   }
   reportFocus();
  },
- style(value){editor.style.textDecoration=value.completed?'line-through':'none';editor.style.color=value.ink;editor.style.fontSize=value.size+'px';editor.style.lineHeight=value.lineHeight+'px';editor.style.backgroundImage=value.ruleColor?'repeating-linear-gradient(to bottom,transparent 0,transparent '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+value.lineHeight+'px)':'none';},
+ style(value){
+  editor.dataset.underlined=String(!!value.promptColor);
+  if(value.promptColor){
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 4" preserveAspectRatio="none"><path d="M2 3 Q52 0 98 2" fill="none" stroke="'+value.promptColor+'" stroke-width="2" stroke-linecap="round"/></svg>';
+   editor.style.setProperty('--prompt-line','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+  }
+  editor.style.textDecoration=value.completed?'line-through':'none';editor.style.color=value.ink;editor.style.fontSize=value.size+'px';editor.style.lineHeight=value.lineHeight+'px';editor.style.backgroundImage=value.ruleColor?'repeating-linear-gradient(to bottom,transparent 0,transparent '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+value.lineHeight+'px)':'none';},
  font(uri){document.getElementById('font').textContent='@font-face{font-family:diary;src:url('+uri+');}';},
  images(values){editor.querySelectorAll('img').forEach(img=>{const uri=values[img.dataset.id];if(uri&&img.getAttribute('src')!==uri)img.src=uri;});},
  async initialize(value){

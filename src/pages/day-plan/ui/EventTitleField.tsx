@@ -15,8 +15,8 @@ const source = { html: inlineNoteHtml.replace('</body>', `
     });
   </script></body>`) };
 
-export function EventTitleField({ webRef, initialText, ids, sources, ink, hint, label, enabled, onFocus, onText }: {
-  webRef: Ref<WebView>; initialText: string; ids: string[]; sources: Record<string, number>; ink: string; hint: string;
+export function EventTitleField({ webRef, initialText, ids, sources, ink, promptColor, hint, label, enabled, onFocus, onText }: {
+  webRef: Ref<WebView>; initialText: string; ids: string[]; sources: Record<string, number>; ink: string; promptColor?: string; hint: string;
   label: string; enabled: boolean; onFocus: () => void; onText: (text: InlineNoteDocument) => void;
 }) {
   const web = useRef<WebView>(null);
@@ -37,7 +37,7 @@ export function EventTitleField({ webRef, initialText, ids, sources, ink, hint, 
       if (!active) return;
       const imagesById = Object.fromEntries(ids.map((id,index) => [id,images[index]]));
       const send = (method: string, value: unknown) => web.current?.injectJavaScript('window.note.'+method+'('+JSON.stringify(value)+');true;');
-      const style = {ink, size: 17 * scale, lineHeight: Math.max(28,25 * scale)};
+      const style = {promptColor, ink, size: 17 * scale, lineHeight: Math.max(28,25 * scale)};
       if (!initialized.current && enabled) {
         initialized.current = true;
         send('initialize', {...style, document:initialDocument.current, images:imagesById, fontUri:font, placeholder:hint});
@@ -47,7 +47,7 @@ export function EventTitleField({ webRef, initialText, ids, sources, ink, hint, 
       }
     });
     return () => { active = false; };
-  }, [ready, ids, sources, ink, hint, label, enabled, fontId, scale]);
+  }, [ready, ids, sources, ink, promptColor, hint, label, enabled, fontId, scale]);
   return <View style={{height: Math.min(180, Math.max(48,height))}}>
     <WebView ref={node => { web.current=node; if(typeof webRef==='function') webRef(node); else if(webRef) webRef.current=node; }}
       testID="hero-event-title" source={source} originWhitelist={['*']} keyboardDisplayRequiresUserAction={false} hideKeyboardAccessoryView

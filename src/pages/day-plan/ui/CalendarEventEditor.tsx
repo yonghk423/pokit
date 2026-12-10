@@ -7,6 +7,7 @@ import { useTranslation } from '@shared/lib/i18n';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker';
 import { SURFACE_TEXTURE_SOURCES } from '@shared/ui/surface-texture/textureCache';
+import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { HeroPolaroidDatePicker } from './HeroPolaroidDatePicker';
@@ -27,20 +28,15 @@ type Props = {
 
 function PenFrame({ ink, paper }: { ink: string; paper?: string }) {
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, '') + '-paper';
-  const outline = paper
-    ? 'M2 2.5 Q108 0.5 209 2.5 Q313 3.5 418 2 L418.5 72 L417.5 142 Q312 141 211 143 Q106 142 2 143 L2.5 71Z'
-    : 'M2 2.5 Q26 1 51 2 Q73 3 98 2 L97.5 22 L98 41.5 Q73 40.5 50 42 Q27 41 2 42 L2.5 22Z';
+  const outline = 'M2 2.5 Q108 0.5 209 2.5 Q313 3.5 418 2 L418.5 72 L417.5 142 Q312 141 211 143 Q106 142 2 143 L2.5 71Z';
   return <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
-    <Svg width="100%" height="100%" viewBox={paper ? '0 0 420 145' : '0 0 100 44'} preserveAspectRatio="none">
-      {paper && <>
+    {paper && <Svg width="100%" height="100%" viewBox="0 0 420 145" preserveAspectRatio="none">
         <Defs><ClipPath id={clipId}><Path d={outline} /></ClipPath></Defs>
         <Path d={outline} fill={paper} />
         <SvgImage href={SURFACE_TEXTURE_SOURCES.paper} width={420} height={145} preserveAspectRatio="xMidYMid slice"
           clipPath={`url(#${clipId})`} opacity={0.32} style={{ mixBlendMode: 'multiply' }} />
-      </>}
-      <Path d={outline} fill="none" stroke={ink} strokeOpacity={paper ? 0.55 : 0.38} strokeWidth={0.9}
-        strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </Svg>
+    </Svg>}
+    <HanddrawnFrame color={ink} />
   </View>;
 }
 
@@ -82,7 +78,7 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
         <ThemedText style={[styles.label, text]}>{dateLabel} ⌄</ThemedText>
       </Pressable>}
     </View>
-    <ThemedTextInput testID="calendar-event-title" accessibilityLabel={t('canvas.event.title')} placeholder={t('canvas.event.title')}
+    <ThemedTextInput testID="calendar-event-title" accessibilityLabel={t('canvas.event.title')} placeholder={t('canvas.event.titlePlaceholder')}
       value={title} onChangeText={setTitle} multiline returnKeyType="done" submitBehavior="submit" onSubmitEditing={save} placeholderTextColor={colors.ink + '99'} style={[styles.input, text]} />
     <Svg accessible={false} width="100%" height={3} viewBox="0 0 400 3" preserveAspectRatio="none">
       <Path d="M0 1.3 Q108 0.5 206 1.7 T400 1" fill="none" stroke={colors.ink} strokeOpacity={0.28}
