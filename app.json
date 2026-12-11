@@ -56,7 +56,7 @@
       "version": "2.5.25",
       "versionCode": 177,
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#9B93A9",
         "foregroundImage": "./assets/daylight-photo-calendar-icon.png"
       },
       "edgeToEdgeEnabled": true,
