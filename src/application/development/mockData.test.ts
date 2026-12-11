@@ -153,20 +153,21 @@ it.each(['empty', 'missing'])('repairs a %s mock diary library even when the see
 
 it('adds independent notes to the English mock profile once and respects deletions', () => {
   setDevelopmentStorageProfile('en');
-  localStorageClient.removeItem('pokit:mock-english-independent-notes-v1');
+  localStorageClient.removeItem('pokit:mock-english-independent-notes-v3');
   const personal = { id: 'own', text: 'My own note', updatedAt: 123 };
   saveIndependentNotes([personal]);
   ensureDevelopmentMockData(false, '2026-11-25');
   const notes = readIndependentNotes();
-  expect(notes).toHaveLength(4);
-  expect(notes[0]).toEqual(personal);
-  expect(notes[1].todos?.map(todo => todo.completed)).toEqual([true, false, false]);
+  expect(notes).toHaveLength(5);
+  expect(notes).toContainEqual(personal);
+  expect(notes[0]).toMatchObject({ id: 'mock-note:picnic' });
+  expect(notes[0].todos?.map(todo => todo.completed)).toEqual([true, true, false, false, true, false, true, false]);
   saveIndependentNotes([personal]);
   ensureDevelopmentMockData(false, '2026-11-26');
   expect(readIndependentNotes()).toEqual([personal]);
   setDevelopmentStorageProfile('ja');
   ensureDevelopmentMockData(false, '2026-11-25');
-  expect(readIndependentNotes().some(note => note.id === 'mock-note:picnic')).toBe(false);
+  expect(readIndependentNotes().some(note => note.id === 'mock-note:birthday')).toBe(false);
 });
 
 it('seeds thirty distinct books across four months only in the English mock shelf and preserves edits', () => {

@@ -1,3 +1,4 @@
+import { AgendaEventFields } from './AgendaEventFields';
 import { PosterCalendarDateMark, type PosterDateStyle } from './PosterCalendarDateMark';
 import { ImportantEventStar } from './EventStar';
 import { CalendarEventEditor } from './CalendarEventEditor';
@@ -77,6 +78,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const days = useMemo(() => weeks.flat(), [weeks]);
   const keys = days.map(getLocalDateKey);
   const focusKey = controls.selectedDate;
+  const todayKey = getLocalDateKey(today);
   const agendaDays = useMemo(() => buildWeekCalendarRow(today), [today]);
   const ownEvents = useRangeCanvasEvents(keys);
   const { agenda } = usePlannerEvents(agendaDays, agendaLinkedEvents);
@@ -250,9 +252,9 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
           style={[styles.agendaRow, controls.agendaTheme && { borderColor: controls.agendaTheme.rule }]}>
           <Pressable accessibilityRole="button" testID={`illustration-planner-event-${date}-${event.id}`}
             onPress={() => linked ? onOpenEvents(date, 'calendar') : onOpenEvents(date)} style={styles.agendaEvent}>
-            <ThemedText style={[styles.agendaDate, { color: agendaInk }]}>{Number(date.slice(5, 7))}/{Number(date.slice(8))}</ThemedText>
-            {!!event.time && <ThemedText style={{ color: agendaInk, fontSize: 12 }}>{event.time}</ThemedText>}
-            <ThemedText style={[styles.agendaLabel, { color: agendaInk }]}>{event.title}</ThemedText>
+            <AgendaEventFields date={date} todayKey={todayKey} event={event}
+              dateStyle={[styles.agendaDate, { color: agendaInk }]} timeStyle={{ color: agendaInk, fontSize: 12 }}
+              titleStyle={[styles.agendaLabel, { color: agendaInk }]} />
           </Pressable>
           {event.important === true && <ImportantEventStar testID={`illustration-planner-star-${date}-${event.id}`} eventId={event.id}
             title={event.title} ink={agendaInk} active

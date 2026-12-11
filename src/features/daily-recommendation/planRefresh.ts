@@ -9,6 +9,7 @@ import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import type { PlanCard, PlanInput } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 import { assistantLocationChoiceKey } from './cache';
+import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { linkedCalendarEntries } from './localInputs';
 import { readNearbyArea } from './nearbyArea';
 import { recommendationActivityKey, trackRecommendation } from './recommendationActivity';
@@ -22,7 +23,20 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-const keyFor = (locale: string) => 'pokit:assistant:plan-cards:v1:' + locale;
+const revisionKey = 'pokit:assistant:plan-card-policy:v2';
+const keyFor = (locale: string) =>
+  'pokit:assistant:plan-cards:v2:' + (storage.getJson<number>(revisionKey) ?? 0) + ':' + locale;
+
+async function selectPlanRevision() {
+  try {
+    const revision = await fetchRecommendationCacheRevision();
+    if (storage.getJson<number>(revisionKey) === revision) return;
+    storage.setJson(revisionKey, revision);
+    listeners.forEach(listener => listener());
+  } catch (error) {
+    if (!storage.getJson<number>(revisionKey)) throw error;
+  }
+}
 export function planSignature(date: string, title: string, time = '', location = '', savedUrl = '') {
   return JSON.stringify([date, title.trim(), time, location, savedUrl]);
 }
@@ -56,6 +70,8 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
   const linked = visibleLinked ?? await linkedCalendarEntries(now).catch(() => []);
   const current = new Map<string, Entry>();
   for (const event of [...own, ...linked]) if (event.title.trim()) current.set(event.id, event);
+  if (!current.size) return;
+  await selectPlanRevision();
   const key = keyFor(locale);
   const records = storage.getJson<Plans>(key) ?? {};
   function publish() {
@@ -67,10 +83,13 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
   for (const id of obsolete) delete records[id];
   if (obsolete.length) publish();
 
+  const allowed = () => storage.getJson<boolean>(assistantLocationChoiceKey) === true;
+  const revisit = allowed() && [...current.keys()].some(id => records[id]?.card?.needsArea);
+  const recoveredArea = revisit ? await readNearbyArea() : '';
   const changed = [...current.values()].flatMap(event => {
     const signature = planSignature(event.date, event.title, event.time, event.location, event.savedUrl);
     const existing = records[event.id];
-    if (retry ? retry.id !== event.id : existing?.signature === signature) return [];
+    if (retry ? retry.id !== event.id : existing?.signature === signature && !(existing.card?.needsArea && recoveredArea)) return [];
     const clarification = retry?.clarification?.trim().slice(0, 180) ||
       (existing?.signature === signature ? existing.clarification : undefined);
     return [{ event, signature, clarification }];
@@ -78,8 +97,7 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
   if (!changed.length) return;
   const today = getLocalDateKey(now);
   await trackRecommendation(recommendationActivityKey('plans', locale, today), async () => {
-    const allowed = () => storage.getJson<boolean>(assistantLocationChoiceKey) === true;
-    const area = allowed() ? await readNearbyArea() : '';
+    const area = recoveredArea || (allowed() ? await readNearbyArea() : '');
     async function prepare({ event, signature, clarification }: typeof changed[number]) {
       records[event.id] = { signature, date: event.date, clarification };
       publish();

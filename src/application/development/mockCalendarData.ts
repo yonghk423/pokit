@@ -7,6 +7,7 @@ import { MOCK_PROTAGONISTS, getMockProtagonist, getMockProtagonistName, getMockS
 import type { ComicDayScene } from '@pages/day-plan/lib/heroDayStorage';
 import { readCanvasEvents, saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { developmentArtworkUriAt } from './mockArtwork';
+import { seedEnglishSchedule } from './mockEnglishSchedule';
 const koreanCharacterStories: Record<string, Pick<ComicDayScene, 'image' | 'title' | 'memo'>[]> = {
   'protagonist-5': [
     { image: 'p5-01-platform', title: '기다리는 시간도 내 하루', memo: '기차를 기다리며 잠깐 이어폰을 뺐다. 바쁘게 걷는 사람들 사이에서 나만 잠시 멈춘 기분이었다. 서둘러야 한다는 생각 대신, 오늘은 내 속도로 가도 괜찮다고 마음속으로 이야기했다.' },
@@ -126,7 +127,11 @@ export function addDevelopmentCalendarMockData(date = getLocalDateKey()): boolea
   if (!locale) return false;
   const library = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY);
   if (!Array.isArray(library?.diaries)) return false;
-  const eventsRemoved = locale === 'en' && removeSeededEnglishMockEvents();
+  let scheduleChanged = false;
+  if (locale === 'en') {
+    const removedLegacyEvents = removeSeededEnglishMockEvents();
+    scheduleChanged = seedEnglishSchedule(date) || removedLegacyEvents;
+  }
   const samples = [...buildCalendarMockDiaries(locale, date), ...buildArchiveMockDiaries(locale, date)];
   const sampleById = new Map(samples.map(diary => [diary.id, diary]));
   const datasetVersion = `${CALENDAR_MOCK_CHARACTER_VERSION}:${date}`;
@@ -166,5 +171,5 @@ export function addDevelopmentCalendarMockData(date = getLocalDateKey()): boolea
   const missing = samples.filter(diary => !ids.has(diary.id));
   if (updated || missing.length) localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { ...library, diaries: [...diaries, ...missing] });
   localStorageClient.setItemRaw(CALENDAR_MOCK_CHARACTER_VERSION_KEY, datasetVersion);
-  return eventsRemoved || updated || missing.length > 0;
+  return scheduleChanged || updated || missing.length > 0;
 }

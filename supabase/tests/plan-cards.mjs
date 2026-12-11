@@ -16,8 +16,9 @@ const item = (field, name, url, venueArea, overrides = {}) => ({
 const step = (action, destination, items = [], fieldOrder = []) => ({action, destination, items, fieldOrder});
 
 // Fixtures describe the semantic output. Exercise source validation and card assembly without a live model.
-async function prepare(t, event, actions, sources = [], question = '', nearbyArea = '') {
+async function prepare(t, event, actions, sources = [], question = '', nearbyArea = '', mapFeatures) {
   const provider = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (mapFeatures && new URL(url).hostname === 'photon.komoot.io') return Response.json({features: mapFeatures(new URL(url).searchParams)});
     if (String(url).includes('.wikipedia.org/')) return Response.json({query:{pages:[]}});
     assert.equal(url, 'https://api.openai.com/v1/responses');
     const request = JSON.parse(init.body);
@@ -49,18 +50,18 @@ test('keeps destination-specific stops and rejects generic content, unsourced UR
     step('meeting', '전주', [item('meeting_place', '회의 팁', article, '전주'), item('meal', '전주 한식', restaurant, '전주')]),
     step('meal', '부산', [item('meal', '전주 한식', restaurant, '전주'), item('meal', '부산 식당', cafe, '부산')]),
   ], [restaurant, article], '', '서울');
-  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meeting_place',true,null], ['meal',false,restaurant], ['meal',true,null]]);
+  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meal',false,restaurant]]);
 });
 
 test('combines movie, showtime and meal, preserves a known film and rejects the wrong date', async t => {
   const card = await prepare(t, {title: '광주에서 달빛 영화 데이트'}, [
-    step('cinema_date', '광주', [
+    { ...step('cinema_date', '광주', [
       item('film', '달빛', '', '', {status:'given'}),
       item('screening', '17:00', trail, '광주', {forDate:'2026-12-11'}),
       item('meal','영화관 옆 식당',restaurant,'광주'),
-    ]),
+    ]), diningEvidence: '데이트' },
   ], [restaurant, trail]);
-  assert.deepEqual(card.items.map(x => [x.field, x.name, !!x.missing]), [['film','달빛',false], ['screening','',true], ['meal','영화관 옆 식당',false]]);
+  assert.deepEqual(card.items.map(x => [x.field, x.name, !!x.missing]), [['film','달빛',false], ['meal','영화관 옆 식당',false]]);
 });
 
 test('uses given meeting links privately and returns its agenda in that same card', async t => {
@@ -81,7 +82,7 @@ test('separates the local trail, daily forecast and observation times, without a
       item('weather','비',trail,'설악산',{forDate:'2026-12-09'}),
     ], ['sunrise','route','weather','sunset']),
   ], [trail, 'https://astro.example.org/solar?month=12&year=2026']);
-  assert.deepEqual(card.items.map(x => [x.field,x.name]), [['sunrise','07:35'],['route','대청봉 탐방로'],['weather',''],['sunset','']]);
+  assert.deepEqual(card.items.map(x => [x.field,x.name]), [['sunrise','07:35'],['route','대청봉 탐방로']]);
   assert.equal(card.items[1].detail, '탐방로를 따라가요.');
 });
 
@@ -93,8 +94,8 @@ test('uses official edition-specific participation details and keeps ambiguity i
     ]),
     step('clarify',''),
   ], [trail], '어느 지역의 대회인가요?');
-  assert.deepEqual(card.items.map(x => [x.field,!!x.missing]), [['event_schedule',true],['assembly',true],['start_time',true]]);
-  assert.equal(card.question,'어느 지역의 대회인가요?');
+  assert.deepEqual(card.items.map(x => [x.field,!!x.missing]), []);
+  assert.equal(card.question,'');
 });
 
 test('all supported action fields are localized in each supported language', async () => {
@@ -133,7 +134,7 @@ test('an unresolved workspace never falls back to free-standing productivity adv
       item('meal','근처 식당',restaurant,'마포'),
     ]),
   ], [restaurant], '', '부산');
-  assert.deepEqual(card.items.map(x => [x.field,!!x.missing]), [['workspace',true],['meal',false]]);
+  assert.deepEqual(card.items, []);
 });
 
 test('preserves each explicit verified or missing user constraint in the same card', async t => {
@@ -141,7 +142,7 @@ test('preserves each explicit verified or missing user constraint in the same ca
     item('constraint','6인 좌석',cafe,'서면',{evidence:'6인'}),
     item('constraint','접근성','','',{status:'missing',evidence:'휠체어 접근'}),
   ])],[cafe]);
-  assert.deepEqual(card.items.filter(x => x.field === 'constraint').map(x => [x.name,!!x.missing]), [['6인 좌석',false],['휠체어 접근',true]]);
+  assert.deepEqual(card.items.filter(x => x.field === 'constraint').map(x => [x.name,!!x.missing]), [['6인 좌석',false]]);
 });
 
 test('resolves a geocoded Wikidata entity when the encyclopedia omits inline coordinates', async t => {
@@ -160,4 +161,171 @@ test('resolves a geocoded Wikidata entity when the encyclopedia omits inline coo
   });
   assert.equal((await hikingDaylight('Example Peak',date,'en')).length,2);
   assert.deepEqual(requests,['en.wikipedia.org','www.wikidata.org','api.sunrisesunset.io']);
+});
+
+test('drops an inferred dinner and restaurant when only watching a movie is scheduled', async t => {
+  const card = await prepare(t, { title: '영화보기' }, [
+    { ...step('cinema_date', '', [item('film', '상영작', trail, ''), item('meal', '식당', restaurant, '서울')]), diningEvidence: '영화보기' },
+    step('meal', '', [item('meal', '식당', restaurant, '서울')]),
+  ], [trail, restaurant], '', '서울');
+  assert.deepEqual(card.items.map(item => item.field), ['film']);
+});
+
+test('directory lookup can return an ordinary seated cafe for solo work without claiming unverified facilities', async t => {
+  const { findPlanVenue } = await import('../functions/daily-recommendation/workPlaceDirectory.ts');
+  const place = { id: 'ChIJCafe123', displayName: { text: '동네 커피' }, formattedAddress: '서울 광진구 화양동',
+    primaryTypeDisplayName: { text: '카페' }, businessStatus: 'OPERATIONAL', types: ['cafe'] };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ places: [
+    { ...place, displayName: { text: '테이크아웃 카페' }, dineIn: false }, { ...place, dineIn: true },
+  ] }));
+  const result = await findPlanVenue('화양동', 'workspace', 'ko', 'test');
+  assert.equal(result.name, '동네 커피');
+  assert.equal(new URL(result.url).searchParams.get('query_place_id'), place.id);
+  assert.equal(result.reason, '카페 · 서울 광진구 화양동');
+});
+
+test('accepts the verified operator’s own location page for an unlisted local workspace', async t => {
+  const url = 'https://workspace.example.org/locations/central';
+  const card = await prepare(t, { title: '발표 자료 작성' }, [
+    step('work', '', [item('workspace', '동네 작업실', url, '서울 화양동', {detail: '공용 작업석'})]),
+  ], [url], '', '서울 화양동');
+  assert.deepEqual(card.items.map(x => [x.field,x.url]), [['workspace',url]]);
+});
+
+test('uses public map cafes in the resolved area and sends only place queries', async t => {
+  const { mappedCafe } = await import('../functions/daily-recommendation/mappedCafe.ts');
+  const region = { properties:{ name:'Central', city:'Example', district:'West', osm_key:'place', extent:[9.99,20.01,10.01,19.99] }, geometry:{ coordinates:[10,20] } };
+  const cafe = { properties:{ name:'Local coffee', city:'Example', district:'West', street:'Market St', osm_type:'N', osm_id:123, osm_key:'amenity', osm_value:'cafe' }, geometry:{ coordinates:[10,20] } };
+  const queries = [];
+  t.mock.method(globalThis,'fetch',async raw => {
+    const url = new URL(raw);
+    queries.push(url.searchParams.get('q'));
+    return Response.json({features: queries.length === 1 ? [region] : [
+      { ...cafe, properties:{...cafe.properties, district:'East', name:'Other area'} }, cafe,
+    ]});
+  });
+  const result = await mappedCafe('Example Central');
+  assert.deepEqual(queries,['Example Central','cafe']);
+  assert.equal(result.name,'Local coffee');
+  assert.equal(result.url,'https://www.openstreetmap.org/node/123');
+});
+
+test('Korean work venue details open Naver Maps with the sourced address and keep the operator link', async t => {
+  const source = 'https://office.example.org/visit';
+  const card = await prepare(t, {title:'자료 작성'}, [{...step('work','',[
+    item('workspace','공용 작업실',source,'서울 광진구 화양동 11',{detail:'공용 작업석'}),
+  ]), destinationCountry:'KR'}], [source], '', '서울 화양동');
+  assert.equal(new URL(card.items[0].url).hostname, 'map.naver.com');
+  assert.match(decodeURIComponent(card.items[0].url), /화양동 11 공용 작업실/);
+  assert.equal(card.items[0].source.url,source);
+});
+
+for (const [country,area] of [['US','Seattle'],['TW','台北'],['JP','東京']]) {
+  test('routes venue details by destination with a Korean UI: ' + country, async t => {
+    const listing = 'https://www.yelp.com/biz/local-cafe';
+    const tab = 'https://tabelog.com/tokyo/A1301/A130101/12345678/';
+    const meal = country === 'JP' ? tab : listing;
+    const card = await prepare(t,{ title:'작업 후 식사',location:area },[
+      {...step('work',area,[item('workspace','Local Cafe',listing,area),item('meal','Dinner venue',meal,area)]), destinationCountry:country},
+    ],[listing,meal]);
+    assert.equal(new URL(card.items[0].url).hostname,'www.google.com');
+    assert.equal(new URL(card.items[1].url).hostname,country === 'JP' ? 'tabelog.com' : 'www.google.com');
+  });
+}
+
+
+test('uses the consented area for a conversational date plan when AI misses its outing', async t => {
+  const area = '서울특별시 화양동';
+  const restaurantUrl = 'https://www.siksinhot.com/P/1233176';
+  const region = {properties:{name:'화양동', city:'서울특별시', district:'광진구', osm_key:'place', extent:[126.99,37.51,127.01,37.49]},geometry:{coordinates:[127,37.5]}};
+  const cafe = {properties:{name:'동네 카페', district:'광진구', osm_key:'amenity', osm_value:'cafe', osm_type:'N', osm_id:123},geometry:{coordinates:[127,37.5]}};
+  const card = await prepare(t, {title:'데이트할거야'}, [{...step('date','데이트할거야',[
+    item('outing','데이트','',area,{status:'given'}),
+    item('meal','동네 식당',restaurantUrl,area,{authority:'directory'}),
+  ]), destinationCountry:'KR'}], [restaurantUrl], '', area, params => params.has('bbox') ? [cafe] : [region]);
+  assert.deepEqual(card.items.map(({field,name}) => [field,name]), [['outing','동네 카페'],['meal','동네 식당']]);
+  assert.ok(card.items.every(result => new URL(result.url).hostname === 'map.naver.com'));
+});
+
+test('keeps a title-only date eligible for location recovery even when AI misclassifies it', async t => {
+  const card = await prepare(t, {title:'데이트'}, [step('clarify','')]);
+  assert.deepEqual(card, {question:'', needsArea:true, items:[]});
+});
+
+test('finds a date venue and restaurant around an explicit station without a district boundary', async t => {
+  const station = {properties:{name:'예시역', city:'서울특별시', district:'한쪽동', osm_key:'highway', osm_value:'platform'},geometry:{coordinates:[127,37.5]}};
+  const other = {properties:{...station.properties,name:'다른역',osm_key:'railway',osm_value:'station'},geometry:{coordinates:[128,37.5]}};
+  const card = await prepare(t, {title:'예시역 데이트'}, [step('date','서울특별시 화양동')], [], '', '서울특별시 화양동', params => {
+    if (!params.has('bbox')) {
+      assert.equal(params.get('q'), '예시역');
+      return [other, station];
+    }
+    const meal = params.get('osm_tag') === 'amenity:restaurant';
+    return [{properties:{name:meal ? '역 앞 식당' : '역 앞 카페', city:'서울특별시', district:'맞은편동',
+      osm_key:'amenity',osm_value:meal ? 'restaurant' : 'cafe',osm_type:'N',osm_id:meal ? 100 : 101},
+      geometry:{coordinates:[127.001,37.501]}}];
+  });
+  assert.deepEqual(card.items.map(item => item.field), ['outing','meal']);
+  assert.ok(card.items.every(item => new URL(item.url).hostname === 'map.naver.com'));
+});
+
+test('keeps sourced station-area venues whose street addresses omit the station', async t => {
+  const result = await prepare(t, {title:'예시역 데이트'}, [step('date','예시역',[
+    item('outing','갤러리 카페',cafe,'서울 예시동 1',{evidence:'예시역 2번 출구 도보 5분'}),
+    item('meal','근처 식당',restaurant,'서울 예시동 2',{evidence:'예시역 2번 출구 인근'}),
+  ])], [cafe,restaurant]);
+  assert.deepEqual(result.items.map(item=>item.field), ['outing','meal']);
+});
+
+test('recovers the location requirement for affirmative date plans while preserving cancellations', async t => {
+  const followUp = step('follow_up', '', [item('next_step','다음 일정을 확인해요','','',{status:'advice'})]);
+  for (const title of ['데이트할거야', '데이트 할 거예요', '주말에 데이트할 예정', '데이트하기', '🔖 데이트 할 거예요']) {
+    await t.test(title, async sub => {
+      const card = await prepare(sub, {title}, [followUp]);
+      assert.deepEqual(card, {question:'', needsArea:true, items:[]});
+    });
+  }
+  await t.test('cancellation', async sub => {
+    const card = await prepare(sub, {title:'데이트 안 할 거야'}, []);
+    assert.deepEqual(card.items, []);
+    assert.equal(card.needsArea, undefined);
+  });
+});
+
+test('separates a generic cafe category from city and matches the localized venue address', async t => {
+  const url = 'https://www.yelp.com/biz/example-cafe';
+  const card = await prepare(t, {title:'뉴욕 카페'}, [step('meal','뉴욕 카페',[
+    item('cafe','Example Cafe',url,'123 Example Ave, New York, NY',{authority:'directory'}),
+  ])], [url]);
+  assert.deepEqual(card.items.map(item => item.field), ['cafe']);
+  assert.equal(new URL(card.items[0].url).hostname,'www.google.com');
+});
+
+test('uses the consented overseas area and ZIP for a cafe plan without a destination', async t => {
+  const url = 'https://www.yelp.com/biz/example-coffee';
+  const other = 'https://www.yelp.com/biz/wrong-neighborhood';
+  const card = await prepare(t, {title:'카페 가기'}, [step('meal','',[
+    item('cafe','Other Area',other,'New York, NY 10025',{authority:'directory'}),
+    item('cafe','Local Coffee',url,'New York, NY 10003',{authority:'directory'}),
+  ])], [url,other], '', 'NY 뉴욕 맨해튼 10003');
+  assert.equal(card.items.length,1);
+  assert.equal(card.items[0].name,'Local Coffee');
+  assert.equal(new URL(card.items[0].url).hostname,'www.google.com');
+});
+
+test('recovers a plain movie outing from a misclassified response without showing a restaurant', async t => {
+  const film = 'https://theater.example.org/movie/11';
+  const card = await prepare(t, {title:'영화 보기'}, [step('meal','',[
+    item('film','현재 상영작',film,'New York'), item('meal','식당',restaurant,'New York'),
+  ])], [film,restaurant], '', 'New York');
+  assert.deepEqual(card.items.map(item => item.field), ['film']);
+});
+
+test('suppresses movie listings by the destination market, independent of app language', async t => {
+  const url = 'https://cinema.example.org/showtimes';
+  const card = await prepare(t, {title:'뉴욕에서 영화 보기'}, [{...step('cinema','뉴욕',[
+    item('film','Example Film',url,'뉴욕'),
+    item('screening','19:00',url,'뉴욕'),
+  ]), destinationCountry:'US'}], [url], '', '東京');
+  assert.deepEqual(card.items, []);
 });

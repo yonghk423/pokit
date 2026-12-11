@@ -109,6 +109,7 @@ function linkRules(locale: RecommendationLocale, gift: boolean): [string, RegExp
     ]
     : [
       ['place.map.kakao.com', /^\/\d+\/?$/],
+      ['www.siksinhot.com', /^\/P\/\d+\/?$/i],
       ['app.catchtable.co.kr', /^\/ct\/shop\/[\w.-]+\/?$/],
       ['catchtable.net', /^\/shop\/[\w.-]+\/?$/],
       ['www.catchtable.net', /^\/shop\/[\w.-]+\/?$/],

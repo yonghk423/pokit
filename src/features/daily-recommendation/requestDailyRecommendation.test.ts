@@ -77,6 +77,6 @@ it('keeps a Korean-localized Taipei ward out of the Naver map route', () => {
     category: 'cafe' as const, name: 'Cafe', nearbyArea: '타이베이시 신이구 Xicun',
     reason: '', url: 'https://example.com/cafe',
   };
-  expect(naverFoodLink(pick, 'ko')).toBeNull();
-  expect(googleFoodLink(pick, 'ko')?.url).toContain('www.google.com/maps/');
+  expect(naverFoodLink(pick)).toBeNull();
+  expect(googleFoodLink(pick)?.url).toContain('www.google.com/maps/');
 });

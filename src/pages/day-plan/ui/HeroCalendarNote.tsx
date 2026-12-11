@@ -32,7 +32,7 @@ const copy = {
   zh: { deleteNote: '要刪除這篇筆記嗎？', taskHint: '有什麼待辦事項？', hint: '自由寫下想記住的事。', add: '新增筆記', list: '列表', back: '返回筆記', top: '回到頂部', done: '完成', empty: '還沒有筆記，開始寫一篇吧。', untitled: '新筆記' },
 };
 
-export function HeroCalendarNote({ design, height, keyboardVisible = false, onFocus }: { design: string; height: number; keyboardVisible?: boolean; onFocus: () => void }) {
+export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisible = false, onFocus }: { design: string; height: number; bottomInset?: number; keyboardVisible?: boolean; onFocus: () => void }) {
   const { locale, t } = useTranslation();
   const paywall = usePremiumPackPaywall();
   const [colorOpen, setColorOpen] = useState(false);
@@ -167,7 +167,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
     </View>}
     <View style={{ flex: 1, backgroundColor: theme.paper, overflow: 'hidden' }}>
 
-      {listing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20 }}>
+      {listing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}>
         {notes.length === 0 ? <ThemedText style={{ paddingVertical: 20, color: theme.ink }}>{labels.empty}</ThemedText> : notes.map(item => {
           const preview = item.text.trim() || item.todos?.find(todo => todo.text.trim())?.text || labels.untitled;
           const title = preview.split('\n')[0];
@@ -180,7 +180,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
             </Pressable>
           </View>;
         })}
-      </ScrollView> : mode === 'todo' ? <ScrollView ref={todoScroll} onLayout={event => { setTodoViewport(event.nativeEvent.layout.height); if (activeTodo.current) revealTodo(activeTodo.current); }} keyboardDismissMode="none" nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 80 }}>
+      </ScrollView> : mode === 'todo' ? <ScrollView ref={todoScroll} onLayout={event => { setTodoViewport(event.nativeEvent.layout.height); if (activeTodo.current) revealTodo(activeTodo.current); }} keyboardDismissMode="none" nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(80, bottomInset) }}>
         {displayedTodos.map(todo => <Animated.View key={todo.id} entering={todo.id === draftTodoId ? TODO_ROW_ENTER : undefined} onLayout={event => { todoLayouts.current[todo.id] = event.nativeEvent.layout; }} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: .5, borderColor: theme.rule }}>
           <Pressable
             testID={`todo-check-${todo.id}`}
@@ -210,7 +210,7 @@ export function HeroCalendarNote({ design, height, keyboardVisible = false, onFo
         </Animated.View>)}
       </ScrollView> : <>
         <View style={{ flex: 1, marginHorizontal: 20, marginTop: 16 }}>
-          <HeroInlineNote key={selected} ref={richInput} storageKey={`pokit:independent-note:${selected}`} sources={noteSources} ruled={{ color: theme.rule, lineHeight }} ink={bodyInk} placeholder=""
+          <HeroInlineNote key={selected} ref={richInput} storageKey={`pokit:independent-note:${selected}`} sources={noteSources} ruled={{ color: theme.rule, lineHeight, bottomInset }} ink={bodyInk} placeholder="" scrollWithinPanel
             initialDocument={note?.inlineDocument ?? { text: note?.text ?? '', icons: [] }}
             onDocumentChange={document => {
               const entry = { ...note, id: selected, text: document.text.replace(/\uFFFC/g, ''), inlineDocument: document, updatedAt: eventTimestamp() };

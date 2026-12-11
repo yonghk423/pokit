@@ -44,14 +44,14 @@ export async function readNearbyArea(
       permission = await Location.requestForegroundPermissionsAsync();
     }
     if (!permission.granted) return '';
-    const cached = requireFreshLocation ? null : await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5000 });
+    const cached = requireFreshLocation ? null : await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5000 }).catch(() => null);
     const fix = cached ?? await withTimeout(
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
-      3500,
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }).catch(() => null),
+      8000,
       null,
     );
     if (!fix) return requireFreshLocation ? '' : readRecentArea();
-    const places = await withTimeout(Location.reverseGeocodeAsync(fix.coords), 2500, []);
+    const places = await withTimeout(Location.reverseGeocodeAsync(fix.coords).catch(() => []), 2500, []);
     const [place] = places;
     if (!place) return requireFreshLocation ? '' : readRecentArea();
     const nyZip = /뉴욕|New York/i.test(place.city ?? '') && /^\d{5}$/.test(place.postalCode ?? '') ? place.postalCode : undefined;

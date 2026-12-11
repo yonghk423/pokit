@@ -1,3 +1,4 @@
+import { AgendaEventFields } from './AgendaEventFields';
 import { diarySheetBackground } from '@shared/config/theme';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -51,7 +52,9 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
   const days = useMemo(() => buildWeekCalendarRow(today), [today]);
   const { agenda: events } = usePlannerEvents(days, linkedEvents);
   const todayKey = getLocalDateKey(today);
-  const newestFirst = open ? [...events].sort((a, b) => b.date.localeCompare(a.date)) : [];
+  const orderedEvents = open ? [...events].sort((a, b) =>
+    Number(b.date === todayKey) - Number(a.date === todayKey) || b.date.localeCompare(a.date),
+  ) : [];
   const range = formatPlannerAgendaRange(days);
   const summaryLabel = t('calendar.range.agendaTitle');
   const countLabel = t('calendar.range.compactCount', { count: events.length });
@@ -61,7 +64,6 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
     if (linked) controls.onOpenEvents(date, 'calendar');
     else controls.onOpenEvents(date);
   };
-  const formatDay = (date: string) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8));
   return <>
     <View
       style={[styles.summary, { borderColor: buttonPalette.rule, backgroundColor: controls.agendaSummaryTheme?.paper }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
@@ -96,12 +98,12 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
           <View style={styles.heading}><View style={styles.headingLabel}><AgendaListIcon color={palette.ink} /><ThemedText accessibilityRole="header" style={[styles.title, textColor]}>{range} · {title}</ThemedText></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {newestFirst.map(({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}>
+            {orderedEvents.map(({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
               <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>
-                <ThemedText style={[styles.count, textColor]}>{formatDay(date)}</ThemedText>
-                {!!event.time && <ThemedText style={[styles.count, textColor]}>{event.time}</ThemedText>}
-                <ThemedText style={[styles.preview, textColor]}>{event.title}</ThemedText>
+                <AgendaEventFields date={date} todayKey={todayKey} event={event} dateStyle={[styles.count, textColor]}
+                  timeStyle={[styles.count, textColor]} titleStyle={[styles.preview, textColor]} />
               </Pressable>
               {event.important === true && <ImportantEventStar testID={`calendar-agenda-star-${event.id}`} eventId={event.id}
                 title={event.title} ink={palette.ink} active
@@ -123,8 +125,9 @@ const styles = StyleSheet.create({
   count: { fontSize: 14, fontWeight: '600' },
   preview: { flexShrink: 1, fontSize: 15 },
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12 },
-  heading: { marginBottom: 6, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheet: { maxHeight: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12 },
+  heading: { marginHorizontal: 20, marginBottom: 6, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  listContent: { paddingHorizontal: 20 },
   headingLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, fontSize: 19, fontWeight: '600' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

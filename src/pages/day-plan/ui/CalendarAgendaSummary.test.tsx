@@ -45,6 +45,26 @@ it('opens events with or without stars in the current week and navigates to the 
   }
 });
 
+it('puts today above later and earlier dates in the agenda modal', () => {
+  const today = new Date(2026, 11, 11, 12);
+  const controls = { period: 14 as const, selectedDate: '2026-12-12', onPeriodChange: jest.fn(),
+    onOpenEvents: jest.fn() };
+  saveCanvasEvents('2026-12-09', [{ id: 'past', title: 'Past' }]);
+  saveCanvasEvents('2026-12-11', [{ id: 'today', title: 'Today' }]);
+  saveCanvasEvents('2026-12-12', [{ id: 'future', title: 'Future' }]);
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<CalendarAgendaSummary controls={controls} today={today} accent="#777777" />); });
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    const rowIds = tree.root.findAll(node => typeof node.props.onPress === 'function' &&
+      node.props.testID?.startsWith('calendar-agenda-item-')).map(node => node.props.testID);
+    expect([...new Set(rowIds)]).toEqual(['calendar-agenda-item-today', 'calendar-agenda-item-future', 'calendar-agenda-item-past']);
+  } finally {
+    act(() => tree?.unmount());
+    for (const date of ['2026-12-09', '2026-12-11', '2026-12-12']) saveCanvasEvents(date, []);
+  }
+});
+
 it('keeps the current week when the selected date changes and follows the real week at midnight', () => {
   const open = jest.fn();
   const anchor = new Date(2026, 10, 29, 12);

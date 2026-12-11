@@ -13,6 +13,7 @@ jest.mock('./FreePhotoCalendarPaper', () => ({ FreePhotoCalendarPaper: () => nul
 jest.mock('./HeroCalendarDesigns', () => ({ CalendarPaper: () => null }));
 jest.mock('./HeroIllustrationCalendar', () => ({ HeroIllustrationCalendar: () => null }));
 jest.mock('./HeroCalendarWidgetSync', () => ({ HeroCalendarWidgetSync: () => null }));
+jest.mock('./CompactCalendarWidgetSync', () => ({ CompactCalendarWidgetSync: () => null }));
 jest.mock('./HeroCalendarNote', () => ({ HeroCalendarNote: () => null }));
 
 jest.mock('./CalendarRangePlans', () => {
@@ -69,6 +70,8 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
     act(() => tree.update(<HeroCalendarBackground {...params} />));
     expect(hints().length).toBeGreaterThan(0);
     const scroll = tree.root.findByProps({ testID: 'calendar-note-scroll' }).props;
+    const notesOffset = scroll.snapToOffsets[2];
+    expect(notesOffset - scroll.snapToOffsets[1]).toBeGreaterThan(500);
     const scrollToOffset = (y: number) => scroll.onScroll({ nativeEvent: { contentOffset: { y } } });
     act(() => scrollToOffset(0));
     expect(localStorageClient.getItemRaw(plansKey)).toBeNull();
@@ -79,12 +82,12 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
       act(() => scrollToOffset(364));
       act(() => { scroll.onScrollBeginDrag({ nativeEvent: { contentOffset: { y: 364 } } }); scrollToOffset(420); });
       expect(localStorageClient.getItemRaw(key)).toBeNull();
-      act(() => scrollToOffset(728));
+      act(() => scrollToOffset(notesOffset));
     }
     expect(hints()).toHaveLength(0);
     expect(localStorageClient.getItemRaw(key)).toBe('opened');
     expect(plansHints()).toHaveLength(0);
-    act(() => { scroll.onScrollBeginDrag({ nativeEvent: { contentOffset: { y: 728 } } }); scrollToOffset(0); });
+    act(() => { scroll.onScrollBeginDrag({ nativeEvent: { contentOffset: { y: notesOffset } } }); scrollToOffset(0); });
     expect(localStorageClient.getItemRaw(plansKey)).toBeNull();
     act(() => scrollToOffset(364));
     expect(plansHints().length).toBeGreaterThan(0);

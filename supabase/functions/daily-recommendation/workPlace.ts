@@ -7,10 +7,26 @@ For today's or a future event about doing work or studying with an undecided ven
 type WorkPick = { name: string; reason: string; url: string; evidenceUrl: string; titleArea?: string; venueArea?: string };
 type WorkEvent = { title: string; date: string; location?: string; nearbyArea?: string; daysLeft?: number };
 export function matchesWorkArea(target: string, address: string) {
-  const normalize = (area: string) => area.normalize('NFKC').toLowerCase().replace(/특별자치시|특별시|광역시/g, '').trim();
+  const normalize = (area: string) => area.normalize('NFKC').toLowerCase()
+    .replace(/특별자치시|특별시|광역시/g, '')
+    .replace(/뉴욕시?|new york city|\bnyc\b/g, 'new york')
+    .replace(/맨해튼|manhattan/g, 'manhattan')
+    .replace(/뉴욕|new york,? ny|\bny new york\b/g, 'new york')
+    .replace(/타이베이시?|타이페이|[臺台]北市?/g, 'taipei')
+    .replace(/중정구|中正區|zhongzheng district/g, 'zhongzheng')
+    .replace(/liming|黎明里/g, 'liming')
+    .replace(/도쿄도?|東京都?/g, 'tokyo')
+    .replace(/신주쿠구?|新宿区?/g, 'shinjuku')
+    .trim();
   const normalizedAddress = normalize(address);
   const parts = normalize(target).split(/[ ,]+/).filter(Boolean);
-  return parts.length > 0 && parts.every(part => normalizedAddress.includes(part));
+  if (parts.length > 0 && parts.every(part => normalizedAddress.includes(part))) return true;
+  const zip = target.match(/\b\d{5}\b/)?.[0];
+  if (zip && normalize(target).includes('new york')) {
+    return normalizedAddress.includes('new york') && normalizedAddress.includes(zip);
+  }
+  return parts.includes('liming') && parts.includes('zhongzheng') && parts.includes('taipei') &&
+    ['zhongzheng','taipei'].every(part => normalizedAddress.includes(part));
 }
 
 export function isWorkMapUrl(raw: unknown): raw is string {

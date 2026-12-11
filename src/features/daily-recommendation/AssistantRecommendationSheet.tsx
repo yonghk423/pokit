@@ -271,7 +271,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       () => { if (active) setPlanFailed(true); },
     );
     return () => { active = false; };
-  }, [presented, today, locale, agendaKey, linkedPlans]);
+  }, [presented, today, locale, agendaKey, linkedPlans, locationChoice, neighborhood?.area]);
   const plans: SheetPick[] = agenda.map(({ date, event, linked, location, savedUrl }) => {
     const stored = prepared[event.id];
     const matches = stored?.signature === planSignature(date, event.title, event.time, location, savedUrl ?? event.recommendation?.url);
@@ -480,25 +480,20 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
         </View>
         <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted}
           open={url => open(pick, url)}
-          save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.planOpen' }, 'assistant.compactSave', true)}
+          save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.details' }, 'assistant.compactSave', true)}
           request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }, JSON.parse(linkedPlans)).catch(() => setPlanFailed(true)); }} />
       </View>;
     }
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
-    const japanLink = japanFoodLink(pick, locale);
-    const naverUrl = japanLink ? null : naverFoodLink(pick, locale);
-    const googleLink = japanLink || naverUrl ? null : googleFoodLink(pick, locale);
+    const japanLink = japanFoodLink(pick);
+    const naverUrl = japanLink ? null : naverFoodLink(pick);
+    const googleLink = japanLink || naverUrl ? null : googleFoodLink(pick);
     const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
-    const bookingUrl = googleLink?.bookingUrl;
     const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
     const map = naverUrl || googleLink || japanLink?.label === 'assistant.viewGoogleMaps';
     const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
-    const venueSource = map && url !== pick.url && pick.url !== bookingUrl && isPublicRecommendationUrl(pick.url) ? pick.url : null;
-    const savedVenueSource = (googleLink || japanLink?.label === 'assistant.viewGoogleMaps') ? null : venueSource;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
-    const link = japanLink?.label ?? (naverUrl ? 'assistant.viewNaverMap'
-      : googleLink ? 'assistant.viewGoogleMaps'
-      : pick.category === 'season_book' ? 'assistant.viewBook'
+    const link = isFoodPick(pick) ? 'assistant.details' : (pick.category === 'season_book' ? 'assistant.viewBook'
       : pick.category === 'next_book'
       ? pick.source === 'shelf' ? 'assistant.openShelf' : 'assistant.viewBook'
       : pick.category === 'friend_meal' ? 'assistant.viewVenueSource'
@@ -567,27 +562,16 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             <Path strokeLinecap="round" strokeLinejoin="round" d={pick.category === 'birthday' ? 'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13M12 8C4 8 5 2 8 3c2 0 4 5 4 5Zm0 0s2-5 4-5c3-1 4 5-4 5Z'
               : map || pick.category === 'nearby_place' || pick.category === 'work_place' ? 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' : 'M3 9l3-6h12l3 6v3H3Zm2 3v9h14v-9'} />
           </Svg> : <SketchOutline ink={link === 'assistant.viewBook' ? (dark ? ink : '#000') : '#B1A0CD'} />}
-          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(naverUrl ? 'assistant.compactMap' : link === 'assistant.viewGoogleMaps' ? 'assistant.compactGoogleMap' : link)}</ThemedText>
+          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(link)}</ThemedText>
           {!inlineActions && <IconSymbol name="arrow.up.right.square" size={14} color={ink} />}
         </Pressable>
-        {venueSource && divider}
-        {venueSource && <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.viewVenueSource')} style={styles.cardAction} onPress={() => open(pick, venueSource)}>
-          <Svg accessible={false} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.6}><Path d="M3 9l3-6h12l3 6v2H3Zm2 2v10h14V11M9 21v-7h5v7" /></Svg>
-          <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.compactVenue')}</ThemedText>
-        </Pressable>}
         {inlineActions && isPublicRecommendationUrl(url) && divider}
         {sectionOf(pick) !== 'reading' && isPublicRecommendationUrl(url) && saveButton({
-          name: pick.name, description: pick.reason, url: savedVenueSource ?? url,
-          linkLabel: savedVenueSource ? 'assistant.viewVenueSource' : pick.category === 'birthday' ? 'assistant.viewProduct' : link,
+          name: pick.name, description: pick.reason, url,
+          linkLabel: pick.category === 'birthday' ? 'assistant.viewProduct' : link,
         }, 'assistant.compactSave', inlineActions)}
       </View>}
-      {bookingUrl && <Pressable testID={'qa-reserve-' + pick.category} accessibilityRole="link"
-        onPress={() => open(pick, bookingUrl)} style={styles.detail}>
-        <View style={styles.detailContent}>
-          <ThemedText style={[styles.detailText, { color: mintInk }]}>{t('assistant.reserveFood')}</ThemedText>
-          <IconSymbol name="arrow.up.right.square" size={14} color={mintInk} />
-        </View>
-      </Pressable>}
+
     </View>;
   }
 
@@ -670,7 +654,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
             const title = t(section.title);
             const updating = updatingSections[section.key];
             const count = section.picks.length;
-            const emptyPlans = section.key === 'plans' && count === 0 && !updating;
+            const emptyPlans = section.key === 'plans' && count === 0 && !updating && !agenda.length;
             const countLabel = count > 0 ? String(count).padStart(2, '0') : null;
             return <View key={section.key} style={[styles.section, { borderColor: rule }]}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen, busy: updating }}

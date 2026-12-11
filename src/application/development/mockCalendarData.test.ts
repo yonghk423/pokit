@@ -1,4 +1,6 @@
 import { addDevelopmentCalendarMockData, buildCalendarMockDiaries } from './mockCalendarData';
+import { plansOnDate, readPlans } from '@pages/day-plan/model/calendarRangePlans';
+import { readIndependentNotes } from '@pages/day-plan/model/calendarNotes';
 import { ensureDevelopmentMockData } from './mockData';
 import { groupCalendarDiaries } from '@pages/day-plan/lib/heroCalendar';
 import { COMIC_DIARY_STORAGE_KEY, type ComicDiaryLibrary } from '@pages/day-plan/lib/heroDiaryStorage';
@@ -8,17 +10,31 @@ import { localStorageClient, setDevelopmentStorageProfile } from '@shared/lib/st
 import type { AppLocale } from '@shared/lib/i18n';
 afterEach(() => setDevelopmentStorageProfile(null));
 
-it('removes the English screenshot fixtures and preserves manually added events', () => {
+it('upgrades the English screenshot fixtures and preserves manually added events', () => {
   const date = '2026-12-08';
   const existing = { id: 'existing', title: 'Coffee with Mia' };
   setDevelopmentStorageProfile('en');
   ensureDevelopmentMockData(true, date);
   localStorageClient.setItemRaw('pokit:mock-calendar-events:seeded-week', '2026-12-07');
   saveCanvasEvents(date, [existing, { id: `mock-calendar-event:en:${date}`, title: existing.title }]);
+  saveCanvasEvents('2026-12-10', [{ id: 'old-cake', title: 'Pick up a birthday cake', time: '16:00' }]);
   expect(addDevelopmentCalendarMockData(date)).toBe(true);
-  expect(readCanvasEvents(date)).toEqual([existing]);
+  expect(readCanvasEvents('2026-12-10')).toEqual([]);
+  const week = Array.from({ length: 7 }, (_, index) => `2026-12-${String(index + 7).padStart(2, '0')}`);
+  expect(week.flatMap(readCanvasEvents).filter(event => event.id !== existing.id)).toHaveLength(5);
+  const events = readCanvasEvents(date);
+  expect(events.map(event => event.title)).toEqual([
+    existing.title, 'Pick up Mia’s mystery novel at Maple Books and ask for the blue gift wrap',
+    'Collect Mia’s lemon cake from Alder Bakery and ask for six candles on the side',
+  ]);
+  const plans = readPlans().filter(plan => plan.id.startsWith('mock-plan:en:'));
+  expect(plans).toHaveLength(5);
+  for (let day = 1; day <= 31; day++) {
+    expect(plansOnDate(plans, `2026-12-${String(day).padStart(2, '0')}`).length).toBeGreaterThan(0);
+  }
+  expect(readIndependentNotes().find(note => note.id === 'mock-note:picnic')?.todos).toHaveLength(8);
   expect(addDevelopmentCalendarMockData(date)).toBe(false);
-  expect(readCanvasEvents(date)).toEqual([existing]);
+  expect(readCanvasEvents(date)).toEqual(events);
 });
 it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds dense editable %s calendar entries, with multiple diaries and many scenes per date', locale => {
   const diaries = buildCalendarMockDiaries(locale, '2026-10-29');

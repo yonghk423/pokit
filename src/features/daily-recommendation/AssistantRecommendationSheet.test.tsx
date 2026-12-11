@@ -18,6 +18,7 @@ import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDa
 import { openWebLink } from '@shared/lib/url/openWebLink';
 import { loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
 
+jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: async () => 4 }));
 jest.mock('./localInputs', () => ({ linkedCalendarEntries: async () => [] }));
 
 const mockPlanToken = jest.fn();
@@ -97,15 +98,16 @@ function pressable(tree: ReactTestRenderer, label: string) {
 }
 
 function seedGift(date: string, title: string, name: string, detail: string, url: string) {
-  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { birthday: {
+  localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { birthday: {
     date, signature: planSignature(date, title), card: { question: '', items: [{ field: 'gift', name, detail, url }] },
   } });
 }
 
 beforeEach(() => {
+  localStorageClient.setJson('pokit:assistant:plan-card-policy:v2', 4);
   jest.clearAllMocks();
   jest.spyOn(uuid, 'v4').mockImplementation(randomUUID);
-  localStorageClient.removeItem('pokit:assistant:plan-cards:v1:ko');
+  localStorageClient.removeItem('pokit:assistant:plan-cards:v2:4:ko');
   mockPlanToken.mockRejectedValue(Error('offline'));
   localStorageClient.removeItem('pokit:canvas-events:' + getLocalDateKey());
   localStorageClient.removeItem('pokit:diary-assistant:general-place-region');
@@ -337,7 +339,7 @@ it('renders a cached recommendation immediately without waiting for location or 
   const today = getLocalDateKey();
   localStorageClient.setJson('pokit:diary-assistant:location-consent', true);
   localStorageClient.setJson('pokit:canvas-events:' + today, [{ id: 'birthday', title: '엄마 생신' }]);
-  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { birthday: {
+  localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { birthday: {
     date: today, signature: planSignature(today, '엄마 생신'), card: { question: '', items: [
       { field: 'gift', name: '배 향 티백 세트', detail: '향이 좋은 차예요.', url: 'https://gift.kakao.com/product/123' },
     ] },
@@ -381,8 +383,9 @@ it('labels general picks shown when there are no personal records', async () => 
   for (const label of ['assistant.nearbyPlace', 'assistant.restaurant', 'assistant.cafe', 'assistant.performance']) {
     expect(shown(label)).toBe(true);
   }
-  await act(async () => { pressable(tree, 'assistant.viewVenueSource').props.onPress(); });
-  expect(openWebLink).toHaveBeenCalledWith('https://example.com/cafe');
+  expect(shown('assistant.viewVenueSource')).toBe(false);
+  await act(async () => { tree.root.findAllByProps({testID:'qa-cafe'})[0].props.onPress(); });
+  expect(openWebLink).toHaveBeenCalledWith(expect.stringContaining('map.naver.com'));
   jest.mocked(openWebLink).mockClear();
   expect(shown('assistant.noPlansThisWeek')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
@@ -577,15 +580,15 @@ it('replaces the visible recommendation when the next revision arrives with the 
   }
 });
 
-it('keeps verified and missing fields together without opening a generic search', async () => {
+it('shows only verified fields without opening a generic search', async () => {
   const day = getLocalDateKey();
   const title = '영화 보고 저녁';
   localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'movie', title, time: '19:30' }]);
-  localStorageClient.setJson('pokit:assistant:plan-cards:v1:ko', { movie: {
+  localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { movie: {
     date: day, signature: planSignature(day, title, '19:30'), card: { question: '', items: [
       { field: 'film', name: '선택한 영화', detail: '', url: 'https://cinema.example.com/movie/1' },
       { field: 'screening', missing: true, name: '', detail: '', url: null },
-      { field: 'meal', name: '근처 식당', detail: '', url: 'https://place.map.kakao.com/123' },
+      { field: 'meal', name: '근처 식당', detail: '', url: 'https://place.map.kakao.com/123', source: {name:'별도 출처',url:'https://example.com/source'} },
     ] },
   } });
   let tree!: ReactTestRenderer;
@@ -593,7 +596,8 @@ it('keeps verified and missing fields together without opening a generic search'
     await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
     const cards = tree.root.findAllByProps({ testID: 'plan-card' });
     const card = cards.at(-1)!;
-    expect(card.findAllByProps({ children: 'assistant.planFieldUnavailable' }).length).toBeGreaterThan(0);
+    expect(card.findAllByProps({ children: 'assistant.planFieldUnavailable' })).toHaveLength(0);
+    expect(card.findAllByProps({ children:'별도 출처' })).toHaveLength(0);
     for (const field of ['film', 'meal']) act(() => card.findAllByProps({ testID: 'plan-link-' + field })[0].props.onPress());
     expect(openWebLink).toHaveBeenCalledWith('https://place.map.kakao.com/123');
     expect(openWebLink).toHaveBeenCalledWith('https://cinema.example.com/movie/1');

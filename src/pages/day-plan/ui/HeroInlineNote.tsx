@@ -15,10 +15,11 @@ import { inlineNoteHtml, type InlineNoteDocument } from '../lib/inlineNoteHtml';
 
 export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
-export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, onContentHeight, testID, completed = false, ruled, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
+export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
   storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean;
   testID?: string; completed?: boolean; onContentHeight?: (height: number) => void;
-  ruled?: { color: string; lineHeight: number };
+  ruled?: { color: string; lineHeight: number; bottomInset?: number };
+  scrollWithinPanel?: boolean;
   initialDocument?: InlineNoteDocument; onDocumentChange?: (document: InlineNoteDocument) => void;
   onFocusChange: (focused: boolean) => void; onIllustrationInserted: (id: string) => void; ref?: Ref<HeroInlineNoteHandle>;
 }) {
@@ -81,8 +82,8 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     scrollToTop: () => { if (ready.current) send('scrollToTop'); },
   }));
   useEffect(() => {
-    if (ready.current) send('style', { promptColor, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed });
-  }, [ink, scale, ruled?.lineHeight, ruled?.color, completed, promptColor, initialized]);
+    if (ready.current) send('style', { promptColor, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, bottomInset: ruled?.bottomInset, completed });
+  }, [ink, scale, ruled?.lineHeight, ruled?.color, ruled?.bottomInset, completed, promptColor, initialized]);
   useEffect(() => {
     if (ready.current) {
       send('placeholder', { text: effectivePlaceholder, dice: randomPrompts, animate: animatePrompt.current });
@@ -100,6 +101,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     {!initialized && !failed ? <HeroContentSkeleton ink={ink} testID="hero-note-skeleton" /> : null}
     {failed ? <Pressable testID="hero-note-retry" accessibilityRole="button" onPress={() => { generation.current++; ready.current = false; setFailed(false); setInitialized(false); setAttempt(value => value + 1); }} style={{ minHeight: 48, justifyContent: 'center' }}><ThemedText style={{ color: ink }}>{translateUiText('기록을 다시 불러오려면 눌러주세요.')}</ThemedText></Pressable> : null}
     <WebView key={attempt} ref={web} testID={testID ?? "hero-canvas-note"} source={source} originWhitelist={['about:blank']} javaScriptEnabled
+      nestedScrollEnabled={scrollWithinPanel}
       showsVerticalScrollIndicator={false}
     onLayout={() => {
       // Entering editing changes the WebView's frame. Restore the selection only
@@ -128,7 +130,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
         // Paint the text first. Decorations hydrate independently in fixed-size slots.
         void assetDataUri(fontSources[fontId]).catch(() => null).then(fontUri => {
           if (!mounted.current || generation.current !== currentGeneration) return;
-          send('initialize', { promptColor, document, images: {}, fontUri, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, completed, placeholder: effectivePlaceholder, dice: randomPrompts });
+          send('initialize', { promptColor, document, images: {}, fontUri, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, bottomInset: ruled?.bottomInset, completed, placeholder: effectivePlaceholder, dice: randomPrompts });
           ready.current = true;
           for (const id of new Set(document.icons)) {
             if (!sources[id]) continue;

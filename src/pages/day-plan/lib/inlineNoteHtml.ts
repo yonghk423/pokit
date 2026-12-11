@@ -74,6 +74,7 @@ window.note={
    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 4" preserveAspectRatio="none"><path d="M2 3 Q52 0 98 2" fill="none" stroke="'+value.promptColor+'" stroke-width="2" stroke-linecap="round"/></svg>';
    editor.style.setProperty('--prompt-line','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
   }
+  editor.style.paddingBottom=(24+(value.bottomInset??0))+'px';
   editor.style.textDecoration=value.completed?'line-through':'none';editor.style.color=value.ink;editor.style.fontSize=value.size+'px';editor.style.lineHeight=value.lineHeight+'px';editor.style.backgroundImage=value.ruleColor?'repeating-linear-gradient(to bottom,transparent 0,transparent '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+(value.lineHeight-1)+'px,'+value.ruleColor+' '+value.lineHeight+'px)':'none';},
  font(uri){document.getElementById('font').textContent='@font-face{font-family:diary;src:url('+uri+');}';},
  images(values){editor.querySelectorAll('img').forEach(img=>{const uri=values[img.dataset.id];if(uri&&img.getAttribute('src')!==uri)img.src=uri;});},
