@@ -56,7 +56,7 @@
       "version": "2.5.27",
       "versionCode": 179,
       "adaptiveIcon": {
-        "backgroundColor": "#9B93A9",
+        "backgroundColor": "#71637D",
         "foregroundImage": "./assets/daylight-photo-calendar-icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -71,6 +71,7 @@
       "favicon": "./assets/daylight-photo-calendar-icon.png"
     },
     "plugins": [
+      "./scripts/with-png-launcher-icons.cjs",
       "expo-router",
       [
         "expo-media-library",

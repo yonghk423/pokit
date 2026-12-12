@@ -42,8 +42,8 @@ if (!fs.existsSync(ICON)) {
 const dimensions = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', ICON], { encoding: 'utf8' });
 const iconWidth = Number(dimensions.match(/pixelWidth:\s*(\d+)/)?.[1]);
 const iconHeight = Number(dimensions.match(/pixelHeight:\s*(\d+)/)?.[1]);
-if (iconWidth !== 1024 || iconHeight !== 1024) {
-  throw new Error(`App icon must be 1024x1024 without padding; received ${iconWidth}x${iconHeight}`);
+if (iconWidth !== iconHeight || !(iconWidth >= 1024)) {
+  throw new Error(`App icon must be square and at least 1024 pixels wide; received ${iconWidth}x${iconHeight}`);
 }
 
 const iosAppIcon = path.join(
@@ -51,7 +51,7 @@ const iosAppIcon = path.join(
   'ios/Pokit/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png',
 );
 fs.mkdirSync(path.dirname(iosAppIcon), { recursive: true });
-execFileSync('sips', ['-c', '1024', '1024', ICON, '--out', iosAppIcon], { stdio: 'inherit' });
+execFileSync('sips', ['-z', '1024', '1024', ICON, '--out', iosAppIcon], { stdio: 'inherit' });
 console.log(`OK: iOS AppIcon ← ${path.relative(ROOT, ICON)}`);
 
 const { setIconAsync } = require('@expo/prebuild-config/build/plugins/icons/withAndroidIcons');
@@ -66,6 +66,7 @@ await setIconAsync(ROOT, {
   monochromeImage: null,
   isAdaptive: true,
 });
+require('./with-png-launcher-icons.cjs').correctLauncherExtensions(ROOT);
 console.log(`OK: Android launcher icons ← ${path.relative(ROOT, ICON)} (bg ${ADAPTIVE_BG})`);
 
 const colorsPath = path.join(ROOT, 'android/app/src/main/res/values/colors.xml');
