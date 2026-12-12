@@ -1,5 +1,5 @@
 import { googleFoodLink } from './googleFoodLink';
-import { naverFoodLink } from './naverFoodLink';
+import { naverVenueLink } from './naverVenueLink';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
@@ -77,6 +77,13 @@ it('keeps a Korean-localized Taipei ward out of the Naver map route', () => {
     category: 'cafe' as const, name: 'Cafe', nearbyArea: '타이베이시 신이구 Xicun',
     reason: '', url: 'https://example.com/cafe',
   };
-  expect(naverFoodLink(pick)).toBeNull();
-  expect(googleFoodLink(pick)?.url).toContain('www.google.com/maps/');
+  expect(naverVenueLink(pick)).toBeNull();
+  expect(googleFoodLink(pick)?.url).toBe('https://www.google.com/search?q=Cafe');
+});
+
+it('opens an exact Naver Place listing when supplied for a venue', () => {
+  const url = 'https://m.place.naver.com/restaurant/123/home';
+  expect(naverVenueLink({
+    category: 'cafe', name: '밍글 건대화양점', nearbyArea: '서울 광진구', reason: '', url,
+  })).toBe(url);
 });

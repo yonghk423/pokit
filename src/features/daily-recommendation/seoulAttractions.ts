@@ -1,4 +1,5 @@
 import type { AssistantPick } from './requestDailyRecommendation';
+import { naverPlaceSearchUrl } from '../../../supabase/functions/daily-recommendation/naverPlaceLink';
 
 const suggestions = [
   ['경복궁', '종로구', '궁궐의 전각과 넓은 마당을 따라 걸어보세요.'],
@@ -29,9 +30,10 @@ export function seoulAttractions(daily: AssistantPick[], day: string): Assistant
   }
   for (const [name, district, reason] of [...suggestions.slice(offset), ...suggestions.slice(0, offset)]) {
     if (districts.has(district)) continue;
+    const url = naverPlaceSearchUrl(name);
+    if (!url) continue;
     districts.add(district);
-    picks.push({ category: 'nearby_place', name, reason, nearbyArea: '서울 ' + district,
-      url: 'https://map.naver.com/p/search/' + encodeURIComponent(name) });
+    picks.push({ category: 'nearby_place', name, reason, nearbyArea: '서울 ' + district, url });
     if (picks.length === 3) break;
   }
   return picks;

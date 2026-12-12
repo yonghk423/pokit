@@ -1,4 +1,5 @@
 import { isPublicRecommendationUrl } from './publicRecommendationUrl.ts';
+import { isNaverPlaceDetail } from './naverPlaceLink.ts';
 import { isWorkPlaceCandidate } from './workPlaceIntent.ts';
 
 export const workPlaceInstructions = `
@@ -35,8 +36,7 @@ export function isWorkMapUrl(raw: unknown): raw is string {
   if (url.port) return false;
   return (url.hostname === 'place.map.kakao.com' && /^\/\d+\/?$/.test(url.pathname)) ||
     (url.hostname === 'map.kakao.com' && /^\/link\/map\/(?:[^/]+,)?\d+\/?$/.test(url.pathname)) ||
-    (['place.naver.com', 'm.place.naver.com', 'pcmap.place.naver.com'].includes(url.hostname) && /^\/(?:place|restaurant)\/\d+(?:\/|$)/.test(url.pathname)) ||
-    (['map.naver.com', 'm.map.naver.com'].includes(url.hostname) && /^\/(?:p\/)?(?:entry\/)?place\/\d+(?:\/|$)/.test(url.pathname)) ||
+    isNaverPlaceDetail(url) ||
     (['www.openstreetmap.org', 'openstreetmap.org'].includes(url.hostname) && /^\/(node|way|relation)\/\d+\/?$/.test(url.pathname)) ||
     (url.hostname === 'maps.apple.com' && /^\/place\/?$/.test(url.pathname) && !!url.searchParams.get('place-id')) ||
     (['www.google.com', 'google.com', 'maps.google.com'].includes(url.hostname) &&

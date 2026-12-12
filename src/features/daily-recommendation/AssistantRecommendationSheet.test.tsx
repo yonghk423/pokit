@@ -385,7 +385,7 @@ it('labels general picks shown when there are no personal records', async () => 
   }
   expect(shown('assistant.viewVenueSource')).toBe(false);
   await act(async () => { tree.root.findAllByProps({testID:'qa-cafe'})[0].props.onPress(); });
-  expect(openWebLink).toHaveBeenCalledWith(expect.stringContaining('map.naver.com'));
+  expect(openWebLink).toHaveBeenCalledWith('https://m.search.naver.com/search.naver?query=' + encodeURIComponent('성수 커피'));
   jest.mocked(openWebLink).mockClear();
   expect(shown('assistant.noPlansThisWeek')).toBe(false);
   act(() => { pressable(tree, 'assistant.sectionPlans').props.onPress(); });
@@ -602,6 +602,25 @@ it('shows only verified fields without opening a generic search', async () => {
     expect(openWebLink).toHaveBeenCalledWith('https://place.map.kakao.com/123');
     expect(openWebLink).toHaveBeenCalledWith('https://cinema.example.com/movie/1');
     expect(tree.root.findAllByProps({ testID: 'qa-event_prep' })).toHaveLength(0);
+  } finally { act(() => tree?.unmount()); }
+});
+
+it('opens a saved recommendation by venue name when its cached link points to a Naver Maps search', async () => {
+  const day = getLocalDateKey();
+  const title = '화양동 카페에서 작업';
+  const name = '밍글 건대화양점';
+  localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'cafe', title, time: '19:30' }]);
+  localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { cafe: {
+    date: day, signature: planSignature(day, title, '19:30'), card: { question: '', items: [
+      { field: 'workspace', name, detail: '서울 광진구 능동로13길 39',
+        url: 'https://map.naver.com/p/search/' + encodeURIComponent('서울특별시 화양동 · 서울 광진구 능동로13길 39 · ' + name) },
+    ] },
+  } });
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    act(() => tree.root.findAllByProps({ testID: 'plan-link-workspace' })[0].props.onPress());
+    expect(openWebLink).toHaveBeenCalledWith('https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name));
   } finally { act(() => tree?.unmount()); }
 });
 

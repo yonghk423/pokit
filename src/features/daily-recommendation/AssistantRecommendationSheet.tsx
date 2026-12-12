@@ -26,8 +26,7 @@ import Svg, { Rect, Circle, Path } from 'react-native-svg';
 import { assistantLocationChoiceKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
-import { naverFoodLink } from './naverFoodLink';
-import { japanFoodLink } from './japanFoodLink';
+import { naverVenueLink } from './naverVenueLink';
 import { googleFoodLink } from './googleFoodLink';
 import { loadExhibitions, neighborhoodKey, prefetchExhibitions, readExhibitionRegion, readExhibitions, rememberExhibitionRegion } from './exhibitions';
 import { RecommendationSectionIcon } from './RecommendationSectionIcon';
@@ -485,12 +484,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
       </View>;
     }
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
-    const japanLink = japanFoodLink(pick);
-    const naverUrl = japanLink ? null : naverFoodLink(pick);
-    const googleLink = japanLink || naverUrl ? null : googleFoodLink(pick);
-    const url = japanLink?.url ?? naverUrl ?? googleLink?.url ?? pick.url;
+    const naverUrl = naverVenueLink(pick);
+    const googleLink = naverUrl ? null : googleFoodLink(pick);
+    const url = naverUrl ?? googleLink?.url ?? pick.url;
     const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
-    const map = naverUrl || googleLink || japanLink?.label === 'assistant.viewGoogleMaps';
+    const map = naverUrl || googleLink;
     const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
     const link = isFoodPick(pick) ? 'assistant.details' : (pick.category === 'season_book' ? 'assistant.viewBook'

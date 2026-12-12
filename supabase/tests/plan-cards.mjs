@@ -210,13 +210,14 @@ test('uses public map cafes in the resolved area and sends only place queries', 
   assert.equal(result.url,'https://www.openstreetmap.org/node/123');
 });
 
-test('Korean work venue details open Naver Maps with the sourced address and keep the operator link', async t => {
+test('Korean work venue details open Naver Search by name and keep the operator link', async t => {
   const source = 'https://office.example.org/visit';
   const card = await prepare(t, {title:'자료 작성'}, [{...step('work','',[
     item('workspace','공용 작업실',source,'서울 광진구 화양동 11',{detail:'공용 작업석'}),
   ]), destinationCountry:'KR'}], [source], '', '서울 화양동');
-  assert.equal(new URL(card.items[0].url).hostname, 'map.naver.com');
-  assert.match(decodeURIComponent(card.items[0].url), /화양동 11 공용 작업실/);
+  const url = new URL(card.items[0].url);
+  assert.equal(url.origin + url.pathname, 'https://m.search.naver.com/search.naver');
+  assert.equal(url.searchParams.get('query'), '공용 작업실');
   assert.equal(card.items[0].source.url,source);
 });
 
@@ -229,7 +230,7 @@ for (const [country,area] of [['US','Seattle'],['TW','台北'],['JP','東京']])
       {...step('work',area,[item('workspace','Local Cafe',listing,area),item('meal','Dinner venue',meal,area)]), destinationCountry:country},
     ],[listing,meal]);
     assert.equal(new URL(card.items[0].url).hostname,'www.google.com');
-    assert.equal(new URL(card.items[1].url).hostname,country === 'JP' ? 'tabelog.com' : 'www.google.com');
+    assert.deepEqual(card.items.map(item => item.url), ['https://www.google.com/search?q=Local%20Cafe', 'https://www.google.com/search?q=Dinner%20venue']);
   });
 }
 
@@ -244,7 +245,7 @@ test('uses the consented area for a conversational date plan when AI misses its 
     item('meal','동네 식당',restaurantUrl,area,{authority:'directory'}),
   ]), destinationCountry:'KR'}], [restaurantUrl], '', area, params => params.has('bbox') ? [cafe] : [region]);
   assert.deepEqual(card.items.map(({field,name}) => [field,name]), [['outing','동네 카페'],['meal','동네 식당']]);
-  assert.ok(card.items.every(result => new URL(result.url).hostname === 'map.naver.com'));
+  assert.ok(card.items.every(result => new URL(result.url).hostname === 'm.search.naver.com'));
 });
 
 test('keeps a title-only date eligible for location recovery even when AI misclassifies it', async t => {
@@ -266,7 +267,7 @@ test('finds a date venue and restaurant around an explicit station without a dis
       geometry:{coordinates:[127.001,37.501]}}];
   });
   assert.deepEqual(card.items.map(item => item.field), ['outing','meal']);
-  assert.ok(card.items.every(item => new URL(item.url).hostname === 'map.naver.com'));
+  assert.ok(card.items.every(item => new URL(item.url).hostname === 'm.search.naver.com'));
 });
 
 test('keeps sourced station-area venues whose street addresses omit the station', async t => {
