@@ -1,16 +1,15 @@
 import { applyTheme, type ThemeSlot } from './diaryTheme';
-import { applyHeroDiaryClip } from './heroDiaryClip';
-import { applyHeroTrashBinStyle } from './heroTrashBinStyle';
-import { applyHeroCameraStyle } from './heroCameraStyle';
-import { applyHeroPhotoWall } from './heroPhotoWall';
+import { defaultDiaryItemIds } from './defaultDiaryItems';
+import { handdrawnDiaryItem } from './handdrawnDiaryCatalog';
+import { applyHeroPhotoWall, DEFAULT_PHOTO_WALL } from './heroPhotoWall';
 
-/** Restore the four built-in controls; optional decorations have no fallback. */
 export function resetDiaryItem(category: ThemeSlot) {
   switch (category) {
-    case 'clip': return applyHeroDiaryClip('rose-pink-bookmark');
-    case 'trash': return applyHeroTrashBinStyle('mesh');
-    case 'camera': return applyHeroCameraStyle('mini-evo');
-    case 'photoWall': return applyHeroPhotoWall('none');
+    case 'clip':
+    case 'mark': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.mark) ?? null, 'mark');
+    case 'trash': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.trash) ?? null, 'trash');
+    case 'camera': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.camera) ?? null, 'camera');
+    case 'photoWall': return applyHeroPhotoWall(DEFAULT_PHOTO_WALL);
     default: return applyTheme(null, category);
   }
 }

@@ -225,7 +225,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
           : paperDesign === 'photo' ? Math.min(bottomInset, 72) : bottomInset;
   const tabAccent = noteStyle.id === 'city' ? undefined : noteStyle.accent;
   const renderRange: RenderCalendarRange | undefined = rangeControls ? (width, ink) => (
-    <IllustrationPlanner controls={rangeControls} anchor={month} today={date} diaries={displayDiaries}
+    <IllustrationPlanner village={design === 'basic-cream'} controls={rangeControls} anchor={month} today={date} diaries={displayDiaries}
       agendaSurface={design === 'kissing-shadows' ? { paper: '#FAEBCBD9', ink }
         : design === 'daylight-cassette' ? { paper, ink } : undefined}
       linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} width={width} ink={ink} tabAccent={design === 'basic-cream' ? '#A78968' : tabAccent} gridRule={basicCream ? rule : undefined} onSelectDate={onSelectDate}

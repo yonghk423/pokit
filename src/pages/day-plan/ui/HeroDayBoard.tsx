@@ -5,8 +5,10 @@ import { HeroPrintBorder } from './HeroPrintBorder';
 import { PhotoDecorations } from './ProDiaryDecoration';
 import { useDiaryTheme } from '../model/diaryTheme';
 import { HeroCardFlipContext } from './HeroDiaryCardSides';
+import { handdrawnDiaryItem } from '../model/handdrawnDiaryCatalog';
 import { useHeroPhotoWall } from '../model/heroPhotoWall';
 import { PHOTO_WALL_COLUMNS, photoWallLayout } from '../lib/photoWallLayout';
+import { CherryRibbonRail, RIBBON_CORD_COLOR, RIBBON_RAIL_HEIGHT } from './CherryRibbonRail';
 import { HeroPhotoWall, PhotoWallHeader, PhotoWallClip, PHOTO_WALL_HEADER_HEIGHT } from './HeroPhotoWall';
 import { HeroTrashIcon } from './HeroTrashIcon';
 import type { TrashBinStyle } from '@shared/ui/icon-symbol/TrashIcon';
@@ -47,7 +49,7 @@ import { COMIC_BOARD_MODES, comicCardLayout, comicPageLayout, diagonalComicPage,
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { Image } from 'expo-image';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Image as NativeImage, Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -70,7 +72,9 @@ let lastBoardWidth = 0;
 type BoardItem = Omit<CircularRoutineItem, 'completed'> & { photoFit?: 'cover' | 'contain'; completed?: boolean; memo?: string; artworkUri?: string; archiveDate?: string; exportDate?: string | number; fontId?: AppFontId };
 type Common = { ink: string; muted: string; isDark: boolean; choices: Record<string, ComicSceneId> };
 type SceneLibrary = readonly typeof COMIC_SCENES[number][];
-export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentationOverride, emptyContent, focusSceneId, onOpenBag, historyOverview = false, overviewOpen, onOverviewChange, onAddPhoto, onCreateRandom, onDraftChange, onActiveSceneChange, hideEntryActions = false, sceneLibrary = SELECTABLE_COMIC_SCENES, hideCharacterHeading = false, detailOpen = false, diaryTitle, trashBinStyle, items, ink, muted, isDark, choices, onOpen, onEditCard, onComplete, onAdd, onEditTime, onRemove, onRemoveMany, characterName, character = COMIC_CHARACTERS[0], onSelectCharacter, onRenameCharacter }: Common & {
+export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pendingPrintUri, syncMainState = true, presentationOverride, emptyContent, focusSceneId, onOpenBag, historyOverview = false, overviewOpen, onOverviewChange, onAddPhoto, onCreateRandom, onDraftChange, onActiveSceneChange, hideEntryActions = false, sceneLibrary = SELECTABLE_COMIC_SCENES, hideCharacterHeading = false, detailOpen = false, diaryTitle, trashBinStyle, items, ink, muted, isDark, choices, onOpen, onEditCard, onComplete, onAdd, onEditTime, onRemove, onRemoveMany, characterName, character = COMIC_CHARACTERS[0], onSelectCharacter, onRenameCharacter }: Common & {
+  extraNoteHeight?: number;
+  monthOverview?: boolean;
   pendingPrintUri?: string | null;
   syncMainState?: boolean;
   presentationOverride?: 'stack' | 'carousel';
@@ -123,6 +127,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   // Diaries open as a card deck; the comic grid appears only from the layout button.
   const cardsFirst = !!diaryTitle;
   const wall = useDiaryTheme('photoWall');
+  const drawnWall = wall?.id ? handdrawnDiaryItem(wall.id) : undefined;
   const wallHardware = ({
     'wall-bunny': ['🎀', '#AFC8D8'], 'wall-daisy': ['🍃', '#B1BA92'],
     'wall-moon': ['⭐', '#B9A9C9'], 'wall-bakery': ['🍪', '#DEBB9C'],
@@ -130,11 +135,14 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
     'wall-stamp': ['🍀', '#A9C9AD'], 'wall-ribbon': ['🎀', '#D7B1BC'],
     'wall-shell': ['🐚', '#C6B8D9'], 'wall-chick': ['🐥', '#DFC684'],
     'wall-cat': ['🐾', '#B99B89'],
-  } as Record<string, [string, string]>)[wall?.id ?? ''];
+  } as Record<string, [string, string]>)[drawnWall?.original ?? wall?.id ?? ''];
   const baseWall = useHeroPhotoWall();
   const photoWallStyle = wall?.id ?? baseWall;
-  const alignedPhotos = photoWallStyle === 'aligned';
-  const photoWallSelected = cardsFirst && photoWallStyle !== 'none';
+  const wallLayoutStyle = drawnWall?.original ?? photoWallStyle;
+  const cherryRail = wallLayoutStyle === 'black';
+  const handdrawnCherryRail = cherryRail && !!drawnWall;
+  const alignedPhotos = wallLayoutStyle === 'aligned';
+  const photoWallSelected = cardsFirst && wallLayoutStyle !== 'none';
   const [wallView, setWallView] = useState({ style: photoWallStyle, deck: false });
   if (wallView.style !== photoWallStyle) setWallView({ style: photoWallStyle, deck: false });
   const [localGridOpen, updateGridOpen] = useState(false);
@@ -149,6 +157,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
     gridScrollRef.current?.scrollTo({ y: 0, animated: false });
     gridOffsetRef.current = 0;
     setWallScrollRow(0);
+    setPhotoScrollBand(0);
     if (photoWallSelected) setWallView({ style: photoWallStyle, deck: !open });
     updateGridOpen(open);
     onOverviewChange?.(open);
@@ -218,12 +227,23 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   const wallArtworkWidth = Math.max(1, boardWidth - 6);
   // Compress only the decorative header; keep the photo grid dimensions unchanged.
   const wallArtworkHeight = (wallArtwork?.width && wallArtwork.height ? wallArtworkWidth * wallArtwork.height / wallArtwork.width : PHOTO_WALL_HEADER_HEIGHT) * 0.75;
-  const wallLayout = photoWallActive ? photoWallLayout(boardWidth, items.length) : undefined;
-  if (wallLayout && alignedPhotos) {
-    wallLayout.frames = wallLayout.frames.map(frame => ({ ...frame, top: frame.top - 84 }));
-    wallLayout.height -= 84;
-  }
-  const scatter = wallLayout ?? polaroidScatter(boardWidth, items.map(item => item.key), scatterHeights);
+  const [photoScrollBand, setPhotoScrollBand] = useState(0);
+  const { wallLayout, anchors, scatter } = useMemo(() => {
+    const wallLayout = photoWallActive ? photoWallLayout(boardWidth, items.length) : undefined;
+    if (wallLayout && alignedPhotos) {
+      wallLayout.frames = wallLayout.frames.map(frame => ({ ...frame, top: frame.top - 84 }));
+      wallLayout.height -= 84;
+    }
+    const layout = wallLayout ?? polaroidScatter(boardWidth, items.map(item => item.key), scatterHeights, monthOverview ? 'month' : 'photos');
+    const anchors = layout.frames;
+    const frames = photoWallActive ? anchors : anchors.map((frame, index) => {
+      const saved = printPositions[items[index].key];
+      return saved ? { ...frame, left: Math.max(4, Math.min(boardWidth - frame.width - 4, saved.x * boardWidth)),
+        top: Math.max(8 - upperReach, saved.y * boardWidth), rotation: saved.rotation ?? frame.rotation, zIndex: 100 + saved.order } : frame;
+    });
+    const height = frames.reduce((max, frame) => Math.max(max, frame.top + frame.height + 36), layout.height);
+    return { wallLayout, anchors, scatter: { frames, height } };
+  }, [photoWallActive, alignedPhotos, boardWidth, items, scatterHeights, monthOverview, printPositions, upperReach]);
   const [wallScrollRow, setWallScrollRow] = useState(0);
   const [wallViewportHeight, setWallViewportHeight] = useState(windowHeight);
   const firstFrame = scatter.frames[0];
@@ -232,12 +252,19 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   const firstWallRow = Math.max(0, Math.min(wallScrollRow, Math.ceil(items.length / PHOTO_WALL_COLUMNS) - 1) - 2);
   const windowStart = firstWallRow * PHOTO_WALL_COLUMNS;
   const windowEnd = windowStart + (Math.ceil(wallViewportHeight / rowStride) + 6) * PHOTO_WALL_COLUMNS;
-  const anchors = scatter.frames;
-  scatter.frames = scatter.frames.map((frame, index) => {
-    const saved = photoWallActive ? undefined : printPositions[items[index].key];
-    return saved ? { ...frame, left: Math.max(4, Math.min(boardWidth - frame.width - 4, saved.x * boardWidth)), top: Math.max(8 - upperReach, saved.y * boardWidth), rotation: saved.rotation ?? frame.rotation, zIndex: 100 + saved.order } : frame;
-  });
-  scatter.height = Math.max(scatter.height, ...scatter.frames.map(frame => frame.top + frame.height + 36));
+  // Intersect the saved positions too: dragged photos can be far outside their original row.
+  const bandHeight = Math.max(120, Math.ceil(windowHeight / 3));
+  const windowTop = (photoScrollBand - 1) * bandHeight - upperReach;
+  const windowBottom = (photoScrollBand + 2) * bandHeight + windowHeight;
+  const windowPhotoGrid = cardsFirst && !photoWallActive && (monthOverview || scatter.height > windowHeight * 2);
+  const visiblePhotos = useMemo(() => windowPhotoGrid
+    ? items.flatMap((item, index) => {
+      const frame = scatter.frames[index];
+      const padding = frame.width / 2; // Room for rotation.
+      return item.key === draggingPrint || (frame.top + frame.height + padding >= windowTop && frame.top - padding <= windowBottom)
+        ? [{ item, index }] : [];
+    })
+    : null, [windowPhotoGrid, items, scatter, draggingPrint, windowTop, windowBottom]);
   const [sourceFrame, setSourceFrame] = useState<HeroDeckFrame>({ active: 0, width: Math.max(1, windowWidth - 24), height: 320 });
   const activeKey = items[sourceFrame.active]?.key;
   useEffect(() => { if (activeKey) onActiveSceneChange?.(activeKey); }, [activeKey, onActiveSceneChange]);
@@ -251,18 +278,24 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   const gridVisibility = { opacity: showCards ? 0 : 1 };
 
   const [uploadedRatios, setUploadedRatios] = useState<Record<string, number>>({});
+  const requestedRatios = useRef(new Set<string>());
+  const boardMounted = useRef(false);
   useEffect(() => {
-    if (photoWallActive) return;
-    let live = true;
-    const uris = [...new Set(items.map(item => item.artworkUri).filter((uri): uri is string => !!uri))];
-    for (const uri of uris) {
-      if (uploadedRatios[uri]) continue;
-      NativeImage.getSize(uri, (width, height) => {
-        if (live && width > 0 && height > 0) setUploadedRatios(previous => ({ ...previous, [uri]: width / height }));
-      }, () => { if (live) setUploadedRatios(previous => ({ ...previous, [uri]: 1 })); });
+    boardMounted.current = true;
+    return () => { boardMounted.current = false; };
+  }, []);
+  useEffect(() => {
+    if (!cardsFirst || photoWallActive) return;
+    for (const item of visiblePhotos?.map(photo => photo.item) ?? items) {
+      const uri = item.artworkUri;
+      if (!uri || item.photoFit === 'cover' || uri.includes('/character-packs/protagonist-7/') || requestedRatios.current.has(uri)) continue;
+      requestedRatios.current.add(uri);
+      const saveRatio = (ratio: number) => {
+        if (boardMounted.current) setUploadedRatios(previous => ({ ...previous, [uri]: ratio }));
+      };
+      NativeImage.getSize(uri, (width, height) => saveRatio(width > 0 && height > 0 ? width / height : 1), () => saveRatio(1));
     }
-    return () => { live = false; };
-  }, [items, uploadedRatios, photoWallActive]);
+  }, [cardsFirst, items, photoWallActive, visiblePhotos]);
 
   const renderCard = (item: BoardItem, index: number, panel?: ComicPanel, pageTop = 0) => {
     if (cardsFirst) {
@@ -284,12 +317,13 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
         }} style={({ pressed }) => [s.polaroid, editorialPrint && { padding: scatter.frames[index].width * 0.12, paddingBottom: 4, backgroundColor: '#FAF3E9', borderRadius: 2, shadowColor: '#594336', shadowOpacity: 0.30, shadowRadius: 12, shadowOffset: { width: 2, height: 12 }, elevation: 6 }, fixedPrint && { height: printHeight }, { opacity: pressed ? 0.75 : 1 }]}>
           <HeroPolaroidSurface cleanIvory={photoWallActive && !wall} />
           <View>
-            <ComicSceneImage preserveFullImage={item.photoFit !== 'cover'} showSkeletonOnMount contentFit={item.photoFit ?? 'contain'} backgroundColor="#EEEEEC" imageKey={`history-grid:${item.artworkUri ?? scene.id}`} source={item.artworkUri ? { uri: item.artworkUri } : COMIC_SCENE_THUMBNAILS[scene.id] ?? scene.source} style={{ width: '100%', ...(fixedPrint ? { height: Math.max(1, editorialPrint ? scatter.frames[index].width * 1.76 * 1.30 : printHeight - 66) } : { aspectRatio: item.artworkUri ? uploadedRatios[item.artworkUri] ?? 1 : 3 / 4 }) }} />
+            <ComicSceneImage preserveFullImage={item.photoFit !== 'cover'} showSkeletonOnMount={!monthOverview} contentFit={item.photoFit ?? 'contain'} backgroundColor="#EEEEEC" imageKey={`history-grid:${item.artworkUri ?? scene.id}`} source={item.artworkUri ? { uri: item.artworkUri } : COMIC_SCENE_THUMBNAILS[scene.id] ?? scene.source} style={{ width: '100%', ...(fixedPrint ? { height: Math.max(1, editorialPrint ? scatter.frames[index].width * 1.76 * 1.30 : printHeight - 66) } : { aspectRatio: item.artworkUri ? uploadedRatios[item.artworkUri] ?? 1 : 3 / 4 }) }} />
           </View>
           <View style={{ minHeight: editorialPrint ? 0 : 44, ...(fixedPrint ? { flex: 1, overflow: 'hidden' as const } : { flexGrow: 1 }), paddingTop: editorialPrint ? 3 : 7, paddingHorizontal: 2, gap: 3 }}>
             {title ? <ThemedText fontId={item.fontId} numberOfLines={editorialPrint ? 1 : 2} style={{ color: item.inkColor ?? ink, fontSize: editorialPrint ? 10 : 12, lineHeight: editorialPrint ? 13 : 17 }}>{title}</ThemedText> : null}
           </View>
 
+          {drawnWall ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 1.5, borderColor: '#493124', borderRadius: 3 }]} /> : null}
           <HeroPrintBorder />
           {index === 0 && <PhotoDecorations />}
           {deleteMode ? <>
@@ -357,7 +391,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   // The month modal already includes the bottom safe area and has no diary panel or tab bar.
   const dockBottom = historyOverview
     ? Math.round((windowHeight - safeInsets.top - safeInsets.bottom) * 0.32)
-    : heroCameraBottom(safeInsets.bottom);
+    : heroCameraBottom(safeInsets.bottom) + extraNoteHeight;
   // Keep photos visible behind the transparent note in every layout.
   const dockVisible = cardsFirst && (gridOpen || !items.length) && !detailOpen;
   const mainCamera = dockVisible && (syncMainState || historyOverview) ? <Pressable
@@ -420,7 +454,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
   {!cardsFirst && !showCards && toolsHost ? <View style={{ position: 'absolute', right: 18, bottom: 80 }}><HeroCardToolsOutlet /></View> : null}
   </View>;
   return <View style={{ flex: 1, backgroundColor: canvas }} onLayout={({ nativeEvent: { layout } }) => {  if (focused && layout.width > 0) setStageWidth(previous => previous === layout.width ? previous : layout.width); }}>
-    {cardsFirst && (!photoWallActive || showCards) ? <Animated.View testID="comic-card-deck-layer" pointerEvents={showCards ? 'auto' : 'none'} accessibilityElementsHidden={!showCards} importantForAccessibility={showCards ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { top: upperReach }, deckVisibility]}>
+    {cardsFirst && (showCards || (!photoWallActive && !windowPhotoGrid)) ? <Animated.View testID="comic-card-deck-layer" pointerEvents={showCards ? 'auto' : 'none'} accessibilityElementsHidden={!showCards} importantForAccessibility={showCards ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { top: upperReach }, deckVisibility]}>
       <View style={[s.deckHeading, hideCharacterHeading && { height: 0 }]}>{hideCharacterHeading ? null : heading}</View>
       <HeroCardFlipContext.Provider value={activeCardFlip}><View style={s.deckStage}>
         <ComicSceneDeck syncMainState={syncMainState} presentationOverride={presentationOverride} focusKey={overviewFocusKey ?? focusSceneId} detailOpen={detailOpen} items={items} ink={ink} muted={muted} isDark={isDark} choices={choices} onOpen={onOpen} onRemove={onRemove} onEditCard={onEditCard} interactive={showCards} onFrameChange={setSourceFrame} onShowOverview={() => { setGridOpen(true); setMenuOpen(false); }} />
@@ -433,10 +467,13 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
     </Animated.View> : null}
     <Animated.View testID="comic-card-grid-layer" pointerEvents={showCards ? 'none' : 'auto'} accessibilityElementsHidden={showCards} importantForAccessibility={showCards ? 'no-hide-descendants' : 'auto'} style={[{ flex: 1 }, gridVisibility]}>
   <View style={{ flex: 1, overflow: 'hidden' }} onLayout={event => { if (photoWallActive) setWallViewportHeight(event.nativeEvent.layout.height); }}>
-  {photoWallActive && !alignedPhotos ? <View pointerEvents="none" style={{ marginHorizontal: 16, marginTop: upperReach + 6, height: wall ? wallArtworkHeight : PHOTO_WALL_HEADER_HEIGHT, zIndex: 5 }}>{wall ? <ThemeImage source={wall.source} contentFit="fill" style={{ position: 'absolute', bottom: 0, left: (boardWidth - wallArtworkWidth) / 2, width: wallArtworkWidth, height: wallArtworkHeight }} /> : <PhotoWallHeader width={boardWidth} count={items.length} />}</View> : null}
+  {photoWallActive && !alignedPhotos ? <View pointerEvents="none" style={{ marginHorizontal: 16, marginTop: upperReach + 6, height: handdrawnCherryRail ? RIBBON_RAIL_HEIGHT : cherryRail ? PHOTO_WALL_HEADER_HEIGHT : wallArtworkHeight, zIndex: 5 }}>
+    {handdrawnCherryRail ? <CherryRibbonRail width={boardWidth} count={items.length} handdrawn /> : cherryRail ? <PhotoWallHeader width={boardWidth} count={items.length} /> : wall ? <ThemeImage source={wall.source} contentFit="fill" style={{ position: 'absolute', bottom: 0, left: (boardWidth - wallArtworkWidth) / 2, width: wallArtworkWidth, height: wallArtworkHeight }} /> : null}
+  </View> : null}
   <View style={{ flex: 1, minHeight: 0, marginTop: photoWallActive && alignedPhotos ? upperReach + 6 : 0, overflow: photoWallActive ? 'hidden' : 'visible' }}>
   <GestureDetector gesture={gridGesture}><ScrollView ref={gridScrollRef} removeClippedSubviews={false} scrollEnabled={!showCards} testID="comic-card-overview" onScrollBeginDrag={() => setMenuOpen(false)} onScroll={event => { gridOffsetRef.current = event.nativeEvent.contentOffset.y;
-    if (photoWallActive) setWallScrollRow(Math.max(0, Math.floor((gridOffsetRef.current - firstRowOffset) / rowStride))); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={[s.board, photoWallActive ? { paddingBottom: 12 } : historyOverview && { paddingBottom: dockBottom + (deleteMode ? 126 : 66) }, { flexGrow: 1, paddingTop: photoWallActive ? 0 : cardsFirst ? upperReach + 6 : 6 }]}>
+    if (windowPhotoGrid) setPhotoScrollBand(Math.max(0, Math.floor(gridOffsetRef.current / bandHeight)));
+    if (photoWallActive) setWallScrollRow(Math.max(0, Math.floor((gridOffsetRef.current - firstRowOffset) / rowStride))); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={[s.board, monthOverview ? { paddingBottom: dockBottom + 60 } : photoWallActive ? { paddingBottom: 12 } : historyOverview && { paddingBottom: dockBottom + (deleteMode ? 126 : 66) }, { flexGrow: 1, paddingTop: photoWallActive ? 0 : cardsFirst ? upperReach + 6 : 6 }]}>
 
     {photoWallActive ? null : heading}
     <View testID="comic-card-grid-layout" style={cardsFirst ? { height: scatter.height, marginTop: photoWallActive && !alignedPhotos ? -PHOTO_WALL_HEADER_HEIGHT : 0, position: 'relative', overflow: 'visible' } : s.grid} onLayout={event => {
@@ -445,7 +482,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
       lastBoardWidth = width;
       setBoardWidth(previous => previous === width ? previous : width);
     }}>
-      {photoWallActive && !alignedPhotos ? <HeroPhotoWall railTop={wall ? undefined : 48} cordColor={wallHardware?.[1]} layout={wallLayout} width={boardWidth} count={items.length} /> : null}
+      {photoWallActive && !alignedPhotos ? <HeroPhotoWall railTop={handdrawnCherryRail ? PHOTO_WALL_HEADER_HEIGHT : cherryRail ? 48 : undefined} cordColor={handdrawnCherryRail ? RIBBON_CORD_COLOR : wallHardware?.[1]} layout={wallLayout} width={boardWidth} count={items.length} /> : null}
       {!cardsFirst && (viewMode === 'hero' || viewMode === 'page' || viewMode === 'diagonal') ? Array.from({ length: Math.ceil(items.length / (viewMode === 'hero' ? 3 : 4)) }, (_, pageIndex) => {
         const groupSize = viewMode === 'hero' ? 3 : 4;
         const group = items.slice(pageIndex * groupSize, (pageIndex + 1) * groupSize);
@@ -456,7 +493,7 @@ export function ComicDayBoard({ pendingPrintUri, syncMainState = true, presentat
           pageTop += (viewMode === 'diagonal' ? diagonalComicPage(priorCount, boardWidth) : comicPageLayout(viewMode, priorCount, boardWidth)).height + 8;
         }
         return <View key={group[0].key} style={{ width: '100%', height: page.height }}>{group.map((item, index) => renderCard(item, pageIndex * groupSize + index, page.panels[index], pageTop))}</View>;
-      }) : photoWallActive ? items.slice(windowStart, windowEnd).map((item, index) => renderCard(item, windowStart + index)) : items.map((item, index) => renderCard(item, index))}
+      }) : photoWallActive ? items.slice(windowStart, windowEnd).map((item, index) => renderCard(item, windowStart + index)) : visiblePhotos ? visiblePhotos.map(({ item, index }) => renderCard(item, index)) : items.map((item, index) => renderCard(item, index))}
     </View>
     {!items.length ? <ThemedText style={[s.empty, { color: muted }]}>{t('comicDay.empty')}</ThemedText> : null}
     {!cardsFirst ? <ServiceTutorialTarget steps={!showCards ? ['comicStart'] : []} style={s.add}><SketchPaperButton label={t('comicDay.add')} ink={ink} onPress={onAdd} /></ServiceTutorialTarget> : null}

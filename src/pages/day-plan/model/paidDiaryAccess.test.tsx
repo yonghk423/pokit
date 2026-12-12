@@ -1,3 +1,4 @@
+import { defaultDiaryItemIds } from './defaultDiaryItems';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 let mockPro = false;
 let mockInstalled = false;
@@ -37,7 +38,9 @@ it.each(proDiaryCatalog)('gates and restores paid diary item $id in $category', 
   act(() => tree.update(<Probe />));
   expect(selected!.id).toBe(item.id);
   act(() => applyTheme(null, item.category as ThemeSlot));
-  expect(selected!).toBeUndefined();
+  const defaultId = item.category === 'mark' || item.category === 'camera' || item.category === 'trash'
+    ? defaultDiaryItemIds[item.category] : undefined;
+  expect(selected?.id).toBe(defaultId);
   act(() => tree.unmount());
 });
 

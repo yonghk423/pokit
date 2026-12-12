@@ -34,7 +34,7 @@ function PenFrame({ ink, paper }: { ink: string; paper?: string }) {
         <Defs><ClipPath id={clipId}><Path d={outline} /></ClipPath></Defs>
         <Path d={outline} fill={paper} />
         <SvgImage href={SURFACE_TEXTURE_SOURCES.paper} width={420} height={145} preserveAspectRatio="xMidYMid slice"
-          clipPath={`url(#${clipId})`} opacity={0.32} style={{ mixBlendMode: 'multiply' }} />
+          clipPath={`url(#${clipId})`} opacity={0.32} />
     </Svg>}
     <HanddrawnFrame color={ink} />
   </View>;

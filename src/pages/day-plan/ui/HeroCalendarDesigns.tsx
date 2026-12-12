@@ -1,3 +1,4 @@
+import { VillageStreetBackground } from './VillageArtwork';
 import { StoreProductContent } from './StoreProductContent';
 import { colorCalendars, colorCalendar, isPlainCalendar, type ColorCalendar } from '../model/colorCalendars';
 import { IllustrationPlanner } from './IllustrationPlanner';
@@ -110,6 +111,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
   if (basicCream && renderRange) {
     return <View testID="basic-cream-calendar" style={{ width, height: layoutHeight, backgroundColor: palette?.paper ?? '#F2EEE3', paddingHorizontal: 16, paddingBottom: 6 }}>
       {texture && <Image accessible={false} source={{ uri: texture }} resizeMode="stretch" style={StyleSheet.absoluteFill} />}
+      {design === 'basic-cream' && layoutHeight != null && <VillageStreetBackground width={width} height={layoutHeight} />}
       {renderRange(width - 32, palette?.ink ?? '#373127')}
     </View>;
   }
@@ -176,20 +178,25 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
   const previewLayoutHeight = previewLayoutWidth * 540 / 330;
   const previewTopPadding = 4 + Math.ceil(previewLayoutWidth * kraftClipLiftRatio);
   const previewStageHeight = previewTopPadding + previewLayoutHeight + 4;
-  const visibleDesigns = CALENDAR_DESIGNS.filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) && matchesStoreAccess(props.accessFilter ?? 'all', !!colorCalendar(item.id) || !!(freePhotoCalendar(item.id) as { pro?: boolean } | undefined)?.pro));
+  const visibleDesigns = CALENDAR_DESIGNS
+    .filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id))
+    .map(item => {
+      const photo = freePhotoCalendar(item.id);
+      return { item, pro: !!colorCalendar(item.id) || (!!photo && 'pro' in photo && photo.pro) };
+    })
+    .filter(({ pro }) => matchesStoreAccess(props.accessFilter ?? 'all', pro))
+    .sort((a, b) => Number(a.pro) - Number(b.pro));
   const rows = Array.from({ length: Math.ceil(visibleDesigns.length / 3) }, (_, index) => visibleDesigns.slice(index * 3, index * 3 + 3));
   const content = <>
     <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={styles.storeFrame}>
-      {rows.map(row => <View key={row[0].id} style={{ paddingBottom: 7 }}>
-      <View style={{ flexDirection: 'row', columnGap: 12 }}>{row.map(item => {
+      {rows.map(row => <View key={row[0].item.id} style={{ paddingBottom: 7 }}>
+      <View style={{ flexDirection: 'row', columnGap: 12 }}>{row.map(({ item, pro: proTheme }) => {
       // Align the clipboard's 1298-unit board with the shared paper edges.
       // Its canvas is 1340 units tall and the board starts 41 units below its top.
       const paperHeight = item.id === 'clipboard' ? previewLayoutHeight * 1340 / 1298 : previewLayoutHeight;
       const previewTop = item.id === 'clipboard' ? -previewLayoutHeight * 41 / 1298 : 0;
       const downloadable = requiresCalendarPaperDownload(item.id);
       const installed = downloadable && !!installedPaper(item.id);
-      const photoTheme = freePhotoCalendar(item.id);
-      const proTheme = !!colorCalendar(item.id) || !!photoTheme && 'pro' in photoTheme && photoTheme.pro;
       const applied = selected === item.id && (!proTheme || (isPro && !!diaryImages(item.id)?.image)) && (!downloadable || installed);
       const status = downloading === item.id ? translateUiText("다운로드 중") : applied ? translateUiText("적용 중") : proTheme ? (isPro ? 'Pro · 선택하기' : 'Pro') : downloadable ? installed ? translateUiText("무료 · 적용하기") : translateUiText("무료 · 다운로드") : translateUiText("무료");
       return <Pressable key={item.id} testID={`calendar-store-item-${item.id}`} accessibilityRole="button" accessibilityLabel={`${item.name}, ${status}${'description' in item ? ', ' + item.description : ''}`} accessibilityState={{ selected: selected === item.id, disabled: applied || !!downloading }} disabled={applied || !!downloading} onPress={async () => {
@@ -239,7 +246,7 @@ function BasicCreamStorePreview({ design, width, height, month, today }: { desig
   return <View testID="basic-cream-store-preview" style={{ width, height, backgroundColor: palette?.paper ?? '#F2EEE3', overflow: 'hidden' }}>
     <View style={{ position: 'absolute', width: referenceWidth, height: referenceHeight, transformOrigin: 'top left', transform: [{ scale }] }}>
       <CalendarPaper design={design} miniature month={month} today={today} diaries={[]} layoutWidth={referenceWidth} layoutHeight={referenceHeight}
-        renderRange={(plannerWidth, ink) => <IllustrationPlanner preview anchor={month} today={today} diaries={[]} linkedEvents={[]} width={plannerWidth} ink={ink}
+        renderRange={(plannerWidth, ink) => <IllustrationPlanner village={design === 'basic-cream'} preview anchor={month} today={today} diaries={[]} linkedEvents={[]} width={plannerWidth} ink={ink}
           tabAccent={palette?.accent ?? "#A78968"} gridRule={palette?.rule ?? "#D9CFBC"} controls={{ period: 28, selectedDate: getLocalDateKey(today), onPeriodChange: () => {}, onOpenEvents: () => {} }}
           onSelectDate={() => {}} onMove={() => {}} />} />
     </View>

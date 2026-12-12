@@ -4,7 +4,7 @@ import { COMIC_DIARY_STORAGE_KEY, type ComicDiaryLibrary } from '@pages/day-plan
 import { getDevelopmentStorageProfile, localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 /** Unsplash photographs used only as fictional user-uploaded development fixtures. */
-export const MOCK_DIARY_ARTWORK = [
+export const MOCK_DIARY_ARTWORK = __DEV__ ? [
   { sceneId: 'p6-01-rush-hour-commute', source: 'https://images.unsplash.com/photo-1564520599940-c06900b727f7?w=1200&fit=max&auto=format&q=85' },
   { sceneId: 'p6-02-office-presentation', source: 'https://images.unsplash.com/photo-1678068317141-13ef6a709354?w=1200&fit=max&auto=format&q=85' },
   { sceneId: 'p6-03-spilled-coffee-report', source: 'https://images.unsplash.com/photo-1543233604-3baca4d35513?w=1200&fit=max&auto=format&q=85' },
@@ -105,7 +105,7 @@ export const MOCK_DIARY_ARTWORK = [
   { sceneId: 'p6-extra-48', source: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=1200&fit=max&auto=format&q=85' },
   { sceneId: 'p6-extra-49', source: 'https://images.unsplash.com/photo-1615874694520-474822394e73?w=1200&fit=max&auto=format&q=85' },
   { sceneId: 'p6-extra-50', source: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=1200&fit=max&auto=format&q=85' },
-] as const;
+] as const : [];
 
 const artworkByScene = new Map<string, (typeof MOCK_DIARY_ARTWORK)[number]>(MOCK_DIARY_ARTWORK.map(artwork => [artwork.sceneId, artwork]));
 
@@ -122,7 +122,7 @@ export function developmentArtworkUriAt(index: number): string | undefined {
 
 /** Install AI fixtures under fresh names, migrate saved references, then remove former portraits. */
 export async function prepareDevelopmentMockArtwork(): Promise<void> {
-  if (!__DEV__ || !FileSystem.documentDirectory) return;
+  if (!__DEV__ || !getDevelopmentStorageProfile() || !FileSystem.documentDirectory) return;
   const folder = FileSystem.documentDirectory + 'hero-photos/';
   await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
   const ready = new Set<string>();

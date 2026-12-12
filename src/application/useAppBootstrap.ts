@@ -1,3 +1,4 @@
+import { removeLegacySamplePhotos } from './removeLegacySamplePhotos';
 import { hydrateAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { hydrateGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
@@ -133,7 +134,10 @@ export function useAppBootstrap() {
           const { addDevelopmentCalendarMockData } = await import('./development/mockCalendarData');
           addDevelopmentCalendarMockData();
         }
+        if (!profile) await removeLegacySamplePhotos().catch(error => console.warn('[storage] sample cleanup failed', error));
         registerDevelopmentMockMenu();
+      } else {
+        await removeLegacySamplePhotos().catch(error => console.warn('[storage] sample cleanup failed', error));
       }
       const mockLocale = getDevelopmentStorageProfile();
       if (mockLocale) useAppLocaleStore.getState().setLocale(mockLocale);

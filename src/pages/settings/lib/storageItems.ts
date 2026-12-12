@@ -1,11 +1,12 @@
 import * as fs from 'expo-file-system/legacy';
 import { localStorageClient as storage } from '@shared/lib/storage/localStorageClient';
-import { t } from '@shared/lib/i18n';
+import { getAppLocale, t } from '@shared/lib/i18n';
 import { calendarPackThemes, calendarPackTitle, type CalendarPackId } from '../../day-plan/lib/cityCalendarPack';
 import { ILLUSTRATION_CALENDAR_CATEGORIES } from '../../day-plan/model/illustrationCalendarCategories';
 import { colorCalendar } from '../../day-plan/model/colorCalendars';
 import { PHOTO_CALENDARS } from '../../day-plan/model/freePhotoCalendars';
 import { isPremiumPaper, premiumPapers, requiresCalendarPaperDownload } from '../../day-plan/model/premiumCalendarPapers';
+import { handdrawnDiaryItem, handdrawnDiaryTitle } from '../../day-plan/model/handdrawnDiaryCatalog';
 import { proDiaryCatalog } from '../../day-plan/model/proDiaryCatalog';
 import { photoDocumentPath, readStoragePhotos, type StoragePhoto } from './storagePhotos';
 
@@ -23,8 +24,12 @@ const storeFolder = /^diary-store-v\d+(?:-[\w-]+)?$/;
 const storeRecord = /^pokit:calendar-store:v\d+(?:-[\w-]+)?:([\w-]+)$/;
 const imageName = /\.(?:webp|png|jpe?g|heic|heif|gif|avif)$/i;
 const categoryFor = (id: string) => calendars.has(id) || colorCalendar(id) || requiresCalendarPaperDownload(id) ? 'calendars' : 'diary';
-const productTitle = (id: string) => products.get(id)?.title ?? calendars.get(id)?.name ?? colorCalendar(id)?.name ??
-  (isPremiumPaper(id) ? premiumPapers[id].name : id.replace(/[-_]/g, ' '));
+function productTitle(id: string) {
+  const drawnItem = handdrawnDiaryItem(id);
+  if (drawnItem) return handdrawnDiaryTitle(drawnItem, getAppLocale());
+  return products.get(id)?.title ?? calendars.get(id)?.name ?? colorCalendar(id)?.name ??
+    (isPremiumPaper(id) ? premiumPapers[id].name : id.replace(/[-_]/g, ' '));
+}
 
 const packsByTheme = new Map<string, CalendarPackId>();
 for (const category of ILLUSTRATION_CALENDAR_CATEGORIES) {

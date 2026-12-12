@@ -14,6 +14,7 @@ const lamps: Record<HeroCameraStyle, { x: number; y: number; diameter: number }>
 };
 
 const themedLamps: Record<string, { x: number; y: number }> = {
+  'handdrawn-camera-mini-evo': { x: 0.793, y: 0.15 },
   "decor-berry-camera": {
     "x": 0.2053,
     "y": 0.5556
@@ -65,7 +66,7 @@ export function HeroCameraPrintLight({ width, height, testID }: { width: number;
     return () => animation.stop();
   }, [pulse]);
   const themedItem = theme && proDiaryCatalog.find(item => item.id === theme.id && item.category === 'camera');
-  const asset = Image.resolveAssetSource(themedItem?.preview ?? HERO_CAMERA_IMAGES[camera]);
+  const asset = Image.resolveAssetSource(typeof theme?.source === 'number' ? theme.source : themedItem?.preview ?? HERO_CAMERA_IMAGES[camera]);
   const scale = Math.min(width / asset.width, height / asset.height);
   const themedLamp = theme?.id ? themedLamps[theme.id] : undefined;
   const lamp = themedLamp

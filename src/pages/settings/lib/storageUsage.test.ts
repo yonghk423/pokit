@@ -5,7 +5,7 @@ import { clearHeroPhotoPreviews } from '../../day-plan/lib/heroPhotoPreview';
 import { readHeroCalendarDesign } from '../../day-plan/model/heroCalendarDesign';
 import { deleteStorageSelection } from './removeStorageItems';
 import { readStorageItems } from './storageItems';
-import { clearStorageImageCache, formatStorageBytes, measureStorageUsage } from './storageUsage';
+import { clearTemporaryCache, clearStorageImageCache, formatStorageBytes, measureStorageUsage } from './storageUsage';
 
 jest.mock('@features/subscriptions', () => ({}));
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
@@ -59,7 +59,7 @@ it('assigns files and embedded downloads to their store tabs without counting an
   jest.mocked(localStorageClient.getJson).mockReturnValue(weather);
   expect(await measureStorageUsage()).toEqual({
     photos: 112, calendars: 7 + 22 + encoded.length + JSON.stringify(weather).length,
-    illustrationCalendars: 200, diary: 48 + encoded.length, imageCache: 46,
+    illustrationCalendars: 200, diary: 48 + encoded.length, imageCache: 46, temporaryCache: 0, assetCache: 0,
   });
   expect((await readStorageItems('calendars')).map(item => item.id)).toEqual(
     expect.arrayContaining(['cover:calendar-covers/2026-12-001.jpg', 'store:jet-black', 'store:mallard-green', 'store:weather']),
@@ -167,4 +167,23 @@ it('allows a retry when a previous-version download cannot be removed', async ()
   await expect(deleteStorageSelection('illustrationCalendars', ids)).rejects.toThrow('disk');
   expect((await readStorageItems('illustrationCalendars'))[0].bytes).toBe(200);
   await expect(deleteStorageSelection('illustrationCalendars', ids)).resolves.toBeUndefined();
+});
+
+it('measures asset and temporary caches and deletes only expired editing files', async () => {
+  const recent = Date.now() / 1000;
+  const entries: Record<string, [number, number]> = {
+    'cache/': [100, recent], 'cache/ExponentAsset-font.ttf': [10, recent],
+    'cache/ImageManipulator': [20, recent], 'cache/ImageManipulator/new.png': [8, recent],
+    'cache/ImageManipulator/old.png': [12, recent - 90000],
+  };
+  jest.mocked(fs.readDirectoryAsync).mockImplementation(async path => path === 'cache/'
+    ? ['ExponentAsset-font.ttf', 'ImageManipulator'] : path.endsWith('/ImageManipulator') ? ['new.png', 'old.png'] : []);
+  jest.mocked(fs.getInfoAsync).mockImplementation(async uri => {
+    const info = entries[uri];
+    return info ? { exists: true, uri, size: info[0], modificationTime: info[1], isDirectory: uri.endsWith('/') || uri.endsWith('/ImageManipulator') }
+      : { exists: false, uri, isDirectory: false };
+  });
+  expect(await measureStorageUsage()).toMatchObject({ temporaryCache: 12, assetCache: 10 });
+  await clearTemporaryCache();
+  expect(jest.mocked(fs.deleteAsync).mock.calls.map(([uri]) => uri)).toEqual(['cache/ImageManipulator/old.png']);
 });

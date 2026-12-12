@@ -55,6 +55,25 @@ it('replaces an old camera cache with the new remote icon revision', async () =>
   } finally { Object.defineProperty(Platform, 'OS', { value: original, configurable: true }); }
 });
 
+it('re-downloads a revised hand-drawn camera instead of reusing its old installed cache', async () => {
+  const id = 'handdrawn-camera-mini-evo';
+  const oldKey = 'pokit:calendar-store:v7-handdrawn:' + id;
+  const newKey = 'pokit:calendar-store:v8-handdrawn:' + id;
+  const images = { image: 'data:image/webp;base64,bmV3' };
+  localStorageClient.setJson(oldKey, { image: 'data:image/webp;base64,b2xk' });
+  const invoke = jest.fn(async () => ({ data: { id, revision: 1, images }, error: null }));
+  jest.mocked(getHeroAiAuthClient).mockReturnValue({ functions: { invoke } } as unknown as ReturnType<typeof getHeroAiAuthClient>);
+  try {
+    expect(diaryImages(id)).toBeNull();
+    await installDiaryItem(id);
+    expect(invoke).toHaveBeenCalledWith('store-download', { body: { id, format: 2 }, includePurchaseProof: false });
+    expect(localStorageClient.getJson(newKey)).toEqual(images);
+  } finally {
+    localStorageClient.removeItem(oldKey);
+    localStorageClient.removeItem(newKey);
+  }
+});
+
 it('refreshes a previously installed photo wall and removes its old files only after installation', async () => {
   const original = Platform.OS;
   Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });

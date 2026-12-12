@@ -1,11 +1,13 @@
 import { assetDataUri, fontSources } from './heroInlineAssets';
 import { useAppLocaleStore } from '@shared/lib/i18n/model/localeStore';
 import { initialWritingPrompt, nextWritingPrompt, writingPrompt, writingPromptCount, writingPromptLabels } from '../model/writingPrompts';
+import { readInlineNoteDocument } from '../lib/readInlineNoteDocument';
+import { InlineStoryText } from './InlineStoryText';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { WebView } from 'react-native-webview';
 import { useAppFontSizeScale, useEffectiveAppFontId } from '@shared/lib/ui-font';
@@ -15,8 +17,8 @@ import { inlineNoteHtml, type InlineNoteDocument } from '../lib/inlineNoteHtml';
 
 export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
-export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
-  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean;
+export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, previewBeforeEdit = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
+  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean; previewBeforeEdit?: boolean;
   testID?: string; completed?: boolean; onContentHeight?: (height: number) => void;
   ruled?: { color: string; lineHeight: number; bottomInset?: number };
   scrollWithinPanel?: boolean;
@@ -41,15 +43,17 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
   };
   const fontId = useEffectiveAppFontId();
   const scale = useAppFontSizeScale();
-  // Keep the skeleton until the document and selected font have completed layout.
+  const [editorRequested, setEditorRequested] = useState(!previewBeforeEdit);
   const [initialized, setInitialized] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [focused, setFocused] = useState(false);
+  const [preview, setPreview] = useState(() => previewBeforeEdit ? initialDocument ?? readInlineNoteDocument(storageKey, sources) : null);
   const [empty, setEmpty] = useState(() => {
-    const saved = localStorageClient.getJson<InlineNoteDocument>(storageKey + ':inline');
-    return saved ? !saved.text.trim() && !saved.icons.length : !(localStorageClient.getItemRaw(storageKey) ?? '').trim() && !(localStorageClient.getJson<string[]>(storageKey + ':illustrations') ?? []).length;
+    const document = preview ?? initialDocument ?? readInlineNoteDocument(storageKey, sources);
+    return !document.text.trim() && !document.icons.length;
   });
+  const showPreview = previewBeforeEdit && !initialized && !failed;
   const source = useMemo(() => {
     const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     return { html: inlineNoteHtml.replace('id="editor" role=', `id="editor" data-placeholder="${escape(effectivePlaceholder)}" style="color:${escape(ink)};font-size:${17 * scale}px;line-height:${25 * scale}px" role=`) };
@@ -69,6 +73,13 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
   const send = (method: string, value?: unknown) => {
     web.current?.injectJavaScript(`window.note.${method}(${JSON.stringify(value) ?? ''});true;`);
   };
+  const focusEditor = () => {
+    if (initialized) send('focus');
+    else {
+      pendingFocus.current = true;
+      setEditorRequested(true);
+    }
+  };
   useImperativeHandle(ref, () => ({
     insertIllustration: id => {
       if (!ready.current || !sources[id] || !selectIsPro(useSubscriptionStore.getState())) return;
@@ -76,8 +87,8 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
         if (mounted.current && selectIsPro(useSubscriptionStore.getState())) send('insert', { id, uri });
       }).catch(() => AppAlert.alert(translateUiText("그림을 불러오지 못했어요. 다시 시도해주세요.")));
     },
-    focus: () => { if (ready.current) send('focus'); else pendingFocus.current = true; },
-    blur: () => { restoreFocusAfterLayout.current = false; send('blur'); },
+    focus: focusEditor,
+    blur: () => { pendingFocus.current = false; restoreFocusAfterLayout.current = false; if (ready.current) send('blur'); },
     reportFocus: () => { if (ready.current) send('reportFocus'); },
     scrollToTop: () => { if (ready.current) send('scrollToTop'); },
   }));
@@ -90,17 +101,19 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
       animatePrompt.current = false;
     }
   }, [effectivePlaceholder, randomPrompts, initialized]);
+  // In the monthly reader the native font is already available. Load the WebView font after the editor can accept input.
+  const attachFont = previewBeforeEdit ? initialized : true;
   useEffect(() => {
+    if (!attachFont) return;
     let cancelled = false;
     void assetDataUri(fontSources[fontId]).then(uri => {
       if (!cancelled && ready.current) send('font', uri);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [fontId]);
+  }, [fontId, attachFont]);
   return <View style={StyleSheet.absoluteFill}>
-    {!initialized && !failed ? <HeroContentSkeleton ink={ink} testID="hero-note-skeleton" /> : null}
-    {failed ? <Pressable testID="hero-note-retry" accessibilityRole="button" onPress={() => { generation.current++; ready.current = false; setFailed(false); setInitialized(false); setAttempt(value => value + 1); }} style={{ minHeight: 48, justifyContent: 'center' }}><ThemedText style={{ color: ink }}>{translateUiText('기록을 다시 불러오려면 눌러주세요.')}</ThemedText></Pressable> : null}
-    <WebView key={attempt} ref={web} testID={testID ?? "hero-canvas-note"} source={source} originWhitelist={['about:blank']} javaScriptEnabled
+    {!previewBeforeEdit && !initialized && !failed ? <HeroContentSkeleton ink={ink} testID="hero-note-skeleton" /> : null}
+    {editorRequested && <WebView key={attempt} ref={web} testID={testID ?? "hero-canvas-note"} source={source} originWhitelist={['about:blank']} javaScriptEnabled
       nestedScrollEnabled={scrollWithinPanel}
       showsVerticalScrollIndicator={false}
     onLayout={() => {
@@ -113,22 +126,24 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     }}
     keyboardDisplayRequiresUserAction={false} hideKeyboardAccessoryView automaticallyAdjustContentInsets={false}
     onError={() => { generation.current++; ready.current = false; setInitialized(false); setFailed(true); }}
-    onContentProcessDidTerminate={() => { generation.current++; ready.current = false; setFailed(false); setInitialized(false); setAttempt(value => value + 1); }}
+    onContentProcessDidTerminate={() => {
+      generation.current++; ready.current = false;
+      if (previewBeforeEdit) setPreview(initialDocument ?? readInlineNoteDocument(storageKey, sources));
+      setFailed(false); setInitialized(false); setAttempt(value => value + 1);
+    }}
     onShouldStartLoadWithRequest={request => request.url === 'about:blank'}
     // WKWebView can pause animation frames at zero opacity, preventing its
     // initialized message (sent after layout) from ever reaching React Native.
-    containerStyle={StyleSheet.absoluteFill}
+    containerStyle={showPreview ? [StyleSheet.absoluteFill, { opacity: 0.01 }] : StyleSheet.absoluteFill}
     style={{ flex: 1, backgroundColor: 'transparent' }}
     onMessage={event => {
       let message;
       try { message = JSON.parse(event.nativeEvent.data); } catch { return; }
       if (message.type === 'ready') {
         const currentGeneration = ++generation.current;
-        const saved = localStorageClient.getJson<InlineNoteDocument>(storageKey + ':inline');
-        const legacy = (localStorageClient.getJson<string[]>(storageKey + ':illustrations') ?? []).filter(id => sources[id]);
-        const document = initialDocument ?? (saved && typeof saved.text === 'string' && Array.isArray(saved.icons) ? saved : { text: (localStorageClient.getItemRaw(storageKey) ?? '') + '\uFFFC'.repeat(legacy.length), icons: legacy });
-        // Paint the text first. Decorations hydrate independently in fixed-size slots.
-        void assetDataUri(fontSources[fontId]).catch(() => null).then(fontUri => {
+        const document = initialDocument ?? readInlineNoteDocument(storageKey, sources);
+        const font = previewBeforeEdit ? Promise.resolve(null) : assetDataUri(fontSources[fontId]).catch(() => null);
+        void font.then(fontUri => {
           if (!mounted.current || generation.current !== currentGeneration) return;
           send('initialize', { promptColor, document, images: {}, fontUri, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, bottomInset: ruled?.bottomInset, completed, placeholder: effectivePlaceholder, dice: randomPrompts });
           ready.current = true;
@@ -155,8 +170,17 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
           localStorageClient.setItemRaw(storageKey, document.text.replace(/\uFFFC/g, ''));
         }
       }
-    }} />
-    {randomPrompts && initialized && !failed && empty && !focused ? <Pressable
+    }} />}
+    {showPreview && preview && <ScrollView showsVerticalScrollIndicator={false} style={StyleSheet.absoluteFill} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <Pressable testID="hero-story-preview" accessibilityRole="button" onPress={focusEditor}
+        style={{ flexGrow: 1, minHeight: 44, paddingRight: randomPrompts && empty ? 54 : 0 }}>
+        {empty ? <View style={{ alignSelf: 'flex-start', borderBottomWidth: promptColor ? 2 : 0, borderBottomColor: promptColor }}>
+          <ThemedText style={{ color: ink, opacity: 0.55, fontSize: 17, lineHeight: 25 }}>{effectivePlaceholder}</ThemedText>
+        </View> : <InlineStoryText document={preview} sources={sources} ink={ink} />}
+      </Pressable>
+    </ScrollView>}
+    {failed ? <Pressable testID="hero-note-retry" accessibilityRole="button" onPress={() => { generation.current++; ready.current = false; setFailed(false); setInitialized(false); setAttempt(value => value + 1); }} style={{ minHeight: 48, justifyContent: 'center' }}><ThemedText style={{ color: ink }}>{translateUiText('기록을 다시 불러오려면 눌러주세요.')}</ThemedText></Pressable> : null}
+    {randomPrompts && (showPreview || initialized) && !failed && empty && !focused ? <Pressable
       testID="hero-writing-prompt-dice" accessibilityRole="button"
       accessibilityLabel={writingPromptLabels[locale].label} accessibilityHint={writingPromptLabels[locale].hint}
       onPress={rollPrompt}

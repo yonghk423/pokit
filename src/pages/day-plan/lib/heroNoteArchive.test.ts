@@ -1,5 +1,5 @@
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { deleteNoteArchiveMonth, loadNoteArchive } from './heroNoteArchive';
+import { deleteNoteArchiveMonth, loadNoteArchive, loadOtherStoryDays } from './heroNoteArchive';
 
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { removeItem: jest.fn(), listKeys: jest.fn(), getJson: jest.fn(), getItemRaw: jest.fn() } }));
 function storage(values: Record<string, unknown>) {
@@ -60,4 +60,23 @@ it('rejects invalid month deletion scopes', () => {
   jest.mocked(localStorageClient.removeItem).mockClear();
   for (const month of ['', '2026', '2026-1', '2026-13']) deleteNoteArchiveMonth(month);
   expect(localStorageClient.removeItem).not.toHaveBeenCalled();
+});
+
+it('reads daily stories in the selected month, with the nearest previous entry first', () => {
+  storage({
+    'pokit:canvas-note:2026-12-10': 'Editing',
+    'pokit:canvas-note:2026-12-09': 'Stale mirror',
+    'pokit:canvas-note:2026-12-09:inline': { text: 'Inline \uFFFC', icons: ['tea'] },
+    'pokit:canvas-note:2026-12-08:illustrations': ['star'],
+    'pokit:canvas-note:2026-12-07': 'Removed',
+    'pokit:canvas-note:2026-12-07:inline': { text: '', icons: [] },
+    'pokit:canvas-note:2026-12-11': 'Next day',
+    'pokit:canvas-note:2025-12-09': 'Last year',
+    'pokit:monthly-album-note:2026-12': 'Separate notebook',
+  });
+  expect(loadOtherStoryDays('2026-12-10')).toEqual([
+    { date: '2026-12-09', text: 'Inline \uFFFC', icons: ['tea'] },
+    { date: '2026-12-08', text: '\uFFFC', icons: ['star'] },
+    { date: '2026-12-11', text: 'Next day', icons: [] },
+  ]);
 });

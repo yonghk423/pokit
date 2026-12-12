@@ -1,10 +1,13 @@
 let mockPro = false;
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: Object.assign((selector: (s: object) => unknown) => selector({customerInfo: null}), {getState: () => ({customerInfo:null})}),
   selectCanTestProStoreItems: () => mockPro,
 }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { DiaryThemeGallery } from './DiaryThemeGallery';
+import { defaultDiaryItemIds } from '../model/defaultDiaryItems';
+import { handdrawnDiaryCatalog } from '../model/handdrawnDiaryCatalog';
 import { proDiaryCatalog } from '../model/proDiaryCatalog';
 import { proDiaryIds } from '../../../../supabase/functions/calendar-store/proDiaryIds';
 import { applyTheme } from '../model/diaryTheme';
@@ -13,6 +16,26 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 it('keeps the private download allowlist aligned with the individual products', () => {
   expect(proDiaryCatalog.length).toBe(proDiaryIds.size);
   expect(new Set(proDiaryCatalog.map(item => item.id))).toEqual(proDiaryIds);
+});
+
+it('places the three free hand-drawn camera models at the top of the camera shelf', () => {
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<DiaryThemeGallery category="camera" ko ink="#222" choose={jest.fn()} status={() => ''} />); });
+  try {
+    const ids = tree.root.findAll(node => node.props.testID?.startsWith('diary-item-') &&
+      typeof node.props.onPress === 'function').map(node => node.props.testID);
+    const ordered = [...new Set(ids)];
+    expect(ordered.slice(0, 3)).toEqual([
+      'diary-item-handdrawn-camera-mini-evo',
+      'diary-item-handdrawn-camera-polaroid-now',
+      'diary-item-handdrawn-camera-leica-sofort-2',
+    ]);
+    const paid = new Set([...handdrawnDiaryCatalog.filter(item => item.pro), ...proDiaryCatalog]
+      .map(item => 'diary-item-' + item.id));
+    const firstPaid = ordered.findIndex(id => paid.has(id));
+    expect(firstPaid).toBeGreaterThanOrEqual(3);
+    expect(ordered.slice(firstPaid).every(id => paid.has(id))).toBe(true);
+  } finally { act(() => tree.unmount()); }
 });
 it('routes individual camera selections through Pro download and rejects unpaid local application', () => {
   const choose = jest.fn(async () => {});
@@ -65,7 +88,8 @@ it.each([false, true])('unapplies an active item directly without downloading ag
     act(() => button().props.onPress());
     expect(button().props.accessibilityState.selected).toBe(false);
     expect(choose).not.toHaveBeenCalled();
-    expect(localStorageClient.getJson<Record<string, string>>('pokit:diary-theme-items')?.[item.category]).toBeUndefined();
+    expect(localStorageClient.getJson<Record<string, string>>('pokit:diary-theme-items')?.[item.category])
+      .toBe(pro ? defaultDiaryItemIds.camera : undefined);
   } finally {
     act(() => tree.unmount());
     mockPro = false;

@@ -106,8 +106,17 @@ it('shows only the current week in the agenda across all five layouts', () => {
         act(() => tree.update(screen(period, month)));
         expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-11-29-previous-week' })).toHaveLength(0);
         expect(tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-05-selected-week' })).toBeDefined();
-        expect(tree.root.findAllByProps({ children: linked.title }).length).toBeGreaterThan(0);
+        expect(tree.root.findAllByProps({ children: linked.title })).toHaveLength(0);
+        const title = tree.root.findByProps({ testID: 'planner-agenda-title' }).props.accessibilityLabel;
+        expect(title).toContain('iOS 1');
+        expect(title).not.toContain('Gmail');
         expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-12-10-next-week' })).toHaveLength(0);
+        const select = (tab: string) => act(() =>
+          tree.root.findByProps({ testID: `weekly-agenda-tab-${tab}`, accessibilityRole: 'tab' }).props.onPress());
+        select('ios');
+        expect(tree.root.findAllByProps({ children: linked.title }).length).toBeGreaterThan(0);
+        expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-12-05-selected-week' })).toHaveLength(0);
+        select('main');
       }
     }
   } finally {

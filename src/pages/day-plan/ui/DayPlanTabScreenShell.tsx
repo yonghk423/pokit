@@ -1,3 +1,4 @@
+import { VillageArtwork } from './VillageArtwork';
 import { isPlainCalendar } from '../model/colorCalendars';
 import { Image as CalendarBackdropImage } from 'react-native';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
@@ -191,6 +192,8 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             /** 빠른메모 힌트는 오늘 탭에서만 — 루틴/퍼즐 등에서 planMode 잔상으로 비치지 않게 */
             description={isDayPlanTab ? undefined : null}
             middle={isComicTab || (isDayPlanTab && planMode === 'priority') ? headerActions : null}
+            background={basicCalendar && calendarDesign === 'basic-cream' && !hideComicHeader
+              ? <VillageArtwork part="lamps" frame={{ left: '32%', right: '7%', top: 5, height: 38, maxWidth: 225 }} /> : undefined}
             fixedMiddle={isComicTab}
             center={isComicTab ? centerActions : undefined}
             trailingAlign={isComicTab ? 'start' : 'center'}

@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { calendarSourceLabel } from '@features/apple-calendar/calendarSourceLabel';
 import { eventsOnDay, type DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -38,11 +39,28 @@ export function useLinkedEventStars() {
   return useMemo(() => new Set<string>(JSON.parse(raw)), [raw]);
 }
 
+type LinkedCalendarTab = 'gmail' | 'ios';
+export type PlannerCalendarTab = 'main' | LinkedCalendarTab;
+export type PlannerAgendaEntry = {
+  date: string;
+  event: CanvasEvent;
+  linked?: boolean;
+  calendarTab?: LinkedCalendarTab;
+  location?: string;
+  savedUrl?: string;
+};
+
+function plannerCalendarTab(event: DeviceEvent): LinkedCalendarTab {
+  const google = event.calendarId.startsWith('google:') || event.calendarId.startsWith('google-task:') ||
+    calendarSourceLabel(event.sourceName, event.sourceType, false) === 'Google Calendar';
+  return google ? 'gmail' : 'ios';
+}
+
 export function usePlannerEvents(days: Date[], linked: DeviceEvent[], repeatAcrossDays = false) {
   const keys = useMemo(() => days.map(getLocalDateKey), [days]);
   const own = useRangeCanvasEvents(keys);
   const stars = useLinkedEventStars();
-  const agenda: { date: string; event: CanvasEvent; linked?: boolean; location?: string; savedUrl?: string }[] = [...own];
+  const agenda: PlannerAgendaEntry[] = [...own];
   const seen = new Set<string>();
   for (const day of days) {
     const date = getLocalDateKey(day);
@@ -54,7 +72,7 @@ export function usePlannerEvents(days: Date[], linked: DeviceEvent[], repeatAcro
       const start = new Date(event.startDate);
       const time = !event.allDay && getLocalDateKey(start) === date
         ? [start.getHours(), start.getMinutes()].map(n => String(n).padStart(2, '0')).join(':') : undefined;
-      agenda.push({ date, linked: true, location: event.location, savedUrl: event.url, event: { id, title: event.title?.trim() || translateUiText("제목 없는 일정"), time, important: stars.has(id) } });
+      agenda.push({ date, linked: true, calendarTab: plannerCalendarTab(event), location: event.location, savedUrl: event.url, event: { id, title: event.title?.trim() || translateUiText("제목 없는 일정"), time, important: stars.has(id) } });
     }
   }
   agenda.sort((a, b) => a.date.localeCompare(b.date) || (a.event.time ?? '').localeCompare(b.event.time ?? ''));

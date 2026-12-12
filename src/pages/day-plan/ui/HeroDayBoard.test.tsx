@@ -1,3 +1,5 @@
+jest.mock('react-native-purchases', () => ({}));
+jest.mock('react-native-purchases-ui', () => ({}));
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HeroCardCaption } from './HeroCardCaption';
 import { ComicSceneDeck } from './HeroSceneDeck';
@@ -8,6 +10,8 @@ import { Animated, View } from 'react-native';
 import { ComicDayBoard } from './HeroDayBoard';
 import { COMIC_BOARD_MODES, loadComicBoardMode, saveComicBoardMode } from '../lib/heroBoardLayout';
 import { ComicSceneImage } from './HeroSceneImage';
+import { PhotoWallHeader } from './HeroPhotoWall';
+import { resetDiaryItem } from '../model/resetDiaryItem';
 import { applyHeroPhotoWall } from '../model/heroPhotoWall';
 import { HeroDraggablePrint } from './HeroDraggablePrint';
 import { loadPrintPositions, savePrintPosition } from '../lib/heroPrintPositions';
@@ -395,13 +399,15 @@ it('applies the photo wall to existing album photos and restores their free posi
   act(() => { tree = create(<SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 0, right: 0 }}><ComicDayBoard diaryTitle="Photo album" items={[{ key: 'wall-photo', label: 'A memory', icon: '' }]} ink="#222" muted="#888" isDark={false} choices={{}} onOpen={jest.fn()} onAdd={jest.fn()} /></SafeAreaInsetsContext.Provider>); });
   try {
     act(() => applyHeroPhotoWall('black'));
+    expect(tree.root.findByType(PhotoWallHeader).props.count).toBe(1);
     expect(tree.root.findAllByProps({ testID: 'photo-wall-hardware' }).length).toBeGreaterThan(0);
     const print = tree.root.findByType(HeroDraggablePrint);
     expect(print.props.rotation).toBe(0);
     expect(print.props.enabled).toBe(false);
     expect(tree.root.findAllByProps({ testID: 'comic-card-grid-layer' })[0].props.pointerEvents).toBe('auto');
     expect(loadPrintPositions()).toEqual(savedPositions);
-    act(() => applyHeroPhotoWall('none'));
+    act(() => resetDiaryItem('photoWall'));
+    expect(tree.root.findAllByType(PhotoWallHeader)).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'photo-wall-hardware' })).toHaveLength(0);
     expect(tree.root.findByType(HeroDraggablePrint).props.rotation).toBe(8);
     expect(loadPrintPositions()).toEqual(savedPositions);
@@ -431,4 +437,27 @@ it('mounts later wall rows on scroll while the camera and trash controls stay ou
     act(() => scroll.props.onScroll({ nativeEvent: { contentOffset: { y: 0 } } }));
     expect(visible()[0].props.top).toBe(first);
   } finally { act(() => { tree.unmount(); applyHeroPhotoWall('none'); }); }
+});
+
+it.each([true, false])('mounts only nearby free-layout photos and reaches the last print (monthly: %s)', monthOverview => {
+  const items = Array.from({ length: 180 }, (_, index) => ({ key: 'diary-photo-' + index, label: 'Photo ' + index, icon: '' }));
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(<SafeAreaInsetsContext.Provider value={{ top: 48, bottom: 34, left: 0, right: 0 }}><ComicDayBoard monthOverview={monthOverview} overviewOpen diaryTitle="Diary" items={items} choices={{}}
+      ink="#222" muted="#888" isDark={false} onOpen={jest.fn()} onAdd={jest.fn()} /></SafeAreaInsetsContext.Provider>);
+  });
+  try {
+    const scroll = tree.root.findByProps({ testID: 'comic-card-overview' });
+    expect(tree.root.findAllByType(ComicSceneDeck)).toHaveLength(0);
+    const photos = () => scroll.findAllByType(HeroDraggablePrint);
+    const height = tree.root.findByProps({ testID: 'comic-card-grid-layout' }).props.style.height;
+    expect(photos().length).toBeGreaterThan(0);
+    expect(photos().length).toBeLessThan(items.length / 2);
+    expect(scroll.findAllByProps({ accessibilityLabel: 'Photo 179' })).toHaveLength(0);
+    act(() => scroll.props.onScroll({ nativeEvent: { contentOffset: { y: height - 400 } } }));
+    expect(scroll.findAllByProps({ accessibilityLabel: 'Photo 179' }).length).toBeGreaterThan(0);
+    expect(scroll.findAllByProps({ accessibilityLabel: 'Photo 0' })).toHaveLength(0);
+    act(() => scroll.props.onScroll({ nativeEvent: { contentOffset: { y: 0 } } }));
+    expect(scroll.findAllByProps({ accessibilityLabel: 'Photo 0' }).length).toBeGreaterThan(0);
+  } finally { act(() => tree.unmount()); }
 });

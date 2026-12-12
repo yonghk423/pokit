@@ -48,6 +48,7 @@ type Props = {
   description?: string | null;
   /** 상단 행 오른쪽(문의 등) — 좌측 모드 버튼과 동일 베이스라인 */
   trailing?: ReactNode;
+  background?: ReactNode;
   leading?: ReactNode;
   middle?: ReactNode;
   center?: ReactNode;
@@ -64,6 +65,7 @@ export function PlanModeSwitch({
   c,
   description,
   trailing,
+  background,
   leading,
   middle,
   center,
@@ -122,6 +124,7 @@ export function PlanModeSwitch({
             { backgroundColor: c.containerLow, borderBottomColor: c.border },
             trailing ? styles.rowWithTrailing : null,
           ]}>
+          {background}
           {leading && !fixedMiddle ? <View testID="day-plan-header-leading" style={{ alignSelf: 'flex-start' }}>{leading}</View> : null}
           {showModeButtons ? <View style={styles.leftButtonGroup}>
             {visibleModes.map((btn) => {

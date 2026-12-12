@@ -1,4 +1,5 @@
 import { applyTheme } from './diaryTheme';
+import { legacyDiaryStyleKeys } from './defaultDiaryItems';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -21,7 +22,7 @@ export const HERO_CAMERA_IMAGES: Record<HeroCameraStyle, number> = {
   'leica-sofort-2': require('../../../../assets/pro-store-previews/leica-sofort-2.webp'),
 };
 
-const KEY = 'yourday:diary-camera-style';
+const KEY = legacyDiaryStyleKeys.camera;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const read = (): HeroCameraStyle => {
@@ -40,8 +41,8 @@ export function useHeroCameraStyle() {
 
 export function applyHeroCameraStyle(style: HeroCameraStyle) {
   if (isProCameraStyle(style) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
-  applyTheme(null, 'camera');
   localStorageClient.setJson(KEY, style);
+  applyTheme(null, 'camera');
   listeners.forEach(listener => listener());
 }
 

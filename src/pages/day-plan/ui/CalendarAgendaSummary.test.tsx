@@ -100,7 +100,7 @@ it('keeps the current week when the selected date changes and follows the real w
   }
 });
 
-it('merges linked events, keeps unstarred events and removes disconnected events', () => {
+it('shows only the selected weekly agenda tab and removes disconnected events', () => {
   const open = jest.fn();
   const anchor = new Date(2026, 10, 29, 12);
   const google = { calendarId: 'google:test', id: 'google:a', title: 'Trip',
@@ -116,13 +116,32 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     saveCanvasEvents('2026-11-29', [{ id: 'diary', title: 'Diary', important: true }]);
     act(() => { tree = create(screen([google, apple, later])); });
     act(() => { toggleLinkedEventStar(google); toggleLinkedEventStar(apple); });
+    for (const source of ['main', 'gmail', 'ios']) {
+      const visible = tree.root.findByProps({ testID: `calendar-agenda-count-${source}` }).props.children;
+      expect(visible).toMatch(/1/);
+      expect(visible).not.toMatch(/Gmail|iOS/);
+    }
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
     const item = (event: DeviceEvent) => 'calendar-agenda-item-' + linkedEventKey(event);
+    const select = (tab: string) => act(() =>
+      tree.root.findByProps({ testID: `weekly-agenda-tab-${tab}`, accessibilityRole: 'tab' }).props.onPress());
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-diary' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
+    select('gmail');
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-diary' })).toHaveLength(0);
     expect(tree.root.findByProps({ testID: item(google) })).toBeDefined();
-    expect(tree.root.findAllByProps({ testID: item(later) })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
     act(() => tree.update(screen([{ ...google, title: 'Updated trip' }, apple, later])));
     expect(tree.root.findByProps({ testID: item(google) }).findAllByProps({ children: 'Updated trip' }).length).toBeGreaterThan(0);
+    select('ios');
+    expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: item(later) })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-diary' })).toHaveLength(0);
+    select('main');
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-item-diary' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
+    select('ios');
     act(() => tree.root.findByProps({ testID: item(apple) }).props.onPress());
     expect(open).toHaveBeenCalledWith('2026-11-29', 'calendar');
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
@@ -133,7 +152,10 @@ it('merges linked events, keeps unstarred events and removes disconnected events
     expect(localStorageClient.getJson<string[]>('pokit:linked-calendar-stars-v1')).toEqual([linkedEventKey(google)]);
     expect(tree.root.findByProps({ testID: item(apple) })).toBeDefined();
     act(() => tree.update(screen([])));
-    expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-count-gmail' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-count-ios' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-count-main' }).props.children).toMatch(/1/);
+    expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
     localStorageClient.removeItem('pokit:linked-calendar-stars-v1');

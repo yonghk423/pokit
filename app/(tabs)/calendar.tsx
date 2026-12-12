@@ -6,15 +6,17 @@ import { matchesStoreAccess, type StoreAccessFilter } from '../../src/pages/day-
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { resetDiaryItem } from '../../src/pages/day-plan/model/resetDiaryItem';
+import { handdrawnDiaryItem } from '../../src/pages/day-plan/model/handdrawnDiaryCatalog';
 import { proDiaryCatalog } from '../../src/pages/day-plan/model/proDiaryCatalog';
 import { DiaryThemeGallery } from '../../src/pages/day-plan/ui/DiaryThemeGallery';
+import { bundledDiaryImage } from '../../src/pages/day-plan/model/defaultDiaryItems';
 import { categoryNames, type ThemeSlot, useDiaryTheme } from '../../src/pages/day-plan/model/diaryTheme';
 import { PhotoWallStorePreview } from '../../src/pages/day-plan/ui/PhotoWallStorePreview';
 import { getStoreDownloadRevision, subscribeStoreDownloads, installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../../src/pages/day-plan/lib/calendarStoreDownload';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { ILLUSTRATION_CALENDAR_CATEGORIES, type IllustrationCalendarCategoryId } from '../../src/pages/day-plan/model/illustrationCalendarCategories';
-import { applyHeroPhotoWall, useHeroPhotoWall } from '../../src/pages/day-plan/model/heroPhotoWall';
+import { applyHeroPhotoWall, DEFAULT_PHOTO_WALL, useHeroPhotoWall } from '../../src/pages/day-plan/model/heroPhotoWall';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { StoreCounterArtwork } from '../../src/pages/day-plan/ui/StoreCounterArtwork';
 import { StoreHeaderClouds } from '../../src/pages/day-plan/ui/StoreHeaderClouds';
@@ -62,6 +64,8 @@ const illustrationStoreColumns = 3;
 const illustrationStoreGap = 8;
 const illustrationStoreInset = 12;
 
+const packRequiresPro = (pack: CalendarPackId) => (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
+
 function CalendarPackStore({ pack, width, month, dark }: {
   pack: CalendarPackId; width: number; month: Date; dark: boolean;
 }) {
@@ -75,7 +79,7 @@ function CalendarPackStore({ pack, width, month, dark }: {
   const themes = calendarPackThemes(pack);
   const title = calendarPackTitle(pack);
   const ink = dark ? '#E8E5DF' : '#242321';
-  const proPack = (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
+  const proPack = packRequiresPro(pack);
   const isPro = useSubscriptionStore(selectCanTestProStoreItems);
   const paywall = usePremiumPackPaywall();
   const [hasFiles, setHasFiles] = useState(false);
@@ -136,6 +140,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const isPro = useSubscriptionStore(selectCanTestProStoreItems);
   const themedTrash = useDiaryTheme('trash');
   const themedCamera = useDiaryTheme('camera');
+  const themedBackground = useDiaryTheme('background');
   const selectedTrashBinStyle = useHeroTrashBinStyle();
   const selectedCameraStyle = useHeroCameraStyle();
   const photoWall = useHeroPhotoWall();
@@ -147,7 +152,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
     if (pro && !isPro) { router.push('/pro-preview'); return; }
     installLock.current = true;
     try {
-      if (pro && !diaryImages(id)) {
+      if (bundledDiaryImage(id) === undefined && (handdrawnDiaryItem(id) || (pro && !diaryImages(id)))) {
         setLoadingItem(id); await installDiaryItem(id); }
       apply();
     } catch (error) { AppAlert.alert(translateUiText("다운로드 실패"), storeDownloadErrorMessage(error, locale === 'ko')); }
@@ -155,7 +160,8 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   }
   function itemStatus(id: string) {
     if (loadingItem === id) return translateUiText("다운로드 중");
-    return diaryImages(id) ? 'Pro' : translateUiText("Pro · 다운로드");
+    const free = handdrawnDiaryItem(id)?.pro === false;
+    return bundledDiaryImage(id) !== undefined || diaryImages(id) ? (free ? translateUiText('무료') : 'Pro') : translateUiText(free ? '무료 · 다운로드' : 'Pro · 다운로드');
   }
   const [moreDiaryCategories, setMoreDiaryCategories] = useState(false);
   const diaryCategoryScroll = useRef({ height: 0, content: 0, offset: 0 });
@@ -168,10 +174,12 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const wallpaper = useWallpaperStore(state => state.wallpaper);
   const setWallpaper = useWallpaperStore(state => state.setWallpaper);
   const [illustrationCategory, setIllustrationCategory] = useState<IllustrationCalendarCategoryId>('character');
-  const illustrationPacks = ILLUSTRATION_CALENDAR_CATEGORIES.find(category => category.id === illustrationCategory)?.packs ?? [];
   const seasonOnly = view === 'illustrationGallery' && illustrationCategory === 'season';
   const accessFilters: readonly StoreAccessFilter[] = seasonOnly ? ['all', 'pro'] : ['all', 'free', 'pro'];
   const effectiveAccessFilter = seasonOnly && accessFilter === 'free' ? 'all' : accessFilter;
+  const illustrationPacks = (ILLUSTRATION_CALENDAR_CATEGORIES.find(category => category.id === illustrationCategory)?.packs ?? [])
+    .filter(pack => matchesStoreAccess(effectiveAccessFilter, packRequiresPro(pack)))
+    .sort((a, b) => Number(packRequiresPro(a)) - Number(packRequiresPro(b)));
   const windowSize = useWindowDimensions();
   const [diaryGalleryWidth, setDiaryGalleryWidth] = useState<number | null>(null);
   const diaryItemWidth = Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 40 - 24) / 3));
@@ -276,6 +284,19 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
               </StoreProductContent>
             </Pressable>;
           }) : null);
+  const defaultBackgroundItem = matchesStoreAccess(accessFilter, false) ? (
+    <Pressable testID="diary-background-default" accessibilityRole="button"
+      accessibilityState={{ selected: !themedBackground && wallpaper === 'default' }}
+      onPress={() => { tapHaptic('select'); resetDiaryItem('background'); setWallpaper('default'); }}
+      style={{ width: diaryItemWidth, padding: 8, gap: 8 }}>
+      <StoreProductContent title={locale === 'ko' ? '기본 배경' : 'Default'} access={translateUiText('무료')}
+        applied={!themedBackground && wallpaper === 'default'} ink={ink}>
+        <View style={{ height: 100, borderRadius: 6, backgroundColor: '#F7F6F4', shadowColor: '#51463B', shadowOpacity: 0.16, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+          <View style={{ flex: 1, borderRadius: 6, overflow: 'hidden', borderWidth: 0.7, borderColor: '#D8D1C8' }} />
+        </View>
+      </StoreProductContent>
+    </Pressable>
+  ) : null;
   return <View style={{ flex: 1, minHeight: 0 }} onLayout={event => setStoreHeight(event.nativeEvent.layout.height)}>
     {view !== 'illustrationDiary' && <View style={{ paddingHorizontal: 16 }}>
       <StoreHeaderClouds isDark={isDark} />
@@ -342,22 +363,15 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
           <View onLayout={event => setDiaryGalleryWidth(event.nativeEvent.layout.width)} style={diaryCategory === 'trash'
           ? { paddingHorizontal: 12, paddingVertical: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8, rowGap: 20 }
           : { padding: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 12 }}>
-          {diaryCategory === 'background' && matchesStoreAccess(accessFilter, false) ? <StoreShelfRows>{(['default'] as const).map(id => <Pressable key={id} testID={`diary-background-${id}`} accessibilityRole="button" accessibilityState={{ selected: wallpaper === id }} onPress={() => { tapHaptic('select'); setWallpaper(id); }} style={{ width: diaryItemWidth, padding: 8, gap: 8 }}>
-            <StoreProductContent title={locale === 'ko' ? '기본 배경' : 'Default'} access={translateUiText('무료')} applied={wallpaper === id} ink={ink}>
-            <View style={{ height: 100, borderRadius: 6, backgroundColor: '#F7F6F4', shadowColor: '#51463B', shadowOpacity: 0.16, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-              <View style={{ flex: 1, borderRadius: 6, overflow: 'hidden', borderWidth: 0.7, borderColor: '#D8D1C8' }} />
-            </View>
-            </StoreProductContent>
-          </Pressable>)}</StoreShelfRows> : null}
           {diaryCategory !== 'wall' ? null : <View testID="diary-wall-decor-category" style={{ width: '100%', gap: 16 }}>
             <View testID="wall-photo-wall-gallery" style={{ gap: 16 }}>
               <ThemedText accessibilityRole="header" style={{ color: ink, fontSize: 16 }}>{translateUiText("포토월")}</ThemedText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 }}>
-              <DiaryThemeGallery before={(['none', 'aligned', 'black'] as const).filter(() => matchesStoreAccess(accessFilter, false)).map(style => {
+              <DiaryThemeGallery before={([DEFAULT_PHOTO_WALL, 'aligned', 'black'] as const).filter(() => matchesStoreAccess(accessFilter, false)).map(style => {
                 const selected = !themedWall && photoWall === style;
                 const name = style === 'aligned' ? (locale === 'ko' ? '정렬 배치' : 'Aligned Layout') : style === 'none' ? (translateUiText("자유 배치")) : (locale === 'ko' ? '체리 리본 포토월' : 'Cherry Ribbon Photo Wall');
                 return <Pressable key={style} testID={style === 'none' ? 'diary-item-no-photo-wall' : style === 'aligned' ? 'diary-item-aligned-photo-wall' : 'diary-item-black-photo-wall'} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); if (selected) resetDiaryItem('photoWall'); else applyHeroPhotoWall(style); }} style={{ width: diaryItemWidth, padding: 6 }}>
-                  <StoreProductContent title={name} access={translateUiText('무료')} applied={selected} ink={ink}>
+                  <StoreProductContent title={name} access={translateUiText(style === DEFAULT_PHOTO_WALL ? '기본' : '무료')} applied={selected} ink={ink}>
                   <View style={{ height: 58, width: '100%', alignItems: 'center' }}><View style={{ width: 58, height: 58 }}><PhotoWallStorePreview variant={style} square /></View></View>
                   </StoreProductContent>
                 </Pressable>;
@@ -365,19 +379,19 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
             </View>
             </View>
           </View>}
-          {diaryCategory !== 'wall' && diaryCategory !== 'background' && <DiaryThemeGallery before={renderLegacyItems(false)} after={renderLegacyItems(true)} accessFilter={accessFilter} itemWidth={diaryCategory === 'trash' ? Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 24 - 16) / 3)) : diaryItemWidth} choose={chooseItem} status={itemStatus} category={diaryCategory} ko={locale === 'ko'} ink={ink} />}
+          {diaryCategory !== 'wall' && <DiaryThemeGallery before={diaryCategory === 'background' ? defaultBackgroundItem : renderLegacyItems(false)} after={renderLegacyItems(true)} accessFilter={accessFilter} itemWidth={diaryCategory === 'trash' ? Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 24 - 16) / 3)) : diaryItemWidth} choose={chooseItem} status={itemStatus} category={diaryCategory} ko={locale === 'ko'} ink={ink} />}
           </View>
       </View>
       : view === 'calendar'
       ? <View style={{ paddingHorizontal: 20 }}><HeroCalendarDesigns embedded accessFilter={accessFilter} today={today} month={month} diaries={diaries} onSelectDate={openDate} /></View>
       : <View testID="illustration-calendar-gallery" onLayout={({ nativeEvent: { layout } }) => setIllustrationGalleryWidth(previous => previous === layout.width ? previous : layout.width)} style={{ paddingHorizontal: illustrationStoreInset, paddingBottom: 20, gap: 16 }}>
-          {illustrationGalleryWidth !== null && <StoreShelfRows columns={illustrationStoreColumns} gap={illustrationStoreGap}>{illustrationPacks.filter(pack => matchesStoreAccess(effectiveAccessFilter, (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack))).map(pack => <CalendarPackStore key={pack} pack={pack} width={calendarThemeWidth} month={month} dark={isDark} />)}</StoreShelfRows>}
+          {illustrationGalleryWidth !== null && <StoreShelfRows columns={illustrationStoreColumns} gap={illustrationStoreGap}>{illustrationPacks.map(pack => <CalendarPackStore key={pack} pack={pack} width={calendarThemeWidth} month={month} dark={isDark} />)}</StoreShelfRows>}
         </View>}
         </Reanimated.View>
         </ScrollView>
       </>
       : <View testID="illustration-diary-calendar" style={{ flex: 1, minHeight: 0, backgroundColor: '#F7F6F4' }} onLayout={({ nativeEvent: { layout } }) => setIllustrationCanvas(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>
-        {illustrationCanvas.width > 0 && illustrationCanvas.height > 0 ? <HeroIllustrationCalendar eventDates={eventDates} month={month} today={today} diaries={diaries} width={illustrationCanvas.width} height={illustrationCanvas.height} topInset={insets.top} bottomInset={calendarBottomInset} onSelectDate={openDate} onMoveMonth={delta => setMonth(value => new Date(value.getFullYear(), value.getMonth() + delta, 1, 12))} onNavigate={tab => router.navigate(tab === 'index' ? '/(tabs)' : '/(tabs)/history')} onChangeMode={() => setView('illustrationGallery')} /> : null}
+        {illustrationCanvas.width > 0 && illustrationCanvas.height > 0 ? <HeroIllustrationCalendar eventDates={eventDates} month={month} today={today} diaries={diaries} width={illustrationCanvas.width} height={illustrationCanvas.height} topInset={insets.top} bottomInset={calendarBottomInset} onSelectDate={openDate} onMoveMonth={delta => setMonth(value => new Date(value.getFullYear(), value.getMonth() + delta, 1, 12))} onNavigate={tab => router.navigate(tab === 'index' || !FEATURE_FLAGS.archiveTab ? '/(tabs)' : '/(tabs)/history')} onChangeMode={() => setView('illustrationGallery')} /> : null}
         <View style={{ position: 'absolute', top: insets.top + 8, left: 20, zIndex: 30 }}><SettingsTopBarButton c={palette(isDark)} /></View>
       </View>}
   </View>;

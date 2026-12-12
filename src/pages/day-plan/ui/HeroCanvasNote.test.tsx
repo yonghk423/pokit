@@ -9,6 +9,12 @@ jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
   useSubscriptionStore: Object.assign(() => mockPro, { getState: () => ({}) }), selectIsPro: () => mockPro,
 }));
 jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: () => undefined }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, default: jest.requireActual('react-native').Animated,
+  Easing: jest.requireActual('react-native').Easing, ReduceMotion: { System: 'system' },
+  useAnimatedStyle: (style: () => unknown) => style(), withTiming: (value: number) => value,
+}));
+jest.mock('./CalendarEventReveal', () => ({ CalendarEventReveal: ({ open, children }: { open: boolean; children: unknown }) => open ? children : null }));
 jest.mock('./HeroMiniMemo', () => ({ HeroMiniMemo: () => null }));
 jest.mock('./HeroMovablePocket', () => ({ HeroMovablePocket: () => null }));
 jest.mock('./HeroTrashIcon', () => ({ HeroTrashIcon: () => null }));
@@ -17,28 +23,65 @@ import { Path } from 'react-native-svg';
 import { Animated, PanResponder, View, type PanResponderCallbacks } from 'react-native';
 import { PostItColorGrid } from '@shared/ui/post-it-color-palette';
 import { router } from 'expo-router';
+import { EventTitleField } from './EventTitleField';
 import { HeroCanvasNote } from './HeroCanvasNote';
-import { saveCanvasEvents } from '../model/heroCanvasEvents';
+import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
+import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
+import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
-jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(() => null), setJson: jest.fn(), getItemRaw: jest.fn((key: string) => key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story'), setItemRaw: jest.fn() } }));
-jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [], refresh: jest.fn() }) }));
+jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(() => null), setJson: jest.fn(), getItemRaw: jest.fn((key: string) => key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story'), setItemRaw: jest.fn(), removeItem: jest.fn() } }));
+jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: jest.fn() }));
 jest.mock('@features/apple-calendar/appleCalendar', () => ({ useAppleCalendar: () => [] }));
-jest.mock('../model/heroCanvasEvents', () => ({ ...jest.requireActual('../model/heroCanvasEvents'), saveCanvasEvents: jest.fn() }));
+jest.mock('../model/heroCanvasEvents', () => {
+  const actual = jest.requireActual('../model/heroCanvasEvents');
+  return { ...actual, saveCanvasEvents: jest.fn(actual.saveCanvasEvents) };
+});
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 54, bottom: 34, left: 0, right: 0 }) }));
 
 beforeEach(() => {
-  jest.mocked(localStorageClient.getJson).mockImplementation(() => null);
+  jest.mocked(useDeviceEvents).mockReturnValue({ events: [], connected: false, loading: false, error: '', refresh: jest.fn() });
+  const values = new Map<string, string>();
+  jest.mocked(localStorageClient.getJson).mockImplementation(key => JSON.parse(values.get(key) ?? 'null'));
+  jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { values.set(key, JSON.stringify(value)); });
+  jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key.startsWith('pokit:canvas-events:') ? values.get(key) ?? null
+    : key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story');
   mockPro = false;
   jest.clearAllMocks();
 });
 afterEach(() => jest.restoreAllMocks());
 
+it('shows linked events across the selected month and filters every date by provider', () => {
+  const google = { id: 'g1', calendarId: 'google:account', sourceName: 'Google', title: 'Meeting',
+    startDate: '2026-12-09T10:00:00', endDate: '2026-12-09T11:00:00' };
+  const apple = { id: 'a1', calendarId: 'personal', sourceName: 'iCloud', title: 'Trip', allDay: true,
+    startDate: '2026-12-08T00:00:00', endDate: '2026-12-10T00:00:00' };
+  const nextMonth = { ...google, id: 'g2', startDate: '2027-01-01T00:00:00', endDate: '2027-01-01T01:00:00' };
+  jest.mocked(useDeviceEvents).mockReturnValue({ events: [google, apple, nextMonth], connected: true,
+    loading: false, error: '', refresh: jest.fn() });
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date="2026-12-18" ink="#222" initialHeight={800} openEvents="calendar" showMonthEvents />); });
+  const entries = () => tree.root.findByProps({ testID: 'hero-canvas-calendar-events' }).props.sections
+    .map(({ key, data }: { key: string; data: DeviceEvent[] }) => [key, data.map(event => event.title)]);
+  const select = (filter: string) => act(() => tree.root.findByProps({ testID: 'calendar-filter-' + filter }).props.onPress());
+  try {
+    expect(useDeviceEvents).toHaveBeenCalledWith(2026, 11, expect.any(Boolean));
+    expect(entries()).toEqual([['2026-12-08', ['Trip']], ['2026-12-09', ['Trip', 'Meeting']]]);
+    expect(tree.root.findAll(node => node.props.children === 'Meeting').length).toBeGreaterThan(0);
+    select('Google');
+    expect(entries()).toEqual([['2026-12-09', ['Meeting']]]);
+    select('Apple');
+    expect(entries()).toEqual([['2026-12-08', ['Trip']], ['2026-12-09', ['Trip']]]);
+    select('all');
+    expect(entries()).toHaveLength(2);
+  } finally { act(() => tree.unmount()); }
+});
+
 it('opens the requested event day and stars an existing event without losing its details', () => {
   const day = '2026-11-29';
   const event = { id: 'family', title: 'Family dinner', time: '18:00', illustrations: ['cake'] };
-  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-events:' + day ? [event] : null);
+  saveCanvasEvents(day, [event]);
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date={day} ink="#222222" initialHeight={800} enableImportant openEvents />); });
   try {
@@ -131,7 +174,7 @@ it('shows time controls only while editing and deletes only the confirmed event'
   const { saveCanvasEvents } = require('../model/heroCanvasEvents');
   const alert = jest.spyOn(AppAlert, 'alert').mockImplementation(() => {});
   const events = [{ id: 'one', title: 'First', time: '09:00' }, { id: 'two', title: 'Second' }];
-  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-events:2026-11-11' ? events : undefined);
+  saveCanvasEvents('2026-11-11', events);
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date="2026-11-11" ink="#222222" />); });
   act(() => tree.root.findByProps({ testID: 'hero-canvas-tab-event' }).props.onPress());
@@ -142,7 +185,7 @@ it('shows time controls only while editing and deletes only the confirmed event'
   act(() => buttons.find(button => button.style === 'destructive').onPress());
   expect(saveCanvasEvents).toHaveBeenLastCalledWith('2026-11-11', [events[1]]);
   expect(tree.root.findAllByProps({ testID: 'hero-event-delete-one' })).toHaveLength(0);
-  act(() => tree.root.findByProps({ testID: 'hero-event-title' }).props.onFocus());
+  act(() => tree.root.findByType(EventTitleField).props.onFocus());
   expect(tree.root.findAllByProps({ testID: 'hero-event-time' }).length).toBeGreaterThan(0);
   act(() => tree.unmount());
   alert.mockRestore();
@@ -222,7 +265,7 @@ it.each([false, true].flatMap(pro => ['mono', 'color'].map(mode => ({ pro, mode 
 it('edits a date event in place while keeping its star and identity', () => {
   const day = '2026-11-29';
   const event = { id: 'quick-event', title: 'Family dinner', important: true, time: '18:00' };
-  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-events:' + day ? [event] : null);
+  saveCanvasEvents(day, [event]);
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date={day} ink="#222222" initialHeight={800} enableImportant openEvents />); });
   const node = (id: string) => tree.root.findByProps({ testID: id });
@@ -238,9 +281,9 @@ it('edits a date event in place while keeping its star and identity', () => {
 
 it('opens the original product link from a saved calendar recommendation', async () => {
   const day = '2027-02-14';
-  const saved = { name: '차 세트', description: '생일 선물', url: 'https://example.com/tea', linkLabel: 'assistant.viewProduct' };
+  const saved = { name: '차 세트', description: '생일 선물', url: 'https://example.com/tea', linkLabel: 'assistant.viewProduct' as const };
   const event = { id: 'gift', title: saved.name, recommendation: saved };
-  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'pokit:canvas-events:' + day ? [event] : null);
+  saveCanvasEvents(day, [event]);
   const alert = jest.spyOn(require('@shared/lib/app-alert').AppAlert, 'alert');
   const open = jest.spyOn(require('@shared/lib/url/openWebLink'), 'openWebLink').mockResolvedValue(true);
   let tree!: ReactTestRenderer;
@@ -257,4 +300,86 @@ it('opens the original product link from a saved calendar recommendation', async
   } finally {
     act(() => tree.unmount());
   }
+});
+
+it('shows a previous day’s full story alongside the selected day editor without a tap', () => {
+  const select = jest.fn();
+  const entry = { date: '2026-12-09', text: '첫눈이 내렸다.\n오래 걷고 싶었다.', icons: [] };
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date="2026-12-10" ink="#222" storyDays={[entry]} onStoryDatePress={select} />); });
+  try {
+    const feed = tree.root.findByProps({ testID: 'hero-month-story-entries' });
+    expect(feed.findAll(node => node.props.children?.includes?.(entry.text)).length).toBeGreaterThan(0);
+    expect(tree.root.findAll(node => node.props.storageKey === 'pokit:canvas-note:2026-12-10').length).toBeGreaterThan(0);
+    expect(select).not.toHaveBeenCalled();
+    act(() => feed.findAll(node => node.props.accessibilityRole === 'button')[0].props.onPress());
+    expect(select).toHaveBeenCalledWith(entry.date);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+it('lays out only the first two long entries on opening a full month', () => {
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    date: '2026-12-' + String(30 - i).padStart(2, '0'), icons: [], text: 'A long day. '.repeat(350) + i,
+  }));
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date="2026-12-31" ink="#222" initialHeight={800} storyDays={days} onStoryDatePress={() => {}} />); });
+  try {
+    const feed = tree.root.findByProps({ testID: 'hero-month-story-entries' });
+    const rendered = days.filter(day => feed.findAll(node => node.props.children === day.text).length);
+    expect(rendered.map(item => item.date)).toEqual(['2026-12-30', '2026-12-29']);
+    expect(feed.props.data).toHaveLength(30);
+  } finally { act(() => tree.unmount()); }
+});
+
+it('groups the selected month’s events by their saved dates and edits the correct day even when IDs repeat', () => {
+  const selected = '2026-12-11', earlier = '2026-12-09', later = '2026-12-31';
+  const selectedEvent = { id: 'same-id', title: 'Coffee', time: '10:30' };
+  const earlierEvent = { id: 'same-id', title: 'Bookshop', time: '11:30' };
+  const lunch = { id: 'lunch', title: 'Lunch', time: '13:00' };
+  saveCanvasEvents(selected, [selectedEvent]);
+  saveCanvasEvents(earlier, [lunch, earlierEvent]);
+  saveCanvasEvents(later, [{ id: 'party', title: 'Party' }]);
+  saveCanvasEvents('2027-01-01', [{ id: 'next', title: 'Next month' }]);
+  const alert = jest.spyOn(require('@shared/lib/app-alert').AppAlert, 'alert').mockImplementation(() => {});
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date={selected} ink="#222222" showMonthEvents enableImportant openEvents />); });
+  const sections = () => tree.root.findByProps({ testID: 'hero-canvas-event-list' }).props.sections;
+  const row = () => tree.root.find(node => node.props.date === earlier && node.props.event?.id === earlierEvent.id);
+  try {
+    expect(sections().map((section: { key: string }) => section.key)).toEqual([selected, earlier, later]);
+    expect(sections()[1].data).toEqual([earlierEvent, lunch]);
+    act(() => row().findAll(node => node.props.accessibilityRole === 'checkbox' && typeof node.props.onPress === 'function')[0].props.onPress());
+    expect(readCanvasEvents(earlier)[1].important).toBe(true);
+    act(() => row().findByProps({ testID: 'hero-event-edit-same-id' }).props.onPress());
+    act(() => tree.root.findByProps({ testID: 'calendar-event-title' }).props.onChangeText('Book signing'));
+    act(() => tree.root.findByProps({ testID: 'calendar-event-save' }).props.onPress());
+    expect(sections()[1].data[0]).toMatchObject({ ...earlierEvent, title: 'Book signing', important: true });
+    act(() => row().findByProps({ testID: 'hero-event-delete-same-id' }).props.onPress());
+    const buttons = alert.mock.lastCall![2] as { style: string; onPress?: () => void }[];
+    act(() => buttons.find(button => button.style === 'destructive')!.onPress!());
+    expect(sections()[1].data).toEqual([lunch]);
+    expect(readCanvasEvents(selected)).toEqual([selectedEvent]);
+    act(() => saveCanvasEvents(earlier, []));
+    expect(sections().map((section: { key: string }) => section.key)).toEqual([selected, later]);
+  } finally { act(() => tree.unmount()); }
+});
+
+it('shows other dates on an empty day and adds a new event to that day', () => {
+  const selected = '2028-02-26', leapDay = '2028-02-29';
+  saveCanvasEvents(leapDay, [{ id: 'leap', title: 'Leap day' }]);
+  saveCanvasEvents('2028-03-01', [{ id: 'march', title: 'Spring' }]);
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date={selected} ink="#222222" showMonthEvents openEvents />); });
+  const dates = () => tree.root.findByProps({ testID: 'hero-canvas-event-list' }).props.sections.map((section: { key: string }) => section.key);
+  try {
+    expect(dates()).toEqual([leapDay]);
+    act(() => tree.root.findByType(EventTitleField).props.onFocus());
+    act(() => tree.root.findByType(EventTitleField).props.onText({ text: 'A new event', icons: [] }));
+    act(() => tree.root.findByProps({ testID: 'hero-canvas-edit-done' }).props.onPress());
+    expect(dates()).toEqual([selected, leapDay]);
+    expect(readCanvasEvents(selected)[0].title).toBe('A new event');
+    expect(readCanvasEvents(leapDay)).toEqual([{ id: 'leap', title: 'Leap day' }]);
+  } finally { act(() => tree.unmount()); }
 });

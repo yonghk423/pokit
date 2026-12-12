@@ -1,3 +1,4 @@
+import { handdrawnDiaryAssets, handdrawnDiaryRevision } from '../../../../supabase/functions/calendar-store/handdrawnDiaryAssets';
 import { restoredDiaryItems } from '../model/restoredDiaryItems';
 import { highDefinitionDiaryItemIds } from '../model/diaryItemAssetRevision';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -10,8 +11,9 @@ import { invokeDownload } from '@features/subscriptions/lib/downloadClient';
 type PaperAsset = { revision: number; id: string; paper: string; edge: string; binding?: string };
 const revisedItems = new Set<string>(proDiaryCatalog.map(item => item.id));
 const photoWallIds = new Set<string>(proDiaryCatalog.filter(item => item.category === 'photoWall').map(item => item.id));
-const assetFolder = (id: string) => restoredDiaryItems.has(id) ? 'diary-store-v6-release/' : highDefinitionDiaryItemIds.has(id) ? 'diary-store-v4/' : photoWallIds.has(id) ? 'diary-store-v5/' : 'diary-store-v2/';
-const key = (id: string) => restoredDiaryItems.has(id) ? 'pokit:calendar-store:v6-release:' + id : highDefinitionDiaryItemIds.has(id) ? 'pokit:calendar-store:v4:' + id : photoWallIds.has(id) ? 'pokit:calendar-store:v5:' + id : (revisedItems.has(id) ? 'pokit:calendar-store:v2:' : 'pokit:calendar-store:v1:') + id;
+const handdrawnCacheVersion = (id: string) => handdrawnDiaryRevision(id) === 2 ? 'v8-handdrawn' : 'v7-handdrawn';
+const assetFolder = (id: string) => handdrawnDiaryAssets.has(id) ? `diary-store-${handdrawnCacheVersion(id)}/` : restoredDiaryItems.has(id) ? 'diary-store-v6-release/' : highDefinitionDiaryItemIds.has(id) ? 'diary-store-v4/' : photoWallIds.has(id) ? 'diary-store-v5/' : 'diary-store-v2/';
+const key = (id: string) => handdrawnDiaryAssets.has(id) ? `pokit:calendar-store:${handdrawnCacheVersion(id)}:${id}` : restoredDiaryItems.has(id) ? 'pokit:calendar-store:v6-release:' + id : highDefinitionDiaryItemIds.has(id) ? 'pokit:calendar-store:v4:' + id : photoWallIds.has(id) ? 'pokit:calendar-store:v5:' + id : (revisedItems.has(id) ? 'pokit:calendar-store:v2:' : 'pokit:calendar-store:v1:') + id;
 let storeRevision = 0;
 const storeListeners = new Set<() => void>();
 export const getStoreDownloadRevision = () => storeRevision;
@@ -27,8 +29,11 @@ function notifyStoreDownloads() {
 export function installedPaper(id: string) {
   return localStorageClient.getJson<PaperAsset>(key(id));
 }
+const usesNativeFiles = (id: string) => handdrawnDiaryAssets.has(id) || revisedItems.has(id) || highDefinitionDiaryItemIds.has(id);
+
 async function requestAsset(id: string) {
-  const { data, error } = await invokeDownload('store-download', { body: { id, format: 2 } });
+  const handdrawn = handdrawnDiaryAssets.get(id);
+  const { data, error } = await invokeDownload('store-download', { body: { id, format: 2 }, ...(handdrawn && !handdrawn.pro ? { includePurchaseProof: false } : {}) });
   if (error) {
     let code = 'download_unavailable';
     try {
@@ -41,7 +46,7 @@ async function requestAsset(id: string) {
   if (!data.files) return data;
   const entries = await Promise.all(Object.entries(data.files).map(async ([role, url]) => {
     if (typeof url !== 'string') throw new Error('invalid_asset');
-    if ((revisedItems.has(id) || highDefinitionDiaryItemIds.has(id)) && Platform.OS !== 'web' && fs.documentDirectory) {
+    if (usesNativeFiles(id) && Platform.OS !== 'web' && fs.documentDirectory) {
       if (!/^[a-z-]+$/.test(role)) throw new Error('invalid_asset');
       const folder = fs.documentDirectory + assetFolder(id) + id + '/';
       await fs.makeDirectoryAsync(folder, { intermediates: true });
@@ -106,9 +111,9 @@ export function installPaper(id: string) { return runInstall(id, installPaperFil
 async function installDiaryItemFiles(id: string) {
   const cached = diaryImages(id);
   const themedBin = revisedItems.has(id) && id.endsWith('-trash');
-  const names = id.startsWith('print-border-') ? ['image','tl','tr','bl','br','top','bottom','left','right'] : id.startsWith('trash-') ? ['empty', 'filled'] : themedBin ? ['image', 'filled'] : ['image'];
-  const native = Platform.OS !== 'web' && !!fs.documentDirectory && (revisedItems.has(id) || highDefinitionDiaryItemIds.has(id));
-  if (cached && (!themedBin || cached.filled)) {
+  const names = handdrawnDiaryAssets.get(id)?.roles ?? (id.startsWith('print-border-') ? ['image','tl','tr','bl','br','top','bottom','left','right'] : id.startsWith('trash-') ? ['empty', 'filled'] : themedBin ? ['image', 'filled'] : ['image']);
+  const native = Platform.OS !== 'web' && !!fs.documentDirectory && usesNativeFiles(id);
+  if (cached && names.every(role => !!cached[role])) {
     if (!native) return;
     const required = names;
     if (required.every(role => cached[role]?.startsWith('file://')) &&

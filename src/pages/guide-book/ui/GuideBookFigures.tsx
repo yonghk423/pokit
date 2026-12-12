@@ -83,7 +83,7 @@ function AppTabBar({
         { backgroundColor: colors.containerBg },
       ]}>
       {APP_TABS.filter((tab) =>
-        (FEATURE_FLAGS.routinesManageTab || tab.key !== 'routine'),
+        (FEATURE_FLAGS.routinesManageTab || tab.key !== 'routine') && (FEATURE_FLAGS.archiveTab || tab.key !== 'history'),
       ).map((tab) => {
         const on = tab.key === active;
         return (

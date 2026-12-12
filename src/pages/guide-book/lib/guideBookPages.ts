@@ -1,3 +1,4 @@
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 /**
  * POKIT 사용 설명서 — 실제 구현과 맞춘 탭·버튼 안내 (읽기 전용).
  */
@@ -120,7 +121,7 @@ function localizePage(spec: PageSpec, locale: AppLocale): GuideBookPage {
 }
 
 export function getGuideBookPages(locale: AppLocale): readonly GuideBookPage[] {
-  return PAGE_SPECS.map((spec) => localizePage(spec, locale));
+  return PAGE_SPECS.filter(spec => FEATURE_FLAGS.archiveTab || spec.id !== 'history').map((spec) => localizePage(spec, locale));
 }
 
 /** 목차용 — chapter 순서대로 묶음 */

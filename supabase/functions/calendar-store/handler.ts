@@ -2,6 +2,7 @@ import { checkApplePurchaseAccess } from '../_shared/applePurchaseAccess.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { proDiaryIds } from './proDiaryIds.ts';
 import { proDiaryFolders } from './proDiaryFolders.ts';
+import { handdrawnDiaryAssets, handdrawnDiaryRevision } from './handdrawnDiaryAssets.ts';
 const colorCalendarIds = new Set(['jet-black', 'mallard-green', 'oxblood', 'prussian-blue']);
 const photoCalendarIds = new Set(['sunshine-yellow', 'lemon-slice', 'kissing-shadows', 'daylight-cassette', 'mint-sneakers', 'jet-black-still-life', 'scarlet-red']);
 // These calendar designs stay free even when paid diary items resume.
@@ -16,15 +17,19 @@ return async (request: Request) => {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const body = await request.json();
     const { id, format } = body;
-    if (!colorCalendarIds.has(id) && !photoCalendarIds.has(id) && !proDiaryIds.has(id) && !["berry-purple", "camera-kodak-mini-shot", "camera-leica-sofort-2", "camera-mini-12", "camera-polaroid-now", "clip-burgundy", "clip-emerald", "clip-golden-yellow", "clip-lavender", "clip-mint", "clip-orange", "clip-peach", "clip-pink", "clip-purple", "clip-sky", "clip-vivid-pink", "clip-yellow", "cobalt-blue", "emerald", "ivory-paper", "kraft-clip", "leather-folio", "mint-glass", "mint-planner", "silver-ring", "soft-mint", "spiral-plan", "trash-ash", "trash-canvas", "trash-charcoal", "trash-leather", "trash-pink", "trash-rattan", "trash-steel", "trash-vintage", "trash-walnut", "weather"].includes(id)) return json({ error: 'invalid_design' }, 400);
-    if (!freeCalendarIds.has(id)) {
+    const handdrawn = handdrawnDiaryAssets.get(id);
+    if (!handdrawn && !colorCalendarIds.has(id) && !photoCalendarIds.has(id) && !proDiaryIds.has(id) && !["berry-purple", "camera-kodak-mini-shot", "camera-leica-sofort-2", "camera-mini-12", "camera-polaroid-now", "clip-burgundy", "clip-emerald", "clip-golden-yellow", "clip-lavender", "clip-mint", "clip-orange", "clip-peach", "clip-pink", "clip-purple", "clip-sky", "clip-vivid-pink", "clip-yellow", "cobalt-blue", "emerald", "ivory-paper", "kraft-clip", "leather-folio", "mint-glass", "mint-planner", "silver-ring", "soft-mint", "spiral-plan", "trash-ash", "trash-canvas", "trash-charcoal", "trash-leather", "trash-pink", "trash-rattan", "trash-steel", "trash-vintage", "trash-walnut", "weather"].includes(id)) return json({ error: 'invalid_design' }, 400);
+    if (handdrawn ? handdrawn.pro : !freeCalendarIds.has(id)) {
       const access = await checkAccess(body.signedTransactions);
       if (access) return json({ error: access.error }, access.status);
     }
     const store = admin.storage.from('calendar-store');
     const pack: Record<string, unknown> = { id, revision: 1 };
     let paths: Record<string, string>;
-    if (colorCalendarIds.has(id)) {
+    if (handdrawn) {
+      const handdrawnDiaryFolder = `handdrawn-diary-v${handdrawnDiaryRevision(id)}`;
+      paths = Object.fromEntries(handdrawn.roles.map(role => [role, `${handdrawnDiaryFolder}/${id}/${role}.webp`]));
+    } else if (colorCalendarIds.has(id)) {
       paths = { image: `calendars/plain-colors/${id}.webp` };
     } else if (photoCalendarIds.has(id)) {
       paths = { image: `photo-calendars/paid-v2/${id}.webp` };

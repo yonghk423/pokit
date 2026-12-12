@@ -64,7 +64,7 @@ jest.mock('react-native-reanimated', () => {
       const index = Math.max(0, Math.min(input.length - 2, input.findIndex((stop, i) => i > 0 && value <= stop) - 1));
       return output[index] + (value - input[index]) / (input[index + 1] - input[index]) * (output[index + 1] - output[index]);
     },
-    LinearTransition: fade, FadeInDown: fade, FadeIn: fade, FadeOut: fade, ReduceMotion: { System: 'system' }, runOnJS: (fn: (...args: unknown[]) => unknown) => fn };
+    LinearTransition: fade, FadeOutUp: fade, FadeInDown: fade, FadeIn: fade, FadeOut: fade, ReduceMotion: { System: 'system' }, runOnJS: (fn: (...args: unknown[]) => unknown) => fn };
 });
 jest.mock('../model/useHeroLoopingRail', () => ({ useHeroLoopingRail: (span: number) => ({
   ref: require('react').useRef(null), onScroll: jest.fn(), onTouchStart: jest.fn(), onTouchEnd: jest.fn(), initialOffset: { x: span, y: 0 }, autoPlaying: false,
@@ -861,6 +861,37 @@ it.each([false, true])('restores the diary overview after confirmed photo deleti
     act(() => confirm?.onPress?.());
     expect(overview).toHaveBeenCalledWith(true);
     expect(tree.root.findByType(ComicDayBoard).props.items).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+    alert.mockRestore();
+  }
+});
+
+it('opens month photos from an empty day and routes edits and deletions to the owning diaries', async () => {
+  const diaries = ['2026-10-09', '2026-10-10', '2026-09-09'].map(date => ({
+    id: date, date, title: date, characterId: COMIC_CHARACTERS[0].id,
+    scenes: [{ ...newComicScene(date), id: 'shared-legacy-id' }], createdAt: 1, updatedAt: 1,
+  }));
+  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries, activeId: null, migratedLegacyKeys: [] });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<IndependentComicPlanner showMonthPhotos date="2026-10-21" ink="#222" muted="#888" isDark={false} overviewOpen />); });
+    const board = () => tree.root.findByType(ComicDayBoard).props;
+    expect(board().items.map((item: { exportDate: string }) => item.exportDate)).toEqual(['2026-10-09', '2026-10-10']);
+    const [first, second] = board().items;
+    expect(first.key).not.toBe(second.key);
+    expect(tree.root.findAllByType(ComicSceneDeck)).toHaveLength(0);
+    act(() => tree.update(<IndependentComicPlanner showMonthPhotos date="2026-10-21" ink="#222" muted="#888" isDark={false} overviewOpen={false} />));
+    expect(tree.root.findByType(ComicSceneDeck).props.items).toHaveLength(2);
+    act(() => tree.update(<IndependentComicPlanner showMonthPhotos date="2026-10-21" ink="#222" muted="#888" isDark={false} overviewOpen />));
+    act(() => board().onEditCard(first.key, { title: 'Edited October 9' }));
+    const saved = () => localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!.diaries;
+    expect(saved().map(owner => owner.scenes[0].title)).toEqual(['Edited October 9', '2026-10-10', '2026-09-09']);
+    act(() => board().onRemoveMany([first.key, second.key]));
+    act(() => alert.mock.calls.at(-1)?.[2]?.find(button => button.style === 'destructive')?.onPress?.());
+    expect(saved().map(owner => owner.scenes.length)).toEqual([0, 0, 1]);
+    expect(board().items).toHaveLength(0);
   } finally {
     act(() => tree.unmount());
     alert.mockRestore();

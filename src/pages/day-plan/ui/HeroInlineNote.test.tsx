@@ -47,3 +47,44 @@ it('starts displaying long text without waiting for slow decoration files', asyn
   expect(tree.root.findAllByProps({ testID: 'hero-note-skeleton' })).toHaveLength(0);
   act(() => tree.unmount());
 });
+
+it('reads the monthly story before mounting a WebView and focuses the editor on the first tap', async () => {
+  const document = { text: 'morning\uFFFC walk', icons: ['star'] };
+  jest.mocked(localStorageClient.getJson).mockImplementation(key => key === 'day:inline' ? document : null);
+  const injectJavaScript = jest.fn();
+  let tree!: ReturnType<typeof create>;
+  await act(async () => { tree = create(<HeroInlineNote storageKey="day" previewBeforeEdit sources={{ star: 999 }}
+    ink="#222" placeholder="Write" onFocusChange={() => {}} onIllustrationInserted={() => {}} />,
+    { createNodeMock: element => (element.props as { testID?: string }).testID === 'hero-canvas-note' ? { injectJavaScript } : null }); });
+  try {
+    const preview = tree.root.findByProps({ testID: 'hero-story-preview' });
+    expect(preview.findAll(node => node.props.document === document).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'hero-note-skeleton' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'hero-canvas-note' })).toHaveLength(0);
+    act(() => preview.props.onPress());
+    const message = (payload: object) => tree.root.findByProps({ testID: 'hero-canvas-note' }).props.onMessage(
+      { nativeEvent: { data: JSON.stringify(payload) } });
+    await act(async () => message({ type: 'ready' }));
+    expect(tree.root.findByProps({ testID: 'hero-story-preview' })).toBeDefined();
+    const init = injectJavaScript.mock.calls.map(([script]) => script).find(script => script.startsWith('window.note.initialize('));
+    expect(init).toContain(JSON.stringify(document));
+    expect(init).toContain('"fontUri":null');
+    await act(async () => message({ type: 'initialized' }));
+    expect(injectJavaScript).toHaveBeenCalledWith('window.note.focus();true;');
+    expect(tree.root.findAllByProps({ testID: 'hero-story-preview' })).toHaveLength(0);
+    act(() => message({ type: 'change', document: { text: 'updated', icons: [] } }));
+    expect(localStorageClient.setItemRaw).toHaveBeenCalledWith('day', 'updated');
+  } finally { act(() => tree.unmount()); }
+});
+
+it('shows and changes an empty day’s question before starting the editor', () => {
+  jest.mocked(localStorageClient.getJson).mockReturnValue(null);
+  let tree!: ReturnType<typeof create>;
+  act(() => { tree = create(<HeroInlineNote storageKey="empty-day" previewBeforeEdit randomPrompts sources={{}}
+    ink="#222" placeholder="Write" onFocusChange={() => {}} onIllustrationInserted={() => {}} />); });
+  try {
+    act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
+    expect(localStorageClient.setJson).toHaveBeenCalledWith('empty-day:writing-prompt', expect.any(Number));
+    expect(tree.root.findAllByProps({ testID: 'hero-canvas-note' })).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
+});

@@ -1,3 +1,4 @@
+import { assetCleanupPending, scheduleAssetCleanup } from '../lib/assetCacheCleanup';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,7 +10,7 @@ import { ThemedView } from '@shared/ui/themed-view';
 import { buildSettingsPalette, settingsChromeStyles as chrome } from '../lib/settingsChrome';
 import { SettingsPenIcon } from '../lib/settingsPen';
 import type { StorageCategory } from '../lib/storageItems';
-import { clearStorageImageCache, formatStorageBytes, measureStorageUsage, type StorageUsage } from '../lib/storageUsage';
+import { clearTemporaryCache, clearStorageImageCache, formatStorageBytes, measureStorageUsage, type StorageUsage } from '../lib/storageUsage';
 
 type ClearMessage = 'cleared' | 'clearFailed';
 
@@ -20,7 +21,9 @@ export function StorageSettingsPage() {
   const p = buildSettingsPalette(useColorScheme() === 'dark');
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [clearing, setClearing] = useState(false);
-  const [message, setMessage] = useState<ClearMessage | null>(null);
+  const [message, setMessage] = useState<{ temporary: boolean; result: ClearMessage } | null>(null);
+  const [assetPending, setAssetPending] = useState(assetCleanupPending);
+  const [assetFailed, setAssetFailed] = useState(false);
   const request = useRef(0);
   const activeClear = useRef(false);
 
@@ -35,19 +38,19 @@ export function StorageSettingsPage() {
     return () => { request.current++; };
   }, [refresh]));
 
-  async function clearImageCache() {
+  async function clearCache(temporary = false) {
     if (activeClear.current) return;
     activeClear.current = true;
     setClearing(true);
     setMessage(null);
     let result: ClearMessage = 'cleared';
     try {
-      await clearStorageImageCache();
+      await (temporary ? clearTemporaryCache() : clearStorageImageCache());
     } catch {
       result = 'clearFailed';
     } finally {
       await refresh();
-      setMessage(result);
+      setMessage({ temporary, result });
       activeClear.current = false;
       setClearing(false);
     }
@@ -61,6 +64,14 @@ export function StorageSettingsPage() {
   const cacheLabel = t('settings.storage.imageCache');
   const cacheSize = usage?.imageCache;
   const clearDisabled = clearing || cacheSize == null || cacheSize === 0;
+
+  function feedback(temporary: boolean) {
+    if (!message || message.temporary !== temporary) return null;
+    return <ThemedText accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={[chrome.itemDesc, styles.cacheFeedback, { color: message.result === 'clearFailed' ? p.dangerTitle : p.title }]}>
+      {t(`settings.storage.${message.result}`)}
+    </ThemedText>;
+  }
 
   function row(key: StorageCategory) {
     const label = t(`settings.storage.${key}`);
@@ -95,7 +106,7 @@ export function StorageSettingsPage() {
             <ThemedText testID="storage-size-imageCache" style={[chrome.itemTitle, { color: p.title }]}>{sizeLabel(cacheSize)}</ThemedText>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: clearDisabled, busy: clearing }}
               accessibilityLabel={t('settings.storage.clearNamed', { name: cacheLabel })} disabled={clearDisabled}
-              onPress={() => { void clearImageCache(); }}
+              onPress={() => { void clearCache(); }}
               style={[styles.clearButton, { opacity: clearDisabled ? 0.5 : 1 }]}>
               {clearing ? <ActivityIndicator color={p.icon} size="small" /> :
                 <ThemedText style={[chrome.itemTitle, styles.clearText, { color: p.title }]}>{t('settings.storage.clear')}</ThemedText>}
@@ -105,9 +116,41 @@ export function StorageSettingsPage() {
             <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{t('settings.storage.cacheDescription')}</ThemedText>
             <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{t('settings.storage.cacheHint')}</ThemedText>
           </View>
-          {message && <ThemedText accessibilityRole="alert" accessibilityLiveRegion="polite"
-            style={[chrome.itemDesc, styles.cacheFeedback, { color: message === 'clearFailed' ? p.dangerTitle : p.title }]}>{t(`settings.storage.${message}`)}</ThemedText>}
+          {feedback(false)}
         </View>
+        {(['temporaryCache', 'assetCache'] as const).map(key => {
+          const disabled = clearing || !usage?.[key];
+          const label = t(`settings.storage.${key}`);
+          return <View key={key} style={[styles.listItem, styles.cacheItem, { borderBottomColor: p.border }]}>
+            <View style={styles.row}>
+              <ThemedText style={[chrome.itemTitle, styles.label, { color: p.title }]}>{label}</ThemedText>
+              <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{sizeLabel(usage?.[key])}</ThemedText>
+              {key === 'assetCache' && <Pressable accessibilityRole="button"
+                accessibilityLabel={t('settings.storage.scheduleAssetClear')} disabled={disabled || assetPending}
+                style={[styles.clearButton, { opacity: disabled || assetPending ? 0.5 : 1 }]}
+                onPress={() => {
+                  try {
+                    scheduleAssetCleanup();
+                    setAssetPending(true);
+                    setAssetFailed(false);
+                  } catch { setAssetFailed(true); }
+                }}>
+                <ThemedText style={[chrome.itemTitle, styles.clearText, { color: p.title }]}>{t('settings.storage.clear')}</ThemedText>
+              </Pressable>}
+              {key === 'temporaryCache' && <Pressable accessibilityRole="button" accessibilityLabel={t('settings.storage.clearNamed', { name: label })}
+                disabled={disabled} onPress={() => void clearCache(true)} style={[styles.clearButton, { opacity: disabled ? 0.5 : 1 }]}>
+                <ThemedText style={[chrome.itemTitle, styles.clearText, { color: p.title }]}>{t('settings.storage.clear')}</ThemedText>
+              </Pressable>}
+            </View>
+            <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{t(`settings.storage.${key}Hint`)}</ThemedText>
+            {key === 'assetCache' && (assetPending || assetFailed) && <ThemedText accessibilityRole="alert"
+              style={[chrome.itemDesc, styles.cacheFeedback, { color: assetFailed ? p.dangerTitle : p.title }]}>
+              {t(assetFailed ? 'settings.storage.clearFailed' : 'settings.storage.assetClearPending')}
+            </ThemedText>}
+            {key === 'temporaryCache' && feedback(true)}
+          </View>;
+        })}
+
       </View>
     </ScrollView>
   </ThemedView>;

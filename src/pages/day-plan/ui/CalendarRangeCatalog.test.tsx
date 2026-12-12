@@ -1,3 +1,5 @@
+import { StyleSheet } from 'react-native';
+import { VillageArtwork } from './VillageArtwork';
 import { isPlainCalendar } from '../model/colorCalendars';
 import { useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -11,6 +13,7 @@ import { POSTER_COLLECTION_ID } from '../model/posterCollectionThemes';
 import { RETIRED_CALENDAR_DESIGNS } from '../model/retiredCalendarDesigns';
 import { type PlannerControls, type PlannerPeriod } from '../model/illustrationPlanner';
 
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -49,7 +52,7 @@ function PaperWithAgenda({ design, controls }: { design: typeof CALENDAR_DESIGNS
   const [collapsed, setCollapsed] = useState(false);
   const onToggle = () => setCollapsed(value => !value);
   return <CalendarPaper {...common} design={design} agendaControl={{ collapsed, onToggle }} wallpaper layoutWidth={375} layoutHeight={605}
-    renderRange={(width, ink) => <IllustrationPlanner {...common} controls={{ ...controls, agendaCollapsed: collapsed, onToggleAgenda: onToggle }}
+    renderRange={(width, ink) => <IllustrationPlanner village={design === 'basic-cream'} {...common} controls={{ ...controls, agendaCollapsed: collapsed, onToggleAgenda: onToggle }}
       anchor={anchor} width={width} ink={ink} linkedEvents={[]} onMove={isPlainCalendar(design) ? jest.fn() : undefined} />} />;
 }
 
@@ -86,6 +89,35 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
     }
   } finally { if (tree) act(() => tree!.unmount()); }
 });
+
+it.each([[320, 430], [375, 605], [430, 740], [760, 330]])(
+  'keeps the same background image and frame across range changes on a %d × %d paper', (width, height) => {
+    let tree!: ReactTestRenderer;
+    const screen = (period: PlannerPeriod) => <CalendarPaper {...common} design="basic-cream" wallpaper
+      layoutWidth={width} layoutHeight={height}
+      renderRange={(plannerWidth, ink) => <IllustrationPlanner key={period} village {...common} anchor={anchor}
+        width={plannerWidth} ink={ink} linkedEvents={[]} controls={{ period, selectedDate: '2026-11-29',
+          onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }} />} />;
+    act(() => { tree = create(screen(7)); });
+    try {
+      const original = tree.root.findByType(VillageArtwork);
+      const frame = original.props.frame;
+      expect(frame.left).toBeGreaterThanOrEqual(0);
+      expect(frame.bottom).toBeGreaterThanOrEqual(0);
+      expect(frame.left + frame.width).toBeLessThanOrEqual(width);
+      expect(frame.bottom + frame.height).toBeLessThanOrEqual(height);
+      const layer = tree.root.findByProps({ testID: 'village-art-street' });
+      expect(StyleSheet.flatten(layer.props.style).position).toBe('absolute');
+      expect(layer.props.pointerEvents).toBe('none');
+      for (const next of [14, 21, 28, 1, 7] as const) {
+        act(() => tree.update(screen(next)));
+        const current = tree.root.findByType(VillageArtwork);
+        expect(current).toBe(original);
+        expect(current.props.frame).toBe(frame);
+      }
+    } finally { act(() => tree.unmount()); }
+  },
+);
 
 it('leaves room for four weeks below the Photo Paper cover on iPhone 17e', () => {
   let tree!: ReactTestRenderer;

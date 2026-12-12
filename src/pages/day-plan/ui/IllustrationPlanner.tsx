@@ -4,6 +4,7 @@ import { ImportantEventStar } from './EventStar';
 import { CalendarEventEditor } from './CalendarEventEditor';
 import { CalendarEventReveal } from './CalendarEventReveal';
 import { appendCanvasEvent, useRangeCanvasEvents } from '../model/heroCanvasEvents';
+import { WeeklyAgendaCount, WeeklyAgendaTabs, weeklyAgendaCounts } from './WeeklyAgendaTabs';
 import { CalendarAgendaReveal } from './CalendarAgendaReveal';
 import { CalendarAddIcon, CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -20,7 +21,7 @@ import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { groupCalendarDiaries } from '../lib/heroCalendar';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
-import { togglePlannerEventStar, usePlannerEvents } from '../model/linkedEventStars';
+import { togglePlannerEventStar, usePlannerEvents, type PlannerCalendarTab } from '../model/linkedEventStars';
 import { fitPlannerPhoto, formatPlannerAgendaRange, plannerPeriods, plannerWeeks, weekPlanBands, type PlannerControls } from '../model/illustrationPlanner';
 import { markerColor, PlanAccentContext, PlanContext } from './CalendarRangePlans';
 import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
@@ -42,6 +43,7 @@ type Props = {
   tabAccent?: string;
   gridRule?: string;
   preview?: boolean;
+  village?: boolean;
   posterDateStyle?: PosterDateStyle;
   agendaSurface?: { paper: string; ink: string };
   onSelectDate: (date: string) => void;
@@ -71,7 +73,7 @@ export function IllustrationPlanner(props: Props) {
   return <PlannerPage key={controls.layoutKey} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, village = false, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
@@ -82,6 +84,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const agendaDays = useMemo(() => buildWeekCalendarRow(today), [today]);
   const ownEvents = useRangeCanvasEvents(keys);
   const { agenda } = usePlannerEvents(agendaDays, agendaLinkedEvents);
+  const [agendaTab, setAgendaTab] = useState<PlannerCalendarTab>();
   const agendaColors = agendaSurface ?? controls.agendaTheme;
   const agendaInk = agendaSurface?.ink ?? ink;
   const marked = new Set(ownEvents.map(({ date }) => date));
@@ -158,15 +161,26 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const photoSize = spaciousFourWeeks && bodyHeight > 0 && weekdayHeight > 0
     ? Math.min(preferredPhotoSize, Math.max(12, rowHeight - numberHeight - 9))
     : fitPlannerPhoto(preferredPhotoSize, Math.max(0, bodyHeight - 50), weekdayHeight, weeks.length, photoWeeks, numberHeight);
-  const periodTitle = formatPlannerAgendaRange(agendaDays) + ' · ' + t('calendar.range.agendaTitle');
+  const overview = weeklyAgendaCounts(agenda, t);
+  const agendaRange = formatPlannerAgendaRange(agendaDays);
+  const agendaTitle = t('calendar.range.agendaTitle');
+  const agendaTitleStyle = [styles.agendaTitle, { color: agendaInk }];
+  const periodTitle = [agendaRange, ...(overview.length ? overview.map(item => item.label) : [agendaTitle])].join(' · ');
   const openDate = (key: string) => { tapHaptic('select'); onSelectDate(key); };
 
   const [gridLayout, setGridLayout] = useState<{ period: number; photoSize: number; height: number }>();
   const [agendaHeight, setAgendaHeight] = useState(0);
+  const [agendaPresentation, setAgendaPresentation] = useState<{ period: typeof period; summary: boolean }>();
   // Wait for the grid measured with its final thumbnail size.
   const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
-  const showSummary = (preview || spaciousFourWeeks || (!layoutReady || gridLayout.height + agendaHeight > bodyHeight + 1));
+  const showSummary = preview || spaciousFourWeeks || !layoutReady ||
+    (agendaPresentation?.period === period ? agendaPresentation.summary : gridLayout.height + agendaHeight > bodyHeight + 1);
   const showInline = layoutReady && !showSummary;
+  const selectAgendaTab = (tab: PlannerCalendarTab) => {
+    // A longer or shorter list should not close the current agenda when switching tabs.
+    setAgendaPresentation({ period, summary: showSummary });
+    setAgendaTab(tab);
+  };
 
   return <>
     {onMove && <View style={styles.heading}>
@@ -181,11 +195,11 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
       </Pressable>
     </View>}
     <View accessibilityRole="tablist" style={styles.row} onLayout={event => setTabWidth(event.nativeEvent.layout.width / plannerPeriods.length)}>
-      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: tabAccent + '38' }, indicatorStyle]}>
-        <View style={[styles.underline, { backgroundColor: tabAccent }]} />
+      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: tabAccent + '38' }, village && { backgroundColor: '#80D4C9', borderRadius: 4, borderWidth: 1.4, borderColor: ink }, indicatorStyle]}>
+        {village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
       </Animated.View>
       {plannerPeriods.map(({ days, label }) => <Pressable key={label} accessibilityRole="tab" testID={`illustration-planner-period-${label}`}
-        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
+        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAgendaPresentation(undefined); setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
         style={styles.periodTab}>
         <View style={styles.tabSurface}>
           <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }]}>{label}</ThemedText>
@@ -225,7 +239,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
                 </Text>
               </View>
               <View style={styles.dotSpace}>{marked.has(key) && <View style={[styles.dot, posterDateStyle && { backgroundColor: posterDateStyle.accent }]} />}</View>
-              {photo && <View style={[styles.photo, { width: photoSize, height: photoSize }]}><HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} /></View>}
+              {photo && <View style={[styles.photo, { width: photoSize, height: photoSize }]}><HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} />{village && <View pointerEvents="none" style={{ position: 'absolute', top: -1, right: 1, width: 10, height: 4, backgroundColor: '#F6CD68', borderColor: ink, borderWidth: 0.7, transform: [{ rotate: '23deg' }] }} />}</View>}
             </Pressable>;
           })}
         </View>)}
@@ -240,26 +254,32 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
           }}
           style={[agendaColors && { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
             agendaSurface && { backgroundColor: agendaSurface.paper, borderRadius: 16 }]}>
-        <View style={styles.agendaHeader}>
-
-            <ThemedText accessibilityRole="header" style={[styles.agendaTitle, { color: agendaInk }]}>{periodTitle}</ThemedText>
-            <Pressable testID={showInline ? "calendar-quick-add" : undefined} accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={openEditor} style={styles.add}>
+          <View style={styles.agendaHeader}>
+            <View testID="planner-agenda-title" accessible accessibilityRole="header" accessibilityLabel={periodTitle} style={styles.agendaLabels}>
+              <ThemedText style={agendaTitleStyle}>{agendaRange} ·</ThemedText>
+              {overview.length ? overview.map(item =>
+                <WeeklyAgendaCount key={item.source} item={item} ink={agendaInk} textStyle={agendaTitleStyle} />,
+              ) : <ThemedText style={agendaTitleStyle}>{agendaTitle}</ThemedText>}
+            </View>
+            <Pressable testID={showInline ? 'calendar-quick-add' : undefined} accessibilityRole="button"
+              accessibilityLabel={t('calendar.range.add')} onPress={openEditor} style={styles.add}>
               <CalendarAddIcon ink={agendaInk} />
             </Pressable>
-        </View>
-        {agenda.length === 0 && <ThemedText style={[styles.empty, { color: agendaInk }]}>{t('calendar.range.empty')}</ThemedText>}
-        {agenda.map(({ date, event, linked }) => <View key={date + ':' + event.id}
-          style={[styles.agendaRow, controls.agendaTheme && { borderColor: controls.agendaTheme.rule }]}>
-          <Pressable accessibilityRole="button" testID={`illustration-planner-event-${date}-${event.id}`}
-            onPress={() => linked ? onOpenEvents(date, 'calendar') : onOpenEvents(date)} style={styles.agendaEvent}>
-            <AgendaEventFields date={date} todayKey={todayKey} event={event}
-              dateStyle={[styles.agendaDate, { color: agendaInk }]} timeStyle={{ color: agendaInk, fontSize: 12 }}
-              titleStyle={[styles.agendaLabel, { color: agendaInk }]} />
-          </Pressable>
-          {event.important === true && <ImportantEventStar testID={`illustration-planner-star-${date}-${event.id}`} eventId={event.id}
-            title={event.title} ink={agendaInk} active
-            onPress={() => togglePlannerEventStar(date, event.id, linked)} />}
-        </View>)}
+          </View>
+          <WeeklyAgendaTabs village={village} entries={agenda} tab={agendaTab} onTabChange={selectAgendaTab} ink={agendaInk}
+            rule={controls.agendaTheme?.rule ?? '#92796A55'}
+            renderEntry={({ date, event, linked }) => <View key={date + ':' + event.id}
+              style={[styles.agendaRow, village && styles.villageEventPaper, controls.agendaTheme && { borderColor: controls.agendaTheme.rule }]}>
+              <Pressable accessibilityRole="button" testID={`illustration-planner-event-${date}-${event.id}`}
+                onPress={() => linked ? onOpenEvents(date, 'calendar') : onOpenEvents(date)} style={styles.agendaEvent}>
+                <AgendaEventFields date={date} todayKey={todayKey} event={event}
+                  dateStyle={[styles.agendaDate, { color: agendaInk }]} timeStyle={{ color: agendaInk, fontSize: 12 }}
+                  titleStyle={[styles.agendaLabel, { color: agendaInk }]} />
+              </Pressable>
+              {event.important === true && <ImportantEventStar testID={`illustration-planner-star-${date}-${event.id}`} eventId={event.id}
+                title={event.title} ink={agendaInk} active
+                onPress={() => togglePlannerEventStar(date, event.id, linked)} />}
+            </View>} />
         </View>
         </CalendarAgendaReveal>
         </View>
@@ -274,7 +294,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </CalendarEventReveal>
       </ScrollView>
         {showSummary && <CalendarAgendaReveal collapsed={agendaCollapsed}><View style={styles.compactActions}>
-          <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} />
+          <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} tab={agendaTab} onTabChange={selectAgendaTab} />
         </View></CalendarAgendaReveal>}
     </View>
   </>;
@@ -307,11 +327,12 @@ const styles = StyleSheet.create({
   compactActions: { paddingTop: 4, paddingBottom: 6 },
   hiddenAgenda: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   agendaHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  agendaTitle: { flex: 1, fontSize: 16, fontWeight: '600' },
+  agendaLabels: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 7 },
+  agendaTitle: { fontSize: 16, fontWeight: '600' },
   add: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  empty: { opacity: .84, fontSize: 14, lineHeight: 21 },
+  villageEventPaper: { backgroundColor: 'rgba(242, 238, 227, 0.76)' },
   agendaRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#92796A55' },
-  agendaEvent: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  agendaEvent: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
   agendaDate: { minWidth: 38, fontSize: 13, fontVariant: ['tabular-nums'] },
   agendaLabel: { flexShrink: 1, fontSize: 15 },
 });

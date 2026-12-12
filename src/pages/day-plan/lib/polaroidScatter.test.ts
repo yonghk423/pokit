@@ -32,3 +32,26 @@ it('scatters date packets with different sizes, offsets and stable positions', (
   expect(layout.frames[0].left).not.toBe(layout.frames[2].left);
   for (const frame of layout.frames) expect(layout.height).toBeGreaterThan(frame.top + frame.height);
 });
+
+it('leaves space around every rotated photo in the month view, including tall prints', () => {
+  const keys = Array.from({ length: 17 }, (_, index) => String(index));
+  for (const width of [288, 360, 768]) {
+    const { frames, height } = polaroidScatter(width, keys, { 2: 430, 9: 320 }, 'month');
+    const bounds = frames.map(frame => {
+      const angle = Math.abs(frame.rotation) * Math.PI / 180;
+      const w = frame.width * Math.cos(angle) + frame.height * Math.sin(angle);
+      const h = frame.height * Math.cos(angle) + frame.width * Math.sin(angle);
+      const x = frame.left + (frame.width - w) / 2;
+      const y = frame.top + (frame.height - h) / 2;
+      return { x, y, right: x + w, bottom: y + h };
+    });
+    for (const [index, box] of bounds.entries()) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.bottom).toBeLessThan(height);
+      for (const other of bounds.slice(index + 1)) {
+        expect(box.right < other.x || other.right < box.x || box.bottom < other.y || other.bottom < box.y).toBe(true);
+      }
+    }
+  }
+});

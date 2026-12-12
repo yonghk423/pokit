@@ -16,18 +16,23 @@ export function readCanvasEvents(date: string): CanvasEvent[] {
   return Array.isArray(saved) ? saved : [];
 }
 export function useRangeCanvasEvents(keys: string[]) {
-  const snapshot = useCallback(() => JSON.stringify(keys.map(date => localStorageClient.getItemRaw(`pokit:canvas-events:${date}`))), [keys]);
-  const serialized = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
-  return useMemo(() => {
-    const days = JSON.parse(serialized) as (string | null)[];
-    return days.flatMap((raw, index) => {
-      if (!raw) return [];
-      try {
-        const events: CanvasEvent[] = JSON.parse(raw);
-        return events.filter(event => event.title?.trim()).map(event => ({ date: keys[index], event }));
-      } catch { return []; }
-    });
-  }, [keys, serialized]);
+  const snapshot = useMemo(() => {
+    let previous: (string | null)[] = [];
+    return () => {
+      const days = keys.map(date => localStorageClient.getItemRaw(`pokit:canvas-events:${date}`));
+      if (days.length === previous.length && days.every((raw, index) => raw === previous[index])) return previous;
+      previous = days;
+      return days;
+    };
+  }, [keys]);
+  const days = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
+  return useMemo(() => days.flatMap((raw, index) => {
+    if (!raw) return [];
+    try {
+      const events: CanvasEvent[] = JSON.parse(raw);
+      return events.filter(event => event.title?.trim()).map(event => ({ date: keys[index], event }));
+    } catch { return []; }
+  }), [keys, days]);
 }
 export function saveCanvasEvents(date: string, events: CanvasEvent[]) {
   localStorageClient.setJson(`pokit:canvas-events:${date}`, events);
@@ -64,9 +69,12 @@ export function saveRecommendationEvent(date: string, recommendation: SavedRecom
   if (!exists) appendCanvasEvent(date, { title: recommendation.name, recommendation });
 }
 
+export function canvasMonthDateKeys(year: number, month: number): string[] {
+  return Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => getLocalDateKey(new Date(year, month, i + 1, 12)));
+}
+
 export function canvasEventDates(year: number, month: number): string[] {
-  return Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => getLocalDateKey(new Date(year, month, i + 1, 12)))
-    .filter(date => readCanvasEvents(date).some(event => event.title.trim()));
+  return canvasMonthDateKeys(year, month).filter(date => readCanvasEvents(date).some(event => event.title.trim()));
 }
 export function useCanvasEventDates(year: number, month: number) {
   useFocusEffect(useCallback(() => { monthSnapshots.clear(); notify(); }, []));

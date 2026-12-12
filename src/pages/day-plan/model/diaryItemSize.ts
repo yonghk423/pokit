@@ -15,6 +15,7 @@ export const diaryItemSize = {
   // Frames and photo walls grow with the canvas. Their previews fit the tile.
   frame: undefined,
   photoWall: undefined,
+  background: { width: 48, height: 64 },
 } satisfies Record<ThemeSlot, { width: number; height: number } | undefined>;
 
 export const flatDiaryClipSize = { ...diaryItemSize.clip, height: 20 };

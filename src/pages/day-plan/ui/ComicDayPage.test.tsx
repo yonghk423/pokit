@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { HeroCanvasNote } from './HeroCanvasNote';
 import { ComicDayPage } from './ComicDayPage';
 import { HeroCalendarBackground } from './HeroCalendarBackground';
 import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
@@ -20,6 +21,7 @@ jest.mock('../model/dayPlanTabBridge', () => ({ useDayPlanTabBridge: () => ({ re
 jest.mock('./HeroCalendarBackground', () => ({ HeroCalendarBackground: () => null }));
 jest.mock('./HeroCameraPrintAnimation', () => ({ CAMERA_PRINT_DURATION: 1000 }));
 jest.mock('./HeroCanvasNote', () => ({ HeroCanvasNote: () => null }));
+jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: () => undefined }));
 jest.mock('./ProDiaryDecoration', () => ({ ProDiaryDecoration: () => null }));
 jest.mock('./IndependentHeroPlanner', () => ({
   IndependentComicPlanner: ({ homeCalendar }: { homeCalendar: (diaries: never[]) => React.ReactNode }) => homeCalendar([]),
@@ -53,4 +55,52 @@ it('keeps month arrows, period swipes and returning from a diary on the same sel
   } finally {
     act(() => tree.unmount());
   }
+});
+
+it('moves by month in all diary tabs and retains the linked calendar filter', () => {
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<ComicDayPage />); });
+  const note = () => tree.root.findByType(HeroCanvasNote).props;
+  const next = () => tree.root.findByProps({ testID: 'comic-next-day' }).props.onPress();
+  try {
+    act(() => tree.root.findByType(HeroCalendarBackground).props.onSelectDate('2026-12-31'));
+    act(next);
+    expect(note().date).toBe('2027-01-31');
+    act(next);
+    expect(note().date).toBe('2027-02-28');
+    act(() => note().onTabChange('event'));
+    act(next);
+    expect(note().date).toBe('2027-03-28');
+    expect(note().openEvents).toBe(true);
+    expect(note().showMonthEvents).toBe(true);
+    act(() => note().onTabChange('calendar'));
+    act(() => note().calendarFilterState[1]('Apple'));
+    act(next);
+    expect(note().date).toBe('2027-04-28');
+    expect(note().calendarFilterState[0]).toBe('Apple');
+    expect(note().openEvents).toBe('calendar');
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+it('reads the month’s stories once across repeated tab switches and refreshes for another date', () => {
+  const read = jest.spyOn(require('../lib/heroNoteArchive'), 'loadOtherStoryDays').mockReturnValue([]);
+  const idle = jest.spyOn(require('@shared/lib/scheduleIdleTask'), 'scheduleIdleTask').mockImplementation((work: unknown) => {
+    (work as () => void)();
+    return { cancel: jest.fn() };
+  });
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<ComicDayPage />); });
+  const note = () => tree.root.findByType(HeroCanvasNote).props;
+  try {
+    act(() => tree.root.findByType(HeroCalendarBackground).props.onSelectDate('2026-12-11'));
+    for (let pass = 0; pass < 3; pass++) {
+      act(() => note().onTabChange('event'));
+      act(() => note().onTabChange('story'));
+    }
+    expect(read.mock.calls).toEqual([['2026-12-11']]);
+    act(() => note().onStoryDatePress('2026-12-09'));
+    expect(read.mock.calls).toEqual([['2026-12-11'], ['2026-12-09']]);
+  } finally { act(() => tree.unmount()); idle.mockRestore(); read.mockRestore(); }
 });

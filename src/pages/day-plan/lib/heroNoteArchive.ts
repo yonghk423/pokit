@@ -1,7 +1,30 @@
+import { readInlineNoteDocument } from './readInlineNoteDocument';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 export type ArchivedNote = { key: string; date: string; monthly: boolean };
 export type ArchivedNoteMonth = { month: string; entries: ArchivedNote[] };
+
+function readNoteDocument(key: string) {
+  const doc = readInlineNoteDocument(key);
+  return doc.icons.length || doc.text.replace(/\uFFFC/g, '').trim() ? doc : null;
+}
+
+export type StoryDay = { date: string; text: string; icons: string[] };
+
+/** The selected day's document is already visible in the live editor. */
+export function loadOtherStoryDays(selectedDate: string): StoryDay[] {
+  const month = selectedDate.slice(0, 7);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const earlier: StoryDay[] = [];
+  const later: StoryDay[] = [];
+  for (let day = new Date(year, monthNumber, 0).getDate(); day >= 1; day--) {
+    const date = month + '-' + String(day).padStart(2, '0');
+    if (date === selectedDate) continue;
+    const document = readNoteDocument('pokit:canvas-note:' + date);
+    if (document) (date < selectedDate ? earlier : later).push({ date, ...document });
+  }
+  return earlier.concat(later);
+}
 
 /** Index existing documents without copying them or counting their metadata as notes. */
 export function loadNoteArchive(): ArchivedNoteMonth[] {
@@ -15,11 +38,7 @@ export function loadNoteArchive(): ArchivedNoteMonth[] {
     const parsed = new Date(`${date}T12:00:00`);
     if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() !== Number(date.slice(0, 4)) || parsed.getMonth() + 1 !== Number(date.slice(5, 7)) || parsed.getDate() !== Number(date.slice(8))) continue;
     const base = `pokit:${match[1]}:${match[2]}`;
-    const inline = localStorageClient.getJson<{ text?: unknown; icons?: unknown }>(base + ':inline');
-    const validInline = typeof inline?.text === 'string' && Array.isArray(inline.icons);
-    const text = validInline ? inline.text as string : localStorageClient.getItemRaw(base) ?? '';
-    const icons = validInline ? inline.icons : localStorageClient.getJson<unknown>(base + ':illustrations');
-    if (!text.replace(/\uFFFC/g, '').trim() && !(Array.isArray(icons) && icons.length)) continue;
+    if (documents.has(base) || !readNoteDocument(base)) continue;
     documents.set(base, { key: base, date, monthly });
   }
   const groups = new Map<string, ArchivedNote[]>();

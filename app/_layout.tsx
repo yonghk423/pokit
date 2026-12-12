@@ -1,3 +1,4 @@
+import '../src/application/prepareAssetCache';
 import { CalendarWidgetHost } from '../src/pages/day-plan/ui/HeroCalendarWidgetSync';
 import { useHeroAiNotifications } from '@app/useHeroAiNotifications';
 import { useDailyRecommendationPrefetch } from '@features/daily-recommendation/prefetch';

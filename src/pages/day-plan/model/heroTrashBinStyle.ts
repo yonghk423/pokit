@@ -1,11 +1,12 @@
 import { BASIC_STORE_THUMBNAILS } from '../lib/basicStoreThumbnails';
 import { applyTheme } from './diaryTheme';
+import { legacyDiaryStyleKeys } from './defaultDiaryItems';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { TRASH_ASSETS, type TrashBinStyle } from '@shared/ui/icon-symbol/TrashIcon';
 
-const KEY = 'yourday:diary-trash-bin-style';
+const KEY = legacyDiaryStyleKeys.trash;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const read = (): TrashBinStyle => {
@@ -25,8 +26,8 @@ export function useHeroTrashBinStyle() {
 
 export function applyHeroTrashBinStyle(style: TrashBinStyle) {
   if (isProTrashBinStyle(style) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
-  applyTheme(null, 'trash');
   localStorageClient.setJson(KEY, style);
+  applyTheme(null, 'trash');
   listeners.forEach(listener => listener());
 }
 

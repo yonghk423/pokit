@@ -2,12 +2,15 @@ import { ThemedText } from '@shared/ui/themed-text';
 import { colorCalendar } from '../model/colorCalendars';
 import { AssistantMark } from '@features/daily-recommendation/AssistantMark';
 import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
-import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
-import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
+import { Image } from 'expo-image';
+import { useDiaryTheme } from '../model/diaryTheme';
+import type { CalendarFilter } from './LinkedCalendarList';
 import { ProDiaryDecoration } from './ProDiaryDecoration';
 import { ThemedText as Text } from '@shared/ui/themed-text';
 import { CAMERA_PRINT_DURATION } from './HeroCameraPrintAnimation';
-import { HeroCanvasNote } from './HeroCanvasNote';
+import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
+import { loadOtherStoryDays, type StoryDay } from '../lib/heroNoteArchive';
+import { HeroCanvasNote, type CanvasTab } from './HeroCanvasNote';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shiftPlannerMonth, type PlannerPeriod } from '../model/illustrationPlanner';
 import { addDaysToLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
@@ -63,12 +66,14 @@ export function ComicDayPage() {
   const calendarDesign = useHeroCalendarDesign();
   const hasPlanner = supportsCalendarPlanner(calendarDesign);
   const [period, setPeriod] = useState<PlannerPeriod>(7);
-  const [eventsDate, setEventsDate] = useState<{ date: string; tab: true | 'calendar' } | null>(null);
-  const moveMonth = (delta: number) => {
+  const [canvasTab, setCanvasTab] = useState<CanvasTab>('story');
+  const monthlyStory = canvasTab === 'story';
+  const calendarFilterState = useState<CalendarFilter>('all');
+  const moveMonth = useCallback((delta: number) => {
     setGridAnchor(null);
     setChosenDate(current =>
-    getLocalDateKey(shiftPlannerMonth(parseLocalDateKeyToDate(current ?? todayKey)!, delta)));
-  };
+      getLocalDateKey(shiftPlannerMonth(parseLocalDateKeyToDate(current ?? todayKey)!, delta)));
+  }, [todayKey]);
   const movePeriod = (delta: number) => {
     setGridAnchor(null);
     setChosenDate(current =>
@@ -84,6 +89,18 @@ export function ComicDayPage() {
     setCalendarBackdropVisible(visible);
     updateCalendarVisible(visible);
   }, [calendarSurface, isDark, setShellBackground]);
+  const [storyMonth, setStoryMonth] = useState<{ date: string; days: StoryDay[] } | null>(null);
+  useEffect(() => {
+    if (calendarVisible || !diaryFocused) {
+      setStoryMonth(null);
+      return;
+    }
+    if (!monthlyStory || storyMonth?.date === selectedDate) return;
+    const task = scheduleIdleTask(() => setStoryMonth({ date: selectedDate, days: loadOtherStoryDays(selectedDate) }));
+    return () => task.cancel();
+  }, [calendarVisible, diaryFocused, monthlyStory, selectedDate, storyMonth?.date]);
+  const storyDays = storyMonth?.date === selectedDate ? storyMonth.days : undefined;
+  const extraNoteHeight = monthlyStory && storyDays?.length ? 52 : 0;
   const [photoActive, setPhotoActive] = useState(false);
   const [headerCharacterList, setHeaderCharacterList] = useState<ReactNode>(null);
   const plannerRef = useRef<ComicDiaryHandle>(null);
@@ -101,12 +118,12 @@ export function ComicDayPage() {
     setCalendarVisible(true);
     setGridAnchor(null);
     setChosenDate(null);
-    setEventsDate(null);
+    setCanvasTab('story');
     setAssistantOpen(assistantReminder);
     router.setParams({ assistantReminder: undefined });
   }, [assistantReminder, photoActive, router]));
   const selectCalendarDate = useCallback((date: string, openEvents: boolean | 'calendar' = false) => {
-    setEventsDate(openEvents ? { date, tab: openEvents } : null);
+    setCanvasTab(openEvents === 'calendar' ? 'calendar' : openEvents ? 'event' : 'story');
     setOverviewOpen(true);
     setChosenDate(date);
     setCalendarVisible(false);
@@ -157,6 +174,7 @@ export function ComicDayPage() {
   const ink = tone.text;
   const muted = tone.textMuted;
   const hasWallpaper = useWallpaperStore(state => !!state.wallpaper);
+  const drawnBackground = useDiaryTheme('background');
   const surface = hasWallpaper ? 'transparent' : isDark ? tone.bg : 'transparent';
 
   useLayoutEffect(() => {
@@ -168,23 +186,18 @@ export function ComicDayPage() {
     };
   }, [calendarVisible, calendarSurface, isDark, setShellBackground, registerComicDiaryLight]);
 
-  const movePhotoDate = useCallback((delta: number) => {
+  const moveDiaryMonth = useCallback((delta: number) => {
     Keyboard.dismiss();
     tapHaptic('select');
-    const [year, month, day] = selectedDate.split('-').map(Number);
-    const next = new Date(year, month - 1, day + delta, 12);
-    setGridAnchor(null);
-    setChosenDate(getLocalDateKey(next));
-    setEventsDate(null);
+    moveMonth(delta);
     setOverviewOpen(true);
-  }, [selectedDate]);
+  }, [moveMonth]);
 
-  // Calendar designs own their month heading. Only the open photo list uses day navigation.
   const todayButton = useMemo(() => calendarVisible || photoActive ? null : <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-    <Pressable testID="comic-previous-day" accessibilityRole="button" accessibilityLabel={translateUiText("이전 날짜")} onPress={() => movePhotoDate(-1)} style={styles.monthArrow}><Text style={{ color: ink, fontSize: 28 }}>‹</Text></Pressable>
-    <View testID="comic-date-navigation" style={{ minWidth: 156, paddingHorizontal: 20, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>{diaryFocused && !photoActive && !calendarVisible ? <ProDiaryDecoration slot="date" style={{ left: 0, top: 0, width: '100%', height: 44 }} /> : null}<Text style={{ color: ink, fontSize: DIARY_DATE_FONT_SIZE, lineHeight: 36 }}>{selectedDate.replace(/-/g, '.')}</Text></View>
-    <Pressable testID="comic-next-day" accessibilityRole="button" accessibilityLabel={translateUiText("다음 날짜")} onPress={() => movePhotoDate(1)} style={styles.monthArrow}><Text style={{ color: ink, fontSize: 28 }}>›</Text></Pressable>
-  </View>, [ink, selectedDate, calendarVisible, photoActive, movePhotoDate, diaryFocused]);
+    <Pressable testID="comic-previous-day" accessibilityRole="button" accessibilityLabel={t('comicCalendar.previous')} onPress={() => moveDiaryMonth(-1)} style={styles.monthArrow}><Text style={{ color: ink, fontSize: 28 }}>‹</Text></Pressable>
+    <View testID="comic-date-navigation" style={{ minWidth: 156, paddingHorizontal: 20, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>{diaryFocused && !photoActive && !calendarVisible ? <ProDiaryDecoration slot="date" style={{ left: 0, top: 0, width: '100%', height: 44 }} /> : null}<Text style={{ color: ink, fontSize: DIARY_DATE_FONT_SIZE, lineHeight: 36 }}>{selectedDate.slice(0, 7).replace(/-/g, '.')}</Text></View>
+    <Pressable testID="comic-next-day" accessibilityRole="button" accessibilityLabel={t('comicCalendar.next')} onPress={() => moveDiaryMonth(1)} style={styles.monthArrow}><Text style={{ color: ink, fontSize: 28 }}>›</Text></Pressable>
+  </View>, [ink, selectedDate, calendarVisible, photoActive, moveDiaryMonth, diaryFocused, t]);
   useLayoutEffect(() => { registerCenterActions?.(todayButton); return () => registerCenterActions?.(null); }, [registerCenterActions, todayButton, calendarVisible]);
   const assistantScale = useRef(new Animated.Value(1)).current;
   const assistantAction = useMemo(() => calendarVisible && !photoActive ? (
@@ -224,7 +237,7 @@ export function ComicDayPage() {
 
   return (
     <View style={[styles.root, { backgroundColor: surface }]} onLayout={event => setCanvasHeight(event.nativeEvent.layout.height)}>
-      {!calendarVisible && !photoActive ? <AppWallpaperBackground /> : null}
+      {!calendarVisible && !photoActive && drawnBackground ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Image source={drawnBackground.source} style={StyleSheet.absoluteFill} contentFit="cover" /></View> : null}
       <AnnouncementHomeOverlay
         announcement={assistantOpen || assistantReminder ? null : announcementHome.notice}
         onDismiss={announcementHome.dismiss}
@@ -234,6 +247,8 @@ export function ComicDayPage() {
       {!registerHeaderActions ? header : null}
       <IndependentComicPlanner
         ref={plannerRef}
+        extraNoteHeight={extraNoteHeight}
+        showMonthPhotos={monthlyStory && !calendarVisible}
         pendingPrintUri={printingUri}
         homeCalendarVisible={calendarVisible}
         homeCalendar={diaries => <><HeroCalendarBackground
@@ -265,7 +280,9 @@ export function ComicDayPage() {
         isDark={isDark}
       />
       {assistantOpen && diaryFocused && <AssistantRecommendationSheet key={assistantOpen + locale} promptForLocationOnOpen={assistantOpen === 'calendar'} onClose={() => setAssistantOpen(null)} />}
-      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant openEvents={eventsDate?.date === selectedDate && eventsDate.tab} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
+      {!calendarVisible && !photoActive && overviewOpen ? <HeroCanvasNote key={selectedDate} enableImportant showMonthEvents
+        monthNavigation={todayButton} calendarFilterState={calendarFilterState} storyDays={storyDays} extraNoteHeight={extraNoteHeight}
+        openEvents={canvasTab === 'calendar' ? 'calendar' : canvasTab === 'event'} onTabChange={setCanvasTab} onStoryDatePress={selectCalendarDate} initialHeight={canvasHeight} date={selectedDate} ink={ink} returnAction={leadingActions} /> : null}
     </View>
   );
 }

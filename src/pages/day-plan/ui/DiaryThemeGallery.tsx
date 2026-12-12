@@ -12,6 +12,7 @@ import { Pressable, View } from 'react-native';
 import { StoreProductContent } from './StoreProductContent';
 import { applyTheme, categoryNames, useDiaryTheme, type ThemeSlot } from '../model/diaryTheme';
 import { proDiaryCatalog } from '../model/proDiaryCatalog';
+import { handdrawnDiaryCatalog, handdrawnDiaryTitle } from '../model/handdrawnDiaryCatalog';
 import { classicDiaryCatalog } from '../model/classicDiaryCatalog';
 
 export function DiaryThemeGallery({ before, after, category, ink, choose, status, itemWidth, accessFilter = 'all' }: {
@@ -24,8 +25,24 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
   const active = useDiaryTheme(category);
   const free = translateUiText('무료');
   const clearSelection = () => resetDiaryItem(category);
+  const handdrawnItems = handdrawnDiaryCatalog
+    .filter(item => item.category === category && matchesStoreAccess(accessFilter, item.pro))
+    .sort((a, b) => Number(b.id.startsWith('handdrawn-camera-')) - Number(a.id.startsWith('handdrawn-camera-')));
+  const renderHanddrawn = (item: (typeof handdrawnItems)[number]) => {
+    const selected = active?.id === item.id;
+    const title = handdrawnDiaryTitle(item, locale);
+    return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected }}
+      onPress={() => selected ? clearSelection() : void choose(item.id, item.pro, () => applyTheme(item, category))}
+      style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6 }}>
+      <StoreProductContent title={title} access={item.pro ? 'Pro' : free} status={status(item.id)} applied={selected} ink={ink}>
+        <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />
+      </StoreProductContent>
+    </Pressable>;
+  };
   return <StoreShelfRows gap={category === 'trash' ? 8 : 12}>
-    {before}
+    {category === 'photoWall' && before}
+    {handdrawnItems.filter(item => !item.pro).map(renderHanddrawn)}
+    {category !== 'photoWall' && before}
     {classicDiaryCatalog.filter(item => item.category === category && matchesStoreAccess(accessFilter, false)).map(item => {
       const selected = active?.id === item.id;
       const title = locale === 'en' ? item.titleEn : item.title;
@@ -40,6 +57,7 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
         </StoreProductContent>
       </Pressable>;
     })}
+    {handdrawnItems.filter(item => item.pro).map(renderHanddrawn)}
     {proDiaryCatalog.filter(item => item.category === category && matchesStoreAccess(accessFilter, true)).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)).map(item => {
       const selected = active?.id === item.id;
       const title = locale === 'en' ? item.titleEn : item.title;
