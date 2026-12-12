@@ -10,8 +10,8 @@ import { useGoogleCalendar } from './googleCalendar';
 import { GoogleCalendarSection } from './GoogleCalendarSection';
 import { AppleCalendarSection } from './AppleCalendarSection';
 
-export function CalendarConnectionsSection({ isDark }: { isDark: boolean }) {
-  const [open, setOpen] = useState(false);
+export function CalendarConnectionsSection({ isDark, initialOpen = false }: { isDark: boolean; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   const { locale } = useTranslation();
   const apple = useAppleCalendar(state => !state.disconnected && state.ids.length > 0);
   const google = useGoogleCalendar(state => Boolean(state.email));

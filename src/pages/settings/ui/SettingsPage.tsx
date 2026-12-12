@@ -9,9 +9,9 @@ import { PRIVACY_POLICY_URL } from '@shared/config/privacyPolicy';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { restartAppSession } from '@shared/lib/app-session';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -104,6 +104,18 @@ function fontSizeLabelForId(sizeId: 'sm' | 'smMd' | 'md' | 'mdLg' | 'lg', locale
 /** 앱 설정 (로그인·Profile 없음). 문의하기 탭 시 네이티브 메일 작성을 바로 엽니다. */
 export function SettingsPage() {
   const router = useRouter();
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const openCalendarSettings = section === 'calendar';
+  const settingsScroll = useRef<ScrollView>(null);
+  const didScrollToCalendar = useRef(false);
+  const scrollToCalendar = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    const y = Math.max(0, layout.y - 12);
+    requestAnimationFrame(() => {
+      if (didScrollToCalendar.current || !settingsScroll.current) return;
+      settingsScroll.current.scrollTo({ y, animated: false });
+      didScrollToCalendar.current = true;
+    });
+  };
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
   const p = buildSettingsPalette(isDark);
@@ -322,6 +334,7 @@ export function SettingsPage() {
         </View>
 
         <ScrollView
+          ref={settingsScroll}
           style={styles.scroll}
           contentContainerStyle={[
             chrome.container,
@@ -426,7 +439,9 @@ export function SettingsPage() {
             </Pressable>
           ) : null}
           {Platform.OS !== 'web' && <AssistantReminderSection isDark={isDark} />}
-          <CalendarConnectionsSection isDark={isDark} />
+          {openCalendarSettings ? <View onLayout={scrollToCalendar}>
+            <CalendarConnectionsSection isDark={isDark} initialOpen />
+          </View> : <CalendarConnectionsSection isDark={isDark} />}
           {FEATURE_FLAGS.driveBackupSettings ? <DriveBackupSection isDark={isDark} /> : null}
 
           {Platform.OS !== 'web' && <SettingsSection surface={p.surface} isDark={isDark}>

@@ -1,13 +1,40 @@
 import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars';
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
+import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
+import { router } from 'expo-router';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ImportantEventStar } from './EventStar';
 import { CalendarAgendaSummary } from './CalendarAgendaSummary';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 
+jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+it('offers connection settings only when the selected empty calendar is disconnected', () => {
+  const previousEmail = useGoogleCalendar.getState().email;
+  const today = new Date(2026, 11, 12, 12);
+  const controls = { period: 14 as const, selectedDate: '2026-12-12', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() };
+  let tree!: ReactTestRenderer;
+  act(() => {
+    useGoogleCalendar.setState({ email: 'calendar@example.com' });
+    tree = create(<CalendarAgendaSummary controls={controls} today={today} accent="#777777" />);
+  });
+  try {
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    act(() => tree.root.findByProps({ testID: 'weekly-agenda-tab-gmail', accessibilityRole: 'tab' }).props.onPress());
+    const settings = { testID: 'weekly-agenda-open-settings', accessibilityRole: 'button' };
+    expect(tree.root.findAllByProps(settings)).toHaveLength(0);
+    act(() => useGoogleCalendar.setState({ email: null }));
+    act(() => tree.root.findByProps(settings).props.onPress());
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/settings', params: { section: 'calendar' } });
+    expect(tree.root.findAllByProps(settings)).toHaveLength(0);
+  } finally {
+    act(() => { tree.unmount(); useGoogleCalendar.setState({ email: previousEmail }); });
+  }
+});
 
 it('opens events with or without stars in the current week and navigates to the chosen day', () => {
   const open = jest.fn();

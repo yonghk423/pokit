@@ -3305,6 +3305,7 @@
   "calendar.range.weekCount": "所選週的重要行程 {count} 筆",
   "calendar.range.add": "＋ 新增事件",
   "calendar.range.mainEvents": "主要行程",
+  "calendar.range.openConnectionSettings": "開啟行事曆連結設定",
   "calendar.range.noEvents": "沒有行程。",
   "calendar.range.empty": "為日記中的事件加上星號，就會顯示在這裡。",
   "canvas.event.add": "新增主要行程",

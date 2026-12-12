@@ -5,6 +5,7 @@ import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 import { IllustrationPlanner } from './IllustrationPlanner';
 
+jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,

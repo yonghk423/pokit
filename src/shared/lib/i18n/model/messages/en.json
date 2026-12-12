@@ -3366,6 +3366,7 @@
   "calendar.range.weekCount": "Important events for the selected week ({count})",
   "calendar.range.add": "+ Add event",
   "calendar.range.mainEvents": "Main events",
+  "calendar.range.openConnectionSettings": "Open calendar connection settings",
   "calendar.range.noEvents": "No events.",
   "calendar.range.empty": "Star an event in your diary to see it here.",
   "canvas.event.add": "Add key event",

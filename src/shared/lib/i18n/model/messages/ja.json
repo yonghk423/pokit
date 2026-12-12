@@ -3305,6 +3305,7 @@
   "calendar.range.weekCount": "選択した週の大切な予定 {count}件",
   "calendar.range.add": "＋ イベントを追加",
   "calendar.range.mainEvents": "主な予定",
+  "calendar.range.openConnectionSettings": "カレンダー連携設定を開く",
   "calendar.range.noEvents": "予定はありません。",
   "calendar.range.empty": "日別のイベントに星を付けると、ここに表示されます。",
   "canvas.event.add": "主な予定を追加",

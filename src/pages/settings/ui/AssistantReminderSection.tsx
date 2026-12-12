@@ -14,7 +14,7 @@ import { buildSettingsPalette, SettingsSection, settingsChromeStyles as chrome }
 export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
   const { t } = useTranslation();
   const p = buildSettingsPalette(isDark);
-  const [setting, setSetting] = useState({ enabled: false, blocked: false, time: defaultReminderTime });
+  const [setting, setSetting] = useState({ enabled: true, blocked: false, time: defaultReminderTime });
   const [draft, setDraft] = useState(defaultReminderTime);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,7 +95,7 @@ export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
       {failed && <Pressable accessibilityRole="button" style={chrome.item} onPress={() => void refresh()}>
         <ThemedText>{t('assistant.scheduleError')} · {t('common.retry')}</ThemedText>
       </Pressable>}
-      {setting.blocked && <Pressable accessibilityRole="button" style={chrome.item} onPress={() => void Linking.openSettings()}>
+      {setting.blocked && <Pressable accessibilityRole="button" style={chrome.item} onPress={() => void save(true, setting.time)} disabled={busy}>
         <ThemedText>{t('alert.permission.message')} ›</ThemedText>
       </Pressable>}
     </View>

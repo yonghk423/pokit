@@ -3366,6 +3366,7 @@
   "calendar.range.weekCount": "선택한 주 중요 이벤트 {count}개",
   "calendar.range.add": "+ 이벤트 추가",
   "calendar.range.mainEvents": "주요 일정",
+  "calendar.range.openConnectionSettings": "캘린더 연동 설정 열기",
   "calendar.range.noEvents": "일정이 없어요.",
   "calendar.range.empty": "날짜별 이벤트를 추가하면 여기에 모여요.",
   "canvas.event.add": "주요 일정 추가",

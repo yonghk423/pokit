@@ -14,7 +14,7 @@ jest.mock('@shared/lib/i18n', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   localStorageClient.removeItem('pokit:diary-assistant:reminder-time');
-  localStorageClient.removeItem('pokit:diary-assistant:reminder-default-attempted');
+  localStorageClient.removeItem('pokit:diary-assistant:reminder-enabled');
   jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
 });
@@ -35,6 +35,9 @@ it('schedules the next two weeks of alarms, including midnight, and cancels ever
   expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(14);
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
   expect(await readReminder()).toEqual({ enabled: false, time: '00:00', blocked: false });
+  jest.mocked(notifications.scheduleNotificationAsync).mockClear();
+  await ensureDefaultReminder();
+  expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 
 it('uses the same message for every day instead of the recommendation names', async () => {
@@ -44,7 +47,7 @@ it('uses the same message for every day instead of the recommendation names', as
   expect(new Set(bodies)).toEqual(new Set(['assistant.notificationBody']));
 });
 
-it('refreshes without asking for permission and skips when the reminder is off', async () => {
+it('refreshes without asking for permission and skips when there is no existing schedule', async () => {
   await refreshReminder();
   expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([{ identifier: `${reminderId}:2026-12-02`, content: { data: { time: '07:10' } } }] as never);
@@ -56,15 +59,22 @@ it('refreshes without asking for permission and skips when the reminder is off',
 it('uses 08:00 with existing permission and leaves undecided permission alone', async () => {
   await ensureDefaultReminder();
   expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } } });
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue(scheduled() as never);
   jest.mocked(notifications.scheduleNotificationAsync).mockClear();
   await ensureDefaultReminder();
   expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 
   localStorageClient.removeItem('pokit:diary-assistant:reminder-time');
+  localStorageClient.removeItem('pokit:diary-assistant:reminder-enabled');
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
   jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: false, canAskAgain: true } as never);
   await ensureDefaultReminder();
+  expect(await readReminder()).toEqual({ enabled: true, blocked: true, time: '08:00' });
   expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
+  await ensureDefaultReminder();
+  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } } });
 });
 
 it('asks before scheduling and handles a denial without scheduling', async () => {

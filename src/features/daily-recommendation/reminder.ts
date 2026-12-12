@@ -5,7 +5,7 @@ import { kstDayKey } from './cache';
 
 export const reminderId = 'diary-assistant-daily';
 const storageKey = 'pokit:diary-assistant:reminder-time';
-const defaultAttemptKey = 'pokit:diary-assistant:reminder-default-attempted';
+const enabledKey = 'pokit:diary-assistant:reminder-enabled';
 export const defaultReminderTime = '08:00';
 // One-off alarms let each day carry its own recommendation; the app extends this window whenever it opens.
 const horizonDays = 14;
@@ -19,7 +19,7 @@ function nativeNotifications() {
 }
 type Notifications = ReturnType<typeof nativeNotifications>;
 
-export async function readReminder() {
+async function readReminderState() {
   const notifications = nativeNotifications();
   const [requests, permission] = await Promise.all([
     notifications.getAllScheduledNotificationsAsync(),
@@ -28,11 +28,27 @@ export async function readReminder() {
   const scheduled = requests.filter(request => isReminder(request.identifier));
   const saved = localStorageClient.getItemRaw(storageKey);
   const time = scheduled.map(request => request.content.data?.time).find(validTime);
+  const preference = localStorageClient.getJson<boolean>(enabledKey);
+  // Older installs kept the last time after turning reminders off.
+  const enabled = preference ?? (!validTime(saved) || scheduled.length > 0);
+  if (preference == null && (validTime(saved) || scheduled.length > 0)) {
+    localStorageClient.setJson(enabledKey, enabled);
+  }
   return {
-    enabled: scheduled.length > 0,
-    blocked: scheduled.length > 0 && !permission.granted,
-    time: time ?? (validTime(saved) ? saved : defaultReminderTime),
+    scheduled: scheduled.length > 0,
+    reminder: { enabled, blocked: enabled && !permission.granted, time: time ?? (validTime(saved) ? saved : defaultReminderTime) },
   };
+}
+
+export async function readReminder() {
+  return (await readReminderState()).reminder;
+}
+
+let pendingUpdate: Promise<unknown> = Promise.resolve();
+function updateReminder<T>(run: () => Promise<T>): Promise<T> {
+  const result = pendingUpdate.then(run, run);
+  pendingUpdate = result;
+  return result;
 }
 
 async function cancelScheduled(notifications: Notifications) {
@@ -41,8 +57,11 @@ async function cancelScheduled(notifications: Notifications) {
   await Promise.all([...ids].map(id => notifications.cancelScheduledNotificationAsync(id)));
 }
 
-export async function cancelReminder() {
-  if (Platform.OS !== 'web') await cancelScheduled(nativeNotifications());
+export function cancelReminder() {
+  return updateReminder(async () => {
+    if (Platform.OS !== 'web') await cancelScheduled(nativeNotifications());
+    localStorageClient.setJson(enabledKey, false);
+  });
 }
 
 export function upcomingReminderDates(time: string, now = new Date(), count = horizonDays) {
@@ -75,7 +94,7 @@ async function scheduleDates(notifications: Notifications, time: string) {
   }
 }
 
-export async function scheduleReminder(time: string, { askPermission = true } = {}) {
+async function scheduleEnabledReminder(time: string, askPermission: boolean) {
   if (!validTime(time)) throw Error('invalid_time');
   const notifications = nativeNotifications();
   if (Platform.OS === 'android') {
@@ -108,23 +127,30 @@ export async function scheduleReminder(time: string, { askPermission = true } = 
     }
   }
   localStorageClient.setItemRaw(storageKey, time);
+  localStorageClient.setJson(enabledKey, true);
   return true;
 }
 
-/** Uses the default time when notification permission was already granted. */
-export async function ensureDefaultReminder() {
-  if (Platform.OS === 'web') return;
-  if (localStorageClient.getItemRaw(storageKey) || localStorageClient.getItemRaw(defaultAttemptKey)) return;
-  const current = await readReminder();
-  if (current.enabled) return;
-  if (current.blocked) return;
-  await scheduleReminder(defaultReminderTime, { askPermission: false });
+export function scheduleReminder(time: string, { askPermission = true } = {}) {
+  return updateReminder(() => scheduleEnabledReminder(time, askPermission));
+}
+
+/** Schedules an enabled preference after notification permission is granted. */
+export function ensureDefaultReminder() {
+  return updateReminder(async () => {
+    if (Platform.OS === 'web') return;
+    const { reminder, scheduled } = await readReminderState();
+    if (scheduled || !reminder.enabled || reminder.blocked) return;
+    await scheduleEnabledReminder(reminder.time, false);
+  });
 }
 
 /** Extends an enabled reminder without prompting. The message stays the same so a new recommendation does not send another alert. */
-export async function refreshReminder() {
-  if (Platform.OS === 'web') return;
-  const reminder = await readReminder();
-  if (!reminder.enabled || reminder.blocked) return;
-  await scheduleDates(nativeNotifications(), reminder.time);
+export function refreshReminder() {
+  return updateReminder(async () => {
+    if (Platform.OS === 'web') return;
+    const { reminder, scheduled } = await readReminderState();
+    if (!scheduled || !reminder.enabled || reminder.blocked) return;
+    await scheduleDates(nativeNotifications(), reminder.time);
+  });
 }

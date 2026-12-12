@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { router } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
+import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { contrastingForeground } from '@shared/lib/colorMath';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useTranslation } from '@shared/lib/i18n';
@@ -55,13 +58,18 @@ type Props = {
   village?: boolean;
   tab?: PlannerCalendarTab;
   onTabChange: (tab: PlannerCalendarTab) => void;
+  beforeOpenSettings?: () => void;
   ink: string;
   rule: string;
   renderEntry: (entry: PlannerAgendaEntry) => ReactNode;
 };
 
-export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, ink, rule, renderEntry }: Props) {
+export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry }: Props) {
   const { t } = useTranslation();
+  const appleConnected = useAppleCalendar(state => !state.disconnected && state.ids.length > 0);
+  const googleConnected = useGoogleCalendar(state => !!state.email);
+  const needsConnection = tab === 'ios' ? Platform.OS === 'ios' && !appleConnected
+    : tab === 'gmail' && (Platform.OS === 'ios' || Platform.OS === 'android') && !googleConnected;
   const visibleEntries = entries.filter(entry => (entry.calendarTab ?? 'main') === tab);
   const labels = weeklyAgendaLabels(t('calendar.range.mainEvents'));
 
@@ -84,13 +92,25 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
               <Path d="M95 7l2-6 3 1-2 5z" fill="#DA89A9" stroke={ink} /><Path d="M100 7l1-5 3 1-1 4z" fill="#80D4C9" stroke={ink} />
               <Path d="M2 7h104v2H2z" fill="#DAAD73" stroke={ink} />
             </Svg>}
-            {option !== 'main' && <AgendaSourceIcon source={option} ink={ink} />}
-            <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: ink }]}>{label}</ThemedText>
+            {option === 'main'
+              ? <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: ink }]}>{label}</ThemedText>
+              : <AgendaSourceIcon source={option} ink={ink} />}
           </View>
         </Pressable>;
       })}
     </View>
-    {visibleEntries.length ? visibleEntries.map(renderEntry)
+    {visibleEntries.length ? visibleEntries.map(renderEntry) : needsConnection
+      ? <Pressable testID="weekly-agenda-open-settings" accessibilityRole="button"
+        accessibilityLabel={t('calendar.range.openConnectionSettings')}
+        style={({ pressed }) => [styles.settings, { borderColor: ink, opacity: pressed ? 0.65 : 1 }]}
+        onPress={() => {
+          tapHaptic('select');
+          beforeOpenSettings?.();
+          router.push({ pathname: '/settings', params: { section: 'calendar' } });
+        }}>
+        <ThemedText style={[styles.settingsLabel, { color: ink }]}>{t('calendar.range.openConnectionSettings')}</ThemedText>
+        <ThemedText accessible={false} style={[styles.settingsArrow, { color: ink }]}>›</ThemedText>
+      </Pressable>
       : <ThemedText style={[styles.empty, { color: ink }]}>{t('calendar.range.noEvents')}</ThemedText>}
   </View>;
 }
@@ -102,5 +122,9 @@ const styles = StyleSheet.create({
   tabFace: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 4, paddingHorizontal: 4 },
   tabLabel: { flexShrink: 1, fontSize: 13 },
+  settings: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, marginTop: 8, paddingHorizontal: 12,
+    paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 9, borderWidth: 1 },
+  settingsLabel: { flexShrink: 1, fontSize: 14 },
+  settingsArrow: { fontSize: 18 },
   empty: { fontSize: 13, opacity: 0.75, paddingVertical: 8 },
 });
