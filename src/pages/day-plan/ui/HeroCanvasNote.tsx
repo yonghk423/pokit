@@ -432,8 +432,8 @@ export function HeroCanvasNote({
           </View>
       </Animated.View> : null}
       {editing && illustrationsOpen ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 54, height: 216, backgroundColor: dark ? '#323433' : '#F5F3F0' }}>
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', justifyContent: 'center' }}>
-          {(['mono', 'color'] as const).map(mode => <Pressable key={mode} testID={`hero-illustration-tab-${mode}`} accessibilityRole="tab" accessibilityState={{ selected: mode === illustrationMode }} onPress={() => setIllustrationMode(mode)} style={{ minHeight: 44, minWidth: 58, alignItems: 'center', justifyContent: 'center' }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', justifyContent: 'flex-start', paddingLeft: 20 }}>
+          {(['mono', 'color'] as const).map(mode => <Pressable key={mode} testID={`hero-illustration-tab-${mode}`} accessibilityRole="tab" accessibilityState={{ selected: mode === illustrationMode }} onPress={() => setIllustrationMode(mode)} style={{ minHeight: 44, minWidth: 58, alignItems: mode === 'mono' ? 'flex-start' : 'center', justifyContent: 'center' }}>
             <ThemedText style={{ color: dark ? '#F5F3F0' : '#30332D', fontSize: 15, opacity: mode === illustrationMode ? 1 : 0.6, textDecorationLine: mode === illustrationMode ? 'underline' : 'none' }}>{t(mode === 'mono' ? 'diary.icons.monochrome' : 'diary.icons.color')}</ThemedText>
           </Pressable>)}
         </View>

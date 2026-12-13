@@ -9,6 +9,9 @@ const ink = '#211F1B';
 const darkPaper = '#F5EFDF';
 const clipArrow = 'M18 50C5 39 7 25 13 6M4 13L13 4L18 16';
 const diceRing = 'M46 8C35 1 17 5 9 15C.5 24 3 39 12 46C22 55 39 54 48 45C58 36 58 20 48 13';
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const agendaRing = 'M41 7C26 1 7 10 5 26C2 43 17 54 34 52C50 51 59 36 54 21C51 12 43 6 32 5';
+const ringDash = 166;
 
 export function DiaryWritingGuide({ step }: { step: 'clip' | 'dice' | 'agenda' }) {
   const { t } = useTranslation();
@@ -17,7 +20,12 @@ export function DiaryWritingGuide({ step }: { step: 'clip' | 'dice' | 'agenda' }
   useEffect(() => {
     let active = true;
     let preferenceChanged = false;
-    const pulse = Animated.loop(Animated.sequence([
+    const pulse = step === 'agenda' ? Animated.loop(Animated.sequence([
+      Animated.timing(motion, {
+        toValue: 1, duration: 950, easing: Easing.inOut(Easing.quad), useNativeDriver: false, isInteraction: false,
+      }),
+      Animated.delay(700),
+    ]), { iterations: 3 }) : Animated.loop(Animated.sequence([
       Animated.delay(200),
       Animated.timing(motion, {
         toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web', isInteraction: false,
@@ -31,7 +39,7 @@ export function DiaryWritingGuide({ step }: { step: 'clip' | 'dice' | 'agenda' }
       if (!active) return;
       pulse.stop();
       pulse.reset();
-      motion.setValue(0);
+      motion.setValue(reduced && step === 'agenda' ? 1 : 0);
       if (!reduced) pulse.start();
     };
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', reduced => {
@@ -40,25 +48,26 @@ export function DiaryWritingGuide({ step }: { step: 'clip' | 'dice' | 'agenda' }
     });
     void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
       if (!preferenceChanged) update(reduced);
-    }, () => {});
+    }, () => { if (!preferenceChanged) update(true); });
     return () => {
       active = false;
       subscription.remove();
       pulse.stop();
     };
-  }, [motion]);
+  }, [motion, step]);
   if (step === 'agenda') {
+    const offset = motion.interpolate({ inputRange: [0, 1], outputRange: [ringDash, 0] });
     return <View testID="calendar-agenda-guide" pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={{ position: 'absolute', right: 46, top: 0, bottom: 0, justifyContent: 'center', width: 162 }}>
+      <View style={{ position: 'absolute', right: 46, top: '50%', transform: [{ translateY: '-50%' }], width: 174 }}>
         <ThemedText style={{ color: '#000', backgroundColor: darkPaper, paddingHorizontal: 6, paddingVertical: 3,
           borderRadius: 8, fontSize: 14, lineHeight: 18, textAlign: 'center' }}>{t('comicDay.writingGuide.agenda')}</ThemedText>
       </View>
-      <Animated.View style={{ transform: [{ scale: motion.interpolate({ inputRange: [0, 1], outputRange: [.92, 1.04] }) }] }}>
-        <Svg width={44} height={44} viewBox="0 0 60 57" accessible={false}>
-          <Path d={diceRing} stroke={darkPaper} strokeWidth={4} fill="none" strokeLinecap="round" />
-          <Path d={diceRing} stroke="#000" strokeWidth={2} fill="none" strokeLinecap="round" />
-        </Svg>
-      </Animated.View>
+      <Svg width={44} height={44} viewBox="0 0 60 57" accessible={false}>
+        <AnimatedPath d={agendaRing} stroke={darkPaper} strokeWidth={4} fill="none" strokeLinecap="round"
+          strokeDasharray={[ringDash, ringDash]} strokeDashoffset={offset} />
+        <AnimatedPath d={agendaRing} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round"
+          strokeDasharray={[ringDash, ringDash]} strokeDashoffset={offset} />
+      </Svg>
     </View>;
   }
   if (step === 'clip') {

@@ -2649,7 +2649,7 @@
   "comicDay.time": "시간 설정",
   "comicDay.timeError": "07:00처럼 시간을 입력해 주세요. 비워두어도 돼요.",
   "comicDay.memo": "이 장면의 메모",
-  "comicDay.writingGuide.agenda": "여기를 누르면 주요 일정을 숨길 수 있어요",
+  "comicDay.writingGuide.agenda": "여기를 누르면 주요 일정을\n숨길 수가 있어요",
   "comicDay.writingGuide.clip": "집게를 위로 올려\n글쓰기 공간을 펼쳐요",
   "comicDay.writingGuide.dice": "주사위를 톡 눌러\n새 질문을 뽑아봐요",
   "comicDay.memoHint": "오늘의 이야기를 적어보세요.",

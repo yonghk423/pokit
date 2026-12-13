@@ -576,7 +576,7 @@ export default function Library() {
       </ScrollView>
     </GestureDetector>
     </>}
-    {paywall.modal}
+    {!selected && paywall.modal}
     {sharing && <LibraryShareSheet placementFor={placementFor} bookWidth={columnWidth * shelfCoverPercent / 100} renderBook={(book, onReady) => <LibraryBookArt share onReady={onReady} book={book} displayTitle={titleFor(book)} />} books={visibleBooks} heading={period === 'Yearly' ? String(cursor.getFullYear()) : monthFormatter.format(cursor)} titleFor={titleFor} close={() => setSharing(false)} />}
     {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedId(null)}>
       <SafeAreaView style={styles.page}>
@@ -646,6 +646,8 @@ export default function Library() {
         </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      {/* On iOS the visible book sheet must present the subscription screen. */}
+      {paywall.modal}
     </AppModal>}
     {appleBook && <AppleBookPicker key={appleBook.link} book={appleBook}
       alreadyAdded={books.some(book => book.id === 'apple-books:' + appleBook.itemId)}
