@@ -1,3 +1,10 @@
+jest.mock('./IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
+jest.mock('../model/calendarWidgetSnapshot', () => ({ updateCalendarWidget: jest.fn() }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, default: { View: require('react-native').View }, ReduceMotion: { System: 'system' },
+  useSharedValue: (value: number) => ({ value }), useAnimatedStyle: (fn: () => unknown) => fn(),
+  withRepeat: jest.fn(), withTiming: jest.fn(),
+}));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { HeroCalendarBackground } from './HeroCalendarBackground';

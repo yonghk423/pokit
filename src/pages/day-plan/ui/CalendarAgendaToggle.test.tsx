@@ -6,7 +6,7 @@ import { AgendaGuideEnabled, CalendarAgendaToggleButton } from './CalendarAgenda
 jest.mock('@shared/lib/i18n', () => ({ t: (key: string) => key, useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 
-it.each(['tap', 'timeout'])('shows the agenda hint once on the active calendar and dismisses on %s', action => {
+it('keeps the guide pending through time, swipes and restarts until tapped', () => {
   jest.useFakeTimers();
   initializeDiaryWritingGuide();
   const onToggle = jest.fn();
@@ -22,13 +22,21 @@ it.each(['tap', 'timeout'])('shows the agenda hint once on the active calendar a
     act(() => tree.update(render(true)));
     act(() => { jest.advanceTimersByTime(700); });
     expect(visible()).toBe(true);
-    if (action === 'tap') {
-      act(() => tree.root.findByProps({ testID: 'planner-agenda-toggle' }).props.onPress());
-      expect(onToggle).toHaveBeenCalledTimes(1);
-    } else {
-      act(() => { jest.advanceTimersByTime(6000); });
-      expect(onToggle).not.toHaveBeenCalled();
-    }
+    act(() => { jest.advanceTimersByTime(15000); });
+    expect(visible()).toBe(true);
+    act(() => tree.update(render(false)));
+    expect(visible()).toBe(false);
+    act(() => tree.update(render(true)));
+    act(() => { jest.advanceTimersByTime(700); });
+    expect(visible()).toBe(true);
+    act(() => tree.unmount());
+    initializeDiaryWritingGuide();
+    act(() => { tree = create(render(true)); });
+    act(() => { jest.advanceTimersByTime(700); });
+    expect(visible()).toBe(true);
+    expect(onToggle).not.toHaveBeenCalled();
+    act(() => tree.root.findByProps({ testID: 'planner-agenda-toggle' }).props.onPress());
+    expect(onToggle).toHaveBeenCalledTimes(1);
     expect(visible()).toBe(false);
     act(() => tree.unmount());
     initializeDiaryWritingGuide();

@@ -7,13 +7,12 @@ import { postSlackCrashAlert } from './slackCrashAlert';
  * 네이티브 모듈이 없는 빌드(Expo Go 등)에서도 앱 시작을 막지 않도록 try/catch.
  */
 async function getNativeCrashlytics() {
-  const {
-    getCrashlytics,
-    setCrashlyticsCollectionEnabled,
-  } = await import('@react-native-firebase/crashlytics');
-  const crashlytics = getCrashlytics();
-  await setCrashlyticsCollectionEnabled(crashlytics, true);
-  return crashlytics;
+  // Resolve the optional native module lazily, inside each caller's try/catch.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sdk = require('@react-native-firebase/crashlytics') as typeof import('@react-native-firebase/crashlytics');
+  const crashlytics = sdk.getCrashlytics();
+  await sdk.setCrashlyticsCollectionEnabled(crashlytics, true);
+  return { sdk, crashlytics };
 }
 
 let didInit = false;
@@ -22,10 +21,8 @@ let didInit = false;
 export async function initCrashlytics(): Promise<void> {
   if (Platform.OS !== 'ios' || didInit) return;
   try {
-    const { log, recordError, didCrashOnPreviousExecution } = await import(
-      '@react-native-firebase/crashlytics'
-    );
-    const crashlytics = await getNativeCrashlytics();
+    const { sdk, crashlytics } = await getNativeCrashlytics();
+    const { log, recordError, didCrashOnPreviousExecution } = sdk;
     didInit = true;
 
     log(crashlytics, 'crashlytics_initialized');
@@ -74,21 +71,24 @@ export async function logCrashlytics(message: string): Promise<void> {
   const text = message.trim();
   if (!text) return;
   try {
-    const { log } = await import('@react-native-firebase/crashlytics');
-    const crashlytics = await getNativeCrashlytics();
-    log(crashlytics, text.slice(0, 500));
+    const { sdk, crashlytics } = await getNativeCrashlytics();
+    sdk.log(crashlytics, text.slice(0, 500));
   } catch (error) {
     console.warn('[crashlytics] log failed', error);
   }
 }
 
-export async function recordCrashlyticsError(error: unknown, name?: string): Promise<void> {
+export async function recordCrashlyticsError(
+  error: unknown,
+  name?: string,
+  options?: { notifySlack?: boolean },
+): Promise<void> {
   if (Platform.OS !== 'ios') return;
   try {
-    const { recordError } = await import('@react-native-firebase/crashlytics');
-    const crashlytics = await getNativeCrashlytics();
+    const { sdk, crashlytics } = await getNativeCrashlytics();
     const err = error instanceof Error ? error : new Error(String(error));
-    recordError(crashlytics, err, name);
+    sdk.recordError(crashlytics, err, name);
+    if (options?.notifySlack === false) return;
     void postSlackCrashAlert({
       kind: 'recorded',
       title: name ? `기록된 에러 (${name})` : '기록된 에러',

@@ -361,17 +361,17 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
             <StoreCounterArtwork maxHeight={artworkHeight} />
           </View>
           {storeSection === 'calendar' && <View accessibilityRole="tablist" testID="store-calendar-sections"
-            style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 4, columnGap: '1.25%' }}>
+            style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 6, columnGap: '1.25%' }}>
             {([
               ['daylightVillage', t('comicCalendar.viewDaylightVillage')],
               ['calendar', t('comicCalendar.viewCalendarDesigns')],
-              ['illustrationGallery', t('comicCalendar.viewIllustrationCalendar')],
+              ['illustrationGallery', t('comicCalendar.storeIllustrations')],
             ] as const).map(([key, label]) => {
               const selected = view === key;
               return <Pressable key={key} testID={`store-calendar-section-${key}`} accessibilityRole="tab" accessibilityLabel={label}
                 accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); if (!selected) { changeCategoryColor(); setView(key); } }}
-                hitSlop={{ top: 3, bottom: 3 }} style={categoryButtonStyle(selected)}>
-                <ThemedText numberOfLines={2} style={categoryLabelStyle(selected)}>{label}</ThemedText>
+                hitSlop={{ top: 6, bottom: 6 }} style={[categoryButtonStyle(selected), { minHeight: 30, paddingVertical: 0 }]}>
+                <ThemedText numberOfLines={2} style={[categoryLabelStyle(selected), { lineHeight: 18 }]}>{label}</ThemedText>
               </Pressable>;
             })}
           </View>}

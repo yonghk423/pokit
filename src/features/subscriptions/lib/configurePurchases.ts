@@ -6,9 +6,14 @@ import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 
 import { getRevenueCatApiKey, REVENUECAT_ENABLED } from '@shared/config/revenueCat';
 
+import { createPurchasesDevelopmentLog } from './purchasesDevelopmentLog';
+import { purchasesReleaseLog, reportSubscriptionIssue } from './subscriptionDiagnostics';
+
 let configured = false;
 let configuring: Promise<boolean> | null = null;
 let sdkInitialized = false;
+let attributesStarted = false;
+let developmentLog: ReturnType<typeof createPurchasesDevelopmentLog> | undefined;
 
 const simulatorUserIdKey = 'revenuecat.simulatorAppUserId';
 
@@ -24,18 +29,27 @@ async function getSimulatorAppUserId(): Promise<string> {
   return id;
 }
 
-async function syncExecutionEnvironment(): Promise<void> {
-  let environment: string;
+async function syncExecutionEnvironment(retryAttributes: boolean): Promise<void> {
+  let environment: string | undefined;
   if (!isDevice) {
     environment = 'simulator';
   } else if (Platform.OS === 'ios' &&
     await getIosApplicationReleaseTypeAsync() === ApplicationReleaseType.APP_STORE) {
     environment = 'ios_store_device';
-  } else {
-    return;
   }
-  await Purchases.setAttributes({ test_environment: environment });
-  await Purchases.syncAttributesAndOfferingsIfNeeded();
+  if (environment) await Purchases.setAttributes({ test_environment: environment });
+  if (environment || retryAttributes) await Purchases.syncAttributesAndOfferingsIfNeeded();
+}
+
+/** Optional metadata must neither precede CustomerInfo nor delay entitlement updates. */
+export function onPurchasesCustomerReady(): void {
+  if (!configured || attributesStarted) return;
+  attributesStarted = true;
+  const retryAttributes = developmentLog?.finishStartup() ?? false;
+  void syncExecutionEnvironment(retryAttributes).catch(error => {
+    reportSubscriptionIssue('EnvironmentSync', error);
+    console.warn('[subscriptions] execution environment sync failed', error);
+  });
 }
 
 /** 앱 기동 시 1회. 웹·키 없음은 no-op. */
@@ -48,39 +62,32 @@ async function initializePurchases(): Promise<boolean> {
 
   const apiKey = getRevenueCatApiKey(Platform.OS);
   if (!apiKey) {
+    reportSubscriptionIssue('Configure');
     console.warn('[subscriptions] RevenueCat API key missing; skip configure');
     return false;
   }
 
   try {
-    if (__DEV__) {
-      if (Platform.OS === 'ios' && !isDevice) {
-        Purchases.setLogHandler((level, message) => {
-          const storeKitDiagnostic = message.includes('StoreKitInternalError.noAccount')
-            || message.includes("Couldn't find previous transactions or an AppTransaction")
-            || message.includes('There was a problem with the App Store.');
-          const output = `[RevenueCat] ${message}`;
-          if (storeKitDiagnostic) console.info(output);
-          else if (level === LOG_LEVEL.ERROR) console.error(output);
-          else if (level === LOG_LEVEL.WARN) console.warn(output);
-          else console.debug(output);
-        });
-      }
-      Purchases.setLogLevel(LOG_LEVEL.DEBUG);
-    }
     if (!sdkInitialized) {
+      if (__DEV__) {
+        if (Platform.OS === 'ios') {
+          developmentLog = createPurchasesDevelopmentLog(!isDevice);
+          Purchases.setLogHandler(developmentLog.log);
+        }
+        Purchases.setLogLevel(LOG_LEVEL.DEBUG);
+      } else if (Platform.OS === 'ios') {
+        Purchases.setLogHandler(purchasesReleaseLog);
+      }
       const options = isDevice ? { apiKey } : { apiKey, appUserID: await getSimulatorAppUserId() };
       Purchases.configure(options);
       sdkInitialized = true;
     }
     // Migrate old identified device installs to SDK-managed anonymous customers.
     if (isDevice && !(await Purchases.isAnonymous())) await Purchases.logOut();
-    void syncExecutionEnvironment().catch(error =>
-      console.warn('[subscriptions] execution environment sync failed', error),
-    );
     configured = true;
     return true;
   } catch (error) {
+    reportSubscriptionIssue('Configure', error);
     console.warn('[subscriptions] Purchases.configure failed', error);
     return false;
   }
@@ -101,4 +108,6 @@ export function resetPurchasesConfiguredForTests(): void {
   configured = false;
   configuring = null;
   sdkInitialized = false;
+  attributesStarted = false;
+  developmentLog = undefined;
 }

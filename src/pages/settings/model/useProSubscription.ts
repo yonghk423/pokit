@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import Purchases, { type PurchasesPackage } from 'react-native-purchases';
 import { getActiveProEntitlement, manageSubscription, restorePurchases, isProEntitlementActive, useSubscriptionStore } from '@features/subscriptions';
+import { reportSubscriptionIssue } from '@features/subscriptions/lib/subscriptionDiagnostics';
 
 export type ProPlan = 'monthly' | 'yearly';
 async function refreshAfterManagement(enabled: boolean) {
@@ -31,15 +32,23 @@ export function useProSubscription(storeItems = false) {
     const [id, basePlan] = product.identifier.split(':');
     return id === entitlement.productIdentifier && (!basePlan || basePlan === entitlement.productPlanIdentifier);
   }) ?? null;
-  const load = useCallback(async () => {
+  const load = useCallback(async (fromForeground = false) => {
     if (!enabled) { setStatus('unavailable'); return; }
     if (lock.current) return;
     lock.current = true;
     try {
-      await useSubscriptionStore.getState().hydrate();
+      const currentState = useSubscriptionStore.getState();
+      if (fromForeground && currentState.isConfigured) await refreshAfterManagement(enabled);
+      else await currentState.hydrate();
       if (mounted.current) setStatus('loading');
-      if (!useSubscriptionStore.getState().isConfigured) {
+      const state = useSubscriptionStore.getState();
+      if (!state.isConfigured) {
         if (mounted.current) { setPackages({}); setStatus('unavailable'); }
+        return;
+      }
+      if (!state.customerInfo) {
+        // Keep retry and restore available without offering a possible second purchase.
+        if (mounted.current) { setPackages({}); setStatus('error'); }
         return;
       }
       const { current } = await Purchases.getOfferings();
@@ -47,7 +56,8 @@ export function useProSubscription(storeItems = false) {
         setPackages({ monthly: current?.monthly ?? undefined, yearly: current?.annual ?? undefined });
         setStatus(current?.monthly || current?.annual ? 'ready' : 'unavailable');
       }
-    } catch {
+    } catch (error) {
+      reportSubscriptionIssue('Offerings', error);
       if (mounted.current) { setPackages({}); setStatus('error'); }
     } finally { lock.current = false; }
   }, [enabled]);
@@ -59,9 +69,7 @@ export function useProSubscription(storeItems = false) {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') {
         // Account/storefront changes can also change product currency and price.
-        void refreshAfterManagement(enabled).then(() => {
-          if (mounted.current) return load();
-        });
+        void load(true);
       }
     });
     return () => { mounted.current = false; listener.remove(); };
@@ -71,8 +79,9 @@ export function useProSubscription(storeItems = false) {
     if (!enabled) return 'unavailable';
     if (lock.current) return 'cancelled';
     // Existing subscribers change plans in the purchasing store, never through a second new purchase.
-    if (plan && isProEntitlementActive(useSubscriptionStore.getState().customerInfo)) return 'unavailable';
-    if (!useSubscriptionStore.getState().isConfigured) return 'unavailable';
+    const state = useSubscriptionStore.getState();
+    if (!state.isConfigured) return 'unavailable';
+    if (plan && (!state.customerInfo || isProEntitlementActive(state.customerInfo))) return 'unavailable';
     lock.current = true;
     setBusy(true);
     try {
@@ -88,6 +97,7 @@ export function useProSubscription(storeItems = false) {
       return isProEntitlementActive(useSubscriptionStore.getState().customerInfo) ? 'active' : 'none';
     } catch (error) {
       if (error && typeof error === 'object' && 'userCancelled' in error && error.userCancelled) return 'cancelled';
+      reportSubscriptionIssue(plan ? 'Purchase' : 'Restore', error);
       return 'error';
     } finally {
       lock.current = false;

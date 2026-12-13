@@ -42,6 +42,19 @@
 
 Google Drive 날짜별 백업·복구는 수동 동작이며 실시간 기기 간 동기화와 구분합니다. 범위와 실패 복원 정책은 [백업 문서](../google-drive-backup.md)를 따릅니다. 과거 iCloud/CloudKit 로드맵을 현재 확정 사양으로 사용하지 않습니다.
 
+### iOS 구독 조회와 오류 확인
+
+실기기에서는 RevenueCat SDK가 설치별 익명 고객 ID를 관리합니다. 앱 로그인 정보나 시뮬레이터의 테스트 ID를 지정하지 않습니다. 일시적인 조회 실패 시 1초, 3초 간격으로 고객 정보만 최대 두 번 더 요청합니다. 결제나 복원은 자동으로 반복하지 않습니다. 이전에 확인한 권한은 조회가 실패해도 유지하며 다음 정상 응답에 따라 갱신합니다. 최초 조회에 실패해 권한을 모르는 동안에는 Pro 화면에서 다시 조회하거나 구매를 복원할 수 있습니다.
+
+iOS 배포 빌드에서 Firebase Crashlytics의 비정상 종료가 아닌 오류 항목을 앱 버전과 빌드별로 확인합니다. 같은 실행 중 같은 단계와 오류 코드의 보고는 5분에 한 번으로 제한합니다. 한 번의 실패가 여러 단계에서 기록될 수 있으므로 오류 건수를 구매 실패 건수로 해석하지 않습니다.
+
+| Crashlytics 오류 이름 | 확인할 내용 |
+| --- | --- |
+| `RevenueCatCustomerLookup`, `RevenueCatCustomerRefresh` | 최초 조회 또는 기존 정보 갱신이 최종 실패했습니다. `attempts`는 첫 요청을 포함합니다. |
+| `RevenueCatSubscriberMissing`, `RevenueCatAttributes` | SDK가 고객을 찾지 못했거나 속성 전송에 실패했습니다. 구매와 복원 결과는 별도로 확인합니다. |
+| `RevenueCatConfigure`, `RevenueCatEnvironmentSync`, `RevenueCatOfferings` | SDK 초기화, 실행 환경 표시 또는 판매 상품 조회에 실패했습니다. |
+| `RevenueCatPurchase`, `RevenueCatRestore` | 구매 또는 복원 호출에서 오류가 발생했습니다. 사용자가 취소한 경우는 제외합니다. |
+
 ## 언어
 
 앱 UI는 `src/shared/lib/i18n/model/locale.ts`의 `ko`, `en`, `ja`, `zh-TW`를 기준으로 합니다. 공지의 서버 스키마와 앱의 전체 지원 언어는 동일하지 않습니다. 현재 공지 locale은 `ko`, `en`, `ja`이며, 번체 중국어 앱에서 공지는 영어로 폴백합니다. 변경 시 서버 스키마와 클라이언트 처리를 함께 확인합니다.

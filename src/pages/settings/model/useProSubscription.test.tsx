@@ -29,7 +29,7 @@ beforeEach(() => {
   FEATURE_FLAGS.proSubscriptions = true;
   jest.clearAllMocks();
   mockState.isConfigured = true;
-  mockState.customerInfo = null;
+  mockState.customerInfo = { pro: false };
   mockState.hydrate.mockResolvedValue(undefined);
   mockState.applyCustomerInfo.mockImplementation(info => { mockState.customerInfo = info; });
   jest.mocked(Purchases.getOfferings).mockResolvedValue({ current: { monthly, annual: null } } as never);
@@ -95,6 +95,17 @@ it('blocks a second new purchase for an existing Pro subscriber', async () => {
   expect(await hook.transact('monthly')).toBe('unavailable');
   expect(Purchases.purchasePackage).not.toHaveBeenCalled();
 });
+it('allows restore but does not sell while the first entitlement check has failed', async () => {
+  mockState.customerInfo = null;
+  await mount();
+  expect(hook.status).toBe('error');
+  expect(Purchases.getOfferings).not.toHaveBeenCalled();
+  expect(await hook.transact('yearly')).toBe('unavailable');
+  expect(Purchases.purchasePackage).not.toHaveBeenCalled();
+  mockRestore.mockResolvedValueOnce({ ok: true, customerInfo: { pro: true } });
+  await act(async () => { expect(await hook.transact()).toBe('active'); });
+  expect(mockRestore).toHaveBeenCalledTimes(1);
+});
 
 it('refreshes after store management without claiming the selected plan is active', async () => {
   mockState.customerInfo = { pro: true, entitlement: { productIdentifier: 'monthly' } };
@@ -146,7 +157,7 @@ it('does not grant Pro on purchase network failure and unlocks for a successful 
   jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(new Error('Network request failed'));
   await act(async () => { expect(await hook.transact('monthly')).toBe('error'); });
   expect(mockState.applyCustomerInfo).not.toHaveBeenCalled();
-  expect(mockState.customerInfo).toBeNull();
+  expect(mockState.customerInfo).toEqual({ pro: false });
   expect(hook.busy).toBe(false);
   jest.mocked(Purchases.purchasePackage).mockResolvedValueOnce({ customerInfo: { pro: true } } as never);
   await act(async () => { expect(await hook.transact('monthly')).toBe('active'); });
@@ -171,6 +182,8 @@ it('reloads localized product prices after returning from account settings', asy
   jest.mocked(Purchases.getOfferings).mockResolvedValueOnce({ current: { monthly: koreanMonthly, annual: null } } as never);
   await act(async () => { callback('active'); });
   expect(Purchases.getOfferings).toHaveBeenCalledTimes(2);
+  expect(mockState.hydrate).toHaveBeenCalledTimes(1);
+  expect(mockState.refreshCustomerInfo).toHaveBeenCalledTimes(1);
   expect(hook.packages.monthly?.product.priceString).toBe('₩3,900');
   listener.mockRestore();
 });

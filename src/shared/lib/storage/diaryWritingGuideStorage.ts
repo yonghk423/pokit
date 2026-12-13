@@ -4,8 +4,12 @@ import { localStorageClient } from './localStorageClient';
 const key = 'pokit:diary-writing-guide:v1';
 const agendaKey = 'pokit:agenda-guide:v1';
 
-export function claimAgendaGuide() {
-  if (localStorageClient.getItemRaw(agendaKey) !== 'pending') return false;
+export function isAgendaGuidePending() {
+  return localStorageClient.getItemRaw(agendaKey) === 'pending';
+}
+
+export function finishAgendaGuide() {
+  if (!isAgendaGuidePending()) return false;
   localStorageClient.setItemRaw(agendaKey, 'done');
   return true;
 }

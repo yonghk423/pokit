@@ -1,9 +1,10 @@
-import Purchases, { type CustomerInfo, type PurchasesError } from 'react-native-purchases';
+import Purchases, { type CustomerInfo, PURCHASES_ERROR_CODE } from 'react-native-purchases';
 import { create } from 'zustand';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 
-import { configurePurchases, isPurchasesConfigured } from '../lib/configurePurchases';
+import { configurePurchases, isPurchasesConfigured, onPurchasesCustomerReady } from '../lib/configurePurchases';
 import { getActiveProEntitlement, isProEntitlementActive } from '../lib/entitlement';
+import { purchaseErrorCode, reportSubscriptionIssue } from '../lib/subscriptionDiagnostics';
 
 type SubscriptionState = {
   isConfigured: boolean;
@@ -17,6 +18,44 @@ type SubscriptionState = {
 };
 
 let customerInfoListenerAttached = false;
+let pendingRefresh: Promise<CustomerInfo | null> | undefined;
+let customerRevision = 0;
+const retryDelays = [1000, 3000];
+
+function canRetryLookup(error: unknown) {
+  const code = purchaseErrorCode(error);
+  return code === PURCHASES_ERROR_CODE.NETWORK_ERROR ||
+    code === PURCHASES_ERROR_CODE.OFFLINE_CONNECTION_ERROR ||
+    code === PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR ||
+    code === PURCHASES_ERROR_CODE.UNKNOWN_BACKEND_ERROR;
+}
+
+// A purchase, restore or listener update takes precedence over a slower read.
+// Only repeat the read, never configure, change identity or replay a transaction.
+async function readCustomerInfo(get: () => SubscriptionState, setError: (message: string) => void) {
+  const revision = customerRevision;
+  for (let attempt = 0; ; attempt++) {
+    if (revision !== customerRevision) return get().customerInfo;
+    let info: CustomerInfo;
+    try {
+      info = await Purchases.getCustomerInfo();
+    } catch (error) {
+      if (revision !== customerRevision) return get().customerInfo;
+      if (attempt < retryDelays.length && canRetryLookup(error)) {
+        await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]));
+        continue;
+      }
+      reportSubscriptionIssue(get().customerInfo ? 'CustomerRefresh' : 'CustomerLookup', error, attempt + 1);
+      const message = error && typeof error === 'object' && 'message' in error
+        ? String(error.message) : '구독 정보를 불러오지 못했어요.';
+      setError(message);
+      console.warn('[subscriptions] getCustomerInfo failed', purchaseErrorCode(error));
+      return null;
+    }
+    if (revision === customerRevision) get().applyCustomerInfo(info);
+    return get().customerInfo;
+  }
+}
 
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   isConfigured: false,
@@ -25,27 +64,23 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   lastError: null,
 
   applyCustomerInfo: (info) => {
+    customerRevision++;
     set({ customerInfo: info, lastError: null });
   },
 
-  refreshCustomerInfo: async () => {
+  refreshCustomerInfo: () => {
     if (!isPurchasesConfigured()) {
-      set({ customerInfo: null });
-      return null;
+      return Promise.resolve(null);
     }
-    try {
-      const info = await Purchases.getCustomerInfo();
-      get().applyCustomerInfo(info);
-      return info;
-    } catch (error) {
-      const message =
-        error && typeof error === 'object' && 'message' in error
-          ? String((error as PurchasesError).message)
-          : '구독 정보를 불러오지 못했어요.';
-      set({ lastError: message });
-      console.warn('[subscriptions] getCustomerInfo failed', error);
-      return null;
+    if (!pendingRefresh) {
+      pendingRefresh = readCustomerInfo(get, lastError => set({ lastError }))
+        .then(info => {
+          if (info) onPurchasesCustomerReady();
+          return info;
+        })
+        .finally(() => { pendingRefresh = undefined; });
     }
+    return pendingRefresh;
   },
 
   hydrate: async () => {
@@ -67,9 +102,10 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
 
       await get().refreshCustomerInfo();
     } catch (error) {
+      reportSubscriptionIssue('Configure', error);
       const message =
         error && typeof error === 'object' && 'message' in error
-          ? String((error as PurchasesError).message)
+          ? String(error.message)
           : '구독 정보를 불러오지 못했어요.';
       set({ isConfigured: false, customerInfo: null, lastError: message });
       console.warn('[subscriptions] hydrate failed', error);
