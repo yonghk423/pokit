@@ -244,3 +244,26 @@ it.each([false, true])('uses the available space for taller cream 4W cells (thum
     act(() => tree.unmount());
   }
 });
+
+it.each([7, 28] as const)('pins overflowing café agendas below the artwork at %i days', period => {
+  const onCafeSpace = jest.fn();
+  const anchor = new Date(2026, 11, 13);
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(<IllustrationPlanner cafe onCafeSpace={onCafeSpace} anchor={anchor} today={anchor} width={340} ink="#222"
+      diaries={[]} linkedEvents={[]} onMove={jest.fn()} onSelectDate={jest.fn()}
+      controls={{ period, selectedDate: '2026-12-13', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() }} />);
+  });
+  try {
+    const node = (testID: string) => tree.root.findByProps({ testID });
+    act(() => {
+      node('planner-body').props.onLayout({ nativeEvent: { layout: { height: 300 } } });
+      node('planner-weekdays').props.onLayout({ nativeEvent: { layout: { height: 24 } } });
+      node('planner-agenda').props.onLayout({ nativeEvent: { layout: { height: 460 } } });
+    });
+    act(() => node('planner-date-grid').props.onLayout({ nativeEvent: { layout: { height: 180 } } }));
+    expect(onCafeSpace).toHaveBeenLastCalledWith(68);
+    expect(node('planner-agenda-container').props.accessibilityElementsHidden).toBe(true);
+    expect(tree.root.findAllByProps({ testID: 'calendar-agenda-summary' })).not.toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
+});

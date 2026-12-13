@@ -18,10 +18,10 @@ const [bx,by,bw,bh]=template.board;
 const [gx,gy,gw,gh]=template.grid;
 const {columns,dateRows}=template;
 const devices=[[320,568,20],[375,667,20],[375,812,44],[390,844,59],[393,852,59],[430,932,59],[440,956,62]];
-function project(w,h,top) {
+function project(w,h,top,themeId = template.reference) {
   // iOS tab component falls back to 34pt for the home indicator, even on a short screen.
   const tabTop=h-34-56;
-  const frame=fitCalendarArtwork(template.reference,w,h,top,56+34+8+12);
+  const frame=fitCalendarArtwork(themeId,w,h,top,56+34+8+12);
   const px=x=>frame.left+x/W*frame.width, py=y=>frame.top+y/H*frame.height;
   for(const box of [template.month,template.weekdays,template.grid]) {
     const [x,y,width,height]=box;
@@ -29,7 +29,7 @@ function project(w,h,top) {
   }
   assert(px(bx)>=-.01 && px(bx+bw)<=w+.01 && tabTop-py(by+bh)>=12);
   const cellWidth=frame.width*gw/W/columns, cellHeight=frame.height*gh/H/dateRows;
-  const cell=calendarCellContents(cellWidth,cellHeight);
+  const cell=calendarCellContents(cellWidth,cellHeight,themeId);
   const a=4*Math.PI/180;
   const halfRotatedHeight=(cell.photoHeight*Math.cos(a)+cell.photoWidth*Math.sin(a))/2;
   const halfRotatedWidth=(cell.photoWidth*Math.cos(a)+cell.photoHeight*Math.sin(a))/2;
@@ -76,7 +76,7 @@ async function verify(dir) {
       check(monthTop>ty+th,'decoration overlaps month');
       files.push({file:item.file,sha256:item.sha256,artworkMode:'top-decoration-only',
         topDecoration:c.topDecoration,blankSurface:c.blankSurface,
-        viewports:devices.map(v=>project(...v))});
+        viewports:devices.map(v=>project(...v,item.themeId))});
       continue;
     }
     for(const [area,box,cols,rows] of [['month',template.monthPlate,1,1],['weekday',template.weekdayPlate,columns,1],['date',template.grid,columns,dateRows]]) {

@@ -8,7 +8,8 @@ jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
   useSubscriptionStore: Object.assign(() => mockPro, { getState: () => ({}) }), selectIsPro: () => mockPro,
 }));
-jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: () => undefined }));
+let mockClipTheme: { source: number } | undefined;
+jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: (slot: string) => slot === 'clip' ? mockClipTheme : undefined }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true, default: jest.requireActual('react-native').Animated,
   Easing: jest.requireActual('react-native').Easing, ReduceMotion: { System: 'system' },
@@ -48,9 +49,60 @@ beforeEach(() => {
   jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key.startsWith('pokit:canvas-events:') ? values.get(key) ?? null
     : key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story');
   mockPro = false;
+  mockClipTheme = undefined;
   jest.clearAllMocks();
 });
 afterEach(() => jest.restoreAllMocks());
+
+it('advances from the clip arrow to the dice guide when the user opens the writing area', () => {
+  const key = 'pokit:diary-writing-guide:v1';
+  let step = 'clip';
+  const read = jest.mocked(localStorageClient.getItemRaw);
+  const write = jest.mocked(localStorageClient.setItemRaw);
+  const previousRead = read.getMockImplementation()!;
+  const previousWrite = write.getMockImplementation();
+  read.mockImplementation(name => name === key ? step : name === 'pokit:canvas-note:2026-12-13' ? null : previousRead(name));
+  write.mockImplementation((name, value) => {
+    if (name === key) step = value;
+    else previousWrite?.(name, value);
+  });
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<HeroCanvasNote date="2026-12-13" ink="#222" initialHeight={800} />); });
+    act(() => tree.root.findByProps({ testID: 'hero-canvas-note' }).props.onMessage({
+      nativeEvent: { data: JSON.stringify({ type: 'initialized' }) },
+    }));
+    expect(tree.root.findByProps({ testID: 'diary-writing-guide-clip' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-dice' })).toHaveLength(0);
+    act(() => tree.root.findByProps({ testID: 'hero-canvas-clip-handle' }).props.onAccessibilityAction());
+    expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-clip' })).toHaveLength(0);
+    expect(tree.root.findByProps({ testID: 'diary-writing-guide-dice' })).toBeDefined();
+    act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
+    expect(step).toBe('done');
+    expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-dice' })).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    read.mockImplementation(previousRead);
+    write.mockImplementation(previousWrite ?? (() => {}));
+  }
+});
+
+it('bottom-aligns the hand-drawn clip artwork against the reading panel', () => {
+  mockClipTheme = { source: 1 };
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCanvasNote date="2026-12-13" ink="#222" initialHeight={800} />); });
+  try {
+    const clip = tree.root.findByProps({ testID: 'hero-canvas-blue-clip' });
+    expect(clip.props.contentPosition).toBe('bottom');
+    const handle = tree.root.findByProps({ testID: 'hero-canvas-clip-handle' });
+    const holder = tree.root.findAll(node => node.props.style?.width === 76 && typeof node.props.style.top?.__getValue === 'function')[0];
+    const panel = tree.root.findByProps({ testID: 'hero-canvas-reading-panel' });
+    const bottom = holder.props.style.top.__getValue() + (handle.props.style.height + clip.props.style.height) / 2;
+    expect(bottom - panel.props.style.top.__getValue()).toBe(2);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
 
 it('shows linked events across the selected month and filters every date by provider', () => {
   const google = { id: 'g1', calendarId: 'google:account', sourceName: 'Google', title: 'Meeting',

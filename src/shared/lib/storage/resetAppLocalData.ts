@@ -4,6 +4,7 @@ import { clearDailyRhythmOnboardingCompleted } from './dailyMateOnboardingStorag
 import { clearReadingBookstoreTapGuide } from './readingBookstoreTapGuideStorage';
 import { clearPokitLocalStorage, flushLocalStorageClientWrites, getDevelopmentStorageProfile, localStorageClient } from './localStorageClient';
 import { initializeHeroCardEditHint } from './heroCardEditHintStorage';
+import { initializeDiaryWritingGuide } from './diaryWritingGuideStorage';
 import { notifyHeroInfoHintReset } from './heroInfoHintStorage';
 
 /** AI 일러스트 보관함을 보존하고 앱 데이터를 초기화합니다. */
@@ -49,6 +50,7 @@ export async function resetAppLocalData(): Promise<void> {
   clearDailyRhythmOnboardingCompleted();
   clearReadingBookstoreTapGuide();
   // Opt back into the hint before Settings saves the fresh default day plan.
+  initializeDiaryWritingGuide();
   initializeHeroCardEditHint();
   await flushLocalStorageClientWrites();
 }

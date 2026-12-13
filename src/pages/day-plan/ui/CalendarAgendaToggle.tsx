@@ -1,6 +1,12 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { claimAgendaGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { DiaryWritingGuide } from './DiaryWritingGuide';
 import { t } from '@shared/lib/i18n';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+
+// Store previews and offscreen calendars must never consume the first-use hint.
+export const AgendaGuideEnabled = createContext(false);
 
 export type CalendarAgendaControl = {
   collapsed: boolean;
@@ -8,11 +14,33 @@ export type CalendarAgendaControl = {
 };
 
 export function CalendarAgendaToggleButton({ control, color, style }: { control: CalendarAgendaControl; color: string; style?: StyleProp<ViewStyle> }) {
+  const enabled = useContext(AgendaGuideEnabled);
+  const eligible = enabled && !control.collapsed;
+  const [showGuide, setShowGuide] = useState(false);
+  useEffect(() => {
+    if (!eligible) {
+      setShowGuide(false);
+      return;
+    }
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    const start = setTimeout(() => {
+      if (!claimAgendaGuide()) return;
+      setShowGuide(true);
+      hide = setTimeout(() => setShowGuide(false), 6000);
+    }, 700);
+    return () => { clearTimeout(start); clearTimeout(hide); };
+  }, [eligible]);
   return <Pressable testID="planner-agenda-toggle" accessibilityRole="button"
     accessibilityLabel={t(control.collapsed ? 'common.expand' : 'common.collapse')}
-    accessibilityState={{ expanded: !control.collapsed }} onPress={control.onToggle}
-    style={[styles.button, style]}>
+    accessibilityState={{ expanded: !control.collapsed }} accessibilityHint={showGuide ? t('comicDay.writingGuide.agenda') : undefined}
+    onPress={() => {
+      if (enabled) claimAgendaGuide();
+      setShowGuide(false);
+      control.onToggle();
+    }}
+    style={[styles.button, style, showGuide && { zIndex: 5 }]}>
     <CalendarAgendaToggle expanded={!control.collapsed} color={color} />
+    {eligible && showGuide && <DiaryWritingGuide step="agenda" />}
   </Pressable>;
 }
 

@@ -9,6 +9,7 @@ export const CALENDAR_CONTRAST: Record<string, { dates: string[]; weekdays: stri
 // All Everyday plates have light month, weekday and date surfaces.
 const everydayInk = '#28231D';
 const everydayPalette = { title: everydayInk, weekdays: Array(7).fill(everydayInk), dates: Array(42).fill(everydayInk) };
+CALENDAR_CONTRAST['daylight-cafe'] = everydayPalette;
 for (const theme of [...EVERYDAY_CINEMA_THEMES, ...WARM_SEPIA_OPEN_PANEL_THEMES, ...TEXTURED_WATERCOLOR_THEMES, ...CITYPOP_RETRO_THEMES, ...SEASON_WINTER_THEMES]) {
   CALENDAR_CONTRAST[theme.themeId] = everydayPalette;
 }

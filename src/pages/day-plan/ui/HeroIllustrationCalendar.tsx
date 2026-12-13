@@ -1,3 +1,5 @@
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { CafeArtwork, cafePaper } from './CafeArtwork';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PosterCalendarDateMark } from './PosterCalendarDateMark';
 import { posterCollectionTheme } from '../model/posterCollectionThemes';
@@ -72,6 +74,7 @@ export function HeroIllustrationCalendar(props: Props) {
   const themeId = props.themeId ?? CITY_CALENDAR_THEMES.find(theme => theme.design === selectedDesign)?.themeId ?? DEFAULT_THEME;
   const poster = posterCollectionTheme(themeId);
   const [loaded, setLoaded] = useState(() => ({ themeId, assets: getLoadedIllustrationCalendarAssets(themeId) }));
+  const [cafeSpace, setCafeSpace] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -106,17 +109,41 @@ export function HeroIllustrationCalendar(props: Props) {
     const grid = calendarRegionFrame(layout.grid, frame.width, frame.height);
     // Seasonal artwork is a backdrop for the range planner. Use the screen's
     // safe content area so artwork bounds never shorten the date grid or agenda.
-    const seasonal = themeId.startsWith('season-');
+    const cafe = themeId === 'daylight-cafe';
+    const seasonal = themeId.startsWith('season-') || cafe;
     const leftInset = seasonal ? 16 : Math.max(10, frame.left + grid.left);
     const rightInset = seasonal ? 16 : Math.max(10, props.width - (frame.left + grid.left + grid.width));
     const headingTop = props.topInset ?? 0;
     const topInset = seasonal ? headingTop : Math.max(headingTop, frame.top + layout.month[1] * frame.height);
-    const bottomInset = (props.bottomInset ?? 0) + 4;
-    return <View style={{ width: props.width, height: props.height, overflow: 'hidden' }}>
-      <Image testID="illustration-calendar-artwork" pointerEvents="none" source={{ uri: assets.background }}
-        contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...(poster ? { width: props.width, height: props.height } : frame) }} />
-      <View testID="illustration-planner-viewport" style={{ position: 'absolute', top: topInset, bottom: bottomInset, left: leftInset, right: rightInset }}>
-        <IllustrationPlanner posterDateStyle={poster} tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
+    const tabInset = (props.bottomInset ?? 0) + 4;
+    // The calendar can change the contrast behind photos, never the artwork size.
+    const sceneHeight = props.width * 662 / 651;
+    const aboveSummary = cafeSpace !== null && !props.planner.agendaCollapsed;
+    const overlap = aboveSummary ? Math.max(0, sceneHeight - cafeSpace) : 0;
+    return <View style={{ width: props.width, height: props.height, overflow: 'hidden', backgroundColor: cafe ? cafePaper : undefined }}>
+      {cafe ? <>
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: props.height - topInset, width: props.width }}>
+          <CafeArtwork source={{ uri: assets.background }} width={props.width * .72} height={Math.min(40, topInset)} lamps />
+        </View>
+        <View testID="cafe-footer" pointerEvents="none" style={{ position: 'absolute', bottom: tabInset + 52, height: sceneHeight, width: props.width }}>
+          <View style={{ opacity: aboveSummary || props.planner.agendaCollapsed ? 1 : .24 }}>
+            <CafeArtwork source={{ uri: assets.background }} width={props.width} height={sceneHeight} />
+            {overlap > 0 && <Svg testID="cafe-photo-fade" width={props.width} height={overlap + 24} style={{ position: 'absolute', top: 0 }}>
+              <Defs>
+                <LinearGradient id="cafeFade" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset={0} stopColor={cafePaper} stopOpacity={.85} />
+                  <Stop offset={overlap / (overlap + 24)} stopColor={cafePaper} stopOpacity={.68} />
+                  <Stop offset={1} stopColor={cafePaper} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#cafeFade)" />
+            </Svg>}
+          </View>
+        </View>
+      </> : <Image testID="illustration-calendar-artwork" pointerEvents="none" source={{ uri: assets.background }}
+        contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...(poster ? { width: props.width, height: props.height } : frame) }} />}
+      <View testID="illustration-planner-viewport" style={{ position: 'absolute', top: topInset, bottom: tabInset, left: leftInset, right: rightInset }}>
+        <IllustrationPlanner cafe={cafe} onCafeSpace={cafe ? setCafeSpace : undefined} posterDateStyle={poster} tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
           linkedEvents={props.linkedEvents ?? []} agendaLinkedEvents={props.agendaLinkedEvents} width={props.width - leftInset - rightInset}
           ink={CALENDAR_CONTRAST[themeId]?.title ?? '#28231D'} onSelectDate={props.onSelectDate}
           onMove={delta => { tapHaptic('select'); props.onMoveMonth?.(delta); }} />
@@ -162,7 +189,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
       if (!day) return null;
       const frame = illustrationCellFrame(themeId, slot, width, height);
       const ink = contrast?.dates[slot] ?? titleInk;
-      const content = calendarCellContents(frame.width, frame.height);
+      const content = calendarCellContents(frame.width, frame.height, themeId);
       const key = getLocalDateKey(day);
       const records = grouped.get(key) ?? [];
       const artwork = records.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri;

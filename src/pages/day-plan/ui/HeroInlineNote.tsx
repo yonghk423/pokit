@@ -4,21 +4,24 @@ import { initialWritingPrompt, nextWritingPrompt, writingPrompt, writingPromptCo
 import { readInlineNoteDocument } from '../lib/readInlineNoteDocument';
 import { InlineStoryText } from './InlineStoryText';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
+import { DiaryWritingGuide } from './DiaryWritingGuide';
+import { finishDiaryWritingGuideStep } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { WebView } from 'react-native-webview';
+import Svg, { Path } from 'react-native-svg';
 import { useAppFontSizeScale, useEffectiveAppFontId } from '@shared/lib/ui-font';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { AppAlert } from '@shared/lib/app-alert';
-import { inlineNoteHtml, type InlineNoteDocument } from '../lib/inlineNoteHtml';
+import { inlineNoteHtml, writingPromptUnderlinePath, writingPromptUnderlineViewBox, type InlineNoteDocument } from '../lib/inlineNoteHtml';
 
 export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
-export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, previewBeforeEdit = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
-  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean; previewBeforeEdit?: boolean;
+export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, showDiceGuide = false, previewBeforeEdit = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
+  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean; showDiceGuide?: boolean; previewBeforeEdit?: boolean;
   testID?: string; completed?: boolean; onContentHeight?: (height: number) => void;
   ruled?: { color: string; lineHeight: number; bottomInset?: number };
   scrollWithinPanel?: boolean;
@@ -40,6 +43,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     localStorageClient.setJson(storageKey + ':writing-prompt', next);
     animatePrompt.current = true;
     setPromptIndex(next);
+    if (showDiceGuide) finishDiaryWritingGuideStep('dice');
   };
   const fontId = useEffectiveAppFontId();
   const scale = useAppFontSizeScale();
@@ -93,8 +97,8 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     scrollToTop: () => { if (ready.current) send('scrollToTop'); },
   }));
   useEffect(() => {
-    if (ready.current) send('style', { promptColor, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, bottomInset: ruled?.bottomInset, completed });
-  }, [ink, scale, ruled?.lineHeight, ruled?.color, ruled?.bottomInset, completed, promptColor, initialized]);
+    if (ready.current) send('style', { promptColor, dice: randomPrompts, ink, size: 17 * scale, lineHeight: ruled?.lineHeight ?? 25 * scale, ruleColor: ruled?.color, bottomInset: ruled?.bottomInset, completed });
+  }, [ink, scale, ruled?.lineHeight, ruled?.color, ruled?.bottomInset, completed, promptColor, initialized, randomPrompts]);
   useEffect(() => {
     if (ready.current) {
       send('placeholder', { text: effectivePlaceholder, dice: randomPrompts, animate: animatePrompt.current });
@@ -174,8 +178,13 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     {showPreview && preview && <ScrollView showsVerticalScrollIndicator={false} style={StyleSheet.absoluteFill} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <Pressable testID="hero-story-preview" accessibilityRole="button" onPress={focusEditor}
         style={{ flexGrow: 1, minHeight: 44, paddingRight: randomPrompts && empty ? 54 : 0 }}>
-        {empty ? <View style={{ alignSelf: 'flex-start', borderBottomWidth: promptColor ? 2 : 0, borderBottomColor: promptColor }}>
+        {empty ? <View style={{ alignSelf: 'flex-start', maxWidth: '100%', paddingBottom: promptColor && randomPrompts ? 7 : 0,
+          borderBottomWidth: promptColor && !randomPrompts ? 2 : 0, borderBottomColor: promptColor }}>
           <ThemedText style={{ color: ink, opacity: 0.55, fontSize: 17, lineHeight: 25 }}>{effectivePlaceholder}</ThemedText>
+          {promptColor && randomPrompts ? <Svg width="100%" height={7} viewBox={writingPromptUnderlineViewBox}
+            preserveAspectRatio="none" pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: 0 }}>
+            <Path d={writingPromptUnderlinePath} fill={promptColor} />
+          </Svg> : null}
         </View> : <InlineStoryText document={preview} sources={sources} ink={ink} />}
       </Pressable>
     </ScrollView>}
@@ -185,13 +194,16 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
       accessibilityLabel={writingPromptLabels[locale].label} accessibilityHint={writingPromptLabels[locale].hint}
       onPress={rollPrompt}
       style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-      {({ pressed }) => <View pointerEvents="none" style={{ width: 29, height: 29, borderRadius: 7,
-        backgroundColor: pressed ? '#E7DFD0' : '#F8F3E8', borderWidth: 1, borderColor: '#D9D1C3',
-        borderBottomWidth: pressed ? 1 : 3, shadowColor: '#443A2E', shadowOpacity: pressed ? 0.08 : 0.19,
-        shadowRadius: pressed ? 1 : 2, shadowOffset: { width: 0, height: pressed ? 1 : 3 }, elevation: pressed ? 1 : 3,
-        transform: [{ rotate: '-8deg' }, { translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.95 : 1 }] }}>
-        {[6, 12, 18].map(position => <View key={position} style={{ position: 'absolute', left: position, top: position - 1, width: 4, height: 4, borderRadius: 2, backgroundColor: '#7B7264' }} />)}
-      </View>}
+      {({ pressed }) => <>
+        <View pointerEvents="none" style={{ width: 29, height: 29, borderRadius: 7,
+          backgroundColor: pressed ? '#E7DFD0' : '#F8F3E8', borderWidth: 1, borderColor: '#D9D1C3',
+          borderBottomWidth: pressed ? 1 : 3, shadowColor: '#443A2E', shadowOpacity: pressed ? 0.08 : 0.19,
+          shadowRadius: pressed ? 1 : 2, shadowOffset: { width: 0, height: pressed ? 1 : 3 }, elevation: pressed ? 1 : 3,
+          transform: [{ rotate: '-8deg' }, { translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.95 : 1 }] }}>
+          {[6, 12, 18].map(position => <View key={position} style={{ position: 'absolute', left: position, top: position - 1, width: 4, height: 4, borderRadius: 2, backgroundColor: '#7B7264' }} />)}
+        </View>
+        {showDiceGuide && <DiaryWritingGuide step="dice" />}
+      </>}
     </Pressable> : null}
   </View>;
 });

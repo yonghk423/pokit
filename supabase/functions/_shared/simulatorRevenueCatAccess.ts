@@ -9,6 +9,7 @@ export function sandboxAccessForRequest(request: Request) {
       localDeviceCustomers: [
         Deno.env.get('LOCAL_TEST_REVENUECAT_CUSTOMER_IDS'),
         Deno.env.get('ADDITIONAL_LOCAL_TEST_REVENUECAT_CUSTOMER_IDS'),
+        Deno.env.get('DEV16_REVENUECAT_CUSTOMER_ID'),
       ].join(','),
       token: Deno.env.get('SIMULATOR_DOWNLOAD_TOKEN'),
       apiKey: Deno.env.get('SIMULATOR_REVENUECAT_SDK_KEY'),

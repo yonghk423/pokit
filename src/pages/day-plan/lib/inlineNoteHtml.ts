@@ -1,5 +1,9 @@
 export type InlineNoteDocument = { text: string; icons: string[] };
 
+export const writingPromptUnderlineViewBox = '0 0 100 8';
+export const writingPromptUnderlinePath =
+  'M0 3.8 C10 2.8 26 4.6 43 4.9 C64 5.3 85 4.7 100 0.8 C94 3.9 81 6.1 65 6.7 C39 7.7 14 5.4 0 3.8 Z';
+
 /** Local-only editor. Documents contain plain text and ordered image IDs, never stored HTML. */
 export const inlineNoteHtml = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>
 html,body{margin:0;padding:0;background:transparent;height:100%;}body{font:17px/25px diary,sans-serif;}#editor{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:100%;box-sizing:border-box;padding:0 0 24px;}img{width:1em;height:1em;object-fit:contain;vertical-align:-.12em;}*{-webkit-tap-highlight-color:transparent;}
@@ -8,6 +12,7 @@ html,body{margin:0;padding:0;background:transparent;height:100%;}body{font:17px/
 #editor[data-empty="true"][data-prompt-fading="true"]:not(:focus)::before{opacity:0;transition-duration:120ms;}
 #editor[data-underlined="true"][data-empty="true"]:not(:focus)::before{width:fit-content;max-width:100%;box-sizing:border-box;padding:0 0 4px;min-height:0;background-image:var(--prompt-line);background-size:100% 4px;background-position:left bottom;background-repeat:no-repeat;opacity:1;color:color-mix(in srgb,currentColor 55%,transparent);}
 #editor[data-underlined="true"][data-dice="true"]::before{max-width:calc(100% - 56px)!important;}
+#editor[data-underlined="true"][data-dice="true"][data-empty="true"]:not(:focus)::before{padding-bottom:7px;background-size:100% 7px;}
 #editor[data-underlined="true"][data-prompt-fading="true"][data-empty="true"]:not(:focus)::before{opacity:0;}
 @media(prefers-reduced-motion:reduce){#editor[data-empty="true"]:not(:focus)::before{transition:none;}}
 </style></head><body><div id="editor" role="textbox" aria-multiline="true"></div><style id="font"></style><script>
@@ -71,7 +76,11 @@ window.note={
  style(value){
   editor.dataset.underlined=String(!!value.promptColor);
   if(value.promptColor){
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 4" preserveAspectRatio="none"><path d="M2 3 Q52 0 98 2" fill="none" stroke="'+value.promptColor+'" stroke-width="2" stroke-linecap="round"/></svg>';
+   const shape=value.dice
+    ? '<path d="${writingPromptUnderlinePath}" fill="'+value.promptColor+'"/>'
+    : '<path d="M2 3 Q52 0 98 2" fill="none" stroke="'+value.promptColor+'" stroke-width="2" stroke-linecap="round"/>';
+   const viewBox=value.dice?'${writingPromptUnderlineViewBox}':'0 0 100 4';
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+viewBox+'" preserveAspectRatio="none">'+shape+'</svg>';
    editor.style.setProperty('--prompt-line','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
   }
   editor.style.paddingBottom=(24+(value.bottomInset??0))+'px';

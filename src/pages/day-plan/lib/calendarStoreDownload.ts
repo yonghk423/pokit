@@ -106,9 +106,9 @@ function runInstall(id: string, install: (id: string) => Promise<void>) {
   installs.set(id, job);
   return job;
 }
-export function installDiaryItem(id: string) { return runInstall(id, installDiaryItemFiles); }
+export function installDiaryItem(id: string, onDownload?: () => void) { return runInstall(id, () => installDiaryItemFiles(id, onDownload)); }
 export function installPaper(id: string) { return runInstall(id, installPaperFiles); }
-async function installDiaryItemFiles(id: string) {
+async function installDiaryItemFiles(id: string, onDownload?: () => void) {
   const cached = diaryImages(id);
   const themedBin = revisedItems.has(id) && id.endsWith('-trash');
   const names = handdrawnDiaryAssets.get(id)?.roles ?? (id.startsWith('print-border-') ? ['image','tl','tr','bl','br','top','bottom','left','right'] : id.startsWith('trash-') ? ['empty', 'filled'] : themedBin ? ['image', 'filled'] : ['image']);
@@ -133,6 +133,7 @@ async function installDiaryItemFiles(id: string) {
       return;
     }
   }
+  onDownload?.();
   const { images } = await requestAsset(id);
   if (!names.every(name => typeof images?.[name] === 'string' && (images[name].startsWith('data:image/webp;base64,') || (native && images[name].startsWith(fs.documentDirectory! + assetFolder(id) + id + '/'))))) throw new Error('invalid_asset');
   localStorageClient.setJson(key(id), images);

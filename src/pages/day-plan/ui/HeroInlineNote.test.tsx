@@ -2,7 +2,10 @@ import { act, create } from 'react-test-renderer';
 import { HeroInlineNote } from './HeroInlineNote';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => true, useSubscriptionStore: { getState: () => ({}) } }));
-jest.mock('@shared/lib/i18n/model/localeStore', () => ({ useAppLocaleStore: (select: (state: { locale: string }) => unknown) => select({ locale: 'ko' }) }));
+jest.mock('@shared/lib/i18n/model/localeStore', () => ({
+  getAppLocale: () => 'ko',
+  useAppLocaleStore: (select: (state: { locale: string }) => unknown) => select({ locale: 'ko' }),
+}));
 jest.mock('@shared/lib/ui-font', () => ({ useEffectiveAppFontId: () => 'hiMelody', useAppFontSizeScale: () => 1 }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: 'Text' }));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
@@ -80,11 +83,18 @@ it('reads the monthly story before mounting a WebView and focuses the editor on 
 it('shows and changes an empty day’s question before starting the editor', () => {
   jest.mocked(localStorageClient.getJson).mockReturnValue(null);
   let tree!: ReturnType<typeof create>;
-  act(() => { tree = create(<HeroInlineNote storageKey="empty-day" previewBeforeEdit randomPrompts sources={{}}
+  const guideKey = 'pokit:diary-writing-guide:v1';
+  jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key === guideKey ? 'dice' : '');
+  act(() => { tree = create(<HeroInlineNote storageKey="empty-day" previewBeforeEdit randomPrompts showDiceGuide sources={{}}
     ink="#222" placeholder="Write" onFocusChange={() => {}} onIllustrationInserted={() => {}} />); });
   try {
+    expect(tree.root.findByProps({ testID: 'diary-writing-guide-dice' })).toBeDefined();
     act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
     expect(localStorageClient.setJson).toHaveBeenCalledWith('empty-day:writing-prompt', expect.any(Number));
+    expect(localStorageClient.setItemRaw).toHaveBeenCalledWith(guideKey, 'done');
     expect(tree.root.findAllByProps({ testID: 'hero-canvas-note' })).toHaveLength(0);
-  } finally { act(() => tree.unmount()); }
+  } finally {
+    act(() => tree.unmount());
+    jest.mocked(localStorageClient.getItemRaw).mockReturnValue('');
+  }
 });

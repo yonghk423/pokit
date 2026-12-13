@@ -1,3 +1,6 @@
+import { CafeArtwork, cafePaper } from './CafeArtwork';
+import { IllustrationCalendarThumbnailOverlay } from './IllustrationCalendarThumbnailOverlay';
+import { downloadIllustrationCalendarAssets } from '../lib/illustrationCalendarAssets';
 import { VillageStreetBackground } from './VillageArtwork';
 import { StoreProductContent } from './StoreProductContent';
 import { colorCalendars, colorCalendar, isPlainCalendar, type ColorCalendar } from '../model/colorCalendars';
@@ -36,6 +39,7 @@ import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 
 export const CALENDAR_DESIGNS = [
   { id: 'basic-cream', get name() { return t('calendar.basicCream.name'); }, get description() { return t('calendar.basicCream.description'); } },
+  { id: 'daylight-cafe', name: 'Daylight Café' },
   ...colorCalendars,
   ...PHOTO_CALENDARS,
   { id: 'clipboard', name: 'Blue Clipboard', description: translateUiText("주황 보드와 파란 클립의 달력") },
@@ -165,7 +169,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
   return frame(paper);
 }
 
-export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?: boolean; accessFilter?: StoreAccessFilter; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate: (date: string) => void }) {
+export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...props }: { embedded?: boolean; collection?: 'all' | 'designs' | 'village'; accessFilter?: StoreAccessFilter; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate: (date: string) => void }) {
   const lock = useRef(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const selected = useHeroCalendarDesign() ?? 'bold';
@@ -179,16 +183,17 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
   const previewTopPadding = 4 + Math.ceil(previewLayoutWidth * kraftClipLiftRatio);
   const previewStageHeight = previewTopPadding + previewLayoutHeight + 4;
   const visibleDesigns = CALENDAR_DESIGNS
-    .filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id))
+    .filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) &&
+      (collection === 'all' || (item.id === 'basic-cream' || item.id === 'daylight-cafe') === (collection === 'village')))
     .map(item => {
       const photo = freePhotoCalendar(item.id);
-      return { item, pro: !!colorCalendar(item.id) || (!!photo && 'pro' in photo && photo.pro) };
+      return { item, pro: item.id === 'daylight-cafe' || !!colorCalendar(item.id) || (!!photo && 'pro' in photo && photo.pro) };
     })
     .filter(({ pro }) => matchesStoreAccess(props.accessFilter ?? 'all', pro))
     .sort((a, b) => Number(a.pro) - Number(b.pro));
   const rows = Array.from({ length: Math.ceil(visibleDesigns.length / 3) }, (_, index) => visibleDesigns.slice(index * 3, index * 3 + 3));
   const content = <>
-    <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={styles.storeFrame}>
+    <View onLayout={({ nativeEvent: { layout } }) => { if (layout.width > 0 && layout.width !== (gridWidth ?? windowWidth - 40)) setGridWidth(layout.width); }} style={styles.storeFrame}>
       {rows.map(row => <View key={row[0].item.id} style={{ paddingBottom: 7 }}>
       <View style={{ flexDirection: 'row', columnGap: 12 }}>{row.map(({ item, pro: proTheme }) => {
       // Align the clipboard's 1298-unit board with the shared paper edges.
@@ -197,7 +202,7 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
       const previewTop = item.id === 'clipboard' ? -previewLayoutHeight * 41 / 1298 : 0;
       const downloadable = requiresCalendarPaperDownload(item.id);
       const installed = downloadable && !!installedPaper(item.id);
-      const applied = selected === item.id && (!proTheme || (isPro && !!diaryImages(item.id)?.image)) && (!downloadable || installed);
+      const applied = selected === item.id && (!proTheme || (isPro && (item.id === 'daylight-cafe' || !!diaryImages(item.id)?.image))) && (!downloadable || installed);
       const status = downloading === item.id ? translateUiText("다운로드 중") : applied ? translateUiText("적용 중") : proTheme ? (isPro ? 'Pro · 선택하기' : 'Pro') : downloadable ? installed ? translateUiText("무료 · 적용하기") : translateUiText("무료 · 다운로드") : translateUiText("무료");
       return <Pressable key={item.id} testID={`calendar-store-item-${item.id}`} accessibilityRole="button" accessibilityLabel={`${item.name}, ${status}${'description' in item ? ', ' + item.description : ''}`} accessibilityState={{ selected: selected === item.id, disabled: applied || !!downloading }} disabled={applied || !!downloading} onPress={async () => {
         if (lock.current) return;
@@ -209,8 +214,9 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
           if ((result !== 'purchased' && result !== 'restored') || !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
         }
         if (proTheme) {
-          setDownloading(item.id);
-          await installDiaryItem(item.id);
+          const onDownload = () => setDownloading(item.id);
+          if (item.id === 'daylight-cafe') await downloadIllustrationCalendarAssets(item.id, onDownload);
+          else await installDiaryItem(item.id, onDownload);
         }
         if (downloadable && !installed) {
           setDownloading(item.id);
@@ -226,7 +232,7 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
       }} style={{ width: previewWidth }}>
       <StoreProductContent title={item.name} access={proTheme ? 'Pro' : translateUiText("무료")} status={downloading === item.id ? (proTheme ? 'Pro' : translateUiText("무료")) + ' · ' + status : undefined} applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
-        {isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
+        {item.id === 'daylight-cafe' ? <CafeStorePreview width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
       </StoreProductContent>
@@ -238,6 +244,18 @@ export function HeroCalendarDesigns({ embedded = false, ...props }: { embedded?:
   </>;
   return embedded ? content : <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>{content}</ScrollView>;
 }
+function CafeStorePreview({ width, height, month }: { width: number; height: number; month: Date }) {
+  const source = require('../../../../assets/illustration-store-previews/daylight-cafe.webp');
+  const calendarHeight = height * .5;
+  return <View testID="cafe-preview" style={{ width, height, backgroundColor: cafePaper, overflow: 'hidden' }}>
+    <CafeArtwork source={source} width={width} height={height * .06} lamps />
+    <View style={{ width, height: calendarHeight, overflow: 'hidden' }}>
+      <IllustrationCalendarThumbnailOverlay themeId="daylight-cafe" month={month} width={width} height={calendarHeight} />
+    </View>
+    <CafeArtwork source={source} width={width} height={height * .44} />
+  </View>;
+}
+
 function BasicCreamStorePreview({ design, width, height, month, today }: { design: ColorCalendar | 'basic-cream'; width: number; height: number; month: Date; today: Date }) {
   const palette = colorCalendar(design);
   const referenceWidth = 360;

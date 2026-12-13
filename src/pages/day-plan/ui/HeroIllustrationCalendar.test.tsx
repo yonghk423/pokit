@@ -1,3 +1,4 @@
+jest.mock('./usePremiumPackPaywall', () => ({ usePremiumPackPaywall: () => ({ modal: null }) }));
 jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 jest.mock('../ui/CalendarRangePlans', () => ({ DateInk: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
@@ -179,4 +180,51 @@ it('gives every seasonal range planner the space between the header and bottom t
         .toEqual({ position: 'absolute', top: 24, bottom: 100, left: 16, right: 16 });
     } finally { act(() => tree.unmount()); }
   }
+});
+
+it.each([[320, 568, 72], [393, 852, 112], [440, 956, 116]])('keeps café artwork behind the full planner at %i × %i', async (width, height, topInset) => {
+  const month = new Date(2026, 11, 1);
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<HeroIllustrationCalendar themeId="daylight-cafe" width={width} height={height}
+      topInset={topInset} bottomInset={96} month={month} today={month} diaries={[]}
+      planner={{ period: 28, selectedDate: '2026-12-01', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }}
+      onSelectDate={jest.fn()} onMoveMonth={jest.fn()} />);
+  });
+  try {
+    const planner = tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style;
+    const footer = tree.root.findByProps({ testID: 'cafe-footer' }).props.style;
+    const scene = tree.root.findByProps({ testID: 'cafe-scene' });
+    const image = scene.findByProps({ resizeMode: 'contain' }).props.style;
+    expect(image.width / image.height).toBeCloseTo(830 / 1896, 6);
+    expect(scene.props.style.width).toBeCloseTo(width, 6);
+    expect(scene.props.style.height).toBeCloseTo(footer.height);
+    expect(planner.top).toBe(topInset);
+    expect(footer.height).toBeGreaterThan(0);
+    expect(planner.bottom).toBe(100);
+    expect(footer.position).toBe('absolute');
+    expect(tree.root.findByProps({ testID: 'cafe-footer' }).props.pointerEvents).toBe('none');
+    expect(footer.bottom).toBeGreaterThanOrEqual(96);
+  } finally { act(() => tree.unmount()); }
+});
+
+it.each([1, 7, 14, 21, 28] as const)('uses the full safe area for the café agenda at %i days', async period => {
+  const month = new Date(2026, 11, 1);
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<HeroIllustrationCalendar themeId="daylight-cafe" width={393} height={852}
+      topInset={112} bottomInset={96} month={month} today={month} diaries={[]}
+      planner={{ period, selectedDate: '2026-12-01', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }}
+      onSelectDate={jest.fn()} onMoveMonth={jest.fn()} />);
+  });
+  try {
+    expect(tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style.bottom).toBe(100);
+    const planner = tree.root.findByProps({ cafe: true });
+    const frame = tree.root.findByProps({ testID: 'cafe-footer' }).props.style;
+    expect(frame.height).toBeCloseTo(393 * 662 / 651);
+    act(() => planner.props.onCafeSpace(125));
+    expect(tree.root.findByProps({ testID: 'cafe-footer' }).props.style).toEqual(frame);
+    expect(tree.root.findByProps({ testID: 'cafe-scene' }).props.style.width).toBeCloseTo(393);
+    expect(tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style.bottom).toBe(100);
+  } finally { act(() => tree.unmount()); }
 });

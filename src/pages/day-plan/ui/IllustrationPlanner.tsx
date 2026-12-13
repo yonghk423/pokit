@@ -1,3 +1,4 @@
+import Svg, { Path } from 'react-native-svg';
 import { AgendaEventFields } from './AgendaEventFields';
 import { PosterCalendarDateMark, type PosterDateStyle } from './PosterCalendarDateMark';
 import { ImportantEventStar } from './EventStar';
@@ -44,6 +45,8 @@ type Props = {
   gridRule?: string;
   preview?: boolean;
   village?: boolean;
+  cafe?: boolean;
+  onCafeSpace?: (height: number | null) => void;
   posterDateStyle?: PosterDateStyle;
   agendaSurface?: { paper: string; ink: string };
   onSelectDate: (date: string) => void;
@@ -63,6 +66,21 @@ function WeekBands({ days, height }: { days: Date[]; height: number }) {
   </View>;
 }
 
+function CafePeriodCup() {
+  return <View testID="cafe-period-cup" style={{ position: 'absolute', left: -9, top: -6 }}>
+    <Svg width={56} height={40} viewBox="0 0 56 40" fill="#F8F5EB" stroke="#000000" strokeWidth={1.05} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M10 25C3 26 2 30 4 34C7 40 42 40 50 35C56 31 51 25 44 24Z" />
+      <Path d="M18 30L19 34Q27 35 37 34L38 30Z" />
+      <Path d="M6 8C6 16 10 26 14 30Q16 33 23 32.5L37 32Q41 32 43 27L50 9Z" />
+      <Path d="M48 14C59 11 55 25 47 26Q44 27 42 24" fill="none" strokeWidth={1.45} />
+      <Path d="M6 8C5 2 14 1 23 1.3C36 1.6 51 2 50 9C49 14 8 15 6 8Z" />
+      <Path d="M8 9C10 5 25 6 30 6Q46 6 48 10C44 13 11 15 8 9Z" fill="#000000" />
+      <Path d="M11 9L20 7.6M15 10L30 8M23 11L35 9M34 7.8L44 9M38 11L42 10" fill="none" stroke="#F8F5EB" strokeWidth={.52} />
+      <Path d="M6 10Q7 21 13 29M14 37Q26 40 39 38M48 14Q53 13 54 15" fill="none" strokeWidth={1.25} />
+    </Svg>
+  </View>;
+}
+
 export function IllustrationPlanner(props: Props) {
   const [localCollapsed, setLocalCollapsed] = useState(false);
   const controls = {
@@ -73,7 +91,7 @@ export function IllustrationPlanner(props: Props) {
   return <PlannerPage key={controls.layoutKey} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, village = false, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, onCafeSpace, cafe = false, village = false, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
@@ -175,7 +193,10 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
   const showSummary = preview || spaciousFourWeeks || !layoutReady ||
     (agendaPresentation?.period === period ? agendaPresentation.summary : gridLayout.height + agendaHeight > bodyHeight + 1);
-  const showInline = layoutReady && !showSummary;
+  const showInline = !showSummary;
+  // The artwork follows the measured planner, never the other way around.
+  const cafeSpace = showSummary && layoutReady ? Math.max(0, bodyHeight - gridLayout.height - 52) : null;
+  useLayoutEffect(() => { onCafeSpace?.(cafeSpace); }, [onCafeSpace, cafeSpace]);
   const selectAgendaTab = (tab: PlannerCalendarTab) => {
     // A longer or shorter list should not close the current agenda when switching tabs.
     setAgendaPresentation({ period, summary: showSummary });
@@ -195,14 +216,14 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
       </Pressable>
     </View>}
     <View accessibilityRole="tablist" style={styles.row} onLayout={event => setTabWidth(event.nativeEvent.layout.width / plannerPeriods.length)}>
-      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: tabAccent + '38' }, village && { backgroundColor: '#80D4C9', borderRadius: 4, borderWidth: 1.4, borderColor: ink }, indicatorStyle]}>
-        {village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
+      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: cafe ? 'transparent' : tabAccent + '38' }, village && { backgroundColor: '#80D4C9', borderRadius: 4, borderWidth: 1.4, borderColor: ink }, indicatorStyle]}>
+        {cafe ? <CafePeriodCup /> : village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
       </Animated.View>
       {plannerPeriods.map(({ days, label }) => <Pressable key={label} accessibilityRole="tab" testID={`illustration-planner-period-${label}`}
         accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAgendaPresentation(undefined); setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
         style={styles.periodTab}>
         <View style={styles.tabSurface}>
-          <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }]}>{label}</ThemedText>
+          <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }, cafe && days === period && { color: '#000000', transform: [{ translateY: 2 }] }]}>{label}</ThemedText>
         </View>
       </Pressable>)}
     </View>

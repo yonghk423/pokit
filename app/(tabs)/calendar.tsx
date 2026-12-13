@@ -1,7 +1,7 @@
 import { diaryItemSize } from '../../src/pages/day-plan/model/diaryItemSize';
 import { StoreProductContent } from '../../src/pages/day-plan/ui/StoreProductContent';
 import Reanimated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
-import { StoreShelfRows } from '../../src/pages/day-plan/ui/StoreShelf';
+import { CalendarShelf, StoreShelfRows } from '../../src/pages/day-plan/ui/StoreShelf';
 import { matchesStoreAccess, type StoreAccessFilter } from '../../src/pages/day-plan/model/storeAccessFilter';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -17,7 +17,7 @@ import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subs
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { ILLUSTRATION_CALENDAR_CATEGORIES, type IllustrationCalendarCategoryId } from '../../src/pages/day-plan/model/illustrationCalendarCategories';
 import { applyHeroPhotoWall, DEFAULT_PHOTO_WALL, useHeroPhotoWall } from '../../src/pages/day-plan/model/heroPhotoWall';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { StoreCounterArtwork } from '../../src/pages/day-plan/ui/StoreCounterArtwork';
 import { StoreHeaderClouds } from '../../src/pages/day-plan/ui/StoreHeaderClouds';
 import { useStoreArtwork } from '../../src/pages/day-plan/lib/storeArtwork';
@@ -37,7 +37,7 @@ import { calendarPackTitle, isCityCalendarPackReady, downloadCityCalendarPack, g
 import { SettingsTopBarButton } from '../../src/pages/day-plan/ui/SettingsTopBarButton';
 import { palette } from '../../src/pages/day-plan/lib/dayPlanPalette';
 import { HeroIllustrationCalendar } from '../../src/pages/day-plan/ui/HeroIllustrationCalendar';
-import { useRef, useCallback, useContext, useLayoutEffect, useState, useEffect, useSyncExternalStore } from 'react';
+import { memo, useRef, useCallback, useContext, useLayoutEffect, useState, useEffect, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { NativeTabContent } from '@shared/ui/native-tab-content';
@@ -59,10 +59,13 @@ import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
 
 import { usePremiumPackPaywall } from '../../src/pages/day-plan/ui/usePremiumPackPaywall';
 
-type CalendarView = 'diary' | 'calendar' | 'illustrationGallery' | 'illustrationDiary';
+type CalendarView = 'diary' | 'calendar' | 'daylightVillage' | 'illustrationGallery' | 'illustrationDiary';
 const illustrationStoreColumns = 3;
 const illustrationStoreGap = 8;
 const illustrationStoreInset = 12;
+const storePastels = ['#F7CDD7', '#F8D5BF', '#F5E5AA', '#DCE9B8', '#C4E8D7',
+  '#C7EAF0', '#CDDEF8', '#DDD3F5', '#ECD1EF', '#F2D7CC'];
+const storeTabInset = 16;
 
 const packRequiresPro = (pack: CalendarPackId) => (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
 
@@ -130,6 +133,20 @@ function CalendarPackStore({ pack, width, month, dark }: {
   </View>;
 }
 
+const DesignShelf = memo(function DesignShelf({ collection, filter, day, month, diaries }: {
+  collection: 'designs' | 'village'; filter: StoreAccessFilter; day: number; month: Date; diaries: ComicDiary[];
+}) {
+  useSyncExternalStore(subscribeStoreDownloads, getStoreDownloadRevision, getStoreDownloadRevision);
+  const router = useRouter();
+  useTranslation();
+  return <View style={{ paddingHorizontal: 20 }}>
+    <HeroCalendarDesigns embedded collection={collection} accessFilter={filter} today={new Date(day)}
+      month={month} diaries={diaries} onSelectDate={diaryDate => router.navigate({ pathname: '/(tabs)', params: { diaryDate } })} />
+  </View>;
+});
+
+const PackPreview = memo(CalendarPackStore);
+
 function CalendarContent({ view, setView }: { view: CalendarView; setView: (value: CalendarView) => void }) {
   useSyncExternalStore(subscribeStoreDownloads, getStoreDownloadRevision, getStoreDownloadRevision);
   const { artwork: storeArtwork, failed: storeArtworkFailed, retry: retryStoreArtwork } = useStoreArtwork();
@@ -153,7 +170,8 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
     installLock.current = true;
     try {
       if (bundledDiaryImage(id) === undefined && (handdrawnDiaryItem(id) || (pro && !diaryImages(id)))) {
-        setLoadingItem(id); await installDiaryItem(id); }
+        await installDiaryItem(id, () => setLoadingItem(id));
+      }
       apply();
     } catch (error) { AppAlert.alert(translateUiText("다운로드 실패"), storeDownloadErrorMessage(error, locale === 'ko')); }
     finally { installLock.current = false; setLoadingItem(null); }
@@ -167,8 +185,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const diaryCategoryScroll = useRef({ height: 0, content: 0, offset: 0 });
   const updateCategoryHint = () => { const { height, content, offset } = diaryCategoryScroll.current; setMoreDiaryCategories(height > 0 && content - height - offset > 4); };
   const [accessFilter, setAccessFilter] = useState<StoreAccessFilter>('all');
-  const categoryPastels = ['#F7CDD7', '#F8D5BF', '#F5E5AA', '#DCE9B8', '#C4E8D7',
-    '#C7EAF0', '#CDDEF8', '#DDD3F5', '#ECD1EF', '#F2D7CC'];
+  const [storeTabColor, setStoreTabColor] = useState(() => Math.floor(Math.random() * storePastels.length));
   const [categoryColor, setCategoryColor] = useState(0);
   const [diaryCategory, setDiaryCategory] = useState<ThemeSlot | 'wall' | 'background'>('mark');
   const wallpaper = useWallpaperStore(state => state.wallpaper);
@@ -176,9 +193,10 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const [illustrationCategory, setIllustrationCategory] = useState<IllustrationCalendarCategoryId>('character');
   const seasonOnly = view === 'illustrationGallery' && illustrationCategory === 'season';
   const accessFilters: readonly StoreAccessFilter[] = seasonOnly ? ['all', 'pro'] : ['all', 'free', 'pro'];
-  const effectiveAccessFilter = seasonOnly && accessFilter === 'free' ? 'all' : accessFilter;
+  const effectiveAccessFilter = accessFilters.includes(accessFilter) ? accessFilter : 'all';
+  const packFilter = illustrationCategory === 'season' && accessFilter === 'free' ? 'all' : accessFilter;
   const illustrationPacks = (ILLUSTRATION_CALENDAR_CATEGORIES.find(category => category.id === illustrationCategory)?.packs ?? [])
-    .filter(pack => matchesStoreAccess(effectiveAccessFilter, packRequiresPro(pack)))
+    .filter(pack => matchesStoreAccess(packFilter, packRequiresPro(pack)))
     .sort((a, b) => Number(packRequiresPro(a)) - Number(packRequiresPro(b)));
   const windowSize = useWindowDimensions();
   const [diaryGalleryWidth, setDiaryGalleryWidth] = useState<number | null>(null);
@@ -218,30 +236,53 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   }, [registerCenter]);
   const openDate = (diaryDate: string) => router.navigate({ pathname: '/(tabs)', params: { diaryDate } });
   const changeCategoryColor = () => {
-    const step = 1 + Math.floor(Math.random() * (categoryPastels.length - 1));
-    setCategoryColor(previous => (previous + step) % categoryPastels.length);
+    const step = 1 + Math.floor(Math.random() * (storePastels.length - 1));
+    setCategoryColor(previous => (previous + step) % storePastels.length);
   };
   const categoryButtonStyle = (selected: boolean) => ({
-    width: '32%' as const, minHeight: 44, paddingHorizontal: 4,
+    width: '32%' as const, minHeight: 36, paddingHorizontal: 4, paddingVertical: 2,
     alignItems: 'center' as const, justifyContent: 'center' as const,
     borderWidth: 1, borderColor: ink, borderRadius: 4, borderTopLeftRadius: 8,
-    borderBottomRightRadius: 7, backgroundColor: selected ? categoryPastels[categoryColor] : 'transparent',
+    borderBottomRightRadius: 7, backgroundColor: selected ? storePastels[categoryColor] : 'transparent',
   });
   const categoryLabelStyle = (selected: boolean) => ({
-    color: selected ? '#242321' : ink, fontSize: 14, textAlign: 'center' as const,
+    color: selected ? '#242321' : ink, fontSize: 13, textAlign: 'center' as const,
   });
   const [storeHeight, setStoreHeight] = useState(0);
   const artworkHeight = Math.min(214, (storeHeight || windowSize.height) * 0.29);
   const categoryHeight = Math.min(128, (storeHeight || windowSize.height) * 0.23);
-  const productListKey = [view, diaryCategory, illustrationCategory, effectiveAccessFilter].join(':');
-  const selector = <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime();
+  const storeSection = view === 'diary' ? 'diary' : 'calendar';
+  const storeTabEdge = isDark ? '#C6BDAF' : '#7D7468';
+  const storeTabPaper = isDark ? '#302E2B' : '#F4EFE4';
+  const selector = <View accessibilityRole="tablist" style={{ maxWidth: '100%', flexShrink: 1, flexDirection: 'row', gap: 3,
+    borderBottomWidth: 0.75, borderBottomColor: storeTabEdge }}>
     {([
       ['calendar', t('comicCalendar.viewCalendar')],
-      ['illustrationGallery', t('comicCalendar.viewIllustrationCalendar')],
       ['diary', translateUiText("다이어리")],
-    ] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: view === key }} onPress={() => { tapHaptic('select'); if (view !== key) setView(key); }} style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 5, justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}>
-      <ThemedText style={{ fontSize: 13, color: ink, borderBottomWidth: view === key ? 1.5 : 0, borderBottomColor: ink }}>{label}</ThemedText>
-    </Pressable>)}
+    ] as const).map(([key, label]) => {
+      const selected = storeSection === key;
+      const fill = selected ? storePastels[storeTabColor] : storeTabPaper;
+      return <Pressable key={key} testID={`store-section-tab-${key}`} accessibilityRole="tab" accessibilityLabel={label}
+        accessibilityState={{ selected }} onPress={() => {
+          tapHaptic('select');
+          if (selected) return;
+          const step = 1 + Math.floor(Math.random() * (storePastels.length - 1));
+          setStoreTabColor(previous => (previous + step) % storePastels.length);
+          setView(key);
+        }}
+        style={({ pressed }) => ({ minHeight: 44, minWidth: 0, flexShrink: 1, paddingTop: storeTabInset, paddingLeft: 9, paddingRight: 14,
+          paddingBottom: 2, justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: storeTabInset, bottom: 0 }}>
+          <Svg accessible={false} width="100%" height="100%" viewBox="0 0 120 36" preserveAspectRatio="none">
+            <Path d="M.6 36V11C.6 4.8 5 .65 11 .65H98C105.3.65 109 5 109 11.5V23C109 29.5 112 34 119.4 36"
+              fill={fill} stroke={storeTabEdge} strokeWidth={0.85} />
+          </Svg>
+        </View>
+        <ThemedText numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}
+          style={{ fontSize: 13, color: selected ? '#242321' : ink }}>{label}</ThemedText>
+      </Pressable>;
+    })}
   </View>;
   const renderLegacyItems = (paidItems: boolean) => !matchesStoreAccess(accessFilter, paidItems) ? null : ((diaryCategory === 'clip' || diaryCategory === 'mark') ? DIARY_CLIPS.filter(item => item.pro === paidItems && (diaryCategory === 'mark' ? item.id === 'rose-pink-bookmark' : item.id !== 'rose-pink-bookmark')).map(({ id: clip, name, english, pro }) => {
             const selected = !themedClip && !themedBookmark && selectedClip === clip;
@@ -319,6 +360,21 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
           <View style={{ alignItems: 'center', paddingHorizontal: 8 }}>
             <StoreCounterArtwork maxHeight={artworkHeight} />
           </View>
+          {storeSection === 'calendar' && <View accessibilityRole="tablist" testID="store-calendar-sections"
+            style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 4, columnGap: '1.25%' }}>
+            {([
+              ['daylightVillage', t('comicCalendar.viewDaylightVillage')],
+              ['calendar', t('comicCalendar.viewCalendarDesigns')],
+              ['illustrationGallery', t('comicCalendar.viewIllustrationCalendar')],
+            ] as const).map(([key, label]) => {
+              const selected = view === key;
+              return <Pressable key={key} testID={`store-calendar-section-${key}`} accessibilityRole="tab" accessibilityLabel={label}
+                accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); if (!selected) { changeCategoryColor(); setView(key); } }}
+                hitSlop={{ top: 3, bottom: 3 }} style={categoryButtonStyle(selected)}>
+                <ThemedText numberOfLines={2} style={categoryLabelStyle(selected)}>{label}</ThemedText>
+              </Pressable>;
+            })}
+          </View>}
           {view === 'diary' ? (
             <View style={{ paddingHorizontal: 16 }}>
                 <View style={{ width: '100%' }}>
@@ -326,8 +382,8 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, columnGap: '1.25%' }}>
                   {([['mark', categoryNames.mark], ['clip', categoryNames.clip], ['trash', categoryNames.trash], ['camera', categoryNames.camera], ['wall', ['벽장식', 'Wall decor']], ['background', ['배경', 'Backgrounds']], ...Object.entries(categoryNames).filter(([key]) => !['mark','clip','trash','camera','photoWall'].includes(key) && proDiaryCatalog.some(item => item.category === key))] as [ThemeSlot | 'wall' | 'background', string[]][]).map(([category, labels]) => <Pressable key={category} testID={`diary-category-${category}`} accessibilityRole="tab" accessibilityLabel={locale === 'en' ? labels[1] : translateUiText(labels[0])} accessibilityState={{ selected: diaryCategory === category }} onPress={() => { tapHaptic('select'); setDiaryCategory(category);
                     changeCategoryColor();
-                  }} hitSlop={{ top: 3, bottom: 3 }} style={[categoryButtonStyle(diaryCategory === category), { width: '24%', minHeight: 36, paddingVertical: 2 }]}>
-                    <ThemedText numberOfLines={2} style={[categoryLabelStyle(diaryCategory === category), { fontSize: 13 }]}>{locale === 'en' ? labels[1] : translateUiText(labels[0])}</ThemedText>
+                  }} hitSlop={{ top: 3, bottom: 3 }} style={[categoryButtonStyle(diaryCategory === category), { width: '24%' }]}>
+                    <ThemedText numberOfLines={2} style={categoryLabelStyle(diaryCategory === category)}>{locale === 'en' ? labels[1] : translateUiText(labels[0])}</ThemedText>
                   </Pressable>)}
                   </View>
                 </ScrollView>
@@ -346,20 +402,20 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
                 </View>
             </View>
           ) : view === 'illustrationGallery' ? (
-            <View testID="illustration-calendar-categories" accessibilityRole="tablist" style={{ paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View testID="illustration-calendar-categories" accessibilityRole="tablist" style={{ paddingHorizontal: 16, paddingTop: 2, paddingBottom: 4, flexDirection: 'row', columnGap: '1.25%' }}>
                 {ILLUSTRATION_CALENDAR_CATEGORIES.map(category => {
                   const selected = illustrationCategory === category.id;
                   const label = t(category.labelKey);
-                  return <Pressable key={category.id} testID={`illustration-category-${category.id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setIllustrationCategory(category.id); changeCategoryColor(); }} hitSlop={{ top: 4, bottom: 4 }} style={[categoryButtonStyle(selected), { width: '31%', minHeight: 36 }]}>
+                  return <Pressable key={category.id} testID={`illustration-category-${category.id}`} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); setIllustrationCategory(category.id); changeCategoryColor(); }} hitSlop={{ top: 4, bottom: 4 }} style={categoryButtonStyle(selected)}>
                     <ThemedText style={categoryLabelStyle(selected)}>{label}</ThemedText>
                   </Pressable>;
                 })}
             </View>
           ) : null}
         </View>
-        <ScrollView key={productListKey} testID="store-product-list" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+        {view === 'diary' ? <ScrollView key={diaryCategory + accessFilter} testID="store-product-list" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
         <Reanimated.View key={view} entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}>
-        {view === 'diary' ? <View testID="diary-items-gallery">
+        <View testID="diary-items-gallery">
           <View onLayout={event => setDiaryGalleryWidth(event.nativeEvent.layout.width)} style={diaryCategory === 'trash'
           ? { paddingHorizontal: 12, paddingVertical: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8, rowGap: 20 }
           : { padding: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 12 }}>
@@ -382,13 +438,24 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
           {diaryCategory !== 'wall' && <DiaryThemeGallery before={diaryCategory === 'background' ? defaultBackgroundItem : renderLegacyItems(false)} after={renderLegacyItems(true)} accessFilter={accessFilter} itemWidth={diaryCategory === 'trash' ? Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 24 - 16) / 3)) : diaryItemWidth} choose={chooseItem} status={itemStatus} category={diaryCategory} ko={locale === 'ko'} ink={ink} />}
           </View>
       </View>
-      : view === 'calendar'
-      ? <View style={{ paddingHorizontal: 20 }}><HeroCalendarDesigns embedded accessFilter={accessFilter} today={today} month={month} diaries={diaries} onSelectDate={openDate} /></View>
-      : <View testID="illustration-calendar-gallery" onLayout={({ nativeEvent: { layout } }) => setIllustrationGalleryWidth(previous => previous === layout.width ? previous : layout.width)} style={{ paddingHorizontal: illustrationStoreInset, paddingBottom: 20, gap: 16 }}>
-          {illustrationGalleryWidth !== null && <StoreShelfRows columns={illustrationStoreColumns} gap={illustrationStoreGap}>{illustrationPacks.map(pack => <CalendarPackStore key={pack} pack={pack} width={calendarThemeWidth} month={month} dark={isDark} />)}</StoreShelfRows>}
-        </View>}
         </Reanimated.View>
-        </ScrollView>
+        </ScrollView> : <>
+          {(['calendar', 'daylightVillage'] as const).map(section =>
+            <CalendarShelf key={section + accessFilter} active={view === section}>
+              <DesignShelf collection={section === 'calendar' ? 'designs' : 'village'}
+                filter={accessFilter} day={day} month={month} diaries={diaries} />
+            </CalendarShelf>
+          )}
+          <CalendarShelf key={illustrationCategory + packFilter} active={view === 'illustrationGallery'}>
+            <View testID="illustration-calendar-gallery" onLayout={({ nativeEvent: { layout } }) => {
+              if (layout.width > 0) setIllustrationGalleryWidth(layout.width);
+            }} style={{ paddingHorizontal: illustrationStoreInset, paddingBottom: 20, gap: 16 }}>
+              {illustrationGalleryWidth !== null && <StoreShelfRows columns={illustrationStoreColumns} gap={illustrationStoreGap}>
+                {illustrationPacks.map(pack => <PackPreview key={pack} pack={pack} width={calendarThemeWidth} month={month} dark={isDark} />)}
+              </StoreShelfRows>}
+            </View>
+          </CalendarShelf>
+        </>}
       </>
       : <View testID="illustration-diary-calendar" style={{ flex: 1, minHeight: 0, backgroundColor: '#F7F6F4' }} onLayout={({ nativeEvent: { layout } }) => setIllustrationCanvas(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>
         {illustrationCanvas.width > 0 && illustrationCanvas.height > 0 ? <HeroIllustrationCalendar eventDates={eventDates} month={month} today={today} diaries={diaries} width={illustrationCanvas.width} height={illustrationCanvas.height} topInset={insets.top} bottomInset={calendarBottomInset} onSelectDate={openDate} onMoveMonth={delta => setMonth(value => new Date(value.getFullYear(), value.getMonth() + delta, 1, 12))} onNavigate={tab => router.navigate(tab === 'index' || !FEATURE_FLAGS.archiveTab ? '/(tabs)' : '/(tabs)/history')} onChangeMode={() => setView('illustrationGallery')} /> : null}

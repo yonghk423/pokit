@@ -24,7 +24,8 @@ it('migrates both bin states offline and coalesces simultaneous installs', async
     localStorageClient.setJson('pokit:calendar-store:v4:mini-bunny-trash', {
       image: 'data:image/webp;base64,ZW1wdHk=', filled:'data:image/webp;base64,ZnVsbA==',
     });
-    const first = installDiaryItem('mini-bunny-trash');
+    const onDownload = jest.fn();
+    const first = installDiaryItem('mini-bunny-trash', onDownload);
     expect(installDiaryItem('mini-bunny-trash')).toBe(first);
     await first;
     expect(fs.writeAsStringAsync).toHaveBeenCalledTimes(2);
@@ -33,7 +34,8 @@ it('migrates both bin states offline and coalesces simultaneous installs', async
       filled:'file:///documents/diary-store-v4/mini-bunny-trash/filled.webp',
     });
     expect(getHeroAiAccessToken).not.toHaveBeenCalled();
-    await installDiaryItem('mini-bunny-trash');
+    await installDiaryItem('mini-bunny-trash', onDownload);
+    expect(onDownload).not.toHaveBeenCalled();
     expect(fs.writeAsStringAsync).toHaveBeenCalledTimes(2);
   } finally { Object.defineProperty(Platform, 'OS', {value:original, configurable:true}); }
 });
@@ -47,7 +49,9 @@ it('replaces an old camera cache with the new remote icon revision', async () =>
     jest.mocked(getHeroAiAccessToken).mockResolvedValue('token');
     const invoke = jest.fn(async () => ({ data: { id: 'decor-ribbon-camera', revision: 1, images: { image: 'data:image/webp;base64,bmV3' } }, error: null }));
     jest.mocked(getHeroAiAuthClient).mockReturnValue({ functions: { invoke } } as unknown as ReturnType<typeof getHeroAiAuthClient>);
-    await installDiaryItem('decor-ribbon-camera');
+    const onDownload = jest.fn();
+    await installDiaryItem('decor-ribbon-camera', onDownload);
+    expect(onDownload).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(diaryImages('decor-ribbon-camera')).toEqual({ image: 'data:image/webp;base64,bmV3' });
     expect(localStorageClient.getJson('pokit:calendar-store:v2:decor-ribbon-camera')).toBeNull();

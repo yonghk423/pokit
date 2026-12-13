@@ -6,6 +6,7 @@ import { getSupabaseUrl } from '@shared/config/supabase';
 import { configureImageCache } from './imageCachePolicy';
 import { migrateHeroAiAuthSession } from '@shared/lib/supabase/heroAiSecureStorage';
 import { initializeHeroCardEditHint } from '@shared/lib/storage/heroCardEditHintStorage';
+import { initializeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { initializeHeroCharacterNameHint } from '@shared/lib/storage/heroCharacterNameHintStorage';
 import { getDevelopmentStorageProfile, localStorageClient, setDevelopmentStorageProfile } from '@shared/lib/storage/localStorageClient';
 import { loadComicDiaryLibrary } from '@pages/day-plan/lib/heroDiaryStorage';
@@ -110,6 +111,7 @@ export function useAppBootstrap() {
       if (cancelled) return;
       // Best-effort launch migration; AI requests retry securely if storage is temporarily unavailable.
       void migrateHeroAiAuthSession(getSupabaseUrl()).catch(() => undefined);
+      initializeDiaryWritingGuide();
       initializeHeroCardEditHint();
       initializeHeroCharacterNameHint();
 

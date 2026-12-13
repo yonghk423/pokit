@@ -1776,5 +1776,20 @@ import { TEXTURED_WATERCOLOR_LAYOUTS } from './texturedWatercolorLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, TEXTURED_WATERCOLOR_LAYOUTS);
 import { POSTER_COLLECTION_LAYOUTS } from './posterCollectionLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, POSTER_COLLECTION_LAYOUTS);
+import cafeTemplate from '../../../../docs/design/photo-diary/city-calendar-template.json';
+const [cafeWidth, cafeHeight] = cafeTemplate.size;
+function cafeRegion([x, y, w, h]: number[]): CalendarRegion {
+  return [x / cafeWidth, y / cafeHeight, w / cafeWidth, h / cafeHeight];
+}
+CALENDAR_ARTWORK_LAYOUTS['daylight-cafe'] = {
+  size: [cafeWidth, cafeHeight],
+  month: cafeRegion(cafeTemplate.month),
+  weekdays: cafeRegion(cafeTemplate.weekdays),
+  grid: cafeRegion(cafeTemplate.grid),
+  sourceRows: Array.from({ length: cafeTemplate.dateRows + 1 }, (_, i) =>
+    cafeTemplate.grid[1] + i * cafeTemplate.grid[3] / cafeTemplate.dateRows),
+  md5: '5759186674c6918e9b8372c36d804bd4',
+  sha256: 'a8e700b2df68f930a714765a76c42d3ef2239d43ac60ad93e673b59a416ed1bb',
+};
 export const CALENDAR_GRID_LAYOUTS: Record<string, CalendarRegion> = Object.fromEntries(Object.entries(CALENDAR_ARTWORK_LAYOUTS).map(([id, layout]) => [id, layout.grid]));
 export const CALENDAR_ARTWORK_SIZES: Record<string, readonly [number, number]> = Object.fromEntries(Object.entries(CALENDAR_ARTWORK_LAYOUTS).map(([id, layout]) => [id, layout.size]));

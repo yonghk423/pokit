@@ -10,6 +10,8 @@ import { isPublicRecommendationUrl } from '../../../../supabase/functions/daily-
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { InlineStoryText } from './InlineStoryText';
 import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
+import { DiaryWritingGuide } from './DiaryWritingGuide';
+import { finishDiaryWritingGuideStep, readDiaryWritingGuide, subscribeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { noteColorIllustrationSources } from '@shared/ui/icon-symbol/noteColorIllustrationSources';
 import { routineIllustrationSources } from '@shared/ui/icon-symbol/routineIllustrationSources';
 import { ROUTINE_ILLUSTRATIONS, routineIllustrationLabel } from '@shared/lib/routineIllustrationCatalog';
@@ -36,7 +38,7 @@ import { EventTitleField } from './EventTitleField';
 import type { WebView } from 'react-native-webview';
 import { Image as NativeImage, Text } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
-import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Animated, PanResponder, FlatList, SectionList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -239,12 +241,16 @@ export function HeroCanvasNote({
   const headerHeight = insets.top + 54;
   const expandedTop = monthly || archiveView ? 0 : Math.min(collapsedTop, returnAction ? headerHeight : insets.top + 4);
   const isBookmark = bookmark || (!proClip && diaryClip === 'rose-pink-bookmark');
-  // Let the illustrated clip overlap the paper edge to cover its transparent padding.
-  const clipOffset = isBookmark ? (proClip ? 38 : 33) : (proClip ? 35 : 30);
+  const clipSize = isBookmark ? diaryItemSize.mark : proClip || diaryClip === 'cherry-binder' ? diaryItemSize.clip : flatDiaryClipSize;
+  const clipHandleHeight = 44;
+  // Bottom-align wide artwork so the image's letterboxing stays above the paper edge.
+  const clipOffset = isBookmark ? (proClip ? 38 : 33) : proClip ? (clipHandleHeight + clipSize.height) / 2 - 2 : 30;
   const travel = Math.max(1, collapsedTop - expandedTop);
   const hiddenTop = Math.max(collapsedTop, canvasHeight - 60);
   const hiddenTravel = Math.max(1, hiddenTop - collapsedTop);
   const panelTop = expansion.interpolate({ inputRange: [-1, 0, 1], outputRange: [hiddenTop, collapsedTop, expandedTop], extrapolate: 'clamp' });
+  const guideStep = useSyncExternalStore(subscribeDiaryWritingGuide, readDiaryWritingGuide, readDiaryWritingGuide);
+  const dailyWritingGuide = !monthly && !archiveView && tab === 'story';
   const visibleExpansion = expansion.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const paperOpacity = editing || archiveView ? 1 : expansion.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1], extrapolate: 'clamp' });
   useEffect(() => {
@@ -253,6 +259,7 @@ export function HeroCanvasNote({
   }, [expansion]);
   const settlePanel = useCallback((state: boolean | 'hidden') => {
     const open = state === true;
+    if (open && dailyWritingGuide) finishDiaryWritingGuideStep('clip');
     if (open || (state === false && currentExpansion.current < 0)) changePromptColor();
     setLowered(state === 'hidden');
     localStorageClient.setJson('pokit:canvas-panel-lowered', state === 'hidden');
@@ -260,7 +267,7 @@ export function HeroCanvasNote({
     if (monthly) setMonthlyCanvasExpanded(open);
     localStorageClient.setJson('pokit:canvas-panel-expanded', open);
     Animated.spring(expansion, { toValue: state === 'hidden' ? -1 : open ? 1 : 0, stiffness: 240, damping: 28, mass: 1, useNativeDriver: false }).start();
-  }, [changePromptColor, expansion, monthly]);
+  }, [changePromptColor, dailyWritingGuide, expansion, monthly]);
   const clipGesture = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
@@ -366,6 +373,7 @@ export function HeroCanvasNote({
         <View style={monthStory && storyDays.length > 0 && !editing ? { height: expanded ? 90 : 48 } : { flex: 1 }}>
           {(!onStoryDatePress || monthStory) && <HeroInlineNote previewBeforeEdit={monthStory} key={storageKey} ref={inlineNote} storageKey={storageKey} sources={noteIllustrationSources} ink={noteInk} onIllustrationInserted={rememberIllustration}
             promptColor={promptPastels[promptColorIndex]} randomPrompts={!monthly && writingPromptsEnabled}
+            showDiceGuide={dailyWritingGuide && expanded && !editing && guideStep === 'dice'}
             placeholder={monthly ? (translateUiText("이달의 이야기를 적어보세요.")) : t('comicDay.memoHint')}
             onFocusChange={setEditing} />}
         </View>
@@ -417,9 +425,10 @@ export function HeroCanvasNote({
         {!editing && calendarTab && monthNavigation && <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top, alignItems: 'center' }}>{monthNavigation}</View>}
         <View testID={editing ? 'hero-canvas-recording-return' : 'hero-canvas-expanded-return'} style={{ position: 'absolute', right: 20, top: insets.top + 10, zIndex: 30 }}>{returnAction}</View>
       </View> : null}
-      {!editing && !archiveView ? <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, width: 76, height: 44, top: expansion.interpolate({ inputRange: [-1, 0, 1], outputRange: [hiddenTop - clipOffset, collapsedTop - clipOffset, expandedTop - clipOffset], extrapolate: 'clamp' }), zIndex: 31, elevation: 31 }}>
-          <View testID="hero-canvas-clip-handle"  {...clipGesture.panHandlers} accessible accessibilityRole="button" accessibilityLabel={translateUiText("내용 영역 펼치기 또는 접기")} accessibilityHint={translateUiText("위로 끌면 펼쳐지고 아래로 끌면 접힙니다")} accessibilityState={{ expanded }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => settlePanel(!expanded)} style={{ width: 76, height: 44, justifyContent: 'center', alignItems: 'center', zIndex: 1 }}>
-            <Image testID="hero-canvas-blue-clip" source={bookmark?.source ?? proClip?.source ?? appliedClip} contentFit="contain" transition={0} cachePolicy="memory-disk" useAppleWebpCodec={false} accessible={false} pointerEvents="none" style={isBookmark ? diaryItemSize.mark : proClip || diaryClip === 'cherry-binder' ? diaryItemSize.clip : flatDiaryClipSize} />
+      {!editing && !archiveView ? <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, width: 76, height: clipHandleHeight, top: Animated.subtract(panelTop, clipOffset), zIndex: 31, elevation: 31 }}>
+          {dailyWritingGuide && !expanded && collapsedTop >= 100 && guideStep === 'clip' && <DiaryWritingGuide step="clip" />}
+          <View testID="hero-canvas-clip-handle"  {...clipGesture.panHandlers} accessible accessibilityRole="button" accessibilityLabel={translateUiText("내용 영역 펼치기 또는 접기")} accessibilityHint={translateUiText("위로 끌면 펼쳐지고 아래로 끌면 접힙니다")} accessibilityState={{ expanded }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => settlePanel(!expanded)} style={{ width: 76, height: clipHandleHeight, justifyContent: 'center', alignItems: 'center', zIndex: 1 }}>
+            <Image testID="hero-canvas-blue-clip" source={bookmark?.source ?? proClip?.source ?? appliedClip} contentFit="contain" contentPosition={isBookmark ? 'center' : 'bottom'} transition={0} cachePolicy="memory-disk" useAppleWebpCodec={false} accessible={false} pointerEvents="none" style={clipSize} />
           </View>
       </Animated.View> : null}
       {editing && illustrationsOpen ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 54, height: 216, backgroundColor: dark ? '#323433' : '#F5F3F0' }}>

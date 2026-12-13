@@ -31,12 +31,13 @@ export function fitCalendarArtwork(themeId: string, width: number, height: numbe
 }
 
 /** One shared layout for every day, regardless of whether a photo/event exists. */
-export function calendarCellContents(width: number, height: number) {
+export function calendarCellContents(width: number, height: number, themeId?: string) {
   const inset = Math.min(width, height) * .06;
   const numberSize = Math.min(width * .40, height * .40, 26);
   const numberHeight = numberSize * 1.18;
   const numberTop = inset;
-  const photoTop = numberTop + numberHeight * .72;
+  // Leave room for the date ring and the tilted photo on the café paper.
+  const photoTop = numberTop + (themeId === 'daylight-cafe' ? numberHeight + numberSize * .06 + inset : numberHeight * .72);
   // Expand only the photo; the date and calibrated cell coordinates stay unchanged.
   const photoHeight = height - photoTop - inset;
   const photoWidth = width * .82;

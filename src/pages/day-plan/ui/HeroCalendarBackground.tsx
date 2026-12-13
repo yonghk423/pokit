@@ -1,3 +1,4 @@
+import { AgendaGuideEnabled } from './CalendarAgendaToggle';
 import { colorCalendar, isPlainCalendar } from '../model/colorCalendars';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { IllustrationPlanner } from './IllustrationPlanner';
@@ -241,6 +242,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
       setPaperSize(previous => previous.width === size.width && previous.height === size.height ? previous : size);
     }} />}
     {lastVisibleSize && <CompactCalendarWidgetSync design={design} today={date} />}
+    <AgendaGuideEnabled.Provider value={hintEligible && calendarCentered && !plansOpen && !plansHintVisible && keyboardHeight === 0}>
     <PlanAccentContext.Provider value={noteStyle.accent}><PlanContext.Provider value={plans}>{paperWidth > 0 && paperSize.height > 0 ? <ScrollView key={lastVisibleSize ? panelHeight : undefined} ref={scroll} testID="calendar-note-scroll" contentOffset={calendarOffset} onScroll={onCalendarScroll} onScrollBeginDrag={event => {
         notesDrag.current = true;
         userDrag.current = Math.abs(event.nativeEvent.contentOffset.y - panelHeight) <= 4;
@@ -253,5 +255,6 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
     </View>
     {keyboardHeight > 0 && <View pointerEvents="none" style={{ height: keyboardHeight + 56, backgroundColor: noteStyle.paper }} />}
     </ScrollView> : null}</PlanContext.Provider></PlanAccentContext.Provider>
+    </AgendaGuideEnabled.Provider>
   </View>;
 }
