@@ -29,8 +29,8 @@ export function ProLabel() {
   return <View style={s.pro}><ThemedText allowFontScaling={false} style={s.proText}>PRO</ThemedText></View>;
 }
 
-export function LogProgress({ fraction }: { fraction: number }) {
-  return <View style={s.track}><View style={[s.fill, { width: `${Math.min(100, Math.max(0, fraction * 100))}%` }]} /></View>;
+export function LogProgress({ fraction, color = logAccent }: { fraction: number; color?: string }) {
+  return <View style={s.track}><View style={[s.fill, { backgroundColor: color, width: `${Math.min(100, Math.max(0, fraction * 100))}%` }]} /></View>;
 }
 
 export function LibraryReadingSummary({ books, period, cursor, isPro, onOpen, hidePageBadges, onToggleBadges }: {
@@ -80,7 +80,7 @@ const s = StyleSheet.create({
   caption: { fontSize: 14, lineHeight: 17, letterSpacing: 0.8, color: logInk },
   small: { fontSize: 13, lineHeight: 16, color: logInk },
   track: { height: 5, borderRadius: 4, backgroundColor: 'rgba(36,32,29,0.26)', overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: logAccent, borderRadius: 4 },
+  fill: { height: '100%', borderRadius: 4 },
   button: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 18, borderWidth: 1, borderColor: logInk, paddingHorizontal: 7, paddingVertical: 5 },
   label: { fontSize: 14, lineHeight: 17, color: logInk },
   pro: { borderRadius: 8, backgroundColor: '#24201D', paddingHorizontal: 5, paddingVertical: 1 },

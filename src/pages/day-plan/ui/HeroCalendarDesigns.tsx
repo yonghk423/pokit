@@ -1,5 +1,4 @@
-import { CafeArtwork, cafePaper } from './CafeArtwork';
-import { IllustrationCalendarThumbnailOverlay } from './IllustrationCalendarThumbnailOverlay';
+import { CafeCalendarPreview } from './CafeCalendarPreview';
 import { downloadIllustrationCalendarAssets } from '../lib/illustrationCalendarAssets';
 import { VillageStreetBackground } from './VillageArtwork';
 import { StoreProductContent } from './StoreProductContent';
@@ -232,7 +231,7 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
       }} style={{ width: previewWidth }}>
       <StoreProductContent title={item.name} access={proTheme ? 'Pro' : translateUiText("무료")} status={downloading === item.id ? (proTheme ? 'Pro' : translateUiText("무료")) + ' · ' + status : undefined} applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
-        {item.id === 'daylight-cafe' ? <CafeStorePreview width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
+        {item.id === 'daylight-cafe' ? <CafeCalendarPreview width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
       </StoreProductContent>
@@ -244,18 +243,6 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
   </>;
   return embedded ? content : <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>{content}</ScrollView>;
 }
-function CafeStorePreview({ width, height, month }: { width: number; height: number; month: Date }) {
-  const source = require('../../../../assets/illustration-store-previews/daylight-cafe.webp');
-  const calendarHeight = height * .5;
-  return <View testID="cafe-preview" style={{ width, height, backgroundColor: cafePaper, overflow: 'hidden' }}>
-    <CafeArtwork source={source} width={width} height={height * .06} lamps />
-    <View style={{ width, height: calendarHeight, overflow: 'hidden' }}>
-      <IllustrationCalendarThumbnailOverlay themeId="daylight-cafe" month={month} width={width} height={calendarHeight} />
-    </View>
-    <CafeArtwork source={source} width={width} height={height * .44} />
-  </View>;
-}
-
 function BasicCreamStorePreview({ design, width, height, month, today }: { design: ColorCalendar | 'basic-cream'; width: number; height: number; month: Date; today: Date }) {
   const palette = colorCalendar(design);
   const referenceWidth = 360;

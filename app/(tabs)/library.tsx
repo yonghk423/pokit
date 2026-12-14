@@ -1,7 +1,8 @@
 import { LibraryReadingSummary, ProLabel, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
 import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
+import { LibraryReviewPaper, ReviewPaperButton } from '@pages/day-plan/ui/LibraryReviewPaper';
 import { usePremiumPackPaywall } from '@pages/day-plan/ui/usePremiumPackPaywall';
-import { currentBookPage, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
+import { changeBookOptions, currentBookPage, datedBookUpdate, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { SnsIcon } from '@features/library-share/SnsIcon';
@@ -13,7 +14,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { AppModal } from '@shared/ui/app-modal';
-import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { Animated, Easing, Keyboard, KeyboardAvoidingView, Linking, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -27,7 +27,6 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PaperGrain } from '@shared/ui/paper-grain';
-import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { controlIllustrationArtwork } from '@shared/ui/icon-symbol/controlIllustrationSources';
 import { IconSymbol } from '@shared/ui/icon-symbol';
 
@@ -285,7 +284,11 @@ export default function Library() {
     router.setParams({bookId:undefined});
   }, [bookId, books, router]);
   const reviewScrollRef = useRef<ScrollView>(null);
+  const reviewPaperY = useRef(0);
   const reviewInputFocused = useRef(false);
+  const revealReview = useCallback(() => {
+    if (reviewInputFocused.current) reviewScrollRef.current?.scrollTo({ y: reviewPaperY.current, animated: true });
+  }, []);
   const [picker, setPicker] = useState<'browse' | 'search' | 'categories' | null>(null);
   const [pickerQuery, setPickerQuery] = useState<string>();
   const [appleBook, setAppleBook] = useState<RecommendedAppleBook | null>(null);
@@ -314,11 +317,9 @@ export default function Library() {
   const [arrangeVersion, setArrangeVersion] = useState(0);
   const [addedBookId, setAddedBookId] = useState<string | null>(null);
   useEffect(() => {
-    const subscription = Keyboard.addListener('keyboardDidShow', () => {
-      if (reviewInputFocused.current) requestAnimationFrame(() => reviewScrollRef.current?.scrollToEnd({ animated: true }));
-    });
+    const subscription = Keyboard.addListener('keyboardDidShow', revealReview);
     return () => subscription.remove();
-  }, []);
+  }, [revealReview]);
   const save = useCallback((next: Book[]) => {
     booksRef.current = next;
     localStorageClient.setJson(key, next);
@@ -379,8 +380,9 @@ export default function Library() {
       }
     }
     const current = booksRef.current.find(book => book.id === id);
-    if (pages && current && !current.totalPages) {
-      save(booksRef.current.map(book => book.id === id ? { ...book, totalPages: pages, updatedAt: Date.now() } : book));
+    if (pages && current && !current.totalPages && pages >= currentBookPage(current)) {
+      const updated = datedBookUpdate(current, changeBookOptions(current, pages), Date.now());
+      save(booksRef.current.map(book => book.id === id ? updated : book));
     }
   }, [save]);
 
@@ -431,6 +433,20 @@ export default function Library() {
     save(booksRef.current.map(book => book.id === selected.id ? { ...book, review: draft.trim(), updatedAt: Date.now() } : book));
     setSelectedId(null);
   }
+  function leaveReview(openLog = false) {
+    if (!selected) return;
+    const close = () => {
+      setSelectedId(null);
+      if (openLog) setLogBookId(selected.id);
+    };
+    if (draft === (selected.review ?? '')) return close();
+    Keyboard.dismiss();
+    AppAlert.alert(t('library.reviewUnsaved'), undefined, [
+      { text: t('common.save'), onPress: () => { saveReview(); if (openLog) setLogBookId(selected.id); } },
+      { text: t('library.log.discard'), style: 'destructive', onPress: close },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  }
   const gridActive = visibleBooks.length > 0 && visibleBooks.every(book => book.aligned);
   const bookPicksButton = <Pressable
     accessibilityRole="button"
@@ -457,11 +473,8 @@ export default function Library() {
         if (!selectIsPro(useSubscriptionStore.getState())) return;
         const current = booksRef.current.find(item => item.id === logBook.id);
         if (!current) return;
-        const changed = change(current);
-        const now = Date.now();
-        const justFinished = changed.reading?.status === 'done' && current.reading?.status !== 'done';
-        const completedAt = justFinished ? now : changed.reading?.status === 'done' ? current.completedAt : undefined;
-        save(booksRef.current.map(item => item.id === current.id ? { ...changed, updatedAt: now, completedAt } : item));
+        const updated = datedBookUpdate(current, change(current), Date.now());
+        save(booksRef.current.map(item => item.id === current.id ? updated : item));
         // The persisted completion is retried on the next daily request if quota or connectivity intervenes.
       }} /> : <>
     <View style={styles.header}>
@@ -578,17 +591,17 @@ export default function Library() {
     </>}
     {!selected && paywall.modal}
     {sharing && <LibraryShareSheet placementFor={placementFor} bookWidth={columnWidth * shelfCoverPercent / 100} renderBook={(book, onReady) => <LibraryBookArt share onReady={onReady} book={book} displayTitle={titleFor(book)} />} books={visibleBooks} heading={period === 'Yearly' ? String(cursor.getFullYear()) : monthFormatter.format(cursor)} titleFor={titleFor} close={() => setSharing(false)} />}
-    {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedId(null)}>
+    {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => leaveReview()}>
       <SafeAreaView style={styles.page}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
           <View style={styles.detailHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel={t('dayPlan.close')}
-              style={styles.closeButton} onPress={() => setSelectedId(null)}>
+              style={styles.closeButton} onPress={() => leaveReview()}>
               <IconSymbol name="xmark" size={24} color={detailInk} />
             </Pressable>
           </View>
         <ScrollView ref={reviewScrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.detailContent}>
-          <View style={styles.bookSummary}>
+          <View style={[styles.bookSummary, !!yes24Url && styles.linkedSummary]}>
             <LibraryBookArt book={selected} displayTitle={titleFor(selected)} large />
             <View style={styles.bookInfo}>
               <ThemedText style={styles.detailTitle}>{titleFor(selected)}</ThemedText>
@@ -602,47 +615,25 @@ export default function Library() {
               )}
             </View>
           </View>
-          <ThemedText style={[styles.text, styles.detailText]}>{t('library.shortReview')}</ThemedText>
-          <View style={styles.reviewPaper}>
-            <View pointerEvents="none" style={styles.rule} />
-            <ThemedTextInput multiline maxLength={240} value={draft} onChangeText={setDraft}
-              onFocus={() => {
-                reviewInputFocused.current = true;
-                setTimeout(() => { if (reviewInputFocused.current) reviewScrollRef.current?.scrollToEnd({ animated: true }); }, 250);
-              }}
-              onBlur={() => { reviewInputFocused.current = false; }}
-              onContentSizeChange={() => { if (reviewInputFocused.current) requestAnimationFrame(() => reviewScrollRef.current?.scrollToEnd({ animated: true })); }}
-              accessibilityLabel={t('library.shortReview')} placeholder={t('library.reviewPlaceholder')}
-              placeholderTextColor="rgba(36,32,29,0.68)" style={styles.reviewInput} />
-          </View>
+          <LibraryReviewPaper value={draft} onChangeText={setDraft}
+            onLayout={event => { reviewPaperY.current = event.nativeEvent.layout.y; }}
+            onFocus={() => {
+              reviewInputFocused.current = true;
+              revealReview();
+            }}
+            onBlur={() => { reviewInputFocused.current = false; }} />
           <View style={styles.reviewActions}>
-            <Pressable accessibilityRole="button" style={[styles.saveButton, styles.cancelButton]} onPress={() => {
-              setDraft(selected.review ?? '');
-              setSelectedId(null);
-            }}>
-              <HanddrawnFrame color="#8D847A" />
-              <ThemedText style={[styles.text, styles.detailText]}>{t('common.cancel')}</ThemedText>
-            </Pressable>
-            <Pressable accessibilityRole="button" style={styles.saveButton} onPress={saveReview}>
-              <PaperGrain opacity={0.46} />
-              <HanddrawnFrame color="#A49A90" />
-              <ThemedText style={[styles.text, { color: paper }]}>{t('common.save')}</ThemedText>
-            </Pressable>
+            <ReviewPaperButton variant="cancel" label={t('common.cancel')} onPress={() => leaveReview()} />
+            <ReviewPaperButton variant="save" label={t('common.save')} onPress={saveReview} />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('library.log.history')} style={styles.historyButton}
-            onPress={() => void (async () => {
+          <ReviewPaperButton variant="history" label={t('library.log.history')}
+            icon={<ReadingIcon name="book" size={18} color={detailInk} />} badge={!isPro && <ProLabel />}
+            onPress={async () => {
               tapHaptic('select');
               if (!await ensureReadingLog()) return;
               importPreviousReadingRecords(booksRef.current, save);
-              setSelectedId(null);
-              setLogBookId(selected.id);
-            })()}>
-            <PaperGrain opacity={0.46} />
-            <HanddrawnFrame color="#96AB9F" />
-            <ReadingIcon name="book" size={20} color={detailInk} />
-            <ThemedText style={[styles.text, styles.detailText]}>{t('library.log.history')}</ThemedText>
-            {!isPro && <ProLabel />}
-          </Pressable>
+              leaveReview(true);
+            }} />
         </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -710,21 +701,17 @@ const styles = StyleSheet.create({
   collection: { position: 'relative' },
   card: { position: 'absolute' },
   detailHeader: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
-  detailContent: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
-  bookSummary: { gap: 16, alignItems: 'center', marginBottom: 24 },
-  bookInfo: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },
+  detailContent: { paddingHorizontal: 24, paddingTop: 6, paddingBottom: 8 },
+  bookSummary: { gap: 8, alignItems: 'center' },
+  // Let the transparent strip above the punched edge share the link's bottom padding.
+  linkedSummary: { marginBottom: -12 },
+  bookInfo: { alignSelf: 'stretch', alignItems: 'center', gap: 2 },
   detailText: { color: detailInk },
   detailTitle: { textAlign: 'center', color: detailInk, fontSize: 24, lineHeight: 31 },
   detailAuthor: { textAlign: 'center', color: detailInk, fontSize: 16 },
   largeBook: { width: '42%', maxWidth: 176, marginBottom: 0 },
   closeButton: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
-  reviewPaper: { minHeight: 88, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(36,32,29,0.42)' },
-  rule: { position: 'absolute', top: 56, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(36,32,29,0.42)' },
-  reviewInput: { minHeight: 88, color: detailInk, paddingHorizontal: 4, paddingVertical: 4, fontSize: 17, lineHeight: 24, textAlignVertical: 'top', backgroundColor: 'transparent' },
   reviewActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
-  historyButton: { minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#E7EEE5' },
-  cancelButton: { backgroundColor: 'transparent' },
-  saveButton: { paddingHorizontal: 24, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: detailInk, borderRadius: 4, overflow: 'hidden' },
   coverSkeleton: { ...StyleSheet.absoluteFill, backgroundColor: '#E8E5DE', paddingHorizontal: '13%', paddingTop: '25%', gap: 5 },
   skeletonTitle: { width: '82%', height: 5, borderRadius: 2, backgroundColor: '#D2CEC6' },
   skeletonAuthor: { width: '52%', height: 3, borderRadius: 2, backgroundColor: '#D8D4CC' },
@@ -756,5 +743,5 @@ const styles = StyleSheet.create({
   author: { color: '#746D63', fontSize: 14 },
   emptyBoard: { justifyContent: 'center' },
   empty: { gap: 8, alignSelf: 'center', alignItems: 'center', padding: 12 },
-  action: { minHeight: 44, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  action: { minHeight: 44, marginTop: -2, flexDirection: 'row', gap: 6, alignItems: 'center' },
 });

@@ -12,7 +12,9 @@ import { ThemedText } from '@shared/ui/themed-text';
 import { buildSettingsPalette, SettingsInkFrame, settingsChromeStyles as chrome } from '../lib/settingsChrome';
 import { useProSubscription } from '../model/useProSubscription';
 import { SettingsPenIcon } from '../lib/settingsPen';
+import { CafeCalendarPreview } from '../../day-plan/ui/CafeCalendarPreview';
 import { CityCalendarPackCover } from '../../day-plan/ui/CityCalendarPackCover';
+import * as calendarTemplate from '../../../../docs/design/photo-diary/city-calendar-template.json';
 
 const PRO_SCREENS = {
   ko: {
@@ -181,8 +183,8 @@ function ProReveal({ children, style, delayMs = 0, offsetX = 0 }: { children: Re
 const CALENDAR_ATTACH_INTERVAL = 520;
 const CALENDAR_ATTACH_DURATION = 850;
 
-function CalendarWallEntry({ children, label, width, index, delayMs = index * CALENDAR_ATTACH_INTERVAL, shadow = true }: {
-  children: ReactNode; label: string; width: number; index: number; delayMs?: number; shadow?: boolean;
+function CalendarWallEntry({ children, label, width, index }: {
+  children: ReactNode; label: string; width: number; index: number;
 }) {
   const progress = useContext(RevealProgressContext);
   const visible = useContext(RevealVisibleContext);
@@ -192,13 +194,13 @@ function CalendarWallEntry({ children, label, width, index, delayMs = index * CA
     attachment.setValue(0);
     if (!visible) return;
     const animation = Animated.sequence([
-      Animated.delay(delayMs),
+      Animated.delay(index * CALENDAR_ATTACH_INTERVAL),
       Animated.timing(attachment, { toValue: 1, duration: CALENDAR_ATTACH_DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]);
     animation.start();
     return () => animation.stop();
-  }, [attachment, progress, visible, delayMs]);
-  return <Animated.View accessible accessibilityLabel={label} style={[shadow && styles.calendarWallCard, { width }, progress ? {
+  }, [attachment, progress, visible, index]);
+  return <Animated.View accessible accessibilityLabel={label} style={[styles.calendarWallCard, { width }, progress ? {
     opacity: attachment.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 1, 1] }),
     transform: [
       { translateY: attachment.interpolate({ inputRange: [0, 0.76, 1], outputRange: [-18, 1, 0] }) },
@@ -209,21 +211,14 @@ function CalendarWallEntry({ children, label, width, index, delayMs = index * CA
   </Animated.View>;
 }
 
-function CalendarWallCard({ pack, label, width, index, month }: {
-  pack: 'everyday' | 'warm-sepia' | 'season-winter' | 'citypop-retro' | 'textured-watercolor';
-  label: string; width: number; index: number; month: Date;
-}) {
-  return <CalendarWallEntry label={label} width={width} index={index}>
-    <CityCalendarPackCover width={width} month={month} pack={pack} borderRadius={0} cropToGrid={false} />
-  </CalendarWallEntry>;
-}
-
-function IllustratedCalendarShowcase({ titleColor, detailColor }: { titleColor: string; detailColor: string }) {
+function ProCalendarShowcase({ titleColor, detailColor }: { titleColor: string; detailColor: string }) {
   const { width: screenWidth } = useWindowDimensions();
   const { t } = useTranslation();
   const month = new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12);
   const wallWidth = Math.max(1, Math.min(screenWidth, 600) - 40);
   const cardWidth = Math.floor((wallWidth - 28) / 3);
+  const [templateWidth, templateHeight] = calendarTemplate.size;
+  const cardHeight = cardWidth * templateHeight / templateWidth;
   const items = [
     ['everyday', 'proPreview.calendarEveryday'],
     ['warm-sepia', 'proPreview.calendarSepia'],
@@ -236,16 +231,21 @@ function IllustratedCalendarShowcase({ titleColor, detailColor }: { titleColor: 
     <ThemedText style={[styles.showcaseTitle, { color: titleColor }]}>{t('proPreview.calendarShowcaseTitle')}</ThemedText>
     <ThemedText style={[styles.showcaseCopy, { color: detailColor }]}>{t('proPreview.calendarShowcaseDesc')}</ThemedText>
     <View testID="pro-calendar-photo-wall" style={styles.showcaseCovers}>
-      {items.map(([pack, label], index) => <CalendarWallCard key={pack} pack={pack} label={t(label)} width={cardWidth} index={index} month={month} />)}
-      <CalendarWallEntry width={cardWidth} index={items.length}
-        label={`${t('proPreview.futureCalendarsTitle')} ${t('proPreview.futureCalendarsDetail')}`}
-        delayMs={(items.length - 1) * CALENDAR_ATTACH_INTERVAL + CALENDAR_ATTACH_DURATION + 120} shadow={false}>
-        <View style={[styles.futureCalendar, { height: cardWidth * 1896 / 830, borderColor: detailColor }]}>
-          <ThemedText accessible={false} style={{ color: detailColor, fontSize: 26, lineHeight: 32 }}>+</ThemedText>
-          <ThemedText style={[styles.futureCalendarTitle, { color: titleColor }]}>{t('proPreview.futureCalendarsTitle')}</ThemedText>
-          <ThemedText style={[styles.futureCalendarDetail, { color: detailColor }]}>{t('proPreview.futureCalendarsDetail')}</ThemedText>
-        </View>
+      <CalendarWallEntry label="Daylight Café" width={cardWidth} index={0}>
+        <CafeCalendarPreview width={cardWidth} height={cardHeight} month={month} />
       </CalendarWallEntry>
+      {items.map(([pack, label], index) => (
+        <CalendarWallEntry key={pack} label={t(label)} width={cardWidth} index={index + 1}>
+          <CityCalendarPackCover width={cardWidth} month={month} pack={pack} borderRadius={0} cropToGrid={false} />
+        </CalendarWallEntry>
+      ))}
+    </View>
+    <View accessible style={[styles.futureCalendar, { borderColor: detailColor }]}>
+      <ThemedText accessible={false} style={{ color: detailColor, fontSize: 26, lineHeight: 32 }}>+</ThemedText>
+      <View style={{ flexShrink: 1 }}>
+        <ThemedText style={[styles.futureCalendarTitle, { color: titleColor }]}>{t('proPreview.futureCalendarsTitle')}</ThemedText>
+        <ThemedText style={[styles.futureCalendarDetail, { color: detailColor }]}>{t('proPreview.futureCalendarsDetail')}</ThemedText>
+      </View>
     </View>
   </View>;
 }
@@ -283,8 +283,8 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
   };
   const canSubmit = !subscription.busy && (subscription.isPro || (subscription.status === 'ready' && !!subscription.packages[selectedPlan]));
   const proColors = isDark
-    ? { crown: '#695624', selectedPlan: '#504427', panel: '#393326' }
-    : { crown: '#E9C568', selectedPlan: '#F5E5AB', panel: '#F6EED4' };
+    ? { selectedPlan: '#504427', panel: '#393326' }
+    : { selectedPlan: '#F5E5AB', panel: '#F6EED4' };
   const submit = async (restore = false) => {
     const result = await subscription.transact(restore ? undefined : selectedPlan);
     if (result === 'cancelled') return;
@@ -312,7 +312,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
     </View>)}
     <View style={styles.benefitFootnote}>
       <ThemedText style={[styles.storeBenefit, muted]}>{t('proPreview.futureFeatures')}</ThemedText>
-      <ThemedText style={[styles.description, muted]}>{t('proPreview.freeCalendars')}</ThemedText>
+      <ThemedText style={[styles.description, muted]}>{t('proPreview.freeCalendars', { name: t('calendar.basicCream.name') })}</ThemedText>
     </View>
   </>;
 
@@ -327,7 +327,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
       </View>
       <ProScrollContext.Provider value={scrollY}><Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 16 }]}>
         <View style={styles.hero}>
-          <View style={[styles.emblem, { backgroundColor: proColors.crown }]}><SettingsPenIcon name="pro.crown" size={38} color={p.title} /></View>
+          <View style={[styles.emblem, { backgroundColor: p.proCrownBg }]}><SettingsPenIcon name="pro.crown" size={38} color={p.title} /></View>
           <View style={styles.heroCopy}>
             <ThemedText style={[styles.title, text]}>{t('proPreview.title')}</ThemedText>
             <ThemedText style={[styles.subtitle, muted]}>{t('proPreview.subtitle')}</ThemedText>
@@ -383,7 +383,7 @@ export function ProPreviewPage({ onClose, onActivated, onBusyChange, storeItems 
             })}
           </View>
         </View>
-        <ProReveal><IllustratedCalendarShowcase titleColor={p.title} detailColor={p.desc} /></ProReveal>
+        <ProReveal><ProCalendarShowcase titleColor={p.title} detailColor={p.desc} /></ProReveal>
 
         {benefits}
       </Animated.ScrollView></ProScrollContext.Provider>
@@ -432,10 +432,9 @@ const styles = StyleSheet.create({
   showcaseCopy: { fontSize: 13, lineHeight: 21 },
   showcaseCovers: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start', columnGap: 14, rowGap: 22, paddingTop: 16, paddingBottom: 10 },
   calendarWallCard: { shadowColor: '#30291F', shadowOffset: { width: 1, height: 5 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 3 },
-  futureCalendar: { borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', padding: 8, gap: 10, alignItems: 'center', justifyContent: 'center' },
-  futureCalendarTitle: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
-  futureCalendarDetail: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
-  showcaseLabel: { maxWidth: '100%', fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  futureCalendar: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', padding: 14, gap: 12, alignItems: 'center', justifyContent: 'center' },
+  futureCalendarTitle: { fontSize: 14, lineHeight: 21 },
+  futureCalendarDetail: { fontSize: 12, lineHeight: 18 },
   heroCopy: { width: '100%', gap: 14, alignItems: 'center' },
   emblem: { alignSelf: 'center', width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   eyebrow: { fontSize: 14 },

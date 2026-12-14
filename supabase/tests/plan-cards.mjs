@@ -5,6 +5,8 @@ import { hikingDaylight } from '../functions/daily-recommendation/hikingDaylight
 import { planFields } from '../functions/daily-recommendation/planCardTypes.ts';
 
 const date = '2026-12-12';
+const preparation = '작업할 문서를 미리 내려받아 오프라인에서도 열리는지 확인하세요.';
+const advice = { field: 'next_step', name: preparation, detail: '', url: null };
 const today = '2026-12-10';
 const cafe = 'https://place.map.kakao.com/32819';
 const restaurant = 'https://www.diningcode.com/profile.php?rid=R801';
@@ -27,7 +29,7 @@ async function prepare(t, event, actions, sources = [], question = '', nearbyAre
     if (event.savedUrl) assert.equal(request.input.includes(event.savedUrl), false);
     return Response.json({status: 'completed', output: [
       {type: 'web_search_call', action: {sources: sources.map(url => ({url}))}},
-      {type: 'message', content: [{type: 'output_text', text: JSON.stringify({cards: [{index: 0, actions, question, questionKind: question ? 'ambiguous_name' : 'none', questionSubject: question ? event.title : ''}]})}]},
+      {type: 'message', content: [{type: 'output_text', text: JSON.stringify({cards: [{index: 0, preparation, actions, question, questionKind: question ? 'ambiguous_name' : 'none', questionSubject: question ? event.title : ''}]})}]},
     ]});
   });
   const [card] = await preparePlanCards([{date, time: '', ...event}], 'ko', 'test-key', today, nearbyArea);
@@ -50,7 +52,7 @@ test('keeps destination-specific stops and rejects generic content, unsourced UR
     step('meeting', '전주', [item('meeting_place', '회의 팁', article, '전주'), item('meal', '전주 한식', restaurant, '전주')]),
     step('meal', '부산', [item('meal', '전주 한식', restaurant, '전주'), item('meal', '부산 식당', cafe, '부산')]),
   ], [restaurant, article], '', '서울');
-  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meal',false,restaurant]]);
+  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meal',false,restaurant],['next_step',false,null]]);
 });
 
 test('combines movie, showtime and meal, preserves a known film and rejects the wrong date', async t => {
@@ -94,7 +96,7 @@ test('uses official edition-specific participation details and keeps ambiguity i
     ]),
     step('clarify',''),
   ], [trail], '어느 지역의 대회인가요?');
-  assert.deepEqual(card.items.map(x => [x.field,!!x.missing]), []);
+  assert.deepEqual(card.items, [advice]);
   assert.equal(card.question,'');
 });
 
@@ -125,7 +127,7 @@ test('gets both local solar times for the requested day only after resolving a s
   assert.equal(lookup.mock.callCount(),5);
 });
 
-test('an unresolved workspace never falls back to free-standing productivity advice or an invented constraint', async t => {
+test('an unresolved workspace keeps independent preparation without venue-based advice or invented constraints', async t => {
   const card = await prepare(t, {title:'도서관 근처에서 일하기', location:'마포', time:'13:00'}, [
     step('work','',[
       item('workspace','일하기','','',{status:'given'}),
@@ -134,7 +136,7 @@ test('an unresolved workspace never falls back to free-standing productivity adv
       item('meal','근처 식당',restaurant,'마포'),
     ]),
   ], [restaurant], '', '부산');
-  assert.deepEqual(card.items, []);
+  assert.deepEqual(card.items, [advice]);
 });
 
 test('preserves each explicit verified or missing user constraint in the same card', async t => {
@@ -250,7 +252,7 @@ test('uses the consented area for a conversational date plan when AI misses its 
 
 test('keeps a title-only date eligible for location recovery even when AI misclassifies it', async t => {
   const card = await prepare(t, {title:'데이트'}, [step('clarify','')]);
-  assert.deepEqual(card, {question:'', needsArea:true, items:[]});
+  assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
 });
 
 test('finds a date venue and restaurant around an explicit station without a district boundary', async t => {
@@ -283,7 +285,7 @@ test('recovers the location requirement for affirmative date plans while preserv
   for (const title of ['데이트할거야', '데이트 할 거예요', '주말에 데이트할 예정', '데이트하기', '🔖 데이트 할 거예요']) {
     await t.test(title, async sub => {
       const card = await prepare(sub, {title}, [followUp]);
-      assert.deepEqual(card, {question:'', needsArea:true, items:[]});
+      assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
     });
   }
   await t.test('cancellation', async sub => {
@@ -328,5 +330,5 @@ test('suppresses movie listings by the destination market, independent of app la
     item('film','Example Film',url,'뉴욕'),
     item('screening','19:00',url,'뉴욕'),
   ]), destinationCountry:'US'}], [url], '', '東京');
-  assert.deepEqual(card.items, []);
+  assert.deepEqual(card.items, [advice]);
 });

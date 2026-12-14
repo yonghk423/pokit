@@ -35,13 +35,13 @@ const itemSchema = object({
 });
 const actionSchema = object({ action: { type: 'string', enum: Object.keys(planFields).filter(key => key !== 'clarify') }, destination: str, destinationCountry: str, fixedFilm: str, fixedCinema: str, diningEvidence: str,
   fieldOrder: { type: 'array', items: { type: 'string', enum: slotNames } }, items: { type: 'array', items: itemSchema } });
-const cardSchema = object({ index: { type: 'integer' }, actions: { type: 'array', items: actionSchema } });
+const cardSchema = object({ preparation: { type: 'string', minLength: 1, maxLength: 240 }, index: { type: 'integer' }, actions: { type: 'array', items: actionSchema } });
 const localFields = new Set<PlanField>(['workspace','meeting_place','cafe','meal','outing','route','facility','screening','weather','sunrise','sunset']);
 const datedFields = new Set<PlanField>(['weather','sunrise','sunset','screening']);
 const officialFields = new Set<PlanField>(['screening','weather','sunrise','sunset','registration','event_schedule','assembly','start_time','admission','booking_window','booking_page','cancellation','departure','arrival','check_in','notice']);
 type RawItem = { evidence: string; field: PlanField; status: string; name: string; detail: string; url: string; sourceUrl: string; venueArea: string; forDate: string; authority: string };
 type RawAction = { action: PlanAction; destination: string; destinationCountry: string; fixedFilm: string; fixedCinema: string; diningEvidence?: string; fieldOrder: PlanField[]; items: RawItem[] };
-type RawCard = { index: number; actions: RawAction[] };
+type RawCard = { preparation: string; index: number; actions: RawAction[] };
 type Output = { type: string; action?: { url?: string; sources?: { url?: string }[] }; content?: { type: string; text?: string; annotations?: { url?: string }[] }[] };
 
 function sourceKey(raw: unknown) {
@@ -322,6 +322,16 @@ async function buildCard(raw: RawCard, event: PlanInput, nearbyArea: string, sou
     }
     return true;
   }));
+  // Keep venue-dependent advice gated above. This separate step needs no venue.
+  const missingPlace = steps.some(({ step, items }) => {
+    const primaryPlace = planFields[step.action].find(field => planVenueFields.has(field) || field === 'venue');
+    return primaryPlace && !items.some(item => item.field === primaryPlace && !item.missing && item.url);
+  });
+  if (steps.length && (!items.length || missingPlace) && !items.some(item => item.field === 'next_step')) {
+    const preparation = plain(raw.preparation, 240);
+    if (!preparation) throw Error('invalid_preparation');
+    items.push({ field: 'next_step', name: preparation, detail: '', url: null });
+  }
   if (event.savedUrl && !items.some(item => item.url === event.savedUrl)) {
     items.push({ field: 'saved_link', name: '', detail: '', url: event.savedUrl });
   }
@@ -353,7 +363,7 @@ export async function preparePlanCards(input: unknown, locale: RecommendationLoc
     body: JSON.stringify({ model, store: false, reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }],
       include: ['web_search_call.action.sources'], max_tool_calls: 10,
       max_output_tokens: 5200,
-      instructions: policy + '\n' + languageInstruction(locale), input: JSON.stringify({ today, nearbyArea, actionFields: planFields, events: publicInputs }),
+      instructions: policy + '\nAlways write preparation independently of search results. Give one concrete, event-specific action the user can take before the event, even without a location or verified sources. For example, for resume-based interview practice, choose one project and rehearse explaining a tradeoff and its outcome. Use the requested language. Never include a venue, URL, unverified fact, question, or generic encouragement.' + '\n' + languageInstruction(locale), input: JSON.stringify({ today, nearbyArea, actionFields: planFields, events: publicInputs }),
       text: { format: { type: 'json_schema', name: 'calendar_plan_cards', strict: true,
         schema: object({ cards: { type: 'array', items: cardSchema } }) } } }),
   });

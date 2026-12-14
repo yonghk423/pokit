@@ -390,7 +390,14 @@ export function SettingsPage() {
                   isPro ? t('settings.a11y.pro.manage', locale) : t('settings.a11y.pro.subscribe', locale)
                 }>
                 <View style={chrome.itemLeft}>
-                  <SettingsRowIcon name="pro.crown" color={p.icon} boxBg={p.iconBoxBg} border={p.iconBorder} shadow={p.shadow} />
+                  <SettingsRowIcon
+                    name="pro.crown"
+                    color={p.icon}
+                    roundBackgroundColor={isPro ? p.proCrownBg : undefined}
+                    boxBg={p.iconBoxBg}
+                    border={p.iconBorder}
+                    shadow={p.shadow}
+                  />
                   <View style={chrome.itemTextWrap}>
                     <ThemedText style={[chrome.itemTitle, { color: p.title }]} lightColor={p.title} darkColor={p.title}>
                       {isPro ? t('settings.pro.active', locale) : t('settings.pro.start', locale)}

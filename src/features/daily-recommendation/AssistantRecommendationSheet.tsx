@@ -477,7 +477,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
           {date && <ThemedText style={[styles.eventDate, { color: muted }]}>{[`${date.getMonth() + 1}/${date.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}</ThemedText>}
           <ThemedText style={[styles.eventTitle, { color: heading, flexShrink: 1 }]}>{pick.event.title}</ThemedText>
         </View>
-        <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted}
+        <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted} rule={rule}
           open={url => open(pick, url)}
           save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.details' }, 'assistant.compactSave', true)}
           request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }, JSON.parse(linkedPlans)).catch(() => setPlanFailed(true)); }} />
@@ -527,9 +527,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
               <Svg accessible={false} width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.4}>
                 <Path d={pick.category === 'restaurant' ? 'M2 10h20c-1 9-6 10-10 10S3 19 2 10Zm6 11h8M8 7c2-2-1-3 1-5m5 5c2-2-1-3 1-5' : 'M3 9h14v5a7 7 0 0 1-14 0Zm14 1h2a3 3 0 0 1 0 6h-2M2 22h18M7 6c2-2-1-3 1-5m4 5c2-2-1-3 1-5'} />
               </Svg>
-            ) : pick.category === 'nearby_place' ? (
-              <ExpoImage accessible={false} source={require('./outing-arch.webp')} tintColor={ink} style={{ width: 24, height: 24 }} />
-            ) : (
+            ) : pick.category !== 'nearby_place' && (
               <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
             )}
             {eventDate && <ThemedText style={[styles.eventDate, { color: muted }]}>
@@ -686,7 +684,10 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                 {section.key !== 'plans' && section.picks.length === 0 && state === 'ready' && !updating &&
                   <ThemedText style={[styles.reason, { color: muted }]}>{t(section.key === 'reading' ? 'assistant.readingEmpty' : 'assistant.empty')}</ThemedText>}
                 {section.key === 'outing' ? <>
-                  {seoul && <ThemedText style={{ color: muted }}>{t('assistant.seoulBasis')}</ThemedText>}
+                  {seoul && <View style={styles.seoulBasisRow}>
+                    <ThemedText style={{ color: muted, flexShrink: 1 }}>{t('assistant.seoulBasis')}</ThemedText>
+                    <ExpoImage accessible={false} source={require('./outing-arch.webp')} tintColor={ink} style={styles.seoulBasisIcon} />
+                  </View>}
                   {section.picks.filter(pick => !isFoodPick(pick)).map(renderPick)}
                   <View style={[styles.neighborhood, { borderColor: rule }]}>
                     <View style={styles.locationRow}>
@@ -877,6 +878,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: recommendationTitleSize, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3 },
   sectionCount: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
   sectionBody: { paddingTop: 2, paddingBottom: 8 },
+  seoulBasisRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  seoulBasisIcon: { width: 24, height: 24 },
   cardSummary: { flexDirection: 'row', gap: 12 },
   cardCopy: { flex: 1, minWidth: 0, gap: 4 },
   bookSummary: { gap: 12 },

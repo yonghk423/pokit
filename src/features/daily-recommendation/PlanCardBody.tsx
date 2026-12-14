@@ -19,17 +19,18 @@ function cachedVenueLink(original: string, name: string) {
   return replaceNaverMapSearch(original, name);
 }
 
-export function PlanCardBody({ card, failed, busy, ink, muted, open, save, request }: {
-  card?: PlanCard; failed: boolean; busy: boolean; ink: string; muted: string;
+export function PlanCardBody({ card, failed, busy, ink, muted, rule, open, save, request }: {
+  card?: PlanCard; failed: boolean; busy: boolean; ink: string; muted: string; rule: string;
   open: (url: string) => void; save: (item: PlanItem, name: string) => ReactNode; request: (answer?: string) => void;
 }) {
   const { t } = useTranslation();
   return <View style={styles.body}>
-    {card?.items.filter(item => !item.missing).map((item, index) => {
+    {card?.items.filter(item => !item.missing).map((item, index, visible) => {
       const label = t(`assistant.planField.${item.field}`);
       const originalUrl = isPublicRecommendationUrl(item.url) ? item.url : null;
       const url = originalUrl && planVenueFields.has(item.field) ? cachedVenueLink(originalUrl, item.name) : originalUrl;
-      return <View key={index} style={styles.item}>
+      const newGroup = index > 0 && visible[index - 1].field !== item.field;
+      return <View key={index} style={[styles.item, newGroup && styles.groupStart, newGroup && { borderTopColor: rule }]}>
         <View style={styles.label}><PlanFieldIcon field={item.field} color={muted} />
           <ThemedText style={{ color: muted, fontSize: 12 }}>{label}</ThemedText>
         </View>
@@ -43,6 +44,7 @@ export function PlanCardBody({ card, failed, busy, ink, muted, open, save, reque
             </Svg>
             <ThemedText style={{ color: ink, fontSize: 13, textAlign: 'center' }}>{t('assistant.details')}</ThemedText>
           </Pressable>
+          <View accessible={false} style={[styles.actionDivider, { backgroundColor: rule }]} />
           {save(url === item.url ? item : { ...item, url }, item.name || label)}
         </View>}
       </View>;
@@ -58,6 +60,8 @@ export function PlanCardBody({ card, failed, busy, ink, muted, open, save, reque
 
 const styles = StyleSheet.create({
   body: { gap: 12 }, item: { gap: 3 }, label: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  groupStart: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  actionDivider: { width: StyleSheet.hairlineWidth, height: 16 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   detail: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 6 },
 });

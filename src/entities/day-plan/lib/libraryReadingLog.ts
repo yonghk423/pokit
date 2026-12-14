@@ -6,8 +6,15 @@ import { resolveReadingBookAuthor, resolveReadingBookCoverUrl, resolveReadingBoo
 
 export type ReadingPeriod = 'Monthly' | 'Yearly';
 
+function progressPage(record?: LibraryReadingRecord, before?: string) {
+  // Older notes could retain the typed start even when no pages were read.
+  const entries = Object.entries(record?.days ?? {}).filter(([date, day]) =>
+    (!before || date < before) && (!day.memo || pagesToReadFromLog(day) > 0));
+  return resolveFurthestReadingTargetPage(Object.fromEntries(entries), record?.previousPage ?? 0);
+}
+
 export function currentBookPage(book: Book) {
-  return resolveFurthestReadingTargetPage(book.reading?.days ?? {}, book.reading?.previousPage ?? 0);
+  return progressPage(book.reading);
 }
 
 /** A day spent reading two books still counts as one reading day. */
@@ -31,19 +38,25 @@ export function readingRecord(book: Book): LibraryReadingRecord {
 }
 
 export function precedingPage(book: Book, date: string) {
-  const earlier = Object.entries(book.reading?.days ?? {}).filter(([key]) => key < date);
-  return resolveFurthestReadingTargetPage(Object.fromEntries(earlier), book.reading?.previousPage ?? 0);
+  return progressPage(book.reading, date);
 }
 
 export function changeReadingDay(book: Book, date: string, log: LibraryReadingDay | null): Book {
   const record = readingRecord(book);
+  const previous = record.days[date];
   const days = { ...record.days };
+  // A memo is not a page jump, even if the user typed a different starting position.
+  if (log && !pagesToReadFromLog(log)) {
+    const position = precedingPage(book, date);
+    log = { ...log, startPage: position, targetPage: position };
+  }
   if (log) days[date] = log;
   else delete days[date];
 
-  if (log || record.days[date]) {
-    let oldEnd = record.days[date]?.targetPage ?? precedingPage(book, date);
-    let newEnd = log?.targetPage ?? precedingPage(book, date);
+  if (log || previous) {
+    let oldEnd = previous?.targetPage ?? precedingPage(book, date);
+    // Remove only the pages read that day, including when reading started mid-book.
+    let newEnd = log && pagesToReadFromLog(log) ? log.targetPage : previous?.startPage ?? oldEnd;
     for (const key of Object.keys(days).sort()) {
       if (key <= date) continue;
       const later = days[key];
@@ -55,13 +68,33 @@ export function changeReadingDay(book: Book, date: string, log: LibraryReadingDa
       newEnd = nextEnd;
     }
   }
+  return updateProgress(book, { ...record, days });
+}
+
+function updateProgress(book: Book, record: LibraryReadingRecord): Book {
   const base = record.statusBeforeProgress ?? record.status;
-  const progress = resolveFurthestReadingTargetPage(days, record.previousPage ?? 0);
-  const hasRead = Object.values(days).some(day => pagesToReadFromLog(day) > 0);
+  const progress = progressPage(record);
+  const hasRead = Object.values(record.days).some(day => pagesToReadFromLog(day) > 0);
   let status = base;
   if (hasRead && book.totalPages && progress >= book.totalPages) status = 'done';
   else if (hasRead && base === 'want') status = 'reading';
-  return { ...book, reading: { ...record, days, status, statusBeforeProgress: status === base ? undefined : base } };
+  return { ...book, reading: { ...record, status, statusBeforeProgress: status === base ? undefined : base } };
+}
+
+export function changeBookOptions(book: Book, totalPages: number | undefined, status?: LibraryReadingRecord['status']): Book {
+  const next = { ...book, totalPages };
+  const record = readingRecord(book);
+  if (status && (status !== record.status || totalPages !== book.totalPages)) {
+    return { ...next, reading: { ...record, status, statusBeforeProgress: undefined } };
+  }
+  return book.reading && totalPages !== book.totalPages ? updateProgress(next, record) : next;
+}
+
+export function datedBookUpdate(current: Book, changed: Book, now: number): Book {
+  const completedAt = changed.reading?.status !== 'done'
+    ? undefined
+    : current.reading?.status === 'done' ? current.completedAt : now;
+  return { ...changed, completedAt, updatedAt: now };
 }
 
 /** Import the previous routine's books once. Catalogue IDs identify editions, titles do not. */

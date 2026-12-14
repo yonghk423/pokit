@@ -858,6 +858,10 @@ it('preserves the three Seoul districts and replaces both food lists on a neighb
   const titles = () => tree.root.findAll(node => String(node.type) === 'Text' &&
     typeof node.props.children === 'string' && / · [가-힣]+구$/.test(node.props.children)).map(node => node.props.children as string);
   act(() => { pressable(tree, 'assistant.sectionOuting').props.onPress(); });
+  const seoulLabel = tree.root.findByProps({ children: 'assistant.seoulBasis' });
+  const archIcons = tree.root.findAllByType(Image).filter(node => node.props.source === require('./outing-arch.webp'));
+  expect(archIcons).toHaveLength(1);
+  expect(seoulLabel.parent?.children).toEqual([seoulLabel, archIcons[0]]);
   const before = titles();
   expect(new Set(before.map(value => value.split(' · ')[1])).size).toBe(3);
   expect(before).toHaveLength(3);

@@ -15,6 +15,7 @@ export type SettingsPalette = {
   title: string;
   desc: string;
   icon: string;
+  proCrownBg: string;
   iconBoxBg: string;
   iconBorder: string;
   shadow: string;
@@ -39,6 +40,7 @@ export function buildSettingsPalette(isDark: boolean): SettingsPalette {
     title: ink,
     desc: isDark ? '#D5D0C5' : '#625E55',
     icon: ink,
+    proCrownBg: isDark ? '#695624' : '#E9C568',
     iconBoxBg: 'transparent',
     iconBorder: isDark ? 'rgba(255,255,255,0.55)' : '#000000',
     shadow: isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(24, 26, 46, 0.22)',
@@ -57,13 +59,14 @@ export function buildSettingsPalette(isDark: boolean): SettingsPalette {
  * Use the same solid ink and variable nib pressure as the menu frames.
  */
 export function SettingsRowIcon({
-  name, color, showBadge = false, badgeRingColor = RetroFlatColors.light.bg,
+  name, color, roundBackgroundColor, showBadge = false, badgeRingColor = RetroFlatColors.light.bg,
 }: {
   name: string; color: string; boxBg: string; border: string; shadow: string;
+  roundBackgroundColor?: string;
   showBadge?: boolean; badgeRingColor?: string;
 }) {
-  return <View style={styles.iconShell}>
-    <SettingsPenIcon name={name} size={32} color={color} />
+  return <View style={[styles.iconShell, roundBackgroundColor && { backgroundColor: roundBackgroundColor, borderRadius: 18 }]}>
+    <SettingsPenIcon name={name} size={roundBackgroundColor ? 24 : 32} color={color} />
     {showBadge ? <View pointerEvents="none" style={[styles.badge, { borderColor: badgeRingColor }]} /> : null}
   </View>;
 }

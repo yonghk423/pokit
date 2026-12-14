@@ -1,4 +1,4 @@
-import { changeReadingDay, currentBookPage, importRoutineLibrary, precedingPage, readingTotals } from './libraryReadingLog';
+import { changeBookOptions, changeReadingDay, currentBookPage, datedBookUpdate, importRoutineLibrary, precedingPage, readingTotals } from './libraryReadingLog';
 import type { Book } from './libraryBooks';
 
 const book: Book = { id: 'yes24:123', title: 'Book', author: 'Author', cover: '', review: 'My review', totalPages: 197 };
@@ -60,4 +60,54 @@ it('moves an existing continuation after editing the previous day without changi
   expect(updated.reading?.days[last]).toEqual({ startPage: 30, targetPage: 40, memo: 'Next' });
   expect(currentBookPage(updated)).toBe(40);
   expect(readingTotals([updated], '2026-11')).toEqual({ pages: 40, days: 2, average: 20 });
+});
+
+it('does not advance or complete the book when only a note was recorded', () => {
+  const started = changeReadingDay(book, first, { startPage: 0, targetPage: 25 });
+  const note = changeReadingDay(started, last, { startPage: 197, targetPage: 197, memo: 'Look this up' });
+  expect(currentBookPage(note)).toBe(25);
+  expect(note.reading?.status).toBe('reading');
+  expect(note.reading?.days[last].memo).toBe('Look this up');
+  expect(readingTotals([note], '2026-11')).toEqual({ pages: 25, days: 1, average: 25 });
+});
+
+it('ignores stale page numbers from older notes without rewriting the stored data', () => {
+  const oldNote = { startPage: 197, targetPage: 197, memo: 'note' };
+  const legacy: Book = { ...book, reading: { status: 'reading', days: {
+    [first]: { startPage: 0, targetPage: 25 }, [last]: oldNote,
+  } } };
+  expect(currentBookPage(legacy)).toBe(25);
+  expect(precedingPage(legacy, '2026-12-01')).toBe(25);
+  expect(oldNote.targetPage).toBe(197);
+});
+
+it('deleting a log with an independent start does not zero out the starting position of its continuation', () => {
+  const a = changeReadingDay(book, first, { startPage: 50, targetPage: 70 });
+  const b = changeReadingDay(a, last, { startPage: 70, targetPage: 80, memo: 'Next' });
+  expect(changeReadingDay(b, first, null).reading?.days[last]).toEqual({ startPage: 50, targetPage: 60, memo: 'Next' });
+});
+
+it('reconciles automatic completion dates when a page count is supplied and corrected', () => {
+  const a = changeReadingDay({ ...book, totalPages: undefined }, first, { startPage: 0, targetPage: 197 });
+  const b = datedBookUpdate(a, changeBookOptions(a, 197), 100);
+  expect(b.reading?.status).toBe('done');
+  expect(b.completedAt).toBe(100);
+  const edited = datedBookUpdate(b, changeReadingDay(b, last, { startPage: 197, targetPage: 197, memo: 'Afterword' }), 200);
+  expect(edited.completedAt).toBe(100);
+  const longer = datedBookUpdate(edited, changeBookOptions(edited, 210), 300);
+  expect(longer.reading?.status).toBe('reading');
+  expect(longer.completedAt).toBeUndefined();
+  const manual = datedBookUpdate(longer, changeBookOptions(longer, 210, 'done'), 400);
+  expect(changeBookOptions(manual, 220).reading?.status).toBe('done');
+  expect(manual.completedAt).toBe(400);
+});
+
+it('keeps an independent reading session intact when backfilling through a note', () => {
+  const a = changeReadingDay(book, first, { startPage: 0, targetPage: 10 });
+  const b = changeReadingDay(a, '2026-11-07', { startPage: 10, targetPage: 10, memo: 'idea' });
+  const c = changeReadingDay(b, last, { startPage: 80, targetPage: 90 });
+  const d = changeReadingDay(c, first, { startPage: 0, targetPage: 15 });
+  expect(d.reading?.days['2026-11-07']).toEqual({ startPage: 15, targetPage: 15, memo: 'idea' });
+  expect(d.reading?.days[last]).toEqual(c.reading?.days[last]);
+  expect(readingTotals([d], '2026-11')).toEqual({ pages: 25, days: 2, average: 13 });
 });
