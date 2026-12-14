@@ -1,5 +1,5 @@
 export { openAppStoreWriteReview } from './openAppStoreReview';
-export { requestAppReviewIfDue } from './requestAppReviewIfDue';
+export { requestAppReviewIfDue, startAppReviewChecks } from './requestAppReviewIfDue';
 export { openSupportMailComposer } from './openSupportMail';
 export { shareAppWithFriends } from './shareApp';
 export {

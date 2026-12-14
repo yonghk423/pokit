@@ -1,78 +1,52 @@
-import {
-  APP_REVIEW_MIN_USE_MS,
-  decideAppReviewPrompt,
-  hasPriorCalendarDayUse,
-  localCalendarDateKey,
-} from './appReviewEligibility';
+import { decideAppReviewPrompt } from './appReviewEligibility';
 
-const NOW = Date.parse('2026-10-12T03:00:00.000Z');
-const TODAY = localCalendarDateKey(NOW);
+const firstOpenedAt = '2026-12-14T23:59:00.000+09:00';
+const firstOpen = Date.parse(firstOpenedAt);
+const oneDay = 24 * 60 * 60 * 1000;
 
 describe('decideAppReviewPrompt', () => {
-  it('treats a calendar date before today as prior use', () => {
-    expect(hasPriorCalendarDayUse(['2026-10-11', 'not-a-date'], TODAY)).toBe(true);
-    expect(hasPriorCalendarDayUse([TODAY], TODAY)).toBe(false);
+  it('records the first open without asking', () => {
+    expect(decideAppReviewPrompt({ record: null, nowMs: firstOpen })).toEqual({
+      record: { firstOpenedAt: new Date(firstOpen).toISOString() },
+      request: false,
+    });
   });
 
-  it('records the first open and waits when there is no earlier use', () => {
-    const decision = decideAppReviewPrompt({
-      record: null,
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: false,
+  it.each([-1, 0, 60_000, oneDay - 1])('waits after %i ms even across midnight', elapsed => {
+    const record = { firstOpenedAt };
+    expect(decideAppReviewPrompt({ record, nowMs: firstOpen + elapsed })).toEqual({
+      record,
+      request: false,
     });
-    expect(decision.request).toBe(false);
-    expect(decision.record.firstOpenedAt).toBe(new Date(NOW).toISOString());
-    expect(decision.record.requestedAt).toBeUndefined();
   });
 
-  it('asks when launched again on the same day without prior day use', () => {
-    const firstLaunch = decideAppReviewPrompt({
-      record: null,
-      nowMs: NOW - 60_000,
-      todayKey: TODAY,
-      priorDayUse: false,
+  it.each([oneDay, 3 * oneDay])('asks on a return after %i ms', elapsed => {
+    const nowMs = firstOpen + elapsed;
+    expect(decideAppReviewPrompt({ record: { firstOpenedAt }, nowMs })).toEqual({
+      record: { firstOpenedAt, requestedAt: new Date(nowMs).toISOString() },
+      request: true,
     });
-    const secondLaunch = decideAppReviewPrompt({
-      record: firstLaunch.record,
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: false,
-    });
-    expect(secondLaunch.request).toBe(true);
-    expect(secondLaunch.record.requestedAt).toBe(new Date(NOW).toISOString());
   });
 
-  it('asks once after a full day of use', () => {
-    const first = new Date(NOW - APP_REVIEW_MIN_USE_MS).toISOString();
-    const decision = decideAppReviewPrompt({
-      record: { firstOpenedAt: first },
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: false,
+  it('honors requests made by earlier versions before the 24-hour threshold', () => {
+    const record = { firstOpenedAt, requestedAt: new Date(firstOpen + 60_000).toISOString() };
+    expect(decideAppReviewPrompt({ record, nowMs: firstOpen + 2 * oneDay })).toEqual({
+      record,
+      request: false,
     });
-    expect(decision.request).toBe(true);
-    expect(decision.record.requestedAt).toBe(new Date(NOW).toISOString());
   });
 
-  it('asks existing users who already have a previous day on record', () => {
-    const decision = decideAppReviewPrompt({
-      record: null,
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: true,
+  it('waits a full 30 days from the last request, even when the first request was late', () => {
+    const lastRequest = firstOpen + 8 * oneDay;
+    const record = { firstOpenedAt, requestedAt: new Date(lastRequest).toISOString() };
+    const nextRequest = lastRequest + 30 * oneDay;
+    expect(decideAppReviewPrompt({ record, nowMs: nextRequest - 1 })).toEqual({
+      record,
+      request: false,
     });
-    expect(decision.request).toBe(true);
-  });
-
-  it('does not ask again after a request was stored', () => {
-    const decision = decideAppReviewPrompt({
-      record: { firstOpenedAt: new Date(NOW - APP_REVIEW_MIN_USE_MS).toISOString(), requestedAt: '2026-10-11T00:00:00.000Z' },
-      nowMs: NOW,
-      todayKey: TODAY,
-      priorDayUse: true,
+    expect(decideAppReviewPrompt({ record, nowMs: nextRequest })).toEqual({
+      record: { firstOpenedAt, requestedAt: new Date(nextRequest).toISOString() },
+      request: true,
     });
-    expect(decision.request).toBe(false);
-    expect(decision.record.requestedAt).toBe('2026-10-11T00:00:00.000Z');
   });
 });

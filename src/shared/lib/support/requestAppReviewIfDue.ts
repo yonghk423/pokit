@@ -1,14 +1,9 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { Platform } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
-import {
-  loadAppReviewPrompt,
-  loadHistoryDailyStats,
-  saveAppReviewPrompt,
-  type AppReviewPromptRow,
-} from '@shared/lib/storage';
+import { loadAppReviewPrompt, saveAppReviewPrompt } from '@shared/lib/storage/appReviewPromptStorage';
 
-import { decideAppReviewPrompt, hasPriorCalendarDayUse, localCalendarDateKey } from './appReviewEligibility';
+import { decideAppReviewPrompt } from './appReviewEligibility';
 
 type ExpoStoreReviewNative = {
   isAvailableAsync?: () => Promise<boolean>;
@@ -25,6 +20,7 @@ export async function requestSystemAppReview(): Promise<boolean> {
   if (!native?.requestReview) return false;
   try {
     if (native.isAvailableAsync && !(await native.isAvailableAsync())) return false;
+    if (AppState.currentState !== 'active') return false;
     await native.requestReview();
     return true;
   } catch {
@@ -32,48 +28,41 @@ export async function requestSystemAppReview(): Promise<boolean> {
   }
 }
 
-function sameRecord(a: AppReviewPromptRow | null, b: AppReviewPromptRow): boolean {
-  return a?.firstOpenedAt === b.firstOpenedAt && a?.requestedAt === b.requestedAt;
+/** 첫 화면이 준비된 뒤 시작한다. 알림 센터 등으로 인한 일시적 inactive 상태는 복귀로 세지 않는다. */
+export function startAppReviewChecks() {
+  if (Platform.OS === 'web') return;
+  let awaitingEntry = true;
+  function onStateChange(state: AppStateStatus) {
+    if (state === 'background') awaitingEntry = true;
+    if (state !== 'active' || !awaitingEntry) return;
+    awaitingEntry = false;
+    void requestAppReviewIfDue();
+  }
+
+  const subscription = AppState.addEventListener('change', onStateChange);
+  onStateChange(AppState.currentState);
+  return () => subscription.remove();
 }
 
-/** 같은 실행에서 스플래시 효과가 두 번 돌아도 평가 창은 한 번만 판단한다. */
+/** 진행 중인 요청만 공유하고, 다음 복귀 때는 경과 시간을 다시 확인한다. */
 let reviewDueCheck: Promise<void> | null = null;
 
-/**
- * 스플래시가 닫힌 뒤 호출한다.
- * 처음 연 시각을 남기고, 다음 실행이나 이전 날짜 사용 기록을 확인해 평가를 요청한다.
- * 이미 요청한 기록이 있으면 건너뛴다.
- */
 export function requestAppReviewIfDue(nowMs = Date.now()): Promise<void> {
-  if (reviewDueCheck) return reviewDueCheck;
-  reviewDueCheck = runAppReviewIfDue(nowMs);
+  reviewDueCheck ??= runAppReviewIfDue(nowMs).finally(() => {
+    reviewDueCheck = null;
+  });
   return reviewDueCheck;
 }
 
 async function runAppReviewIfDue(nowMs: number): Promise<void> {
   try {
     const existing = loadAppReviewPrompt();
-    const todayKey = localCalendarDateKey(nowMs);
-    const decision = decideAppReviewPrompt({
-      record: existing,
-      nowMs,
-      todayKey,
-      priorDayUse: hasPriorCalendarDayUse(
-        loadHistoryDailyStats().map((row) => row.dateKey),
-        todayKey,
-      ),
-    });
-
+    const decision = decideAppReviewPrompt({ record: existing, nowMs });
     if (!decision.request) {
-      if (!sameRecord(existing, decision.record)) saveAppReviewPrompt(decision.record);
+      if (!existing) saveAppReviewPrompt(decision.record);
       return;
     }
-
-    const asked = await requestSystemAppReview();
-    const next = asked
-      ? decision.record
-      : { firstOpenedAt: decision.record.firstOpenedAt };
-    if (!sameRecord(existing, next)) saveAppReviewPrompt(next);
+    if (await requestSystemAppReview()) saveAppReviewPrompt(decision.record);
   } catch {
     // 평가 창 실패가 앱 시작을 막지 않게 한다.
   }

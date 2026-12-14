@@ -1,56 +1,31 @@
-/** 처음 연 시각부터 이 시간이 지나면 평가 창을 요청한다. */
-export const APP_REVIEW_MIN_USE_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const APP_REVIEW_MIN_USE_MS = DAY_MS;
+export const APP_REVIEW_REPEAT_INTERVAL_MS = 30 * DAY_MS;
 
 export type AppReviewPromptRecord = {
   firstOpenedAt: string;
+  /** 시스템이 요청을 오류 없이 처리한 마지막 시각. 실제 표시 여부는 알 수 없다. */
   requestedAt?: string;
 };
 
-/** 로컬 캘린더 `YYYY-MM-DD`. 히스토리 dateKey와 같은 기준이다. */
-export function localCalendarDateKey(nowMs: number): string {
-  const d = new Date(nowMs);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-export function hasPriorCalendarDayUse(dateKeys: readonly string[], todayKey: string): boolean {
-  return dateKeys.some((key) => key < todayKey && /^\d{4}-\d{2}-\d{2}$/.test(key));
-}
-
-/**
- * 이전 실행이 기록돼 있거나 기존 이용 기간 조건을 충족하면 시스템 평가를 요청한다.
- * 이미 요청한 기록이 있으면 건너뛴다.
- */
-export function decideAppReviewPrompt(input: {
+export function decideAppReviewPrompt({ record, nowMs }: {
   record: AppReviewPromptRecord | null;
   nowMs: number;
-  todayKey: string;
-  priorDayUse: boolean;
 }): { record: AppReviewPromptRecord; request: boolean } {
-  const parsed = input.record?.firstOpenedAt ? Date.parse(input.record.firstOpenedAt) : Number.NaN;
-  const hasPreviousLaunch = Number.isFinite(parsed);
-  const firstOpenedAt = hasPreviousLaunch
-    ? input.record!.firstOpenedAt
-    : new Date(input.nowMs).toISOString();
-
-  const kept: AppReviewPromptRecord = input.record?.requestedAt
-    ? { firstOpenedAt, requestedAt: input.record.requestedAt }
-    : { firstOpenedAt };
-
-  if (kept.requestedAt) {
-    return { record: kept, request: false };
+  if (!record) {
+    return { record: { firstOpenedAt: new Date(nowMs).toISOString() }, request: false };
   }
 
-  const elapsed = input.nowMs - Date.parse(firstOpenedAt);
-  const usedLongEnough = input.priorDayUse || elapsed >= APP_REVIEW_MIN_USE_MS;
-  if (!hasPreviousLaunch && !usedLongEnough) {
-    return { record: kept, request: false };
+  const firstEligibleAt = Date.parse(record.firstOpenedAt) + APP_REVIEW_MIN_USE_MS;
+  const nextEligibleAt = record.requestedAt
+    ? Math.max(firstEligibleAt, Date.parse(record.requestedAt) + APP_REVIEW_REPEAT_INTERVAL_MS)
+    : firstEligibleAt;
+  if (!Number.isFinite(nowMs) || !Number.isFinite(nextEligibleAt) || nowMs < nextEligibleAt) {
+    return { record, request: false };
   }
 
   return {
-    record: { firstOpenedAt, requestedAt: new Date(input.nowMs).toISOString() },
+    record: { ...record, requestedAt: new Date(nowMs).toISOString() },
     request: true,
   };
 }

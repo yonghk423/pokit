@@ -26,7 +26,7 @@ import { resolveStatusBarStyle } from '@app/AppStatusBar';
 import { SPLASH_BACKGROUND_COLOR, useAppBootstrap, useCityPopFonts } from '@app/index';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { i18n } from '@shared/lib/i18n';
-import { requestAppReviewIfDue } from '@shared/lib/support';
+import { startAppReviewChecks } from '@shared/lib/support';
 
 import { RetroFlatColors } from '@shared/config/retroFlat';
 
@@ -111,7 +111,6 @@ export default function RootLayout() {
         presentedFrame = requestAnimationFrame(() => {
           if (!active) return;
           setAppPresented(true);
-          void requestAppReviewIfDue();
         });
       }).catch(() => {});
     });
@@ -121,6 +120,10 @@ export default function RootLayout() {
       if (presentedFrame !== undefined) cancelAnimationFrame(presentedFrame);
     };
   }, [showSplash]);
+
+  useEffect(() => {
+    if (appPresented) return startAppReviewChecks();
+  }, [appPresented]);
 
   return (
     <I18nextProvider i18n={i18n}>
