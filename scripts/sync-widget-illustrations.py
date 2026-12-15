@@ -59,9 +59,13 @@ def save_comic_jpg(scene_id: str, source: Path, max_w: int = 720, quality: int =
 
 
 if not scenes_only:
+    # The widget resolves routine IDs dynamically, but control names are explicit in Swift.
+    widget_support = (cat.parent / 'DayPlanWidgetSupport.swift').read_text(encoding='utf-8')
     for folder, prefix in [('routine-icons', 'routine_'), ('control-illustrations', 'control_')]:
         for p in sorted((root / 'assets' / folder).glob('*.webp')):
             if '@' in p.stem:
+                continue
+            if prefix == 'control_' and f'"{prefix}{p.stem}"' not in widget_support:
                 continue
             high = p.with_name(p.stem + '@3x.webp')
             save_icon_png(prefix + p.stem, high if high.exists() else p)

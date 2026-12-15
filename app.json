@@ -2,15 +2,11 @@
   "expo": {
     "name": "Daylight",
     "slug": "pokit",
-    "version": "2.5.35",
+    "version": "2.5.36",
     "orientation": "portrait",
     "icon": "./assets/daylight-photo-calendar-icon.png",
     "scheme": "pokit",
     "userInterfaceStyle": "automatic",
-    "notification": {
-      "icon": "./assets/daylight-photo-calendar-icon.png",
-      "color": "#000000"
-    },
     "newArchEnabled": true,
     "locales": {
       "en": "./locales/en.json",
@@ -22,7 +18,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.yonghee.pokit",
-      "buildNumber": "187",
+      "buildNumber": "188",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["instagram"],
@@ -53,11 +49,10 @@
       }
     },
     "android": {
-      "version": "2.5.35",
-      "versionCode": 187,
+      "version": "2.5.36",
+      "versionCode": 188,
       "adaptiveIcon": {
-        "backgroundColor": "#F2B4C7",
-        "foregroundImage": "./assets/daylight-photo-calendar-icon.png"
+        "backgroundColor": "#F2B4C7"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -113,14 +108,6 @@
             "image": "./assets/splash-store-counter.png",
             "enableFullScreenImage_legacy": true
           }
-        }
-      ],
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/daylight-photo-calendar-icon.png",
-          "color": "#000000",
-          "defaultChannel": "default"
         }
       ],
       [

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { t } from '@shared/lib/i18n';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { kstDayKey } from './cache';
@@ -6,6 +6,7 @@ import { kstDayKey } from './cache';
 export const reminderId = 'diary-assistant-daily';
 const storageKey = 'pokit:diary-assistant:reminder-time';
 const enabledKey = 'pokit:diary-assistant:reminder-enabled';
+const androidPromptKey = 'pokit:diary-assistant:android-permission-requested';
 export const defaultReminderTime = '08:00';
 // One-off alarms let each day carry its own recommendation; the app extends this window whenever it opens.
 const horizonDays = 14;
@@ -13,11 +14,19 @@ const validTime = (time: unknown): time is string => typeof time === 'string' &&
 const isReminder = (id: string) => id === reminderId || id.startsWith(reminderId + ':');
 
 function nativeNotifications() {
-  // Load native notifications only when the native settings section uses them.
+  // Keep the native module out of the web startup path.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('expo-notifications') as typeof import('expo-notifications');
 }
 type Notifications = ReturnType<typeof nativeNotifications>;
+
+function isUndecided(permission: import('expo-notifications').NotificationPermissionsStatus) {
+  if (permission.granted || !permission.canAskAgain) return false;
+  // Android 13+ may report denied before the first request and allow another request after denial.
+  if (Platform.OS === 'android') return !localStorageClient.getJson<boolean>(androidPromptKey);
+  if (permission.ios) return permission.ios.status === nativeNotifications().IosAuthorizationStatus.NOT_DETERMINED;
+  return permission.status === 'undetermined';
+}
 
 async function readReminderState() {
   const notifications = nativeNotifications();
@@ -36,7 +45,12 @@ async function readReminderState() {
   }
   return {
     scheduled: scheduled.length > 0,
-    reminder: { enabled, blocked: enabled && !permission.granted, time: time ?? (validTime(saved) ? saved : defaultReminderTime) },
+    granted: permission.granted,
+    reminder: {
+      enabled,
+      blocked: enabled && !permission.granted && !isUndecided(permission),
+      time: time ?? (validTime(saved) ? saved : defaultReminderTime),
+    },
   };
 }
 
@@ -94,7 +108,7 @@ async function scheduleDates(notifications: Notifications, time: string) {
   }
 }
 
-async function scheduleEnabledReminder(time: string, askPermission: boolean) {
+async function scheduleEnabledReminder(time: string, prompt: 'manual' | 'startup' | 'silent') {
   if (!validTime(time)) throw Error('invalid_time');
   const notifications = nativeNotifications();
   if (Platform.OS === 'android') {
@@ -103,8 +117,10 @@ async function scheduleEnabledReminder(time: string, askPermission: boolean) {
     });
   }
   let permission = await notifications.getPermissionsAsync();
-  if (askPermission && !permission.granted && permission.canAskAgain) {
+  const askOnStartup = prompt === 'startup' && AppState.currentState === 'active' && isUndecided(permission);
+  if ((prompt === 'manual' || askOnStartup) && !permission.granted && permission.canAskAgain) {
     permission = await notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
+    if (Platform.OS === 'android') localStorageClient.setJson(androidPromptKey, true);
   }
   if (!permission.granted) return false;
 
@@ -116,7 +132,7 @@ async function scheduleEnabledReminder(time: string, askPermission: boolean) {
     const deniedByScheduler = (reason: unknown) =>
       Platform.OS === 'ios' && reason instanceof Error && reason.message.includes('UNAuthorizationStatus=Denied');
     if (!deniedByScheduler(error)) throw error;
-    if (!askPermission) return false;
+    if (prompt !== 'manual') return false;
     const current = await notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     if (!current.granted) return false;
     try {
@@ -132,16 +148,18 @@ async function scheduleEnabledReminder(time: string, askPermission: boolean) {
 }
 
 export function scheduleReminder(time: string, { askPermission = true } = {}) {
-  return updateReminder(() => scheduleEnabledReminder(time, askPermission));
+  return updateReminder(() => scheduleEnabledReminder(time, askPermission ? 'manual' : 'silent'));
 }
 
-/** Schedules an enabled preference after notification permission is granted. */
-export function ensureDefaultReminder() {
+/** Only an active app entry may initiate the first system prompt. */
+export function ensureDefaultReminder({ requestIfUndecided = false } = {}) {
   return updateReminder(async () => {
     if (Platform.OS === 'web') return;
-    const { reminder, scheduled } = await readReminderState();
-    if (scheduled || !reminder.enabled || reminder.blocked) return;
-    await scheduleEnabledReminder(reminder.time, false);
+    const { reminder, scheduled, granted } = await readReminderState();
+    if (!reminder.enabled || reminder.blocked) return;
+    if (granted && scheduled) return;
+    if (!granted && !requestIfUndecided) return;
+    return scheduleEnabledReminder(reminder.time, requestIfUndecided ? 'startup' : 'silent');
   });
 }
 
@@ -149,8 +167,8 @@ export function ensureDefaultReminder() {
 export function refreshReminder() {
   return updateReminder(async () => {
     if (Platform.OS === 'web') return;
-    const { reminder, scheduled } = await readReminderState();
-    if (!scheduled || !reminder.enabled || reminder.blocked) return;
+    const { reminder, scheduled, granted } = await readReminderState();
+    if (!scheduled || !reminder.enabled || !granted) return;
     await scheduleDates(nativeNotifications(), reminder.time);
   });
 }

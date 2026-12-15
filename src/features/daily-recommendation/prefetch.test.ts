@@ -17,7 +17,7 @@ import {
   resetPrefetchState,
   useDailyRecommendationPrefetch,
 } from './prefetch';
-import { readReminder, refreshReminder } from './reminder';
+import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 jest.mock('./planRefresh', () => ({ refreshPlansOnEntry: jest.fn().mockResolvedValue(undefined) }));
@@ -51,6 +51,7 @@ it('skips prefetch when consent is unset or cache already exists', async () => {
   const now = new Date(2026, 10, 30, 14, 0, 0);
   jest.useFakeTimers().setSystemTime(now);
   await prefetchDailyRecommendation(now);
+  expect(ensureDefaultReminder).toHaveBeenCalledWith({ requestIfUndecided: false });
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
   expect(fetchRecommendationCacheRevision).not.toHaveBeenCalled();
 
@@ -87,21 +88,28 @@ it('updates once per local date across repeated launches, independently of remin
   expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '', { day: '2026-12-05', background: true });
 });
 
-it('checks for changed plans on app launch and on returning to the foreground', async () => {
+it('checks plans and first-time reminder permission on active entry without rescheduling new alarms', async () => {
   const subscribe = jest.spyOn(AppState, 'addEventListener');
+  const previousState = AppState.currentState;
   function Root() {
     useDailyRecommendationPrefetch(true);
     return null;
   }
   let tree!: ReactTestRenderer;
   try {
+    AppState.currentState = 'active';
+    jest.mocked(ensureDefaultReminder).mockResolvedValueOnce(true);
     await act(async () => { tree = create(createElement(Root)); });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(1);
+    expect(ensureDefaultReminder).toHaveBeenCalledWith({ requestIfUndecided: true });
     await act(async () => {
       for (const [type, listener] of subscribe.mock.calls) if (type === 'change') listener('active');
     });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(2);
+    expect(ensureDefaultReminder).toHaveBeenCalledTimes(2);
+    expect(refreshReminder).not.toHaveBeenCalled();
   } finally {
+    AppState.currentState = previousState;
     act(() => tree?.unmount());
     subscribe.mockRestore();
   }

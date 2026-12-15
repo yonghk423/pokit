@@ -23,13 +23,14 @@ const timers = new Map<string, { timer: ReturnType<typeof setTimeout>; finish: (
 const lastAttempt = new Map<string, number>();
 let lastReminderSync = '';
 
-async function maintainReminder(now: Date) {
-  await ensureDefaultReminder();
+async function maintainReminder(now: Date, requestIfUndecided: boolean) {
+  const scheduledNow = await ensureDefaultReminder({ requestIfUndecided });
   const reminder = await readReminder();
   if (!reminder?.enabled || reminder.blocked) return;
   const key = kstDayKey(now) + reminder.time;
   if (lastReminderSync === key) return;
   lastReminderSync = key;
+  if (scheduledNow) return;
   try { await refreshReminder(); } catch { lastReminderSync = ''; }
 }
 
@@ -61,9 +62,9 @@ async function prepareDay(day: string, step = 0) {
   }
 }
 
-export async function prefetchDailyRecommendation(now = new Date()): Promise<void> {
+export async function prefetchDailyRecommendation(now = new Date(), { requestIfUndecided = false } = {}): Promise<void> {
   if (Platform.OS === 'web') return;
-  void maintainReminder(now).catch(() => undefined);
+  void maintainReminder(now, requestIfUndecided).catch(() => undefined);
   prefetchExhibitions(getAppLocale(), now);
   if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) === null) return;
   const today = recommendationDay(now);
@@ -82,7 +83,7 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
       nextMonday.setHours(0, 0, 0, 0);
       rollover = setTimeout(onEntry, +nextMonday - +now);
       readWeekCache();
-      void prefetchDailyRecommendation();
+      void prefetchDailyRecommendation(now, { requestIfUndecided: AppState.currentState === 'active' });
       void refreshPlansOnEntry().catch(() => undefined);
     }
     onEntry();

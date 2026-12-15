@@ -10,8 +10,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.ios,
       infoPlist: { ...config.ios?.infoPlist, GIDClientID: iosClientId },
     },
+    android: {
+      ...config.android,
+      adaptiveIcon: { ...config.android?.adaptiveIcon, foregroundImage: config.icon },
+    },
     plugins: [
       ...(config.plugins ?? []),
+      ['expo-notifications', { icon: config.icon, color: '#000000', defaultChannel: 'default' }],
       ['@react-native-google-signin/google-signin', { iosUrlScheme: iosClientId.split('.').reverse().join('.') }],
     ],
   };

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * app.json 의 최신 아이콘(assets/daylight-photo-calendar-icon.png)을
+ * Expo의 앱 아이콘을
  * - iOS AppIcon
  * - Android 런처(mipmap)
  * - Android 알림(drawable/notification_icon)
@@ -18,21 +18,17 @@ const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
-const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
-const expo = appJson.expo ?? {};
+const { exp: expo } = require('expo/config').getConfig(ROOT);
 const notificationsPlugin = expo.plugins?.find(
   (p) => Array.isArray(p) && p[0] === 'expo-notifications',
 )?.[1];
 
-const ICON = path.resolve(ROOT, expo.icon ?? './assets/daylight-photo-calendar-icon.png');
+if (!expo.icon || notificationsPlugin?.icon !== expo.icon) {
+  throw new Error('Set expo.icon and use it for expo-notifications in app.config.ts.');
+}
+const ICON = path.resolve(ROOT, expo.icon);
 const ADAPTIVE_BG = expo.android?.adaptiveIcon?.backgroundColor ?? '#F2EDE4';
-const NOTIFICATION_ICON =
-  notificationsPlugin?.icon ??
-  expo.notification?.icon ??
-  expo.icon ??
-  './assets/daylight-photo-calendar-icon.png';
-const NOTIFICATION_COLOR =
-  notificationsPlugin?.color ?? expo.notification?.color ?? '#000000';
+const NOTIFICATION_COLOR = notificationsPlugin.color ?? '#000000';
 
 if (!fs.existsSync(ICON)) {
   console.error(`missing icon: ${ICON}`);
@@ -91,9 +87,8 @@ if (fs.existsSync(colorsPath)) {
   );
 }
 
-await setNotificationIconAsync(ROOT, NOTIFICATION_ICON);
-console.log(`OK: Android notification_icon ← ${NOTIFICATION_ICON}`);
+await setNotificationIconAsync(ROOT, expo.icon);
+console.log(`OK: Android notification_icon ← ${expo.icon}`);
 
 console.log('');
-console.log('Next: 기기에서 앱 삭제 후 Clean Build, 그다음 npx expo run:ios / run:android');
-console.log('iOS 알림 아이콘은 설치된 앱 아이콘을 쓰므로 재설치가 필요합니다.');
+console.log('변경된 아이콘은 네이티브 앱을 다시 빌드해 업데이트하면 반영됩니다.');

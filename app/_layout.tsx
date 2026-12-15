@@ -94,7 +94,7 @@ export default function RootLayout() {
   const contentReady = appReady && fontsReady && iconsReady;
   const showSplash = !contentReady || (Platform.OS !== 'ios' && !splashMinimumElapsed);
   useHeroAiNotifications(contentReady && !showSplash);
-  useDailyRecommendationPrefetch(contentReady && !showSplash);
+  useDailyRecommendationPrefetch(appPresented && !showSplash);
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashMinimumElapsed(true), MIN_SPLASH_MS);
