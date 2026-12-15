@@ -69,28 +69,39 @@ export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
       void refresh();
     }
   }
-  const reminderToggle = <HanddrawnToggle label={t('assistant.notifications')} checked={setting.enabled} isDark={isDark}
+  const reminderToggle = <HanddrawnToggle label={t('assistant.notifications')} checked={setting.enabled} isDark={isDark} animated={ready}
     disabled={!ready || busy} onChange={enabled => { void save(enabled, setting.time); }} />;
 
   return <SettingsSection border={p.border} surface={p.surface} isDark={isDark}>
     <View>
-      <View style={chrome.item}>
-        <View style={[chrome.itemLeft, { alignItems: 'flex-start' }]}>
+      <View style={[chrome.item, { flexDirection: 'column', alignItems: 'stretch', gap: 2 }]}>
+        <View style={[chrome.itemLeft, { flex: 0, alignItems: 'flex-start' }]}>
           <View style={{ height: 36, alignItems: 'center', justifyContent: 'center' }}>
             <AssistantMark color={p.icon} />
           </View>
           <View style={chrome.itemTextWrap}>
             <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{t('assistant.notifications')}</ThemedText>
             <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{t('assistant.notificationHint')}</ThemedText>
-            {setting.enabled ? <SnappedTimePickerField label={t('assistant.time')} valueHhmm={expanded ? draft : setting.time}
-              onChangeHhmm={setDraft} expanded={expanded} disabled={busy} isDark={isDark} compact labelBesideTime snapStepMinutes={1}
-              leadingControl={reminderToggle}
-              onToggleExpand={() => { setDraft(setting.time); setExpanded(value => !value); }}
-              onBeforeConfirm={time => { void save(true, time); return false; }}
-              palette={{ onSurface: p.title, onVariant: p.desc, border: p.border, containerLowest: p.bg }} />
-              : <View style={{ alignItems: 'flex-start' }}>{reminderToggle}</View>}
           </View>
         </View>
+        <SnappedTimePickerField
+          label={t('assistant.time')}
+          valueHhmm={expanded ? draft : setting.time}
+          onChangeHhmm={setDraft}
+          expanded={expanded}
+          disabled={busy}
+          isDark={isDark}
+          compact
+          labelBesideTime
+          handdrawnFrame
+          quickOpen
+          snapStepMinutes={1}
+          leadingControl={reminderToggle}
+          showTime={setting.enabled}
+          onToggleExpand={() => { setDraft(setting.time); setExpanded(value => !value); }}
+          onBeforeConfirm={time => { void save(true, time); return false; }}
+          palette={{ onSurface: p.title, onVariant: p.desc, border: p.border, containerLowest: p.bg }}
+        />
       </View>
       {failed && <Pressable accessibilityRole="button" style={chrome.item} onPress={() => void refresh()}>
         <ThemedText>{t('assistant.scheduleError')} · {t('common.retry')}</ThemedText>

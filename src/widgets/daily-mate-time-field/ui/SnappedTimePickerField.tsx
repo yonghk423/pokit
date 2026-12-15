@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { forwardRef, memo, useImperativeHandle, useLayoutEffect, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import { useMeasuredAccordion } from '@shared/lib/hooks';
 import { formatHhmmClock, useTranslation } from '@shared/lib/i18n';
@@ -50,8 +51,14 @@ export type SnappedTimePickerFieldProps = {
   compact?: boolean;
   /** 라벨을 왼쪽 끝이 아니라 시각 pill 바로 왼쪽에 붙인다. */
   labelBesideTime?: boolean;
+  /** 종이 배경이 비치는 손그림 시간 버튼. */
+  handdrawnFrame?: boolean;
   /** 시간 버튼 왼쪽에 둘 별도의 컨트롤. */
   leadingControl?: ReactNode;
+  /** 시간 입력을 숨겨도 왼쪽 컨트롤은 유지한다. */
+  showTime?: boolean;
+  /** iOS 휠 높이를 미리 측정하고 짧게 펼친다. */
+  quickOpen?: boolean;
   disabled?: boolean;
   /** 펼친 시간 입력 박스 안 — 당일/다음 날 등 */
   expandedExtra?: ReactNode;
@@ -75,6 +82,79 @@ function toNativeMinuteInterval(step: number): NativeMinuteInterval {
   return 1;
 }
 
+function TimeButtonFrame({ ink }: { ink: string }) {
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 86 33"
+      preserveAspectRatio="none"
+      pointerEvents="none"
+      accessible={false}
+      fill="none"
+      stroke={ink}
+      strokeLinecap="round"
+      strokeLinejoin="round">
+      <Path
+        d="M7 1.8 Q25 1.7 42 1.1 T78.8 1.5 C83.2 1.6 84.7 3.2 84.8 7.1 Q85.3 15.8 84.9 24.8 C84.7 29.1 83 30.5 78.9 30.6 Q60 30.8 42 30.5 T7.1 30.9 C2.7 30.8 1.2 29.4 1.1 25 Q.7 16.6 1.3 7.2 Q1.6 1.9 7 1.8Z"
+        strokeWidth={0.95}
+      />
+      <Path d="M2.1 28.3 Q3.1 31.8 8.2 31.7 C29 31.9 54 31.2 79 31.7 Q85.1 31.9 85 25" strokeWidth={0.7} />
+      <Path d="M76 27.5 Q78.3 25.1 81 22.7 M79.2 27.7 L81.5 25.3" strokeWidth={0.85} />
+    </Svg>
+  );
+}
+
+type PanelProps = { children: ReactNode; expanded: boolean; quickOpen: boolean };
+const QUICK_OPEN_MS = 200;
+
+function panelInteraction(expanded: boolean) {
+  return {
+    pointerEvents: expanded ? 'auto' : 'none',
+    accessibilityElementsHidden: !expanded,
+    importantForAccessibility: expanded ? 'auto' : 'no-hide-descendants',
+  } as const;
+}
+
+function PreloadedWheelPanel({ children, expanded }: PanelProps) {
+  const height = useSharedValue(0);
+  const progress = useSharedValue(expanded ? 1 : 0);
+
+  // Only a toggle starts a transition. Native picker measurements can settle in multiple passes.
+  useLayoutEffect(() => {
+    progress.value = withTiming(expanded ? 1 : 0, {
+      duration: expanded ? QUICK_OPEN_MS : 140,
+      easing: Easing.out(Easing.quad),
+      reduceMotion: ReduceMotion.System,
+    });
+  }, [expanded, progress]);
+  const reveal = useAnimatedStyle(() => ({ height: height.value * progress.value }));
+
+  return (
+    <Animated.View {...panelInteraction(expanded)} style={[styles.inputBlockPanel, reveal]}>
+      <View
+        style={[styles.inputBlock, styles.preloadedContent]}
+        onLayout={({ nativeEvent: { layout } }) => { height.value = layout.height; }}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+function OnDemandWheelPanel({ children, expanded, quickOpen }: PanelProps) {
+  const accordion = useMeasuredAccordion(expanded, quickOpen ? 0 : 6, quickOpen ? QUICK_OPEN_MS : undefined);
+  if (!accordion.mounted) return null;
+  return (
+    <Animated.View {...panelInteraction(expanded)} style={[styles.inputBlockPanel, accordion.panelStyle]}>
+      <View style={styles.inputBlock} onLayout={e => accordion.onContentLayout(e.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+const MemoizedWheelPicker = memo(NativeHhmmWheelPicker);
+
 export const SnappedTimePickerField = forwardRef<
   SnappedTimePickerFieldHandle,
   SnappedTimePickerFieldProps
@@ -96,7 +176,10 @@ export const SnappedTimePickerField = forwardRef<
     emphasized = false,
     compact = false,
     labelBesideTime = false,
+    handdrawnFrame = false,
     leadingControl,
+    showTime = true,
+    quickOpen = false,
     disabled = false,
     expandedExtra,
     onBeforeConfirm,
@@ -117,11 +200,12 @@ export const SnappedTimePickerField = forwardRef<
   const softShadow = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)';
   const shadowInk = palette.shadow ?? softShadow;
   const dateCaptionColor = palette.dateCaption ?? palette.onVariant;
-  const pillShadow = expanded ? 0 : 1;
-  const accordion = useMeasuredAccordion(expanded);
+  const pillShadow = expanded || handdrawnFrame ? 0 : 1;
+  // The Android picker opens a system dialog on mount. Only preload the inline iOS wheel.
+  const Panel = quickOpen && Platform.OS === 'ios' ? PreloadedWheelPanel : OnDemandWheelPanel;
   const minuteInterval = toNativeMinuteInterval(snapStepMinutes);
 
-  const timeTrigger = (
+  const timeTrigger = showTime ? (
       <Pressable
         disabled={disabled}
         onPress={() => {
@@ -167,13 +251,14 @@ export const SnappedTimePickerField = forwardRef<
           ) : null}
         </View>
         ) : null}
-        <View style={styles.timeRowRight}>
+        <View style={[styles.timeRowRight, labelBesideTime && styles.shrink]}>
           {labelBesideTime ? (
             <ThemedText
               style={[
                 styles.timeRowLabel,
                 emphasized && styles.timeRowLabelEmphasized,
                 compact && styles.timeRowLabelCompact,
+                styles.shrink,
                 { color: palette.onSurface },
               ]}
               lightColor={palette.onSurface}
@@ -200,6 +285,12 @@ export const SnappedTimePickerField = forwardRef<
               styles.timePillShell,
               pillShadow > 0 && { marginRight: pillShadow, marginBottom: pillShadow },
             ]}>
+            {/* The SVG needs the full button bounds, outside the text padding. */}
+            {handdrawnFrame ? (
+              <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                <TimeButtonFrame ink={palette.onSurface} />
+              </View>
+            ) : null}
             {pillShadow > 0 ? (
               <View
                 pointerEvents="none"
@@ -217,7 +308,7 @@ export const SnappedTimePickerField = forwardRef<
                 styles.timePill,
                 emphasized && styles.timePillEmphasized,
                 compact && styles.timePillCompact,
-                { backgroundColor: palette.containerLowest },
+                handdrawnFrame ? styles.handdrawnPill : { backgroundColor: palette.containerLowest },
               ]}>
               <ThemedText
                 style={[
@@ -234,7 +325,7 @@ export const SnappedTimePickerField = forwardRef<
           </View>
         </View>
       </Pressable>
-  );
+  ) : null;
 
   return (
     <View>
@@ -244,39 +335,35 @@ export const SnappedTimePickerField = forwardRef<
           {timeTrigger}
         </View>
       ) : timeTrigger}
-      {accordion.mounted ? (
-        <Animated.View style={[styles.inputBlockPanel, accordion.panelStyle]}>
-          <View
-            style={styles.inputBlock}
-            onLayout={(e) => accordion.onContentLayout(e.nativeEvent.layout.height)}>
-            <NativeHhmmWheelPicker
-              valueHhmm={valueHhmm}
-              onChangeHhmm={onChangeHhmm}
-              mapMidnightToEndOfDay={mapMidnightToEndOfDay}
-              minuteInterval={minuteInterval}
-              isDark={isDark}
-              textColor={palette.onSurface}
-              accessibilityLabelPrefix={label}
-              disabled={disabled}
-              ink={palette.onSurface}
-              muted={palette.onVariant}
-              line={palette.border}
-              surface={palette.containerLowest}
-            />
-            {expandedExtra}
-            <BrutalConfirmButton
-              accessibilityLabel={t('dayPlan.timeConfirmA11y', { label })}
-              disabled={disabled}
-              compact
-              shadowColor={softShadow}
-              onPress={() => {
-                if (onBeforeConfirm && !onBeforeConfirm(valueHhmm)) return;
-                void Haptics.selectionAsync();
-                onToggleExpand();
-              }}
-            />
-          </View>
-        </Animated.View>
+      {showTime ? (
+        <Panel expanded={expanded} quickOpen={quickOpen}>
+          <MemoizedWheelPicker
+            valueHhmm={valueHhmm}
+            onChangeHhmm={onChangeHhmm}
+            mapMidnightToEndOfDay={mapMidnightToEndOfDay}
+            minuteInterval={minuteInterval}
+            isDark={isDark}
+            textColor={palette.onSurface}
+            accessibilityLabelPrefix={label}
+            disabled={disabled}
+            ink={palette.onSurface}
+            muted={palette.onVariant}
+            line={palette.border}
+            surface={palette.containerLowest}
+          />
+          {expandedExtra}
+          <BrutalConfirmButton
+            accessibilityLabel={t('dayPlan.timeConfirmA11y', { label })}
+            disabled={disabled}
+            compact
+            shadowColor={softShadow}
+            onPress={() => {
+              if (onBeforeConfirm && !onBeforeConfirm(valueHhmm)) return;
+              void Haptics.selectionAsync();
+              onToggleExpand();
+            }}
+          />
+        </Panel>
       ) : null}
     </View>
   );
@@ -304,7 +391,10 @@ const styles = StyleSheet.create({
   },
   timeRowBeside: {
     justifyContent: 'flex-end',
+    flexShrink: 1,
+    minHeight: 44,
   },
+  shrink: { flexShrink: 1 },
   timeRowLeft: { flex: 1, gap: 2, minWidth: 0 },
   timeRowLeftBeside: { flex: 0 },
   timeRowLeftCompact: { gap: 1 },
@@ -360,11 +450,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
+  handdrawnPill: {
+    minHeight: 33,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
   timePillText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.25 },
   timePillTextEmphasized: { fontSize: 18, letterSpacing: -0.35 },
   timePillTextCompact: { fontSize: 13, letterSpacing: -0.2 },
   inputBlockPanel: {
     overflow: 'hidden',
+  },
+  preloadedContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   inputBlock: {
     paddingTop: 6,
