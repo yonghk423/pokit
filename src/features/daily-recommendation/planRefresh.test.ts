@@ -1,13 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { uuid } from 'expo-modules-core';
-import { saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { appendCanvasEvent, saveCanvasEvents, toggleCanvasEventStar } from '@pages/day-plan/model/heroCanvasEvents';
 import { localStorageClient as storage } from '@shared/lib/storage/localStorageClient';
-import { assistantLocationChoiceKey } from './cache';
+import { assistantLocationChoiceKey, clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { linkedCalendarEntries } from './localInputs';
 import { readNearbyArea } from './nearbyArea';
 import { refreshPlansOnEntry } from './planRefresh';
+import { createPlanAgenda, daylight, planAgenda, type PlanSource } from './planSources';
+import { resetPrefetchState, useDailyRecommendationPrefetch } from './prefetch';
+import { ensureDefaultReminder } from './reminder';
+import { requestDailyRecommendation } from './requestDailyRecommendation';
 
+jest.mock('./reminder', () => ({
+  ensureDefaultReminder: jest.fn().mockResolvedValue(true),
+  readReminder: jest.fn().mockResolvedValue({ enabled: true, time: '08:00', blocked: false }),
+}));
+jest.mock('./exhibitions', () => ({ prefetchExhibitions: jest.fn() }));
+jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn(), cleanAssistantCopy: (s: string) => s }));
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: jest.fn() }));
 jest.mock('./localInputs', () => ({ linkedCalendarEntries: jest.fn() }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
@@ -26,7 +38,7 @@ beforeEach(() => {
   storage.setJson('pokit:assistant:plan-card-policy:v2', 4);
   jest.spyOn(uuid, 'v4').mockImplementation(randomUUID);
   mockInvoke.mockReset();
-  jest.mocked(linkedCalendarEntries).mockResolvedValue([]);
+  jest.mocked(linkedCalendarEntries).mockClear().mockResolvedValue([]);
   jest.mocked(readNearbyArea).mockReset();
   storage.removeItem(key);
   storage.setJson(assistantLocationChoiceKey, false);
@@ -38,7 +50,85 @@ afterEach(() => {
   storage.removeItem(assistantLocationChoiceKey);
 });
 
-it('claims every event exactly once across foreground and sheet entry, late location and the next day', async () => {
+function Root() {
+  useDailyRecommendationPrefetch(true);
+  return null;
+}
+
+it('updates on save after the 08:00 reminder without opening AI, including late changes from another registered source', async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 10, 8));
+  resetPrefetchState();
+  jest.clearAllMocks();
+  saveCachedDailyRecommendation(date, [], '', 'ko');
+  mockInvoke.mockResolvedValue({ data: { plans: [card] } });
+  let notify!: (date: string) => void;
+  let ready = false;
+  const stop = jest.fn();
+  const extra: PlanSource = {
+    id: 'test-source',
+    readDay: day => ready && day === date ? [{ id: 'a', title: '동기화된 일정', time: '14:00' }] : [],
+    subscribe: listener => { notify = listener; return stop; },
+  };
+  const combined = createPlanAgenda([daylight, extra]);
+  const read = jest.spyOn(planAgenda, 'read').mockImplementation(combined.read);
+  const subscribe = jest.spyOn(planAgenda, 'subscribe').mockImplementation(combined.subscribe);
+  let tree: ReactTestRenderer | undefined;
+  try {
+    await act(async () => { tree = create(createElement(Root)); });
+    expect(mockInvoke).not.toHaveBeenCalled();
+    jest.setSystemTime(new Date(2026, 11, 10, 11));
+    await act(async () => { appendCanvasEvent(date, { title: '직접 추가', time: '13:00' }, 'a'); });
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(mockInvoke.mock.calls[0][1].body).toMatchObject({ mode: 'plan_cards', events: [{ date, title: '직접 추가', time: '13:00' }] });
+    await act(async () => {
+      toggleCanvasEventStar(date, 'a');
+      appendCanvasEvent('2026-12-14', { title: '다음 주 일정' }, 'outside');
+    });
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(fetchRecommendationCacheRevision).toHaveBeenCalledTimes(1);
+    await act(async () => { saveCanvasEvents(date, [{ id: 'a', title: '직접 추가', time: '13:30' }]); });
+    expect(fetchRecommendationCacheRevision).toHaveBeenCalledTimes(1);
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    await refreshPlansOnEntry(new Date());
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    await act(async () => { saveCanvasEvents(date, [{ id: 'a', title: '제목 변경', time: '13:30' }]); });
+    expect(mockInvoke).toHaveBeenCalledTimes(2);
+    expect(mockInvoke.mock.calls[1][1].body.events[0].time).toBe('13:30');
+    ready = true;
+    await act(async () => { notify(date); notify(date); });
+    expect(mockInvoke).toHaveBeenCalledTimes(3);
+    expect(mockInvoke.mock.calls[2][1].body.events[0].title).toBe('동기화된 일정');
+    expect(Object.keys(storage.getJson(key)!)).toHaveLength(2);
+    expect(requestDailyRecommendation).not.toHaveBeenCalled();
+    expect(ensureDefaultReminder).toHaveBeenCalledTimes(1);
+    act(() => tree?.unmount());
+    tree = undefined;
+    expect(stop).toHaveBeenCalledTimes(1);
+    await act(async () => { appendCanvasEvent(date, { title: '저장' }, 'after'); });
+    expect(mockInvoke).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    read.mockRestore();
+    subscribe.mockRestore();
+    saveCanvasEvents('2026-12-14', []);
+    clearCachedDailyRecommendation();
+    resetPrefetchState();
+    jest.useRealTimers();
+  }
+});
+
+it('reuses cards from older builds across time edits, time removal and app entry', async () => {
+  const title = '친구 만나기';
+  storage.setJson(key, { a: { signature: JSON.stringify([date, title, '13:00', '', '']), date, card } });
+  for (const time of ['17:00', undefined, '00:00']) {
+    saveCanvasEvents(date, [{ id: 'a', title, time }]);
+    await refreshPlansOnEntry(now);
+  }
+  expect(mockInvoke).not.toHaveBeenCalled();
+  expect(storage.getJson(key)).toMatchObject({ a: { card } });
+});
+
+it('claims only Daylight events once across foreground and sheet entry, late location and the next day', async () => {
   saveCanvasEvents(date, [{ id: 'a', title: '시내 서점에서 책 수령' }, { id: 'b', title: '공연 예매 취소' }]);
   const linked = { id: 'calendar-c', date, title: '해외 출장', time: '18:00', location: '김포공항', savedUrl: 'https://air.example.com/ticket' };
   jest.mocked(linkedCalendarEntries).mockResolvedValue([linked, linked]);
@@ -47,11 +137,11 @@ it('claims every event exactly once across foreground and sheet entry, late loca
   storage.setJson(assistantLocationChoiceKey, true);
   jest.mocked(readNearbyArea).mockResolvedValue('서울 용산구');
   await refreshPlansOnEntry(new Date(2026, 11, 11));
-  expect(mockInvoke).toHaveBeenCalledTimes(3);
+  expect(mockInvoke).toHaveBeenCalledTimes(2);
+  expect(linkedCalendarEntries).not.toHaveBeenCalled();
   expect(readNearbyArea).not.toHaveBeenCalled();
-  expect(mockInvoke.mock.calls.map(([, request]) => request.body.events[0].title)).toEqual(['시내 서점에서 책 수령', '공연 예매 취소', '해외 출장']);
-  expect(mockInvoke.mock.calls[2][1].body.events[0]).toMatchObject({ savedUrl: linked.savedUrl, location: linked.location });
-  expect(Object.keys(storage.getJson(key)!)).toHaveLength(3);
+  expect(mockInvoke.mock.calls.map(([, request]) => request.body.events[0].title)).toEqual(['시내 서점에서 책 수령', '공연 예매 취소']);
+  expect(Object.keys(storage.getJson(key)!)).toHaveLength(2);
 });
 
 it('persists a failed attempt and permits only an explicit retry or changed event', async () => {
@@ -80,15 +170,64 @@ it('only requests the selected event after the user supplies a missing detail', 
   expect(mockInvoke.mock.calls[2][1].body.events).toEqual([{ date, time: '', title: '중앙역에서 미팅', clarification: '안산 중앙역' }]);
 });
 
-it('retains a visible linked event across a calendar read failure and never submits it twice', async () => {
-  const linked = { id: 'meeting', date, time: '19:00', title: '미팅', location: '종로' };
-  jest.mocked(linkedCalendarEntries).mockRejectedValue(Error('unavailable'));
-  mockInvoke.mockResolvedValue({ data: { plans: [card] } });
-  await refreshPlansOnEntry(now, undefined, [linked]);
+it('ignores linked calendars even on retry and does not wait for them before preparing a local event', async () => {
+  jest.mocked(linkedCalendarEntries).mockReturnValue(new Promise(() => {}));
   await refreshPlansOnEntry(now);
-  await refreshPlansOnEntry(now, undefined, [linked]);
+  await refreshPlansOnEntry(now, { id: 'calendar-c' });
+  expect(mockInvoke).not.toHaveBeenCalled();
+  appendCanvasEvent(date, { title: '미팅', time: '13:00' }, 'meeting');
+  mockInvoke.mockResolvedValue({ data: { plans: [card] } });
+  await refreshPlansOnEntry(now);
+  await refreshPlansOnEntry(now, { id: 'calendar-c' });
+  expect(linkedCalendarEntries).not.toHaveBeenCalled();
   expect(mockInvoke).toHaveBeenCalledTimes(1);
   expect(storage.getJson(key)).toMatchObject({ meeting: { card } });
+});
+
+it('starts a new event while another is pending and merges out-of-order results', async () => {
+  let complete!: () => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>(resolve => { started = resolve; });
+  const second = { ...card, items: [{ ...card.items[0], name: '두 번째 준비' }] };
+  mockInvoke.mockImplementationOnce(() => new Promise(resolve => {
+    complete = () => resolve({ data: { plans: [card] } });
+    started();
+  })).mockResolvedValue({ data: { plans: [second] } });
+  appendCanvasEvent(date, { title: '첫 일정', time: '13:00' }, 'a');
+  const first = refreshPlansOnEntry(now);
+  await firstStarted;
+  try {
+    appendCanvasEvent(date, { title: '두 번째 일정', time: '13:00' }, 'b');
+    await Promise.all([refreshPlansOnEntry(now), refreshPlansOnEntry(now)]);
+    expect(storage.getJson(key)).toMatchObject({ b: { card: second } });
+  } finally {
+    complete();
+    await first;
+  }
+  expect(mockInvoke).toHaveBeenCalledTimes(2);
+  expect(storage.getJson(key)).toMatchObject({ a: { card }, b: { card: second } });
+});
+
+it('discards an older response after an edit, even when the previous request completes last', async () => {
+  let complete!: () => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>(resolve => { started = resolve; });
+  mockInvoke.mockImplementationOnce(() => new Promise(resolve => {
+    complete = () => resolve({ data: { plans: [{ question: '', items: [] }] } });
+    started();
+  })).mockResolvedValue({ data: { plans: [card] } });
+  saveCanvasEvents(date, [{ id: 'edited', title: '첫 일정' }]);
+  const first = refreshPlansOnEntry(now);
+  await firstStarted;
+  try {
+    saveCanvasEvents(date, [{ id: 'edited', title: '회의 준비' }]);
+    await refreshPlansOnEntry(now);
+  } finally {
+    complete();
+    await first;
+  }
+  expect(mockInvoke).toHaveBeenCalledTimes(2);
+  expect(storage.getJson(key)).toMatchObject({ edited: { card } });
 });
 
 it('replaces a previously generated v1 card once without removing its calendar event', async () => {

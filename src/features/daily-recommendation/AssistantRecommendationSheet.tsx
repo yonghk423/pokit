@@ -7,7 +7,8 @@ import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
 import { PlanCardBody } from './PlanCardBody';
 import type { PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
-import { planSignature, refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
+import { refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
+import { matchesPlanSignature, usePlanAgenda } from './planSources';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
 import { MusicRecommendationGallery } from './MusicRecommendationGallery';
@@ -16,7 +17,7 @@ import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks'
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { appleBookChartPosition, loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { canvasEventCreatedOn, saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
+import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { addDaysToLocalDateKey, getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
@@ -31,8 +32,6 @@ import { googleFoodLink } from './googleFoodLink';
 import { loadExhibitions, neighborhoodKey, prefetchExhibitions, readExhibitionRegion, readExhibitions, rememberExhibitionRegion } from './exhibitions';
 import { RecommendationSectionIcon } from './RecommendationSectionIcon';
 import { AssistantMark } from './AssistantMark';
-import { usePlannerEvents } from '@pages/day-plan/model/linkedEventStars';
-import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AppState, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
@@ -158,7 +157,6 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     listScroll.current?.scrollTo({ y: 0, animated: false });
     setAskingLocation(true);
   }
-  const mintInk = dark ? '#B3DAD3' : '#385F5A';
   const mintMarker = dark ? '#7FCBB088' : '#B9E4CD';
   const toggleSize = scaleTypeSize(18, useAppFontSizeScale());
   const [pending, setPending] = useState<SavedRecommendation | null>(null);
@@ -239,8 +237,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const [expanded, setExpanded] = useState<SectionKey | 'netflix' | null | undefined>(undefined);
   const today = getLocalDateKey(useTodayDate());
   const days = useMemo(() => buildWeekCalendarRow(parseLocalDateKeyToDate(today)!), [today]);
-  const linked = useDeviceEvents(days[0].getFullYear(), days[0].getMonth(), locale === 'ko', true, true);
-  const { agenda } = usePlannerEvents(days, linked.events);
+  const agenda = usePlanAgenda(days);
   const prepared = usePreparedPlans(locale);
   const updatingPlans = useRecommendationActivity(recommendationActivityKey('plans', locale, today));
   const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
@@ -258,24 +255,21 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     return <ThemedText accessibilityLiveRegion="polite" style={[styles.sectionCount, { color: muted }]}>{t('assistant.plansUpdating')}</ThemedText>;
   }
   const [planFailed, setPlanFailed] = useState(false);
-  const linkedPlans = JSON.stringify(agenda.flatMap(({ date, event, linked, location, savedUrl }) =>
-    linked && event.title ? [{ id: event.id, title: event.title, time: event.time ?? '', date, location, savedUrl }] : []));
-  const agendaKey = JSON.stringify(agenda.map(({ date, event, location, savedUrl }) =>
-    [event.id, planSignature(date, event.title, event.time, location, savedUrl ?? event.recommendation?.url)]));
+  const agendaKey = JSON.stringify(agenda.map(event => [event.id, event.signature]).sort(([a], [b]) => a.localeCompare(b)));
   useEffect(() => {
     if (!presented) return;
     let active = true;
-    void refreshPlansOnEntry(new Date(), undefined, JSON.parse(linkedPlans)).then(
+    void refreshPlansOnEntry().then(
       () => { if (active) setPlanFailed(false); },
       () => { if (active) setPlanFailed(true); },
     );
     return () => { active = false; };
-  }, [presented, today, locale, agendaKey, linkedPlans, locationChoice, neighborhood?.area]);
-  const plans: SheetPick[] = agenda.map(({ date, event, linked, location, savedUrl }) => {
+  }, [presented, today, locale, agendaKey, locationChoice, neighborhood?.area]);
+  const plans: SheetPick[] = agenda.map(event => {
     const stored = prepared[event.id];
-    const matches = stored?.signature === planSignature(date, event.title, event.time, location, savedUrl ?? event.recommendation?.url);
-    return { category: 'event_prep', event: { date, title: event.title }, eventTime: event.time,
-      createdOn: linked ? undefined : canvasEventCreatedOn(event), name: '', reason: '', url: null,
+    const matches = matchesPlanSignature(stored?.signature, event.signature);
+    return { category: 'event_prep', event: { date: event.date, title: event.title }, eventTime: event.time,
+      createdOn: event.createdOn, name: '', reason: '', url: null,
       plan: { id: event.id, card: matches ? stored.card : undefined, failed: matches && !stored.card } };
   });
   plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
@@ -480,7 +474,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
         <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted} rule={rule}
           open={url => open(pick, url)}
           save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.details' }, 'assistant.compactSave', true)}
-          request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }, JSON.parse(linkedPlans)).catch(() => setPlanFailed(true)); }} />
+          request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }).catch(() => setPlanFailed(true)); }} />
       </View>;
     }
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
@@ -675,7 +669,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   {planFailed && <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: ink }]}>
                     {t('assistant.planRetryPrompt')}
                   </ThemedText>}
-                  <Pressable accessibilityRole="button" onPress={() => { void refreshPlansOnEntry(new Date(), undefined, JSON.parse(linkedPlans)).then(() => setPlanFailed(false), () => setPlanFailed(true)); }}
+                  <Pressable accessibilityRole="button" onPress={() => { void refreshPlansOnEntry().then(() => setPlanFailed(false), () => setPlanFailed(true)); }}
                     hitSlop={6} style={({ pressed }) => [styles.planRetryButton, { opacity: pressed ? 0.75 : 1 }]}>
                     <ThemedText style={{ color: '#242522', fontSize: 13, lineHeight: 18, fontWeight: '600' }}>{t('assistant.planRetryAction')}</ThemedText>
                   </Pressable>

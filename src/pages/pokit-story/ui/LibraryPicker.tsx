@@ -68,7 +68,7 @@ export function LibraryPicker({ section, initialQuery, onSelect, onClose }: {
   const consumed = useRef(false);
   const uri = resolveDaylightLibraryUrl(locale) + '&picker=1' + (section === 'browse' ? '' : '#library-' + section);
   return <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}>
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: '#F8F7F4' }}>
       {Platform.OS === 'ios' && <View accessible={false} style={{ alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: '#C9C5BF', marginVertical: 4 }} />}
       <WebViewScreen
       injectedJavaScript={initialQuery ? initialSearchScript(initialQuery) : undefined}

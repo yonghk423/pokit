@@ -1,6 +1,7 @@
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { recommendationDay } from './recommendationDay';
 import { refreshPlansOnEntry } from './planRefresh';
+import { planAgenda, planWeekDates } from './planSources';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { prefetchExhibitions } from './exhibitions';
 import { useEffect } from 'react';
@@ -75,6 +76,7 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
   useEffect(() => {
     if (!enabled || Platform.OS === 'web') return;
     let rollover: ReturnType<typeof setTimeout>;
+    const signatures = new Map<string, string>();
     function onEntry() {
       clearTimeout(rollover);
       const now = new Date();
@@ -83,14 +85,25 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
       nextMonday.setHours(0, 0, 0, 0);
       rollover = setTimeout(onEntry, +nextMonday - +now);
       readWeekCache();
+      signatures.clear();
+      for (const event of planAgenda.read(planWeekDates(now))) signatures.set(event.id, event.signature);
       void prefetchDailyRecommendation(now, { requestIfUndecided: AppState.currentState === 'active' });
-      void refreshPlansOnEntry().catch(() => undefined);
+      void refreshPlansOnEntry(now).catch(() => undefined);
     }
     onEntry();
+    const unsubscribe = planAgenda.subscribe(date => {
+      if (!date) return; // Focus notifications are not saves.
+      const now = new Date();
+      if (!planWeekDates(now).includes(date)) return;
+      const events = planAgenda.read([date]);
+      const changed = events.some(event => signatures.get(event.id) !== event.signature);
+      for (const event of events) signatures.set(event.id, event.signature);
+      if (changed) void refreshPlansOnEntry(now).catch(() => undefined);
+    });
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') onEntry();
     });
-    return () => { clearTimeout(rollover); subscription.remove(); };
+    return () => { clearTimeout(rollover); unsubscribe(); subscription.remove(); };
   }, [enabled]);
 }
 

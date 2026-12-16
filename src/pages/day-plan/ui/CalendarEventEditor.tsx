@@ -94,11 +94,15 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
         {allowImportant && <ImportantEventStar testID="calendar-event-important" eventId={eventId} active={important} ink={colors.ink}
           onPress={() => setImportant(value => !value)} />}
         <Pressable testID="calendar-event-time" accessibilityRole="button" accessibilityState={{ expanded: choosingTime }}
-          onPress={() => { tapHaptic(); Keyboard.dismiss(); setTime(value => value ?? '09:00'); setChoosingTime(value => !value); }} style={styles.button}>
-          <ThemedText style={[styles.label, text]}>{time ?? t('canvas.event.addTime')}</ThemedText>
+          onPress={() => { tapHaptic(); Keyboard.dismiss(); setTime(value => value ?? '09:00'); setChoosingTime(value => !value); }}
+          style={styles.footerButton}>
+          <PenFrame ink={colors.ink} />
+          <ThemedText style={[styles.footerLabel, text]}>{time ?? t('canvas.event.addTime')}</ThemedText>
         </Pressable>
         {time && <Pressable accessibilityRole="button" accessibilityLabel={t('canvas.event.removeTime')}
-          onPress={() => { setTime(undefined); setChoosingTime(false); }} style={styles.button}><ThemedText style={text}>×</ThemedText></Pressable>}
+          onPress={() => { setTime(undefined); setChoosingTime(false); }} style={styles.removeTime}>
+          <ThemedText style={[styles.removeTimeLabel, text]}>×</ThemedText>
+        </Pressable>}
       </View>
       <View style={styles.footerActions}>
         <Pressable testID="calendar-event-cancel" accessibilityRole="button" onPress={() => { tapHaptic(); Keyboard.dismiss(); onCancel(); }}
@@ -130,7 +134,8 @@ const styles = StyleSheet.create({
   heading: { flexShrink: 1, fontSize: 16, lineHeight: 24 },
   label: { fontSize: 13, lineHeight: 19 },
   pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 3 },
+  removeTime: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  removeTimeLabel: { fontSize: 26, lineHeight: 32 },
   footer: { gap: 8, marginTop: 6 },
   eventOptions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   footerActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' },

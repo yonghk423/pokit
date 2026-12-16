@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { chartWeek, netflixDayIndex } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
 import { AppState, Linking, type AppStateStatus } from 'react-native';
-import { appendCanvasEvent } from '@pages/day-plan/model/heroCanvasEvents';
+import { appendCanvasEvent, saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
-import { planSignature } from './planRefresh';
+import { planSignature } from './planSources';
+import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { clearCachedDailyRecommendation, currentRecommendationCacheVersion, kstDayKey, saveCachedDailyRecommendation } from './cache';
 import { readNearbyArea } from './nearbyArea';
@@ -19,7 +20,6 @@ import { openWebLink } from '@shared/lib/url/openWebLink';
 import { loadAppleBookCharts } from '../../../supabase/functions/daily-recommendation/appleBookCharts';
 
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: async () => 4 }));
-jest.mock('./localInputs', () => ({ linkedCalendarEntries: async () => [] }));
 
 const mockPlanToken = jest.fn();
 const mockPlanInvoke = jest.fn();
@@ -33,7 +33,7 @@ jest.mock('../../../supabase/functions/daily-recommendation/appleBookCharts', ()
   ...jest.requireActual('../../../supabase/functions/daily-recommendation/appleBookCharts'),
   loadAppleBookCharts: jest.fn(),
 }));
-jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [] }) }));
+jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: jest.fn(() => ({ events: [] })) }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
 jest.mock('@shared/ui/icon-symbol', () => ({ IconSymbol: 'Icon' }));
 jest.mock('react-native-reanimated', () => {
@@ -585,7 +585,7 @@ it('shows only verified fields without opening a generic search', async () => {
   const title = '영화 보고 저녁';
   localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'movie', title, time: '19:30' }]);
   localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { movie: {
-    date: day, signature: planSignature(day, title, '19:30'), card: { question: '', items: [
+    date: day, signature: JSON.stringify([day, title, '19:30', '', '']), card: { question: '', items: [
       { field: 'film', name: '선택한 영화', detail: '', url: 'https://cinema.example.com/movie/1' },
       { field: 'screening', missing: true, name: '', detail: '', url: null },
       { field: 'meal', name: '근처 식당', detail: '', url: 'https://place.map.kakao.com/123', source: {name:'별도 출처',url:'https://example.com/source'} },
@@ -598,6 +598,9 @@ it('shows only verified fields without opening a generic search', async () => {
     const card = cards.at(-1)!;
     expect(card.findAllByProps({ children: 'assistant.planFieldUnavailable' })).toHaveLength(0);
     expect(card.findAllByProps({ children:'별도 출처' })).toHaveLength(0);
+    await act(async () => { saveCanvasEvents(day, [{ id: 'movie', title, time: '21:15' }]); });
+    expect(card.findAll(node => typeof node.props.children === 'string' && node.props.children.includes('21:15')).length).toBeGreaterThan(0);
+    expect(mockPlanInvoke).not.toHaveBeenCalled();
     for (const field of ['film', 'meal']) act(() => card.findAllByProps({ testID: 'plan-link-' + field })[0].props.onPress());
     expect(openWebLink).toHaveBeenCalledWith('https://place.map.kakao.com/123');
     expect(openWebLink).toHaveBeenCalledWith('https://cinema.example.com/movie/1');
@@ -611,7 +614,7 @@ it('opens a saved recommendation by venue name when its cached link points to a 
   const name = '밍글 건대화양점';
   localStorageClient.setJson('pokit:canvas-events:' + day, [{ id: 'cafe', title, time: '19:30' }]);
   localStorageClient.setJson('pokit:assistant:plan-cards:v2:4:ko', { cafe: {
-    date: day, signature: planSignature(day, title, '19:30'), card: { question: '', items: [
+    date: day, signature: planSignature(day, title), card: { question: '', items: [
       { field: 'workspace', name, detail: '서울 광진구 능동로13길 39',
         url: 'https://map.naver.com/p/search/' + encodeURIComponent('서울특별시 화양동 · 서울 광진구 능동로13길 39 · ' + name) },
     ] },
@@ -684,6 +687,7 @@ it('refreshes the added birthday on sheet entry with an existing daily cache and
     expect(mockPlanInvoke).toHaveBeenCalledWith('daily-recommendation', expect.objectContaining({
       body: expect.objectContaining({ mode: 'plan_cards', nearbyArea: '', events: [{ ...event, time: '' }] }),
     }));
+    expect(useDeviceEvents).not.toHaveBeenCalled();
     expect(requestDailyRecommendation).not.toHaveBeenCalled();
     act(() => pressable(tree, 'assistant.sectionPlans').props.onPress());
     for (const category of ['gift', 'meal']) {
