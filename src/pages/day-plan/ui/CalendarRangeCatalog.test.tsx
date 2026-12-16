@@ -21,7 +21,7 @@ jest.mock('react-native-reanimated', () => ({
   FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
   ReduceMotion: { System: 'system' },
   Easing: { inOut: (easing: unknown) => easing, cubic: jest.fn() },
-  useSharedValue: (value: number) => jest.requireActual('react').useRef({ value }).current,
+  useSharedValue: (value: number) => jest.requireActual('react').useRef({ value, set(next: number) { this.value = next; } }).current,
   useAnimatedStyle: (style: () => object) => style(),
   withTiming: (value: number) => value,
 }));
@@ -33,6 +33,7 @@ jest.mock('./CalendarRangePlans', () => ({
   markerColor: (color: string) => color,
 }));
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
+jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false }));
 jest.mock('../lib/storeArtwork', () => ({ useStoreArtwork: () => ({ artwork: { board: 1 } }) }));
 jest.mock('../lib/calendarStoreDownload', () => ({ installedPaper: () => null, diaryImages: () => undefined }));
 jest.mock('./WeatherSummary', () => ({ WeatherSummary: () => null }));
@@ -60,6 +61,7 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
   let tree: ReactTestRenderer | undefined;
   const selectPeriod = jest.fn();
   try {
+    let compact = false;
     for (const period of [7, 14, 21, 28, 1] as PlannerPeriod[]) {
       const controls = { period, selectedDate: '2026-11-29', onOpenEvents: jest.fn(), onPeriodChange: selectPeriod };
       const screen = paper ? <PaperWithAgenda design={paper} controls={controls} />
@@ -68,6 +70,18 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
       const root = tree!.root;
       const planner = root.findByType(IllustrationPlanner);
       expect(planner.props.width).toBeGreaterThan(200);
+      const measure = (testID: string, height: number) =>
+        planner.findByProps({ testID }).props.onLayout({ nativeEvent: { layout: { height } } });
+      const summaryVisible = () => planner.findAllByProps({ testID: 'calendar-agenda-summary' }).length > 0;
+      if (period === 7) {
+        act(() => { measure('planner-body', 420); measure('planner-weekdays', 22); measure('planner-agenda', 180); });
+      } else {
+        expect(summaryVisible()).toBe(compact);
+      }
+      act(() => measure('planner-grid-measure', period === 28 ? 270 : 155));
+      compact = period === 28;
+      expect(summaryVisible()).toBe(compact);
+      expect(planner.findByProps({ testID: 'planner-agenda-container' }).props.accessibilityElementsHidden).toBe(compact);
       if (themeId.startsWith('season-')) {
         expect(root.findByProps({ testID: 'illustration-planner-viewport' }).props.style)
           .toMatchObject({ top: 0, bottom: 104 });
@@ -151,6 +165,7 @@ it('shows a linked event on the poster calendar date and in its collapsible agen
     const date = tree.root.findAll(node => node.props.testID === 'illustration-calendar-day-2026-11-29' && typeof node.props.onPress === 'function')[0];
     expect(date.props.accessibilityLabel).toContain('이벤트');
     expect(date.findAllByProps({ testID: 'poster-calendar-selected-date' }).length).toBeGreaterThan(0);
+    act(() => tree.root.findByProps({ testID: 'weekly-agenda-tab-ios', accessibilityRole: 'tab' }).props.onPress());
     expect(tree.root.findAll(node => node.props.testID?.startsWith('illustration-planner-event-') && typeof node.props.onPress === 'function')).toHaveLength(1);
     const agenda = tree.root.findByType(CalendarAgendaReveal);
     expect(agenda.props.collapsed).toBe(false);

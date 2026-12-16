@@ -1,0 +1,108 @@
+import React, {useEffect, useRef, useMemo, useState} from 'react';
+import {AppRegistry, Text, View} from 'react-native';
+import {Image} from 'expo-image';
+import {manipulateAsync, SaveFormat} from 'expo-image-manipulator';
+import * as FS from 'expo-file-system/legacy';
+import {HeroPolaroidProcessor as Before} from './0a124c51/HeroPolaroidProcessor';
+import {HeroPolaroidProcessor as After} from './1fa21ada/HeroPolaroidProcessor';
+import {HeroPolaroidProcessor as Current} from './944367cd/HeroPolaroidProcessor';
+
+const processors = [Before, After, Current];
+const commits = ['0a124c51', '1fa21ada', '944367cd'];
+const order = [[0,1,2],[1,2,0],[2,0,1],[2,1,0],[1,0,2],[0,2,1]].flat();
+const films = ['sepia', 'monochrome', 'cinema', 'olive', 'noir', 'cool'];
+const ms = start => Math.round((performance.now() - start) * 100) / 100;
+const report = {commits, order, films, dev: __DEV__, rows: []};
+const persist = status => FS.writeAsStringAsync(FS.documentDirectory+'results.json', JSON.stringify({...report,status}, null, 2));
+let failed = false;
+function fail(message) {
+  if (failed) return;
+  failed = true;
+  persist('error: '+String(message).slice(0,160));
+}
+function Editor({block, uri, advance}) {
+  const version = order[block];
+  const Processor = processors[version];
+  const [film, select] = useState('original');
+  const [shown, setShown] = useState({uri, kind:'source'});
+  const effects = useMemo(() => ({film, brightness:0, contrast:0, saturation:0,
+    highlights:0, shadows:0, temperature:0, fade:0, grain:0}), [film]);
+  const trial = useRef(null);
+  const thumbs = useRef(0);
+  const mountedAt = useRef(performance.now());
+  const watchdog = useRef();
+  const scheduled = useRef();
+  function choose(index) {
+    if (failed) return;
+    const choice = films[index];
+    const row = {block, commit:commits[version], index, film:choice, thumbnails:thumbs.current,
+      sinceMountMs:ms(mountedAt.current)};
+    watchdog.current = setTimeout(() => fail('timeout '+block+' / '+index), 30000);
+    trial.current = {row, start:performance.now()};
+    select(choice);
+  }
+  useEffect(() => {
+    scheduled.current = setTimeout(() => choose(0), 3000);
+    return () => {clearTimeout(watchdog.current); clearTimeout(scheduled.current);};
+  }, []);
+  function receive(kind, data, key) {
+    const t = trial.current;
+    if (!t || JSON.parse(key).film !== t.row.film || !data.startsWith('data:image/png;base64,')) {
+      return fail('Unexpected result');
+    }
+    t.row[kind+'ReadyMs'] = ms(t.start);
+    t.row[kind+'Length'] = data.length;
+    setShown({uri:data, kind, trial:t});
+  }
+  function displayed() {
+    const t = trial.current;
+    if (!t || shown.trial !== t || failed) return;
+    const k = shown.kind+'DisplayMs';
+    if (t.row[k] != null) return;
+    t.row[k] = ms(t.start);
+    if (shown.kind !== 'full') return;
+    clearTimeout(watchdog.current);
+    if (version > 0 && !t.row.previewDisplayMs) return fail('Preview skipped '+block);
+    report.rows.push(t.row);
+    trial.current = null;
+    scheduled.current = setTimeout(() => {
+      if (t.row.index < films.length-1) choose(t.row.index+1);
+      else advance();
+    },200);
+  }
+  return <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
+    <Image source={{uri:shown.uri}} contentFit="cover" contentPosition="center" transition={0}
+      useAppleWebpCodec={false} cachePolicy="memory-disk" style={{width:324, height:291.6}}
+      onDisplay={displayed} onError={e => fail(e.error)}/>
+    {(version !== 0 || film !== 'original') &&
+      <Processor uri={uri} effects={effects} onThumbnails={()=>{thumbs.current++;}}
+        onPreview={(u,k)=>receive('preview',u,k)} onResult={(u,k)=>receive('full',u,k)}
+        onError={()=>fail('processor '+block+' '+film)}/>}
+    <Text>{commits[version]} / {block+1} / {film}</Text>
+  </View>;
+}
+function App() {
+  const [state, set] = useState(null);
+  async function next(block, uri) {
+    set(null);
+    await persist(block === order.length ? 'done' : 'block '+block);
+    if (block === order.length || failed) return;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await Image.clearMemoryCache();
+    await Image.clearDiskCache();
+    set({block, uri});
+  }
+  useEffect(() => {
+    (async ()=>{
+      await persist('fixture');
+      const fixture = await manipulateAsync(FS.bundleDirectory+'fixture.webp',
+        [{resize:{width:1536,height:2048}}], {format:SaveFormat.PNG});
+      report.size = [fixture.width,fixture.height];
+      if (fixture.width!==1536 || fixture.height!==2048) return fail('Wrong fixture dimensions');
+      await next(0,fixture.uri);
+    })().catch(fail);
+  },[]);
+  return state && <Editor key={state.block} {...state}
+    advance={()=>next(state.block+1,state.uri).catch(fail)}/>;
+}
+AppRegistry.registerComponent('main',()=>App);

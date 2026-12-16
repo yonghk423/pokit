@@ -1,0 +1,190 @@
+{
+  "platform": "ios",
+  "date": "2026-12-16",
+  "node": "v24.23.0",
+  "expo": "57.0.28",
+  "command": "CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 node_modules/.bin/expo export --platform ios --output-dir <tmp>/dist --dump-assetmap --max-workers 3",
+  "dependencies": "Same local node_modules for all snapshots",
+  "exports": {
+    "d047bab3": {
+      "commit": "d047bab3a74c16ac390e95654cdb2422c5d6d059",
+      "files": 1093,
+      "assetBytes": 85385941,
+      "hbcBytes": 10815740,
+      "assetInventorySha256": "51b2330d4f2c04e0dc321cfc775fdba1c50f3329cd37af9a5142c924ed5820f4"
+    },
+    "ec09e3ea": {
+      "commit": "ec09e3ea384983cf2707c99da5b31259e79af912",
+      "files": 1016,
+      "assetBytes": 71365371,
+      "hbcBytes": 10784851,
+      "assetInventorySha256": "82ab495bc080d44d01f7275af97f4c7130395e56040a4ace5d81a122a4154f94"
+    },
+    "ab80c7a5": {
+      "commit": "ab80c7a5e612249a8737f9612c1eb1dd2d36474f",
+      "files": 664,
+      "assetBytes": 34504740,
+      "hbcBytes": 11485073,
+      "assetInventorySha256": "193fa28526e5c7118c219e065fb8504d77659f0792480ec9974752b8eed0dd90"
+    },
+    "533bde4b": {
+      "commit": "533bde4b27c01037b0db2d044ab1e4801d8cf53e",
+      "files": 648,
+      "assetBytes": 31892928,
+      "hbcBytes": 11455910,
+      "assetInventorySha256": "f568d675f8cf4112f04c442f48b36f0d1dc06ccb1dadbfd41e00d5911d98da28"
+    },
+    "23b1641c": {
+      "commit": "23b1641ccbde943636c19c138620401b09503621",
+      "files": 794,
+      "assetBytes": 45903761,
+      "hbcBytes": 11993377,
+      "assetInventorySha256": "7fe79077f34d9f791ef8c5360afc3faf775f7876966f7780a112270a024f622f"
+    },
+    "1ccffc45": {
+      "commit": "1ccffc450aacbaeca1b493e0c1e1efd2dc7658c7",
+      "files": 794,
+      "assetBytes": 43847435,
+      "hbcBytes": 12002705,
+      "assetInventorySha256": "49c4ba5f0525b1082fe38d1ec27d0dbbeb7ca318f71ee9acde64e7dd3a1ee79a"
+    },
+    "9c688442": {
+      "commit": "9c68844285f0ef39952b6f3049a84a7593530cd8",
+      "files": 1150,
+      "assetBytes": 48422643,
+      "hbcBytes": 12146719,
+      "assetInventorySha256": "0f71330128abfc997111b309199d9a1cc3a5273a763b640b10ce2cb4696aea4b"
+    },
+    "7b884d82": {
+      "commit": "7b884d821aaa418ce0b7f376717cf50355aece4d",
+      "files": 1150,
+      "assetBytes": 46111508,
+      "hbcBytes": 12146895,
+      "assetInventorySha256": "5ae5ea725e9260d67ff10e8ed7ecd076f8b7be52df938ed52f4411842ddb4fc4"
+    },
+    "df66e037": {
+      "commit": "df66e037781938e657db839ef59eb27c3f2dac74",
+      "files": 1155,
+      "assetBytes": 46132728,
+      "hbcBytes": 12155054,
+      "assetInventorySha256": "323cdc6f0724db1831fdc5dc6926e66a37277d4592c605b75e66e57bd00d2a4e"
+    },
+    "8df791bf": {
+      "commit": "8df791bf9ba2a42f4fe6dadfb3794da0c5486bdd",
+      "files": 1136,
+      "assetBytes": 42404200,
+      "hbcBytes": 11820064,
+      "assetInventorySha256": "91fb75c35ad51202f3c54419efb845e5aff12418133e85c9db4f60ef3c8c0cd0"
+    },
+    "18513ca7": {
+      "commit": "18513ca7d97930ce551970678946165000be8a9e",
+      "files": 1126,
+      "assetBytes": 124322269,
+      "hbcBytes": 11565307,
+      "assetInventorySha256": "d71dad726957c2e660793e6c9af0dcf4bcf61c1e71a13ff5ee3826b07ea372f6"
+    },
+    "344b6079": {
+      "commit": "344b607951347ec282f29293852de3d8c90f2158",
+      "files": 814,
+      "assetBytes": 44342405,
+      "hbcBytes": 11488054,
+      "assetInventorySha256": "d8dbc60271648c7dfbb2738f19d249d422b49863f9ae87a62cc3790dcff1ccab"
+    },
+    "944367cd": {
+      "commit": "944367cde87120747a938d82ba722d78a3c1f4bc",
+      "files": 1234,
+      "assetBytes": 48008519,
+      "hbcBytes": 12472902,
+      "assetInventorySha256": "6632f4fa1f93ddf791cf23e726341155acf044cbd6036a7655baaba9b9024b3e"
+    }
+  },
+  "jest": {
+    "numPassedTests": 2147,
+    "numFailedTests": 133,
+    "numTotalTests": 2280,
+    "numPassedTestSuites": 350,
+    "numFailedTestSuites": 61,
+    "numTotalTestSuites": 411,
+    "failedSuites": [
+      "src/features/apple-calendar/calendarProAccess.test.ts",
+      "src/features/apple-calendar/useDeviceEvents.pro.test.tsx",
+      "src/pages/day-plan/ui/HeroInlineComposer.test.tsx",
+      "src/pages/day-plan/ui/HeroDayBoard.test.tsx",
+      "src/pages/day-plan/ui/HeroCanvasNote.test.tsx",
+      "src/pages/day-plan/ui/HeroPolaroidEditor.test.tsx",
+      "src/pages/day-plan/ui/IndependentHeroPlanner.test.tsx",
+      "src/pages/day-plan/ui/HeroSceneImage.test.tsx",
+      "src/pages/day-plan/ui/DayPlanTabScreenShell.test.tsx",
+      "src/pages/day-plan/ui/HeroDiaryLibrary.test.tsx",
+      "src/pages/day-plan/ui/HeroPersonalizationFlow.test.tsx",
+      "src/pages/day-plan/ui/HeroCharacterGalleryPage.test.tsx",
+      "src/entities/day-plan/lib/categoryCatalogAppearance.test.ts",
+      "src/pages/day-plan/lib/heroAiClient.test.ts",
+      "src/pages/day-plan/ui/HeroCardCaption.test.tsx",
+      "src/application/development/mockData.test.ts",
+      "src/pages/day-plan/ui/HeroScenePicker.test.tsx",
+      "src/pages/day-plan/ui/CircularRoutineTimetable.test.tsx",
+      "src/pages/day-plan/ui/CalendarRangeCatalog.test.tsx",
+      "src/pages/day-plan/ui/OverlayMateCards.test.tsx",
+      "src/pages/day-plan/ui/HeroImageActions.test.tsx",
+      "src/pages/day-plan/ui/HeroCalendarBackground.test.tsx",
+      "src/application/development/mockCalendarData.test.ts",
+      "src/pages/day-plan/ui/HeroMateTimeLayout.test.tsx",
+      "src/shared/lib/storage/priorityCatalogFixedRoutinesStorage.test.ts",
+      "src/pages/day-plan/ui/FreePhotoCalendarPaper.test.tsx",
+      "src/entities/day-plan/lib/customFlowTemplateConfigs.test.ts",
+      "src/pages/day-plan/lib/heroSceneWidgetSync.test.ts",
+      "src/entities/day-plan/lib/priorityWindowEligibility.test.ts",
+      "src/pages/day-plan/ui/HeroDiaryCalendar.test.tsx",
+      "src/pages/day-plan/ui/HeroCameraMotion.test.tsx",
+      "src/pages/day-plan/lib/heroArtworkUri.test.ts",
+      "src/entities/day-plan/lib/customFlowDisplayLabel.test.ts",
+      "src/pages/day-plan/model/compactCalendarWidget.test.ts",
+      "src/pages/settings/ui/StorageItemsPage.test.tsx",
+      "src/pages/day-plan/ui/HeroResultGallery.test.tsx",
+      "src/shared/lib/i18n/lib/translateUiText.test.ts",
+      "src/shared/lib/storage/dayPlanLayoutModeVisibility.test.ts",
+      "src/features/live-activity-sync/lib/buildLiveActivityChecklistRows.test.ts",
+      "src/pages/day-plan/ui/HeroCalendarBackground.illustration.test.tsx",
+      "src/pages/day-plan/ui/CalendarEventDot.test.tsx",
+      "src/pages/day-plan/ui/CalendarPlannerNotes.test.tsx",
+      "src/shared/ui/icon-symbol/icon-symbol.test.tsx",
+      "src/entities/day-plan/lib/priorityCrossLayoutRoutines.test.ts",
+      "src/pages/day-plan/model/largeWidgetArtwork.test.ts",
+      "src/shared/lib/customFlowAppearanceCatalog.test.ts",
+      "src/pages/day-plan/ui/PremiumCalendarPaper.widget.test.tsx",
+      "src/entities/day-plan/lib/categoryReminderCatalog.test.ts",
+      "src/pages/day-plan/ui/HeroTrashIcon.test.tsx",
+      "src/pages/day-plan/lib/mockArtworkFiles.test.ts",
+      "src/entities/day-plan/lib/resolveCategoryReminderNotifyWeekdays.test.ts",
+      "src/entities/day-plan/lib/resolveCatalogGroupDisplayLabel.test.ts",
+      "src/entities/day-plan/lib/blockIcons.test.ts",
+      "src/entities/day-plan/lib/sanitizeFixedFlowSetItems.test.ts",
+      "src/pages/day-plan/ui/HeroSavedPhotos.test.tsx",
+      "src/pages/day-plan/ui/HeroAiHelpModal.test.tsx",
+      "src/entities/day-plan/lib/customFlowCategoryKey.test.ts",
+      "src/shared/ui/digital-hhmm-input/nextHourWithinMeridiem.test.ts",
+      "src/pages/goal-detail-settings/ui/category/lib/routineTitleFallback.test.ts",
+      "src/shared/lib/ui/tabPillColors.test.ts",
+      "src/shared/lib/storage/writeDemoHistoryDailyStats.test.ts"
+    ]
+  },
+  "probes": {
+    "rows": {
+      "c37a0fa9": 1000,
+      "944367cd": 7
+    },
+    "photos": {
+      "unique": 10,
+      "calls": 100,
+      "coldConversions": 10,
+      "warmConversions": 0,
+      "maxConcurrent": 1
+    },
+    "recommendation": {
+      "simultaneous": 20,
+      "subsequent": 1,
+      "mockFunctionInvocations": 1
+    }
+  }
+}

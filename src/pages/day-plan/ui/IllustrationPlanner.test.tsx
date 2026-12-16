@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { StyleSheet, Text, View } from 'react-native';
+import { withTiming } from 'react-native-reanimated';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
@@ -13,9 +14,9 @@ jest.mock('react-native-reanimated', () => ({
   FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
   ReduceMotion: { System: 'system' },
   Easing: { inOut: () => undefined, cubic: () => undefined },
-  useSharedValue: (value: number) => require('react').useRef({ value }).current,
+  useSharedValue: (value: number) => jest.requireActual('react').useRef({ value, set(next: number) { this.value = next; } }).current,
   useAnimatedStyle: (style: () => unknown) => style(),
-  withTiming: (value: number) => value,
+  withTiming: jest.fn((value: number) => value),
 }));
 
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: unknown }) => children }));
@@ -126,7 +127,7 @@ it('shows only the current week in the agenda across all five layouts', () => {
   }
 });
 
-it('keeps events hidden until each period has a measured layout and then shows only the matching presentation', () => {
+it('keeps the last measured agenda until the next period fits or overflows', () => {
   const anchor = new Date(2026, 10, 29, 12);
   const props = { anchor, today: anchor, width: 340, ink: '#222', diaries: [], linkedEvents: [], onMove: jest.fn(), onSelectDate: jest.fn() };
   const render = (period: 7 | 14 | 21 | 28, selectedDate = '2026-11-29') => <IllustrationPlanner {...props} controls={{
@@ -139,16 +140,22 @@ it('keeps events hidden until each period has a measured layout and then shows o
   const summaries = () => tree.root.findAllByProps({ testID: 'calendar-agenda-summary' });
   const measure = (id: string, height: number) => tree.root.findByProps({ testID: id }).props.onLayout({ nativeEvent: { layout: { height } } });
   try {
+    expect(agenda().props.accessibilityElementsHidden).toBe(true);
+    expect(summaries()).toHaveLength(0);
+    act(() => { measure('planner-body', 320); measure('planner-weekdays', 24); measure('planner-agenda', 170); });
+    const gridNode = tree.root.findByProps({ testID: 'planner-date-grid' });
+    let previousCompact: boolean | undefined;
     for (const period of [7, 14, 21, 28, 14, 7, 28] as const) {
       act(() => tree.update(render(period)));
-      expect(agenda().props.accessibilityElementsHidden).toBe(true);
-      expect(StyleSheet.flatten(agenda().props.style).opacity).toBe(0);
-      expect(summaries().length).toBeGreaterThan(0);
+      expect(tree.root.findByProps({ testID: 'planner-date-grid' })).toBe(gridNode);
+      if (previousCompact !== undefined) {
+        expect(agenda().props.accessibilityElementsHidden).toBe(previousCompact);
+        expect(summaries().length > 0).toBe(previousCompact);
+      }
       const grid = 24 + period / 7 * 58;
-      act(() => { measure('planner-body', 300); measure('planner-weekdays', 24); measure('planner-agenda', 170); });
-      expect(agenda().props.accessibilityElementsHidden).toBe(true);
-      act(() => measure('planner-date-grid', grid));
-      const compact = grid + 170 > 301;
+      act(() => measure('planner-grid-measure', grid));
+      const compact = grid + 170 > 321;
+      previousCompact = compact;
       expect(agenda().props.accessibilityElementsHidden).toBe(compact);
       expect(summaries().length > 0).toBe(compact);
       const toggle = () => tree.root.findByProps({ testID: 'planner-agenda-toggle', accessibilityRole: 'button' }).props.onPress();
@@ -162,13 +169,68 @@ it('keeps events hidden until each period has a measured layout and then shows o
       expect(scroll().scrollEnabled).toBe(false);
       act(() => scroll().onContentSizeChange(340, 350));
       expect(scroll().scrollEnabled).toBe(true);
-      act(() => measure('planner-body', 600));
-      expect(agenda().props.accessibilityElementsHidden).toBe(false);
-      expect(summaries()).toHaveLength(0);
     }
+    act(() => measure('planner-body', 600));
+    expect(agenda().props.accessibilityElementsHidden).toBe(false);
+    expect(summaries()).toHaveLength(0);
   } finally {
     act(() => tree.unmount());
     saveCanvasEvents('2026-11-29', []);
+  }
+});
+
+it('only hints at slow switches and ignores late grid measurements after rapid taps', () => {
+  jest.useFakeTimers();
+  const anchor = new Date(2026, 11, 16);
+  const onCafeSpace = jest.fn();
+  const render = (period: 7 | 14 | 21 | 28) => <IllustrationPlanner cafe onCafeSpace={onCafeSpace}
+    controls={{ period, selectedDate: '2026-12-16', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() }}
+    anchor={anchor} today={anchor} width={340} ink="#222" diaries={[]} linkedEvents={[]} onSelectDate={jest.fn()} />;
+  let tree!: ReactTestRenderer;
+  const node = (testID: string) => tree.root.findByProps({ testID });
+  const layout = (height: number) => ({ nativeEvent: { layout: { height } } });
+  const skeleton = () => tree.root.findAllByProps({ testID: 'planner-layout-skeleton' });
+  const summary = () => tree.root.findAllByProps({ testID: 'calendar-agenda-summary' });
+  try {
+    act(() => { tree = create(render(7)); });
+    act(() => {
+      node('planner-body').props.onLayout(layout(420));
+      node('planner-weekdays').props.onLayout(layout(22));
+      node('planner-agenda').props.onLayout(layout(180));
+    });
+    act(() => node('planner-grid-measure').props.onLayout(layout(110)));
+    act(() => tree.update(render(14)));
+    const stale = node('planner-grid-measure').props.onLayout;
+    act(() => jest.advanceTimersByTime(40));
+    expect(skeleton()).toHaveLength(0);
+    act(() => tree.update(render(21)));
+    act(() => stale(layout(300)));
+    expect(summary()).toHaveLength(0);
+    expect(node('planner-agenda-container').props.pointerEvents).toBe('auto');
+    act(() => jest.advanceTimersByTime(120));
+    expect(skeleton().length).toBeGreaterThan(0);
+    act(() => node('planner-grid-measure').props.onLayout(layout(260)));
+    expect(skeleton()).toHaveLength(0);
+    const compact = node('calendar-agenda-summary');
+    expect(onCafeSpace).toHaveBeenLastCalledWith(108);
+    act(() => tree.update(render(28)));
+    expect(node('calendar-agenda-summary')).toBe(compact);
+    expect(onCafeSpace).toHaveBeenLastCalledWith(108);
+    act(() => node('planner-grid-measure').props.onLayout(layout(310)));
+    act(() => stale(layout(100)));
+    act(() => jest.advanceTimersByTime(200));
+    expect(onCafeSpace).toHaveBeenLastCalledWith(58);
+    expect(node('calendar-agenda-summary')).toBe(compact);
+    expect(skeleton()).toHaveLength(0);
+    act(() => tree.update(render(7)));
+    jest.mocked(withTiming).mockClear();
+    act(() => node('planner-grid-measure').props.onLayout(layout(110)));
+    expect(withTiming).not.toHaveBeenCalledWith(110, expect.anything());
+    expect(summary()).toHaveLength(0);
+    expect(node('planner-agenda-container').props.accessibilityElementsHidden).toBe(false);
+  } finally {
+    act(() => tree?.unmount());
+    jest.useRealTimers();
   }
 });
 
@@ -183,10 +245,11 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
   const node = (id: string) => tree.root.findByProps({ testID: id });
   try {
     act(() => {
-      for (const [id, height] of [['planner-body', 250], ['planner-weekdays', 24], ['planner-date-grid', 216], ['planner-agenda', 150]] as const) {
+      for (const [id, height] of [['planner-body', 250], ['planner-weekdays', 24], ['planner-agenda', 150]] as const) {
         node(id).props.onLayout({ nativeEvent: { layout: { height } } });
       }
     });
+    act(() => node('planner-grid-measure').props.onLayout({ nativeEvent: { layout: { height: 216 } } }));
     jest.mocked(tapHaptic).mockClear();
     act(() => node('calendar-quick-add').props.onPress());
     expect(tapHaptic).toHaveBeenLastCalledWith();
@@ -261,7 +324,7 @@ it.each([7, 28] as const)('pins overflowing café agendas below the artwork at %
       node('planner-weekdays').props.onLayout({ nativeEvent: { layout: { height: 24 } } });
       node('planner-agenda').props.onLayout({ nativeEvent: { layout: { height: 460 } } });
     });
-    act(() => node('planner-date-grid').props.onLayout({ nativeEvent: { layout: { height: 180 } } }));
+    act(() => node('planner-grid-measure').props.onLayout({ nativeEvent: { layout: { height: 180 } } }));
     expect(onCafeSpace).toHaveBeenLastCalledWith(68);
     expect(node('planner-agenda-container').props.accessibilityElementsHidden).toBe(true);
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-summary' })).not.toHaveLength(0);

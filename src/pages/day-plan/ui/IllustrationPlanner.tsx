@@ -26,6 +26,7 @@ import { togglePlannerEventStar, usePlannerEvents, type PlannerCalendarTab } fro
 import { fitPlannerPhoto, formatPlannerAgendaRange, plannerPeriods, plannerWeeks, weekPlanBands, type PlannerControls } from '../model/illustrationPlanner';
 import { markerColor, PlanAccentContext, PlanContext } from './CalendarRangePlans';
 import { calendarPhotoFrame, HeroCalendarPhoto } from './HeroCalendarPhoto';
+import { HeroContentSkeleton } from './HeroContentSkeleton';
 
 const periodMotion = { duration: 260, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System };
 
@@ -78,6 +79,21 @@ function CafePeriodCup() {
       <Path d="M11 9L20 7.6M15 10L30 8M23 11L35 9M34 7.8L44 9M38 11L42 10" fill="none" stroke="#F8F5EB" strokeWidth={.52} />
       <Path d="M6 10Q7 21 13 29M14 37Q26 40 39 38M48 14Q53 13 54 15" fill="none" strokeWidth={1.25} />
     </Svg>
+  </View>;
+}
+
+// Most layout passes finish in a frame. Only hint at longer waits, without
+// moving the previous agenda or delaying the new one.
+function AgendaLayoutHint({ ink }: { ink: string }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 120);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={{ position: 'absolute', alignSelf: 'center', top: -12, opacity: 0.55 }}>
+    <HeroContentSkeleton testID="planner-layout-skeleton" ink={ink} />
   </View>;
 }
 
@@ -186,20 +202,26 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const periodTitle = [agendaRange, ...(overview.length ? overview.map(item => item.label) : [agendaTitle])].join(' · ');
   const openDate = (key: string) => { tapHaptic('select'); onSelectDate(key); };
 
-  const [gridLayout, setGridLayout] = useState<{ period: number; photoSize: number; height: number }>();
+  const gridKey = `${period}:${photoSize}:${rowHeight}`;
+  const activeGrid = useRef(gridKey);
+  useLayoutEffect(() => { activeGrid.current = gridKey; }, [gridKey]);
+  const [gridLayout, setGridLayout] = useState<{
+    key: string; period: typeof period; height: number; pinnedSummary?: boolean;
+  }>();
   const [agendaHeight, setAgendaHeight] = useState(0);
-  const [agendaPresentation, setAgendaPresentation] = useState<{ period: typeof period; summary: boolean }>();
-  // Wait for the grid measured with its final thumbnail size.
-  const layoutReady = bodyHeight > 0 && weekdayHeight > 0 && gridLayout?.period === period && gridLayout.photoSize === photoSize && agendaHeight > 0;
-  const showSummary = preview || spaciousFourWeeks || !layoutReady ||
-    (agendaPresentation?.period === period ? agendaPresentation.summary : gridLayout.height + agendaHeight > bodyHeight + 1);
-  const showInline = !showSummary;
-  // The artwork follows the measured planner, never the other way around.
-  const cafeSpace = showSummary && layoutReady ? Math.max(0, bodyHeight - gridLayout.height - 52) : null;
+  // While the next grid measures, keep the previous grid's agenda and café
+  // artwork together. A pending measurement is not evidence of overflow.
+  const canMeasureGrid = bodyHeight > 0 && weekdayHeight > 0;
+  const measured = canMeasureGrid && !!gridLayout && agendaHeight > 0;
+  const loadingAgenda = measured && gridLayout.key !== gridKey && !preview && !agendaCollapsed;
+  const showSummary = preview || (!!gridRule && (gridLayout?.period ?? period) === 28) ||
+    (measured && (gridLayout.pinnedSummary ?? gridLayout.height + agendaHeight > bodyHeight + 1));
+  const showInline = measured && !showSummary;
+  const cafeSpace = showSummary && measured ? Math.max(0, bodyHeight - gridLayout.height - 52) : null;
   useLayoutEffect(() => { onCafeSpace?.(cafeSpace); }, [onCafeSpace, cafeSpace]);
   const selectAgendaTab = (tab: PlannerCalendarTab) => {
     // A longer or shorter list should not close the current agenda when switching tabs.
-    setAgendaPresentation({ period, summary: showSummary });
+    setGridLayout(layout => layout && { ...layout, pinnedSummary: showSummary });
     setAgendaTab(tab);
   };
 
@@ -220,7 +242,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         {cafe ? <CafePeriodCup /> : village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
       </Animated.View>
       {plannerPeriods.map(({ days, label }) => <Pressable key={label} accessibilityRole="tab" testID={`illustration-planner-period-${label}`}
-        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAgendaPresentation(undefined); setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
+        accessibilityState={{ selected: days === period }} onPress={() => { tapHaptic('select'); if (period !== days) { setAdding(false); scroll.current?.scrollTo({ y: 0, animated: false }); onPeriodChange(days, focusKey); } }}
         style={styles.periodTab}>
         <View style={styles.tabSurface}>
           <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }, cafe && days === period && { color: '#000000', transform: [{ translateY: 2 }] }]}>{label}</ThemedText>
@@ -232,13 +254,21 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         onContentSizeChange={(_, height) => setContentHeight(height)} automaticallyAdjustKeyboardInsets nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={styles.body}
         contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Animated.View style={[styles.gridClip, gridStyle]}>
-        <View key={`${period}:${photoSize}`} testID="planner-date-grid" style={{ paddingBottom: 6 }}
+        <View testID="planner-date-grid" style={{ paddingBottom: 6 }}>
+        {/* Remount only the measuring view, including for equal-height periods. */}
+        {canMeasureGrid && <View key={gridKey} testID="planner-grid-measure" pointerEvents="none" style={StyleSheet.absoluteFill}
           onLayout={e => {
             const height = e.nativeEvent.layout.height;
-            if (height <= 0) return;
-            gridHeight.value = gridHeight.value < 0 ? height : withTiming(height, periodMotion);
-            setGridLayout({ period, photoSize, height });
-          }}>
+            if (height <= 0 || activeGrid.current !== gridKey) return;
+            // A newly expanded list must not slide up through the footer
+            // from the previous compact grid's empty rows.
+            const animate = gridLayout && (!showSummary || height > gridLayout.height);
+            gridHeight.set(animate ? withTiming(height, periodMotion) : height);
+            setGridLayout(previous => ({
+              key: gridKey, period, height,
+              pinnedSummary: previous?.period === period ? previous.pinnedSummary : undefined,
+            }));
+          }} />}
         <View testID="planner-weekdays" onLayout={e => setWeekdayHeight(e.nativeEvent.layout.height)} style={[styles.row, gridStroke]}>
           {weeks[0].map(day => <Text key={day.getDay()} style={[styles.weekday, { color: dateInk(day) }]}>{weekdays[day.getDay()]}</Text>)}
         </View>
@@ -268,6 +298,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </Animated.View>
         <View testID="planner-agenda-container" style={!showInline && styles.hiddenAgenda} pointerEvents={showInline ? 'auto' : 'none'}
           accessibilityElementsHidden={!showInline} importantForAccessibility={showInline ? 'auto' : 'no-hide-descendants'}>
+        {loadingAgenda && showInline && <AgendaLayoutHint ink={agendaInk} />}
         <CalendarAgendaReveal collapsed={agendaCollapsed}>
         <View testID="planner-agenda" onLayout={e => {
             const height = e.nativeEvent.layout.height;
@@ -315,6 +346,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </CalendarEventReveal>
       </ScrollView>
         {showSummary && <CalendarAgendaReveal collapsed={agendaCollapsed}><View style={styles.compactActions}>
+          {loadingAgenda && <AgendaLayoutHint ink={agendaInk} />}
           <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} tab={agendaTab} onTabChange={selectAgendaTab} />
         </View></CalendarAgendaReveal>}
     </View>
