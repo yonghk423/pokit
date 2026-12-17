@@ -1,7 +1,7 @@
 import type { AlertButton, AlertOptions } from 'react-native';
 import { create } from 'zustand';
 
-export type AppAlertOptions = AlertOptions & { buttonLayout?: 'horizontal' | 'vertical' };
+export type AppAlertOptions = AlertOptions & { buttonLayout?: 'horizontal' | 'vertical'; appearance?: 'sketch' };
 
 export type AppAlertRequest = {
   id: number;

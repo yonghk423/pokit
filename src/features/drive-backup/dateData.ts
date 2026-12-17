@@ -1,3 +1,4 @@
+import { validNoteLinks } from '@pages/day-plan/model/noteLinks';
 import { libraryBooksKey, type Book } from '@entities/day-plan/lib/libraryBooks';
 import { rangePlansKey, readPlans, reachesPlanLimit, usedPlanColors, type CalendarPlan } from '@pages/day-plan/model/calendarRangePlans';
 import { mergeDependencies, replaceReferences, type BackupDependencies } from './dependencies';
@@ -78,6 +79,7 @@ function mergeIndependentNotes(incoming: CalendarNote[]): CalendarNote[] {
     || (note.inkHex !== undefined && typeof note.inkHex !== 'string')
     || (note.inkColorId != null && typeof note.inkColorId !== 'string')
     || !validNoteDocument(note.inlineDocument)
+    || (note.links !== undefined && !validNoteLinks(note.links))
     || (note.todos !== undefined && (!Array.isArray(note.todos) || note.todos.some(todo => !todo
       || typeof todo.id !== 'string' || !todo.id || typeof todo.text !== 'string'
       || typeof todo.completed !== 'boolean' || !validNoteDocument(todo.inlineDocument))

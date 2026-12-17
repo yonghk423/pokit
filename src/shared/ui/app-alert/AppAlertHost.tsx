@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   BackHandler,
+  Easing,
   findNodeHandle,
   Keyboard,
   Modal as NativeModal,
@@ -20,6 +21,7 @@ import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { useTranslation } from '@shared/lib/i18n';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
+import { EditorPaperFrame, editorPaper } from '@shared/ui/editor-paper';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { ThemedText } from '@shared/ui/themed-text';
 
@@ -34,6 +36,19 @@ function PaperAlert({ request, onPress, onDismiss }: {
   const insets = useSafeAreaInsets();
   const titleRef = useRef<View>(null);
   const [opacity] = useState(() => new Animated.Value(0));
+  const sketch = request.options?.appearance === 'sketch';
+  const closing = useRef(false);
+  const select = (index: number) => {
+    if (!sketch) return onPress(index);
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(opacity, {
+      toValue: 0, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onPress(index);
+      else closing.current = false;
+    });
+  };
   const buttons = request.buttons.length ? request.buttons : [{ text: t('common.confirm') }];
   const horizontal = request.options?.buttonLayout === 'horizontal';
   const stacked = request.options?.buttonLayout === 'vertical' || (!horizontal && buttons.length > 2);
@@ -47,7 +62,7 @@ function PaperAlert({ request, onPress, onDismiss }: {
 
   useEffect(() => {
     Keyboard.dismiss();
-    const animation = Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true });
+    const animation = Animated.timing(opacity, { toValue: 1, duration: sketch ? 220 : 160, easing: sketch ? Easing.out(Easing.cubic) : undefined, useNativeDriver: true });
     animation.start();
     const frame = requestAnimationFrame(() => {
       const handle = findNodeHandle(titleRef.current);
@@ -57,8 +72,8 @@ function PaperAlert({ request, onPress, onDismiss }: {
       onDismiss();
       return true;
     });
-    return () => { animation.stop(); cancelAnimationFrame(frame); back.remove(); };
-  }, [onDismiss, opacity, request.id]);
+    return () => { opacity.stopAnimation(); cancelAnimationFrame(frame); back.remove(); };
+  }, [onDismiss, opacity, request.id, sketch]);
 
   return (
     <Animated.View
@@ -75,23 +90,25 @@ function PaperAlert({ request, onPress, onDismiss }: {
         {
           width: Math.min(384, Math.max(0, width - 40)),
           maxHeight: Math.max(120, height - Math.max(24, insets.top) - Math.max(24, insets.bottom)),
-          backgroundColor: paper,
-          transform: [{ scale: opacity.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }],
+          backgroundColor: sketch ? 'transparent' : paper,
+          transform: [{ translateY: opacity.interpolate({ inputRange: [0, 1], outputRange: [sketch ? 12 : 0, 0] }) }, { scale: opacity.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }],
         },
       ]}>
-        <PaperGrain opacity={isDark ? 0.12 : 0.42} />
-        <HanddrawnFrame color={line} />
+        {sketch ? <EditorPaperFrame ink={ink} paper={isDark ? paper : '#F2EEE4'} card /> : <>
+          <PaperGrain opacity={isDark ? 0.12 : 0.42} />
+          <HanddrawnFrame color={line} />
+        </>}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={sketch ? styles.editorContent : styles.content}
           bounces={false}
           keyboardShouldPersistTaps="always">
-          <View style={[styles.accent, { backgroundColor: destructive ? danger : '#8BBFBA' }]} />
+          {!sketch && <View style={[styles.accent, { backgroundColor: destructive ? danger : '#8BBFBA' }]} />}
           <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={request.title}>
-            <ThemedText lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: ink }]}>{request.title}</ThemedText>
+            <ThemedText lineBreakStrategyIOS="hangul-word" style={[sketch ? styles.editorHeading : styles.title, { color: ink }]}>{request.title}</ThemedText>
           </View>
-          {request.message ? <ThemedText lineBreakStrategyIOS="hangul-word" style={[styles.message, { color: muted }]}>{request.message}</ThemedText> : null}
-          <View style={[styles.actions, stacked && styles.actionsStack, horizontal && styles.actionsHorizontal]}>
+          {request.message ? <ThemedText lineBreakStrategyIOS="hangul-word" style={[styles.message, { color: muted }, sketch && styles.editorRule]}>{request.message}</ThemedText> : null}
+          <View style={[sketch ? editorPaper.footerActions : styles.actions, stacked && styles.actionsStack, horizontal && styles.actionsHorizontal]}>
             {buttons.map((button, index) => {
               const isDanger = button.style === 'destructive';
               const primary = index === primaryIndex && button.style !== 'cancel';
@@ -104,16 +121,18 @@ function PaperAlert({ request, onPress, onDismiss }: {
                   key={`${request.id}-${index}`}
                   accessibilityRole="button"
                   accessibilityLabel={button.text ?? t('common.confirm')}
-                  onPress={() => { tapHaptic(isDanger ? 'warn' : button.style === 'cancel' ? 'press' : 'confirm'); onPress(index); }}
+                  onPress={() => { tapHaptic(isDanger ? 'warn' : button.style === 'cancel' ? 'press' : 'confirm'); select(index); }}
                   style={({ pressed }) => [
-                    styles.button,
+                    sketch ? editorPaper.footerButton : styles.button,
                     stacked && styles.buttonStack,
                     horizontal && styles.buttonHorizontal,
-                    { backgroundColor: fill, opacity: pressed ? 0.68 : 1 },
+                    { backgroundColor: sketch ? 'transparent' : fill, opacity: pressed ? 0.68 : 1 },
                   ]}>
-                  <PaperGrain opacity={0.25} />
-                  <HanddrawnFrame color={isDanger ? danger : line} bold={primary || isDanger} />
-                  <ThemedText lineBreakStrategyIOS="hangul-word" style={[styles.buttonText, { color }]}>{button.text ?? t('common.confirm')}</ThemedText>
+                  {sketch ? <EditorPaperFrame ink={color} paper={primary ? fill : undefined} /> : <>
+                    <PaperGrain opacity={0.25} />
+                    <HanddrawnFrame color={isDanger ? danger : line} bold={primary || isDanger} />
+                  </>}
+                  <ThemedText lineBreakStrategyIOS="hangul-word" style={[sketch ? editorPaper.footerLabel : styles.buttonText, { color }]}>{button.text ?? t('common.confirm')}</ThemedText>
                 </Pressable>
               );
             })}
@@ -180,6 +199,9 @@ export function AppAlertHost({ scopeId }: { scopeId: string }) {
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 10000, elevation: 10000, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(22,25,24,0.36)' },
   panel: { shadowColor: '#171B18', shadowOpacity: 0.18, shadowOffset: { width: 3, height: 5 }, shadowRadius: 7, elevation: 12 },
+  editorContent: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, gap: 14 },
+  editorHeading: { fontSize: 17, lineHeight: 24, paddingVertical: 10 },
+  editorRule: { paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(128,120,102,0.45)' },
   scroll: { flexGrow: 0 },
   content: { paddingHorizontal: 24, paddingVertical: 24, gap: 14 },
   accent: { width: 28, height: 4, transform: [{ rotate: '-2deg' }] },

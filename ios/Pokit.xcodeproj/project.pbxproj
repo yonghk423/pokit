@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0259D069F55189F856FCB39E /* DaylightShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		2A7C1E01D4E5F60011223344 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2A7C1E04D4E5F60011223344 /* InfoPlist.strings */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
@@ -32,6 +33,7 @@
 		B2C3D4D2D4E5F60011223344 /* PokitWidgetL10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4D3D4E5F60011223344 /* PokitWidgetL10n.swift */; };
 		B2C3D4E1D4E5F60011223344 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B2C3D4E4D4E5F60011223344 /* Localizable.strings */; };
 		B2C3D4E2D4E5F60011223344 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B2C3D4E4D4E5F60011223344 /* Localizable.strings */; };
+		B36AC1FD8AC2D347B29A357A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 91E6563FD60A5A88EB1C29F7 /* Foundation.framework */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		C24F00000000000000000002 /* Cafe24Shiningstar-v2.0.otf in Resources */ = {isa = PBXBuildFile; fileRef = C24F00000000000000000001 /* Cafe24Shiningstar-v2.0.otf */; };
 		C24F00000000000000000007 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C24F00000000000000000006 /* LICENSE.txt */; };
@@ -44,11 +46,20 @@
 		E1F2A3B4D4E5F60011223344 /* PriorityModeLiveActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B5D4E5F60011223344 /* PriorityModeLiveActivityView.swift */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F1E2D3C4D4E5F60011223344 /* QuickMemoModeLiveActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C5D4E5F60011223344 /* QuickMemoModeLiveActivityView.swift */; };
+		F8C58FCA5DC9C9802DADCBAF /* PokitAppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4A3D4E5F60011223344 /* PokitAppGroup.swift */; };
+		F8D8E533E28D2418C7BF79F7 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC727E93B9355BC8A5DC64C /* ShareViewController.swift */; };
 		FA12BEEFE001000000000002 /* Ownglyph_corncorn-Rg.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FA12BEEFE001000000000001 /* Ownglyph_corncorn-Rg.ttf */; };
 		FA12BEEFE003000000000002 /* HiMelody_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FA12BEEFE003000000000001 /* HiMelody_400Regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		42C07C54495E8F6884CAEF2C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C3D71AB0332DA9AD5E3BCE9;
+			remoteInfo = DaylightShare;
+		};
 		A1B2C336D4E5F60011223344 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
@@ -66,6 +77,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A1B2C305D4E5F60011223344 /* PokitLiveActivity.appex in Embed Foundation Extensions */,
+				0259D069F55189F856FCB39E /* DaylightShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -80,9 +92,14 @@
 		2A7C1E03D4E5F60011223344 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = Pokit/ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2A7C1E05D4E5F60011223344 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Pokit/ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2A7C1E06D4E5F60011223344 /* zh-TW */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-TW"; path = "Pokit/zh-TW.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DaylightShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6359FAB3077C1C92B532F522 /* DaylightShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DaylightShare.entitlements; sourceTree = "<group>"; };
+		63F75F921D4E645016336ECE /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		663375D503B62B1BD7492B57 /* Pods-Pokit.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Pokit.release.xcconfig"; path = "Target Support Files/Pods-Pokit/Pods-Pokit.release.xcconfig"; sourceTree = "<group>"; };
 		6CC9D6768CC3FBEDC6F0885B /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Pokit/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		84262140581497D8B10790D3 /* Pods_Pokit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Pokit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		91E6563FD60A5A88EB1C29F7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		9BC727E93B9355BC8A5DC64C /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		A1B2C311D4E5F60011223344 /* PokitLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pokit/PokitLiveActivity.swift; sourceTree = "<group>"; };
 		A1B2C312D4E5F60011223344 /* PokitLiveActivityBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Pokit/PokitLiveActivityBridge.m; sourceTree = "<group>"; };
 		A1B2C313D4E5F60011223344 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -131,6 +148,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3255F8E35CF3FA782E928255 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B36AC1FD8AC2D347B29A357A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1B2C332D4E5F60011223344 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -168,8 +193,28 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				84262140581497D8B10790D3 /* Pods_Pokit.framework */,
+				651B39E89E18241E20398B9B /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		649D4612F78C3CBDD135D5E6 /* DaylightShare */ = {
+			isa = PBXGroup;
+			children = (
+				9BC727E93B9355BC8A5DC64C /* ShareViewController.swift */,
+				63F75F921D4E645016336ECE /* Info.plist */,
+				6359FAB3077C1C92B532F522 /* DaylightShare.entitlements */,
+			);
+			name = DaylightShare;
+			path = DaylightShare;
+			sourceTree = "<group>";
+		};
+		651B39E89E18241E20398B9B /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				91E6563FD60A5A88EB1C29F7 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -190,6 +235,7 @@
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				CFE4594F85C4E05F8BC07B43 /* Pods */,
 				F6C10BA990D9B8B23E85D372 /* ExpoModulesProviders */,
+				649D4612F78C3CBDD135D5E6 /* DaylightShare */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -201,6 +247,7 @@
 			children = (
 				13B07F961A680F5B00A75B9A /* POKIT.app */,
 				A1B2C316D4E5F60011223344 /* PokitLiveActivity.appex */,
+				4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -298,11 +345,29 @@
 			);
 			dependencies = (
 				A1B2C337D4E5F60011223344 /* PBXTargetDependency */,
+				C6DCFCF96C7DCD01799CBF83 /* PBXTargetDependency */,
 			);
 			name = Pokit;
 			productName = Pokit;
 			productReference = 13B07F961A680F5B00A75B9A /* POKIT.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5C3D71AB0332DA9AD5E3BCE9 /* DaylightShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 751F3050704175AD9392B199 /* Build configuration list for PBXNativeTarget "DaylightShare" */;
+			buildPhases = (
+				8E75EA2EB0FDCC83854E3457 /* Sources */,
+				3255F8E35CF3FA782E928255 /* Frameworks */,
+				991F64E6742EBC26AD7DE177 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DaylightShare;
+			productName = DaylightShare;
+			productReference = 4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		A1B2C333D4E5F60011223344 /* PokitLiveActivity */ = {
 			isa = PBXNativeTarget;
@@ -360,6 +425,7 @@
 			targets = (
 				13B07F861A680F5B00A75B9A /* Pokit */,
 				A1B2C333D4E5F60011223344 /* PokitLiveActivity */,
+				5C3D71AB0332DA9AD5E3BCE9 /* DaylightShare */,
 			);
 		};
 /* End PBXProject section */
@@ -378,6 +444,13 @@
 				A3F1B2C0D4E5F60011223302 /* GoogleService-Info.plist in Resources */,
 				C24F00000000000000000007 /* LICENSE.txt in Resources */,
 				C24F00000000000000000013 /* Cafe24Syongsyong-LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		991F64E6742EBC26AD7DE177 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -637,6 +710,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8E75EA2EB0FDCC83854E3457 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8D8E533E28D2418C7BF79F7 /* ShareViewController.swift in Sources */,
+				F8C58FCA5DC9C9802DADCBAF /* PokitAppGroup.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1B2C335D4E5F60011223344 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -661,6 +743,12 @@
 			isa = PBXTargetDependency;
 			target = A1B2C333D4E5F60011223344 /* PokitLiveActivity */;
 			targetProxy = A1B2C336D4E5F60011223344 /* PBXContainerItemProxy */;
+		};
+		C6DCFCF96C7DCD01799CBF83 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = DaylightShare;
+			target = 5C3D71AB0332DA9AD5E3BCE9 /* DaylightShare */;
+			targetProxy = 42C07C54495E8F6884CAEF2C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -698,7 +786,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pokit/Pokit.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 191;
+				CURRENT_PROJECT_VERSION = 193;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -711,7 +799,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.39;
+				MARKETING_VERSION = 2.5.41;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -737,7 +825,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pokit/Pokit.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 191;
+				CURRENT_PROJECT_VERSION = 193;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				INFOPLIST_FILE = Pokit/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -745,7 +833,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.39;
+				MARKETING_VERSION = 2.5.41;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -963,7 +1051,7 @@
 				CODE_SIGN_ENTITLEMENTS = PokitLiveActivity/PokitLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 191;
+				CURRENT_PROJECT_VERSION = 193;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PokitLiveActivity/Info.plist;
@@ -973,7 +1061,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.5.39;
+				MARKETING_VERSION = 2.5.41;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.LiveActivity;
 				PRODUCT_NAME = PokitLiveActivity;
@@ -990,7 +1078,7 @@
 				CODE_SIGN_ENTITLEMENTS = PokitLiveActivity/PokitLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 191;
+				CURRENT_PROJECT_VERSION = 193;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PokitLiveActivity/Info.plist;
@@ -1000,7 +1088,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.5.39;
+				MARKETING_VERSION = 2.5.41;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.LiveActivity;
 				PRODUCT_NAME = PokitLiveActivity;
@@ -1010,6 +1098,60 @@
 			};
 			name = Release;
 		};
+		A368859CD88680ADE8E7BC63 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = DaylightShare/DaylightShare.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 193;
+				DEVELOPMENT_TEAM = 7Z957H35S5;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DaylightShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.5.41;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.DaylightShare;
+				PRODUCT_NAME = DaylightShare;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B152182BB083DA7B132E4842 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = DaylightShare/DaylightShare.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 193;
+				DEVELOPMENT_TEAM = 7Z957H35S5;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DaylightShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.5.41;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
+				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.DaylightShare;
+				PRODUCT_NAME = DaylightShare;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1018,6 +1160,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		751F3050704175AD9392B199 /* Build configuration list for PBXNativeTarget "DaylightShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A368859CD88680ADE8E7BC63 /* Release */,
+				B152182BB083DA7B132E4842 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

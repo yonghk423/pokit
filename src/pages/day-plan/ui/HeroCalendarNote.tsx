@@ -16,7 +16,8 @@ import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
 import { NoteIllustrationPicker, noteSources } from './NoteIllustrationPicker';
 import { Image } from 'expo-image';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
-import { readIndependentNotes, saveIndependentNotes, type CalendarNote, type CalendarTodo } from '../model/calendarNotes';
+import { NoteLinks } from './NoteLinks';
+import { noteLabel, subscribeToNotes, readIndependentNotes, saveIndependentNotes, type CalendarNote, type CalendarTodo } from '../model/calendarNotes';
 
 const TODO_ROW_ENTER = FadeInDown.duration(200).withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] }).reduceMotion(ReduceMotion.System);
 
@@ -54,8 +55,18 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   const headerInk = theme.headerInk ?? theme.ink;
   const [notes, setNotes] = useState(() => readIndependentNotes());
   const [selected, setSelected] = useState(() => notes[0]?.id ?? 'draft');
-  const [mode, setMode] = useState<'note' | 'todo'>('note');
+  const [mode, setMode] = useState<'note' | 'todo' | 'link'>(() => notes[0]?.links?.length && !notes[0].text.trim() && !notes[0].todos?.length ? 'link' : 'note');
+  const linkScroll = useRef<ScrollView>(null);
   const [listing, setListing] = useState(false);
+  useEffect(() => subscribeToNotes((next, sharedId) => {
+    setNotes(next);
+    if (sharedId) {
+      Keyboard.dismiss();
+      setSelected(sharedId);
+      setListing(false);
+      setMode('link');
+    }
+  }), []);
   useEffect(() => {
     const listener = Keyboard.addListener('keyboardDidHide', () => { setColorOpen(false); setIconsOpen(false); });
     return () => listener.remove();
@@ -75,6 +86,11 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   const scrollCurrentToTop = () => {
     setColorOpen(false);
     setIconsOpen(false);
+    if (mode === 'link') {
+      Keyboard.dismiss();
+      linkScroll.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     if (mode === 'todo') {
       todoInputs.current[activeTodo.current ?? '']?.blur();
       activeTodo.current = null;
@@ -105,7 +121,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
     commit(note ? notes.map(item => item.id === selected ? entry : item) : [entry, ...notes]);
     setColorOpen(false);
   };
-  const commit = (next: CalendarNote[]) => { saveIndependentNotes(next); setNotes(next); };
+  const commit = saveIndependentNotes;
   const confirmDelete = (item: CalendarNote, title: string) => {
     AppAlert.alert(labels.deleteNote, title, [
       { text: t('common.cancel'), style: 'cancel' },
@@ -131,7 +147,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   }, [focusRequest]);
   const add = () => {
     // Reuse an empty page rather than accumulating blank notes.
-    const blank = notes.find(item => !item.text.trim() && !item.todos?.length && !item.inlineDocument?.icons.length);
+    const blank = notes.find(item => !item.text.trim() && !item.todos?.length && !item.links?.length && !item.inlineDocument?.icons.length);
     const id = blank?.id ?? newNoteId();
     setMode('note');
     setSelected(id);
@@ -141,7 +157,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
     onFocus();
   };
   const buttonStyle = { minHeight: 44, minWidth: 44, justifyContent: 'center' as const };
-  return <View testID="calendar-note" style={{ height, backgroundColor: theme.paper, paddingBottom: !listing && keyboardVisible ? 44 : 0 }}>
+  return <View testID="calendar-note" style={{ height, backgroundColor: theme.paper, paddingBottom: !listing && mode !== 'link' && keyboardVisible ? 44 : 0 }}>
     <View style={{ paddingHorizontal: 20, paddingTop: 12, backgroundColor: theme.headerPaper ?? theme.paper, borderBottomWidth: theme.headingRuleWidth, borderBottomColor: theme.rule }}>
       <View style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12 }}>
         <ThemedText accessibilityRole="header" style={{ fontSize: theme.titleSize, lineHeight: 32, letterSpacing: theme.titleTracking, fontWeight: theme.titleWeight, color: headerInk, flexGrow: 1 }}>{t('planMode.dayNote')}</ThemedText>
@@ -158,8 +174,15 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
     </View>
     <View style={{ flex: 1, overflow: 'hidden' }}>
     {!listing && <View style={{ flexDirection: 'row', paddingHorizontal: 20, alignItems: 'center' }}>
-      <View style={{ flex: 1, flexDirection: 'row', gap: 24, alignItems: 'center' }}>
-        {(['note', 'todo'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`} accessibilityRole="tab" accessibilityState={{ selected: mode === value }} onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setColorOpen(false); setIconsOpen(false); setMode(value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}><ThemedText style={{ color: theme.ink, opacity: mode === value ? 1 : .6 }}>{value === 'note' ? 'Note' : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}</ThemedText></Pressable>)}
+      <View style={{ flex: 1, flexDirection: 'row', columnGap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        {(['note', 'todo', 'link'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`}
+          accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
+          onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setColorOpen(false); setIconsOpen(false); setMode(value); }}
+          style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}>
+          <ThemedText style={{ color: theme.ink, opacity: mode === value ? 1 : .6 }}>
+            {value === 'note' ? 'Note' : value === 'link' ? `Link (${note?.links?.length ?? 0})` : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}
+          </ThemedText>
+        </Pressable>)}
       </View>
       <Pressable testID="calendar-note-scroll-top" accessibilityRole="button" accessibilityLabel={labels.top} onPress={scrollCurrentToTop} style={{ width: 40, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
         <HanddrawnControl name="arrow.up.to.line" size={20} color={theme.ink} />
@@ -169,18 +192,22 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
 
       {listing ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}>
         {notes.length === 0 ? <ThemedText style={{ paddingVertical: 20, color: theme.ink }}>{labels.empty}</ThemedText> : notes.map(item => {
-          const preview = item.text.trim() || item.todos?.find(todo => todo.text.trim())?.text || labels.untitled;
+          const preview = noteLabel(item) || labels.untitled;
           const title = preview.split('\n')[0];
           return <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: .5, borderColor: theme.rule }}>
-            <Pressable accessibilityRole="button" onPress={() => { setSelected(item.id); setListing(false); }} style={{ flex: 1, paddingVertical: 14 }}>
+            <Pressable testID={`calendar-note-open-${item.id}`} accessibilityRole="button" onPress={() => { setSelected(item.id); setListing(false);
+              if (item.links?.length && !item.text.trim() && !item.todos?.length) setMode('link'); }} style={{ flex: 1, paddingVertical: 14 }}>
               <ThemedText numberOfLines={2} style={{ color: theme.ink }}>{preview}</ThemedText>
+              {!!item.links?.length && <ThemedText style={{ color: theme.ink, opacity: .65, fontSize: 13 }}>Link ({item.links.length})</ThemedText>}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('common.delete')} · ${title}`} onPress={() => confirmDelete(item, title)} style={{ ...buttonStyle, alignItems: 'center' }}>
               <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}><Path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 10.5v6M14 10.5v6" fill="none" stroke={theme.ink} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
             </Pressable>
           </View>;
         })}
-      </ScrollView> : mode === 'todo' ? <ScrollView ref={todoScroll} onLayout={event => { setTodoViewport(event.nativeEvent.layout.height); if (activeTodo.current) revealTodo(activeTodo.current); }} keyboardDismissMode="none" nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(80, bottomInset) }}>
+      </ScrollView> : mode === 'link' ?
+        <NoteLinks key={selected} noteId={selected} links={note?.links ?? []} theme={theme} scroll={linkScroll} bottomInset={bottomInset} onFocus={onFocus} />
+      : mode === 'todo' ? <ScrollView ref={todoScroll} onLayout={event => { setTodoViewport(event.nativeEvent.layout.height); if (activeTodo.current) revealTodo(activeTodo.current); }} keyboardDismissMode="none" nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(80, bottomInset) }}>
         {displayedTodos.map(todo => <Animated.View key={todo.id} entering={todo.id === draftTodoId ? TODO_ROW_ENTER : undefined} onLayout={event => { todoLayouts.current[todo.id] = event.nativeEvent.layout; }} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: .5, borderColor: theme.rule }}>
           <Pressable
             testID={`todo-check-${todo.id}`}
@@ -221,7 +248,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
       </>}
     </View>
     </View>
-    {!listing && keyboardVisible && <View testID="note-writing-toolbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: theme.paper }}>
+    {!listing && mode !== 'link' && keyboardVisible && <View testID="note-writing-toolbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: theme.paper }}>
       {(colorOpen || iconsOpen) && <View style={{ position: 'absolute', bottom: 44, left: 0, right: 0, height: 188, backgroundColor: theme.paper }}>
         {iconsOpen ? <NoteIllustrationPicker onSelect={insertIcon} ink={theme.ink} /> : <ScrollView style={{ flex: 1 }} bounces={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ padding: 0 }}><DiaryNoteColorPalette value={note?.inkHex ?? (getPostItInkColorPreset(note?.inkColorId).hex || undefined)} onChange={updateInk} isDark={false} label={colorLabel} /></ScrollView>}
       </View>}

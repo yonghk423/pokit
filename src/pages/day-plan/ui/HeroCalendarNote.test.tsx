@@ -1,11 +1,15 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Share } from 'react-native';
 import { HeroCalendarNote } from './HeroCalendarNote';
 import { readIndependentNotes, saveIndependentNotes, readCalendarNotes } from '../model/calendarNotes';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 jest.mock('react-native-reanimated', () => {
   const transition = { duration: () => transition, withInitialValues: () => transition, reduceMotion: () => transition };
-  return { __esModule: true, default: { View: jest.requireActual('react-native').View }, FadeInDown: transition, LinearTransition: transition, ReduceMotion: { System: 'system' } };
+  return { __esModule: true, default: { View: jest.requireActual('react-native').View }, FadeInDown: transition, FadeOut: transition, LinearTransition: transition, ReduceMotion: { System: 'system' } };
 });
+jest.mock('@shared/lib/hooks/useMeasuredAccordion', () => ({
+  useMeasuredAccordion: (open: boolean) => ({ mounted: open, onContentLayout: jest.fn() }),
+}));
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'ko', t: (key: string) => key }) }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 jest.mock('@shared/ui/themed-text-input', () => ({ ThemedTextInput: jest.requireActual('react-native').TextInput }));
@@ -169,5 +173,88 @@ it('inserts an icon into the focused task and persists icon-only tasks without d
   act(() => { tree = create(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />); });
   act(() => tree.root.findByProps({ testID: 'calendar-mode-todo' }).props.onPress());
   expect(tree.root.findByProps({ testID: `todo-text-${todo.id}` }).props.initialDocument.text).toBe('\uFFFC');
+  act(() => tree.unmount());
+});
+
+jest.mock('../lib/noteLinkPreview', () => ({
+  fetchLinkPreview: jest.fn(async () => ({ title: 'Test page', description: 'Preview', image: 'https://site.test/photo.jpg' })),
+}));
+
+it('shares just the selected saved URL and keeps the edit draft when the sheet closes', async () => {
+  const url = 'https://youtu.be/A-bcdEf_123?t=42';
+  const notes = [{ id: 'saved', text: '', updatedAt: 1, links: [
+    { url: 'https://site.test/', preview: { title: 'First' } },
+    { url, memo: 'Private memo', preview: { title: 'Second' } },
+  ] }];
+  saveIndependentNotes(notes);
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.dismissedAction });
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<HeroCalendarNote design="bold" height={500} onFocus={jest.fn()} />); });
+    act(() => tree.root.findByProps({ accessibilityLabel: '링크 편집 · Second' }).props.onPress());
+    expect(tree.root.findAllByProps({ accessibilityRole: 'link' }, { deep: false })
+      .map(node => node.props.accessibilityLabel)).toEqual(['First, https://site.test/', 'Second, ' + url]);
+    const memo = () => tree.root.findByProps({ testID: 'note-link-memo' });
+    act(() => memo().props.onChangeText('Unsaved changes'));
+    const button = tree.root.findByProps({ accessibilityLabel: 'library.share · Second' });
+    await act(async () => { await Promise.all([button.props.onPress(), button.props.onPress()]); });
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledWith({ url });
+    expect(memo().props.value).toBe('Unsaved changes');
+    expect(readIndependentNotes()).toEqual(notes);
+    await act(async () => { await button.props.onPress(); });
+    expect(share).toHaveBeenCalledTimes(2);
+  } finally {
+    share.mockRestore();
+    act(() => tree?.unmount());
+  }
+});
+
+it('saves preview cards per note, blocks duplicates and keeps link-only notes when adding a page', async () => {
+  saveIndependentNotes([]);
+  let tree!: ReactTestRenderer;
+  const byId = (testID: string) => tree.root.findByProps({ testID });
+  const press = (id: string) => act(() => byId(id).props.onPress());
+  const input = (id: string, text: string) => act(() => byId(id).props.onChangeText(text));
+  const props = { design: 'bold', height: 500, keyboardVisible: true, onFocus: jest.fn() };
+  act(() => { tree = create(<HeroCalendarNote {...props} />); });
+  press('calendar-mode-link');
+  expect(tree.root.findAllByProps({ testID: 'note-writing-toolbar' })).toHaveLength(0);
+  input('note-link-url', 'https://site.test');
+  input('note-link-memo', 'Read later');
+  await act(async () => { byId('note-link-save').props.onPress(); });
+  expect(readIndependentNotes()[0].links).toEqual([{
+    url: 'https://site.test/', memo: 'Read later',
+    preview: { title: 'Test page', description: 'Preview', image: 'https://site.test/photo.jpg' },
+  }]);
+  expect(tree.root.findByProps({ accessibilityRole: 'link' }).props.accessibilityLabel).toContain('Test page');
+  input('note-link-url', 'https://site.test/');
+  press('note-link-save');
+  expect(readIndependentNotes()[0].links).toHaveLength(1);
+  press('calendar-note-add');
+  expect(readIndependentNotes()).toHaveLength(2);
+  press('calendar-mode-link');
+  expect(tree.root.findAllByProps({ accessibilityRole: 'link' })).toHaveLength(0);
+  act(() => tree.unmount());
+  act(() => { tree = create(<HeroCalendarNote {...props} />); });
+  press('calendar-note-list');
+  press('calendar-note-open-draft');
+  act(() => tree.root.findByProps({ accessibilityLabel: '링크 편집 · Test page' }).props.onPress());
+  const actions = byId('note-link-actions');
+  expect(actions.findAll(node => String(node.type) === 'Text').map(node => node.props.children))
+    .toEqual(['미리보기 새로고침', 'common.delete', 'common.cancel', '저장']);
+  input('note-link-memo', 'Edited');
+  press('note-link-save');
+  expect(readIndependentNotes()[1].links?.[0].memo).toBe('Edited');
+  act(() => tree.root.findByProps({ accessibilityLabel: '링크 편집 · Test page' }).props.onPress());
+  press('note-link-delete');
+  const { useAppAlertStore } = jest.requireActual('@shared/lib/app-alert');
+  const state = useAppAlertStore.getState();
+  expect(state.queue[0].options.appearance).toBe('sketch');
+  act(() => state.press(state.queue[0].id, 0));
+  expect(readIndependentNotes()[1].links?.[0].memo).toBe('Edited');
+  press('note-link-delete');
+  act(() => state.press(useAppAlertStore.getState().queue[0].id, 1));
+  expect(readIndependentNotes()[1].links).toEqual([]);
   act(() => tree.unmount());
 });

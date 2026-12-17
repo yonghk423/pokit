@@ -1,9 +1,53 @@
+import { Image } from 'react-native';
 import { readIndependentNotes, saveIndependentNotes, type CalendarNote } from '@pages/day-plan/model/calendarNotes';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 const marker = 'pokit:mock-english-independent-notes-v3';
 
+function englishLinks() {
+  const thumbs = [
+    require('../../../assets/pro-photo-calendars/daylight-cassette-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/jet-black-still-life-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/kissing-shadows-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/lemon-slice-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/mint-sneakers-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/scarlet-red-thumb.webp'),
+    require('../../../assets/pro-photo-calendars/sunshine-yellow-thumb.webp'),
+  ];
+  const samples = [
+    ['Cassette Tapes and Analog Music', 'A weekend playlist for an old tape player.'],
+    ['A Guide to Still Life Photography', 'How to use natural light against a dark backdrop.'],
+    ['Light and Shadow', 'Small city scenes shaped by the afternoon sun.'],
+    ['Lemon Drinks to Make at Home', 'Three refreshing recipes for a warm afternoon.'],
+    ['The Best Routes for a Walk', 'Easy neighborhood walks for a quiet morning.'],
+    ['A Photo Diary in Color', 'Pick one color each day and capture it in a photo.'],
+    ['A Studio Painted Yellow', 'Small ways to brighten up your workspace.'],
+  ];
+  return Array.from({ length: 30 }, (_, index) => {
+    const [title, description] = samples[index % samples.length];
+    return {
+      url: 'https://example.com/story/' + (index + 1),
+      memo: index % 4 === 2 ? 'Read again this weekend' : '',
+      preview: {
+        title: String(index + 1).padStart(2, '0') + ' · ' + title,
+        description,
+        image: Image.resolveAssetSource(thumbs[index % thumbs.length])?.uri,
+      },
+    };
+  });
+}
+
 export function seedEnglishNotes(date: string) {
+  const linksMarker = 'pokit:mock-english-links-v1';
+  if (!localStorageClient.getItemRaw(linksMarker)) {
+    const existing = readIndependentNotes();
+    const id = 'mock-note:links';
+    if (!existing.some(note => note.id === id)) {
+      const updatedAt = new Date(date + 'T12:00:00').getTime();
+      saveIndependentNotes([...existing, { id, text: 'Reading list', updatedAt, links: englishLinks() }]);
+    }
+    localStorageClient.setItemRaw(linksMarker, 'seeded');
+  }
   if (localStorageClient.getItemRaw(marker)) return;
   const updatedAt = new Date(date + 'T12:00:00').getTime();
   const samples: CalendarNote[] = [

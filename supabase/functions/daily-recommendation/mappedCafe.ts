@@ -1,7 +1,7 @@
 import { matchesWorkArea } from './workPlace.ts';
 import type { PlanItem } from './planCardTypes.ts';
 
-type MappedField = 'workspace' | 'outing' | 'meal' | 'cafe';
+type MappedField = 'workspace' | 'meeting_place' | 'outing' | 'meal' | 'cafe';
 
 type Place = { properties: { name?: string; city?: string; district?: string; street?: string;
   osm_type?: string; osm_id?: number; osm_key?: string; osm_value?: string; extent?: number[] };

@@ -73,3 +73,26 @@ it('waits for the iOS root window to close before invoking an action that may op
   act(() => tree.unmount());
   Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
 });
+
+it('commits only the first choice while the sketch confirmation closes', () => {
+  const remove = jest.fn();
+  const cancel = jest.fn();
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<AppAlertRoot><AppModal visible><View /></AppModal></AppAlertRoot>); });
+  act(() => AppAlert.alert('Delete link?', 'https://site.test/', [
+    { text: 'Keep', style: 'cancel', onPress: cancel },
+    { text: 'Delete', style: 'destructive', onPress: remove },
+  ], { appearance: 'sketch' }));
+  act(() => jest.advanceTimersByTime(350));
+  const keep = button(tree, 'Keep');
+  const destroy = button(tree, 'Delete');
+  act(() => {
+    keep.props.onPress();
+    destroy.props.onPress();
+    jest.advanceTimersByTime(350);
+  });
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(remove).not.toHaveBeenCalled();
+  expect(useAppAlertStore.getState().queue).toHaveLength(0);
+  act(() => tree.unmount());
+});

@@ -2,6 +2,10 @@
 
 @interface RCT_EXTERN_MODULE(PokitWidgetSync, NSObject)
 
+RCT_EXTERN_METHOD(syncShareNotes:(NSArray *)notes)
+RCT_EXTERN_METHOD(pendingNoteLinks:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(ackNoteLinks:(NSArray *)ids)
+RCT_EXTERN_METHOD(clearNoteShares)
 RCT_EXTERN_METHOD(syncAppFontId:(NSString *)fontId)
 RCT_EXTERN_METHOD(syncDayPlanJson:(NSString *)json)
 RCT_EXTERN_METHOD(syncPinnedRoutineJson:(NSString *)json)

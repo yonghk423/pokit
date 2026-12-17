@@ -93,6 +93,7 @@ it('backs up date-independent Notes and to-dos even when there are no dated reco
     id: 'note', text: 'file:///a literal note', updatedAt: 100,
     inlineDocument: { text: 'file:///a literal note', icons: [] },
     inkHex: '#342211',
+    links: [{ url: 'https://site.test/', memo: 'Read', preview: { title: 'Saved', image: 'https://site.test/cover.png' } }],
     todos: [{ id: 'task', text: 'Pack the blanket', completed: true, inlineDocument: { text: 'Pack the blanket', icons: ['checklist'] } }],
   }];
   storage.setJson(key, notes);
@@ -106,6 +107,27 @@ it('backs up date-independent Notes and to-dos even when there are no dated reco
   expect(mergeDate(snapshot)[key]).toEqual(notes);
 });
 
+it('round-trips ordered link-only lists per note without duplicating links on repeated restores', () => {
+  const key = 'pokit:independent-notes';
+  const url = 'https://site.test/article?a=1&b=2';
+  const notes = [
+    { id: 'reading', text: '', updatedAt: 200, links: [
+      { url, memo: '나중에 읽기', sharedTitle: 'Article',
+        preview: { title: 'Book', description: 'Review', image: 'https://site.test/book.jpg' } },
+      { url: 'https://example.org/' },
+    ] },
+    { id: 'work', text: '', updatedAt: 100, links: [{ url, memo: '회의 자료' }] },
+  ];
+  storage.setJson(key, notes);
+  const today = dateOf(Date.now());
+  expect(localDates()).toContain(today);
+  const snapshot = JSON.parse(JSON.stringify(collectDate(today)));
+  storage.removeItem(key);
+  storage.setJson(key, mergeDate(snapshot)[key]);
+  expect(collectDate(today).independentNotes).toEqual(notes);
+  expect(mergeDate(snapshot)[key]).toEqual(notes);
+});
+
 it('keeps newer local notes and unrelated notes when restoring, and accepts older backup formats', () => {
   const key = 'pokit:independent-notes';
   const original = { id: 'note', text: 'Before', updatedAt: 100 };
@@ -116,6 +138,13 @@ it('keeps newer local notes and unrelated notes when restoring, and accepts olde
   storage.setJson(key, [newer, unrelated]);
   expect(mergeDate(snapshot)[key]).toEqual([newer, unrelated]);
   expect(mergeDate({ ...snapshot, independentNotes: undefined })).not.toHaveProperty(key);
+});
+
+it('rejects non-web note links and local image paths during restore', () => {
+  const note = { id: 'note', text: '', updatedAt: 100 };
+  for (const link of [{ url: 'tel:123' }, { url: 'https://site.test/', preview: { image: 'file:///a' } }]) {
+    expect(() => mergeDate({ ...collectDate('2026-11-06'), independentNotes: [{ ...note, links: [link] }] })).toThrow();
+  }
 });
 
 it('rejects invalid note tasks and duplicate note IDs before restoring', () => {

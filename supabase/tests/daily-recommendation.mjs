@@ -548,10 +548,10 @@ test('neighborhood refresh skips previous venues and tops up with sourced local 
 
 test('work venues are an additional intent; dates, celebrations and ordinary cafe outings keep their original schema', async () => {
   const { isWorkPlaceCandidate } = await import('../functions/daily-recommendation/workPlaceIntent.ts');
-  for (const title of ['이태원 작업', '카페에서 공부', '홍대 일', '일하기', '성수에서 일']) {
+  for (const title of ['이태원 작업', '카페에서 공부', '홍대 일', '일하기', '성수에서 일', '면접 준비 미리미리', '이력서 쓰기', '자소서 수정', '기획서 작성', '시험 대비', '포트폴리오 만들기', '코딩', '독서', '과제 하기', '글쓰기']) {
     assert.ok(isWorkPlaceCandidate(title), title);
   }
-  for (const title of ['생일', '내일', '12월 9일', '성수 카페', '카페 데이트', '기념일 식사', '공부 끝나고 데이트']) {
+  for (const title of ['생일', '내일', '12월 9일', '성수 카페', '카페 데이트', '기념일 식사', '공부 끝나고 데이트', '면접 참석', '집에서 이력서 쓰기', '이력서 제출', '면접 준비물 확인']) {
     const body = requestBody([{ date: '2026-12-09', title }], '2026-12-09', []);
     assert.ok(!body.text.format.schema.properties.category.enum.includes('work_place'), title);
   }

@@ -1,13 +1,13 @@
-import { useId, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { ClipPath, Defs, Image as SvgImage, Path } from 'react-native-svg';
+import { useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { useTranslation } from '@shared/lib/i18n';
+import { scaleTypeSize, useAppFontSizeScale } from '@shared/lib/ui-font';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker';
-import { SURFACE_TEXTURE_SOURCES } from '@shared/ui/surface-texture/textureCache';
-import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
+import { EditorPaperFrame, editorPaper } from '@shared/ui/editor-paper';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { HeroPolaroidDatePicker } from './HeroPolaroidDatePicker';
@@ -26,22 +26,13 @@ type Props = {
   onSave: (date: string, event: { title: string; time?: string; important?: boolean }, eventId: string) => void;
 };
 
-function PenFrame({ ink, paper }: { ink: string; paper?: string }) {
-  const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, '') + '-paper';
-  const outline = 'M2 2.5 Q108 0.5 209 2.5 Q313 3.5 418 2 L418.5 72 L417.5 142 Q312 141 211 143 Q106 142 2 143 L2.5 71Z';
-  return <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
-    {paper && <Svg width="100%" height="100%" viewBox="0 0 420 145" preserveAspectRatio="none">
-        <Defs><ClipPath id={clipId}><Path d={outline} /></ClipPath></Defs>
-        <Path d={outline} fill={paper} />
-        <SvgImage href={SURFACE_TEXTURE_SOURCES.paper} width={420} height={145} preserveAspectRatio="xMidYMid slice"
-          clipPath={`url(#${clipId})`} opacity={0.32} />
-    </Svg>}
-    <HanddrawnFrame color={ink} />
-  </View>;
-}
+const maxLines = 5;
 
 export function CalendarEventEditor({ date, initial, allowImportant = false, colors, onCancel, onSave }: Props) {
   const { locale, t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
+  const appScale = useAppFontSizeScale();
+  const lineHeight = Math.ceil(scaleTypeSize(27, appScale) * fontScale);
   const [eventId] = useState(() => initial?.id ?? createCanvasEventId());
   const [selectedDate, setSelectedDate] = useState(date);
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -69,21 +60,34 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
   };
 
   return <View testID="calendar-event-editor" style={styles.card}>
-    <PenFrame ink={colors.ink} paper={colors.paper} />
-    <View style={styles.row}>
+    <EditorPaperFrame ink={colors.ink} paper={colors.paper} card />
+    <View style={styles.header}>
       <ThemedText accessibilityRole="header" style={[styles.heading, text]}>{heading}</ThemedText>
       {!initial && <Pressable testID="calendar-event-date" accessibilityRole="button" accessibilityLabel={t('polaroid.editor.choose_date') + ', ' + dateLabel}
         onPress={() => { Keyboard.dismiss(); setChoosingDate(true); }} style={styles.pill}>
-        <PenFrame ink={colors.ink} />
+        <EditorPaperFrame ink={colors.ink} />
         <ThemedText style={[styles.label, text]}>{dateLabel} ⌄</ThemedText>
       </Pressable>}
+      {allowImportant && <ImportantEventStar testID="calendar-event-important" eventId={eventId} active={important} ink={colors.ink}
+        onPress={() => setImportant(value => !value)} />}
     </View>
-    <ThemedTextInput testID="calendar-event-title" accessibilityLabel={t('canvas.event.title')} placeholder={t('canvas.event.titlePlaceholder')}
-      value={title} onChangeText={setTitle} multiline returnKeyType="done" submitBehavior="submit" onSubmitEditing={save} placeholderTextColor={colors.ink + '99'} style={[styles.input, text]} />
-    <Svg accessible={false} width="100%" height={3} viewBox="0 0 400 3" preserveAspectRatio="none">
-      <Path d="M0 1.3 Q108 0.5 206 1.7 T400 1" fill="none" stroke={colors.ink} strokeOpacity={0.28}
-        strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
-    </Svg>
+    <View style={styles.writingArea}>
+      <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
+        {Array.from({ length: maxLines }, (_, index) => (
+          <View key={index} style={{ height: lineHeight, justifyContent: 'flex-end' }}>
+            <Svg accessible={false} width="100%" height={3} viewBox="0 0 400 3" preserveAspectRatio="none">
+              <Path d="M0 1.3 Q108 0.5 206 1.7 T400 1" fill="none" stroke={colors.ink} strokeOpacity={0.24}
+                strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+            </Svg>
+          </View>
+        ))}
+      </View>
+      <ThemedTextInput testID="calendar-event-title" accessibilityLabel={t('canvas.event.title')} placeholder={t('canvas.event.titlePlaceholder')}
+        value={title} onChangeText={setTitle} multiline submitBehavior="newline" textAlignVertical="top"
+        allowFontScaling={false} typographyScale={1} placeholderTextColor={colors.ink + '99'}
+        style={[styles.input, text, { fontSize: Math.round(scaleTypeSize(15, appScale) * fontScale),
+          lineHeight, minHeight: lineHeight * 2, maxHeight: lineHeight * maxLines }]} />
+    </View>
     <CalendarEventReveal open={choosingTime}>{Platform.OS === 'web'
       ? <NativeHhmmWheelPicker valueHhmm={time ?? '09:00'} onChangeHhmm={setTime}
         ink={colors.ink} textColor={colors.ink} surface={colors.paper} accessibilityLabelPrefix={t('canvas.event.addTime')} />
@@ -91,30 +95,32 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
     </CalendarEventReveal>
     <View style={[styles.row, styles.footer]}>
       <View style={styles.eventOptions}>
-        {allowImportant && <ImportantEventStar testID="calendar-event-important" eventId={eventId} active={important} ink={colors.ink}
-          onPress={() => setImportant(value => !value)} />}
         <Pressable testID="calendar-event-time" accessibilityRole="button" accessibilityState={{ expanded: choosingTime }}
           onPress={() => { tapHaptic(); Keyboard.dismiss(); setTime(value => value ?? '09:00'); setChoosingTime(value => !value); }}
-          style={styles.footerButton}>
-          <PenFrame ink={colors.ink} />
-          <ThemedText style={[styles.footerLabel, text]}>{time ?? t('canvas.event.addTime')}</ThemedText>
+          style={editorPaper.footerButton}>
+          <EditorPaperFrame ink={colors.ink} />
+          <Svg accessible={false} width={17} height={17} viewBox="0 0 24 24">
+            <Path d="M12 2.5 C25 2 24.5 22 12 21.5 C-1 22 -1 3 12 2.5 Z M12 6.5 L12 12 L16 14"
+              fill="none" stroke={colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+          <ThemedText style={[editorPaper.footerLabel, text]}>{time ?? t('canvas.event.addTime')}</ThemedText>
         </Pressable>
         {time && <Pressable accessibilityRole="button" accessibilityLabel={t('canvas.event.removeTime')}
           onPress={() => { setTime(undefined); setChoosingTime(false); }} style={styles.removeTime}>
           <ThemedText style={[styles.removeTimeLabel, text]}>×</ThemedText>
         </Pressable>}
       </View>
-      <View style={styles.footerActions}>
+      <View style={editorPaper.footerActions}>
         <Pressable testID="calendar-event-cancel" accessibilityRole="button" onPress={() => { tapHaptic(); Keyboard.dismiss(); onCancel(); }}
-          style={styles.footerButton}>
-          <PenFrame ink={colors.ink} />
-          <ThemedText style={[styles.footerLabel, text]}>{t('common.cancel')}</ThemedText>
+          style={editorPaper.footerButton}>
+          <EditorPaperFrame ink={colors.ink} />
+          <ThemedText style={[editorPaper.footerLabel, text]}>{t('common.cancel')}</ThemedText>
         </Pressable>
         <Animated.View style={saveStyle}>
           <Pressable testID="calendar-event-save" accessibilityRole="button" disabled={!canSave} onPress={save}
-            style={styles.footerButton}>
-            <PenFrame ink={colors.ink} />
-            <ThemedText style={[styles.footerLabel, text]}>{t('common.save')}</ThemedText>
+            style={editorPaper.footerButton}>
+            <EditorPaperFrame ink="#29483E" paper="#D2EDDF" />
+            <ThemedText style={[editorPaper.footerLabel, editorPaper.saveLabel]}>{t('common.save')}</ThemedText>
           </Pressable>
         </Animated.View>
       </View>
@@ -129,18 +135,16 @@ export function CalendarEventEditor({ date, initial, allowImportant = false, col
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 4, paddingHorizontal: 14, paddingVertical: 16, overflow: 'hidden' },
+  card: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, margin: 3 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
-  heading: { flexShrink: 1, fontSize: 16, lineHeight: 24 },
+  heading: { flex: 1, fontSize: 17, lineHeight: 24 },
   label: { fontSize: 13, lineHeight: 19 },
-  pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
+  pill: { flexShrink: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   removeTime: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   removeTimeLabel: { fontSize: 26, lineHeight: 32 },
-  footer: { gap: 8, marginTop: 6 },
+  footer: { gap: 8, marginTop: 14 },
   eventOptions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
-  footerActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' },
-  footerButton: { minWidth: 68, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8,
-    alignItems: 'center', justifyContent: 'center' },
-  footerLabel: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
-  input: { minHeight: 44, fontSize: 16, lineHeight: 24, paddingVertical: 8 },
+  writingArea: { marginTop: 6, overflow: 'hidden' },
+  input: { padding: 0, includeFontPadding: false },
 });

@@ -1,8 +1,9 @@
+import type { NoteLink } from './noteLinks';
 import type { PostItInkColorId } from '@shared/lib/storage/postItInkColorStorage';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 export type CalendarTodo = { id: string; text: string; completed: boolean; inlineDocument?: { text: string; icons: string[] } };
-export type CalendarNote = { id: string; text: string; todos?: CalendarTodo[]; inlineDocument?: { text: string; icons: string[] }; inkHex?: string; inkColorId?: PostItInkColorId | null; updatedAt: number };
+export type CalendarNote = { id: string; text: string; todos?: CalendarTodo[]; links?: NoteLink[]; inlineDocument?: { text: string; icons: string[] }; inkHex?: string; inkColorId?: PostItInkColorId | null; updatedAt: number };
 const key = (month: string) => `pokit:calendar-notes:${month}`;
 export function readCalendarNotes(month: string): CalendarNote[] {
   const value = localStorageClient.getJson<CalendarNote[]>(key(month));
@@ -24,6 +25,19 @@ export function readIndependentNotes(): CalendarNote[] {
       return readCalendarNotes(month).map(note => ({ ...note, id: `${month}:${note.id}` }));
     }).sort((a, b) => b.updatedAt - a.updatedAt);
 }
-export function saveIndependentNotes(notes: CalendarNote[]) {
+export function noteLabel(note: CalendarNote) {
+  const link = note.links?.[0];
+  return note.text.trim() || note.todos?.find(todo => todo.text.trim())?.text || link?.preview?.title || link?.sharedTitle || link?.url;
+}
+
+type NotesListener = (notes: CalendarNote[], sharedNoteId?: string) => void;
+const listeners = new Set<NotesListener>();
+export function subscribeToNotes(listener: NotesListener) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function saveIndependentNotes(notes: CalendarNote[], sharedNoteId?: string) {
   localStorageClient.setJson(INDEPENDENT_NOTES_KEY, notes);
+  listeners.forEach(listener => listener(notes, sharedNoteId));
 }

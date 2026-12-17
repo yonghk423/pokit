@@ -1,5 +1,6 @@
 import '../src/application/prepareAssetCache';
 import { CalendarWidgetHost } from '../src/pages/day-plan/ui/HeroCalendarWidgetSync';
+import { useSharedNoteLinks } from '@app/useSharedNoteLinks';
 import { useHeroAiNotifications } from '@app/useHeroAiNotifications';
 import { useDailyRecommendationPrefetch } from '@features/daily-recommendation/prefetch';
 import '@app/silenceKnownLogs';
@@ -79,6 +80,7 @@ export default function RootLayout() {
   const rootBg = isDark ? APP_SURFACE_DARK : APP_SURFACE_LIGHT;
 
   const appReady = useAppBootstrap();
+  useSharedNoteLinks(appReady, sessionEpoch);
   const fontsReady = useCityPopFonts();
   const [iconsReady, setIconsReady] = useState(false);
   useEffect(() => {

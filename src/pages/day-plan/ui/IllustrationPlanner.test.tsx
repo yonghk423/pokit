@@ -257,7 +257,14 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
     act(() => node('calendar-event-date').props.onPress());
     act(() => node('polaroid-date-next').props.onPress());
     act(() => node('polaroid-date-day-5').props.onPress());
-    act(() => node('calendar-event-title').props.onChangeText('  Family dinner  '));
+    const title = node('calendar-event-title');
+    expect(title.props).toMatchObject({ multiline: true, submitBehavior: 'newline' });
+    expect(title.props.onSubmitEditing).toBeUndefined();
+    const inputStyle = StyleSheet.flatten(title.props.style);
+    expect(inputStyle.minHeight).toBe(inputStyle.lineHeight * 2);
+    expect(inputStyle.maxHeight).toBe(inputStyle.lineHeight * 5);
+    act(() => title.props.onChangeText('  Family dinner\nBring dessert  '));
+    expect(readCanvasEvents('2026-12-05')).toEqual([]);
     const draftStar = tree.root.findByProps({ testID: 'calendar-event-important', accessibilityRole: 'checkbox' });
     act(() => draftStar.props.onPress());
     act(() => node('calendar-event-time').props.onPress());
@@ -271,7 +278,7 @@ it('saves a compact-view quick event on the chosen date and adds it to the same 
     expect(tapHaptic).not.toHaveBeenCalled();
     expect(readCanvasEvents('2026-11-29')).toEqual([]);
     const [event] = readCanvasEvents('2026-12-05');
-    expect(event).toMatchObject({ title: 'Family dinner', time: '22:01', important: true });
+    expect(event).toMatchObject({ title: 'Family dinner\nBring dessert', time: '22:01', important: true });
     expect(open).not.toHaveBeenCalled();
     act(() => tree.update(screen('2026-12-05', new Date(2026, 11, 3, 12))));
     expect(node('planner-scroll').findAllByProps({ testID: 'calendar-agenda-summary' })).toHaveLength(0);

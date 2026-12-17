@@ -3,6 +3,8 @@ import Foundation
 /// App Group은 Xcode Capabilities 및 Apple Developer의 동일 식별자 등록이 필요합니다.
 public enum PokitAppGroup {
   public static let identifier = "group.com.yonghee.pokit"
+  public static let shareNotesKey = "daylight.share.notes"
+  public static let shareLinkPrefix = "daylight.share.link."
   /// Long edge of the 330 × 346 pt calendar rendered at 3×.
   public static let calendarMaxPixelSize = 1038
   public static let compactCalendarKey = "pokit.calendar-widget.compact"

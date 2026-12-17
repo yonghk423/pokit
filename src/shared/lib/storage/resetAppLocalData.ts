@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import * as fs from 'expo-file-system/legacy';
 import { clearDailyRhythmOnboardingCompleted } from './dailyMateOnboardingStorage';
 import { clearReadingBookstoreTapGuide } from './readingBookstoreTapGuideStorage';
@@ -43,6 +43,7 @@ export async function resetAppLocalData(): Promise<void> {
     const { cancelReminder } = await import('@features/daily-recommendation/reminder');
     await cancelReminder();
   }
+  if (Platform.OS === 'ios') NativeModules.PokitWidgetSync?.clearNoteShares?.();
   await clearPokitLocalStorage();
   for (const [key, value] of preserved) localStorageClient.setItemRaw(key, value);
   notifyHeroInfoHintReset();

@@ -154,11 +154,13 @@ it.each(['empty', 'missing'])('repairs a %s mock diary library even when the see
 it('adds independent notes to the English mock profile once and respects deletions', () => {
   setDevelopmentStorageProfile('en');
   localStorageClient.removeItem('pokit:mock-english-independent-notes-v3');
+  localStorageClient.removeItem('pokit:mock-english-links-v1');
   const personal = { id: 'own', text: 'My own note', updatedAt: 123 };
   saveIndependentNotes([personal]);
   ensureDevelopmentMockData(false, '2026-11-25');
   const notes = readIndependentNotes();
-  expect(notes).toHaveLength(5);
+  expect(notes).toHaveLength(6);
+  expect(notes.find(note => note.id === 'mock-note:links')?.links).toHaveLength(30);
   expect(notes).toContainEqual(personal);
   expect(notes[0]).toMatchObject({ id: 'mock-note:picnic' });
   expect(notes[0].todos?.map(todo => todo.completed)).toEqual([true, true, false, false, true, false, true, false]);

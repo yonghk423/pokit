@@ -148,9 +148,6 @@ export function FontSettingsPage() {
             <ThemedText style={[styles.topLabel, { color: rf.textMuted }, appFontTextStyle(fontId, '700')]}>
               {t('settings.title')}
             </ThemedText>
-            <ThemedText style={[styles.topPage, { color: rf.text }, appFontTextStyle(fontId, '600')]}>
-              {t('settings.fontTitle')}
-            </ThemedText>
           </View>
           <View style={styles.headerBtn} pointerEvents="none" />
         </View>
@@ -358,11 +355,9 @@ const styles = StyleSheet.create({
   },
   topTitles: {
     flex: 1,
-    gap: 2,
     paddingTop: 8,
   },
   topLabel: { fontSize: 13, letterSpacing: 0.6 },
-  topPage: { fontSize: 13, letterSpacing: -0.1 },
   bodyPad: {
     flex: 1,
     paddingHorizontal: CityPopSpacing.gutter,

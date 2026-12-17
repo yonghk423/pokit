@@ -11,6 +11,33 @@ class PokitWidgetSync: NSObject {
 
   @objc static func requiresMainQueueSetup() -> Bool { false }
 
+  // The share extension needs only note IDs and short titles, never entire documents.
+  @objc func syncShareNotes(_ notes: [[String: String]]) {
+    UserDefaults(suiteName: PokitAppGroup.identifier)?.set(notes, forKey: PokitAppGroup.shareNotesKey)
+  }
+
+  @objc func pendingNoteLinks(_ resolve: RCTPromiseResolveBlock, rejecter reject: RCTPromiseRejectBlock) {
+    guard let defaults = UserDefaults(suiteName: PokitAppGroup.identifier) else { resolve([]); return }
+    let entries = defaults.dictionaryRepresentation().compactMap { key, value -> [String: Any]? in
+      guard key.hasPrefix(PokitAppGroup.shareLinkPrefix) else { return nil }
+      return value as? [String: Any]
+    }
+    resolve(entries)
+  }
+
+  @objc func ackNoteLinks(_ ids: [String]) {
+    guard let defaults = UserDefaults(suiteName: PokitAppGroup.identifier) else { return }
+    for id in ids { defaults.removeObject(forKey: PokitAppGroup.shareLinkPrefix + id) }
+  }
+
+  @objc func clearNoteShares() {
+    guard let defaults = UserDefaults(suiteName: PokitAppGroup.identifier) else { return }
+    defaults.removeObject(forKey: PokitAppGroup.shareNotesKey)
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(PokitAppGroup.shareLinkPrefix) {
+      defaults.removeObject(forKey: key)
+    }
+  }
+
   @objc func syncAppFontId(_ fontId: String) {
     guard ["corncorn", "hiMelody", "cafe24ShiningStar", "cafe24Syongsyong"].contains(fontId),
           let ud = UserDefaults(suiteName: PokitAppGroup.identifier) else { return }

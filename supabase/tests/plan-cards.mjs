@@ -15,7 +15,11 @@ const almanac = 'https://astro.example.org/solar?year=2026&month=12';
 const item = (field, name, url, venueArea, overrides = {}) => ({
   field, name, url, venueArea, sourceUrl: url, status: 'verified', authority: 'official', forDate: date, detail: '', ...overrides,
 });
-const step = (action, destination, items = [], fieldOrder = []) => ({action, destination, items, fieldOrder});
+const step = (action, destination, items = [], fieldOrder = []) => ({
+  workspaceNeed: action === 'work' ? 'solo' : action === 'meeting' ? 'group' : 'none',
+  action, destination, items, fieldOrder,
+});
+const solo = (...args) => ({ ...step(...args), workspaceNeed:'solo' });
 
 // Fixtures describe the semantic output. Exercise source validation and card assembly without a live model.
 async function prepare(t, event, actions, sources = [], question = '', nearbyArea = '', mapFeatures) {
@@ -331,4 +335,107 @@ test('suppresses movie listings by the destination market, independent of app la
     item('screening','19:00',url,'뉴욕'),
   ]), destinationCountry:'US'}], [url], '', '東京');
   assert.deepEqual(card.items, [advice]);
+});
+
+for (const [title, action] of [['면접 준비 미리미리', 'interview'], ['할건 해야지 daylight 홍보', 'task'], ['이력서 쓰기', 'task']]) {
+  test('recovers a workspace for ' + title + ' when the model returns only advice', async t => {
+    const region = { properties: { name:'화양동', city:'서울특별시', osm_key:'place', extent:[126.99,37.51,127.01,37.49] }, geometry:{ coordinates:[127,37.5] } };
+    const venue = { properties: { name:'동네 카페', city:'서울특별시', district:'화양동', osm_key:'amenity', osm_value:'cafe', osm_type:'N', osm_id:123 }, geometry:region.geometry };
+    const card = await prepare(t, {title}, [solo(action, title, [
+      item('next_step', preparation, '', '', {status:'advice'}),
+    ])], [], '', '서울특별시 화양동', params => params.has('bbox') ? [venue] : [region]);
+    assert.equal(card.items[0].field, 'workspace');
+    assert.equal(card.items[0].name, '동네 카페');
+    assert.ok(card.items[0].url);
+    assert.ok(card.items.some(entry => entry.field === 'next_step'));
+  });
+}
+
+test('resume writing without an area waits for consent and still gives advice', async t => {
+  const card = await prepare(t, {title:'이력서 쓰기'}, [solo('task','')]);
+  assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
+});
+
+for (const title of ['집에서 이력서 쓰기', '면접 참석', '면접 준비 취소', '이력서 작성 피드백 회의', '현장 홍보', '홍보 행사 참석', '집에서 공부하기']) {
+  test('does not force a new workspace for ' + title, async t => {
+    const card = await prepare(t, {title}, [step('task','')]);
+    assert.deepEqual(card, {question:'', items:[advice]});
+  });
+}
+
+for (const [title,action] of [['공부하기','work'], ['면접 준비 미리미리','work'], ['할건 해야지 daylight 홍보','work'], ['이력서 쓰기','work'], ['일하기','task'], ['영어 공부하기','task'], ['작업','task']]) {
+  test('keeps a verified nearby workspace even when the model labels the activity as its destination: ' + title, async t => {
+    const card = await prepare(t, {title}, [solo(action, title, [
+      item('workspace','햇살 카페',cafe,'서울 광진구 화양동'),
+    ])], [cafe], '', '서울 광진구 화양동');
+    assert.equal(card.items[0]?.field,'workspace');
+    assert.equal(card.items[0]?.name,'햇살 카페');
+  });
+}
+
+test('keeps the original work fallback for a district supplied separately', async t => {
+  const card = await prepare(t, {title:'공부', location:'마포구'}, [solo('task','',[
+    item('workspace','마포 열람실',cafe,'서울 마포구'),
+  ])], [cafe], '', '성수');
+  assert.equal(card.items[0]?.name,'마포 열람실');
+});
+
+for (const [title, destination] of [['할건 해야지 daylight 홍보', 'daylight'], ['면접 준비 미리미리', '면접']]) {
+  test('requires web search and uses a cited listing for ' + title, async t => {
+    const card = await prepare(t, {title}, [step('work', destination, [
+      item('workspace', '잘못된 지역', restaurant, '부산 해운대구'),
+      item('workspace', '검증된 카페', 'https://example.com/uncited', '서울 마포구', {sourceUrl:cafe}),
+    ])], [cafe, restaurant], '', '서울 마포구');
+    const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+    assert.equal(request.tool_choice, 'required');
+    assert.equal(JSON.parse(request.input).events[0].actionHint, 'work');
+    assert.deepEqual(card.items.map(entry => [entry.name,entry.url]), [['검증된 카페',cafe]]);
+  });
+}
+
+for (const [index, title] of ['앱 개발하기', '디자인 수정하기', '유튜브 영상 편집', '사업 아이디어 구상', '밀린 일 처리하기', '일본어 복습하기', '블로그 포스팅', 'Refactor the checkout flow'].entries()) {
+  test('a semantic solo decision triggers a real lookup path without a work keyword: ' + title, async t => {
+    const area = 'Example Town' + index;
+    const geometry = {coordinates:[10,20]};
+    const queries = [];
+    const card = await prepare(t, {title}, [solo('task','')], [], '', area, params => {
+      queries.push(params.get('q'));
+      return params.has('bbox')
+        ? [{geometry, properties:{name:'Reading Room', osm_type:'N', osm_id:123, osm_key:'amenity', osm_value:'cafe'}}]
+        : [{geometry, properties:{name:area, osm_key:'place', extent:[9.99,20.01,10.01,19.99]}}];
+    });
+    const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+    const schema = request.text.format.schema.properties.cards.items.properties.actions.items;
+    assert.ok(schema.required.includes('workspaceNeed'));
+    assert.equal(JSON.parse(request.input).events[0].actionHint, undefined);
+    assert.deepEqual(queries, [area, 'cafe']);
+    assert.deepEqual(card.items.map(i => [i.field,i.name]), [['workspace','Reading Room']]);
+  });
+}
+
+test('a group session requests a meeting place without replacing the separate dinner', async t => {
+  const card = await prepare(t, {title:'마포에서 시안 검토하고 저녁'}, [
+    {...step('task','마포'), workspaceNeed:'group'},
+    step('meal','마포',[item('meal','저녁 식당',restaurant,'서울 마포구')]),
+  ], [restaurant], '', '부산', params => [{
+    geometry:{coordinates:[10,20]},
+    properties:params.has('bbox')
+      ? {name:'대화 카페', osm_type:'N', osm_id:321, osm_key:'amenity', osm_value:'cafe'}
+      : {name:'마포', osm_key:'place', extent:[9.99,20.01,10.01,19.99]},
+  }]);
+  assert.deepEqual(card.items.map(i=>[i.field,i.name]), [['meeting_place','대화 카페'],['meal','저녁 식당']]);
+});
+
+for (const [title, workspaceNeed] of [['집에서 영상 편집','fixed'], ['영상 편집 강의 취소','none'], ['예약한 회의실에서 발표 자료 다듬기','fixed']]) {
+  test('does not look for a substitute when the venue decision is ' + workspaceNeed + ': ' + title, async t => {
+    const card = await prepare(t, {title}, [{...step('work',''), workspaceNeed}], [], '', '서울 마포구');
+    assert.equal(globalThis.fetch.mock.callCount(),1);
+    assert.deepEqual(card.items,[advice]);
+  });
+}
+
+test('semantic work without a destination waits for area consent', async t => {
+  const card = await prepare(t, {title:'버그 원인 분석'}, [solo('task','')]);
+  assert.equal(globalThis.fetch.mock.callCount(),1);
+  assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
 });
