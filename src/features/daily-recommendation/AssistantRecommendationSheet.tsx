@@ -5,7 +5,8 @@ import { useRecommendationDay } from './recommendationDay';
 import { seoulAttractions, seoulDistrict } from './seoulAttractions';
 import { readGeneralPlaceRegion } from './placeRegion';
 import { recommendationActivityKey, startRecommendationActivity, useRecommendationActivity } from './recommendationActivity';
-import { PlanCardBody } from './PlanCardBody';
+import { PlanCardBody, PlanRetry } from './PlanCardBody';
+import { PlanTitle } from './PlanTitle';
 import type { PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 import { refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
 import { matchesPlanSignature, usePlanAgenda } from './planSources';
@@ -163,13 +164,15 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const [saved, setSaved] = useState(false);
   const [saveDate, setSaveDate] = useState(getLocalDateKey());
   const dateLabel = (key: string) => parseLocalDateKeyToDate(key)!.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
-  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave', inline = false, scheduleStyle = false) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={[styles.cardAction, scheduleStyle && [styles.scheduleSaveAction, { borderColor: ink }]]} onPress={() => {
+  const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
+
+  function saveButton(recommendation: SavedRecommendation, label: 'assistant.compactSave' | 'assistant.saveToCalendar' = 'assistant.compactSave', inline = false) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.saveToCalendar')} style={styles.cardAction} onPress={() => {
       setSaved(false);
       setSaveDate(getLocalDateKey());
       setPending(recommendation);
     }}>
-      {!inline && !scheduleStyle && <SketchOutline ink="#EEE8AA" />}
+      {!inline && <SketchOutline ink="#EEE8AA" />}
       {!inline && <ThemedText style={[styles.actionLabel, { color: ink }]}>{t(label)}</ThemedText>}
       <Svg accessible={false} width={14} height={14} viewBox="0 0 20 20" fill="none" stroke={ink} strokeWidth={1.6}>
         <Rect x={2.5} y={4} width={15} height={13} rx={2} />
@@ -469,7 +472,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
         <View style={styles.titleWrap}>
           <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
           {date && <ThemedText style={[styles.eventDate, { color: muted }]}>{[`${date.getMonth() + 1}/${date.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}</ThemedText>}
-          <ThemedText style={[styles.eventTitle, { color: heading, flexShrink: 1 }]}>{pick.event.title}</ThemedText>
+          <PlanTitle id={plan.id} title={pick.event.title} dark={dark} style={{ ...styles.eventTitle, color: heading }} />
         </View>
         <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted} rule={rule}
           open={url => open(pick, url)}
@@ -483,7 +486,6 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const url = naverUrl ?? googleLink?.url ?? pick.url;
     const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
     const map = naverUrl || googleLink;
-    const divider = <View accessible={false} style={{ width: StyleSheet.hairlineWidth, height: 16, alignSelf: 'center', backgroundColor: rule }} />;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
     const link = isFoodPick(pick) ? 'assistant.details' : (pick.category === 'season_book' ? 'assistant.viewBook'
       : pick.category === 'next_book'
@@ -665,15 +667,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   <MarkedInstruction sentence={t('assistant.addPlanByDate')} phrase={t('assistant.planDatePhrase')} ink={ink} circle />
                   <MarkedInstruction sentence={t('assistant.addPlanFromHome')} phrase={t('assistant.planButtonPhrase')} ink={ink} />
                 </View>}
-                {section.key === 'plans' && planFailed && !updating && <View style={styles.planRetry}>
-                  {planFailed && <ThemedText accessibilityLiveRegion="polite" style={[styles.reason, { color: ink }]}>
-                    {t('assistant.planRetryPrompt')}
-                  </ThemedText>}
-                  <Pressable accessibilityRole="button" onPress={() => { void refreshPlansOnEntry().then(() => setPlanFailed(false), () => setPlanFailed(true)); }}
-                    hitSlop={6} style={({ pressed }) => [styles.planRetryButton, { opacity: pressed ? 0.75 : 1 }]}>
-                    <ThemedText style={{ color: '#242522', fontSize: 13, lineHeight: 18, fontWeight: '600' }}>{t('assistant.planRetryAction')}</ThemedText>
-                  </Pressable>
-                </View>}
+                {section.key === 'plans' && planFailed && !updating && <PlanRetry color={ink}
+                  onPress={() => { void refreshPlansOnEntry().then(() => setPlanFailed(false), () => setPlanFailed(true)); }} />}
                 {section.key !== 'plans' && state === 'error' && <Pressable accessibilityRole="button" onPress={retryDaily}><ThemedText style={styles.actionText}>{t('common.retry')}</ThemedText></Pressable>}
                 {section.key !== 'plans' && section.picks.length === 0 && state === 'ready' && !updating &&
                   <ThemedText style={[styles.reason, { color: muted }]}>{t(section.key === 'reading' ? 'assistant.readingEmpty' : 'assistant.empty')}</ThemedText>}
@@ -740,10 +735,11 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
                   <ThemedText style={[styles.reason, { color: muted }]}>{pick.reason[locale]}</ThemedText>
                   <View style={styles.actionRow}>
                     <Pressable accessibilityRole="link" accessibilityLabel={t('assistant.netflixOpen')} style={styles.cardAction} onPress={() => void openWebLink(pick.url, { preferInstalledApp: true }).then(ok => { if (!ok) AppAlert.alert(t('assistant.name'), t('alert.retry')); })}>
-                      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.netflixOpen')}</ThemedText>
                       <IconSymbol name="arrow.up.right.square" size={14} color={ink} />
+                      <ThemedText style={[styles.actionLabel, { color: ink }]}>{t('assistant.netflixOpen')}</ThemedText>
                     </Pressable>
-                    {saveButton({ name: pick.title, description: pick.reason[locale], url: pick.url, linkLabel: 'assistant.netflixOpen' }, 'assistant.compactSave', false, true)}
+                    {divider}
+                    {saveButton({ name: pick.title, description: pick.reason[locale], url: pick.url, linkLabel: 'assistant.netflixOpen' }, 'assistant.compactSave', true)}
                   </View>
                 </View>)}
               </View>
@@ -890,12 +886,9 @@ const styles = StyleSheet.create({
   detail: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   actionRow: { flexDirection: 'row', gap: 6 },
   cardAction: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 6 },
-  scheduleSaveAction: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10 },
   actionLabel: { fontSize: 13, flexShrink: 1, textAlign: 'center' },
   detailContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailText: { fontSize: 14, fontWeight: '700' },
   action: { marginTop: 6, backgroundColor: '#E8E2D866', borderColor: '#D8D0C488', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, alignItems: 'center' },
-  planRetry: { gap: 10, paddingVertical: 8 },
-  planRetryButton: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, backgroundColor: galleryMint },
   actionText: { color: '#554B43', fontWeight: '600' },
 });

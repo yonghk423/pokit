@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { preparePlanCards } from '../functions/daily-recommendation/planCards.ts';
@@ -439,3 +440,55 @@ test('semantic work without a destination waits for area consent', async t => {
   assert.equal(globalThis.fetch.mock.callCount(),1);
   assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
 });
+
+function scenarioTitles(filename) {
+  const examples = readFileSync(new URL('../../docs/product/' + filename, import.meta.url), 'utf8');
+  return [...examples.matchAll(/^- (.+)$/gm)].map(match => match[1]);
+}
+const deskTasks = scenarioTitles('workspace-scenarios.md');
+const hobbies = scenarioTitles('hobby-scenarios.md');
+test('work and hobby examples each cover 100 distinct titles without overlap', () => {
+  assert.ok(new Set(deskTasks).size >= 100);
+  assert.ok(new Set(hobbies).size >= 100);
+  assert.equal(new Set([...deskTasks, ...hobbies]).size, deskTasks.length + hobbies.length);
+});
+
+for (const title of [...deskTasks, ...hobbies]) {
+  test('searches for a workspace despite a generic task decision — ' + title, async t => {
+    const area = '서울특별시 화양동';
+    const geometry = { coordinates:[127,37.5] };
+    const card = await prepare(t, {title}, [step('task','')], [], '', area, params => [{
+      geometry, properties: params.has('bbox')
+        ? {name:'동네 카페', osm_type:'N', osm_id:123, osm_key:'amenity', osm_value:'cafe'}
+        : {name:'화양동', city:'서울특별시', osm_key:'place', extent:[126.99,37.51,127.01,37.49]},
+    }]);
+    const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+    assert.equal(request.tool_choice, 'required');
+    assert.equal(card.items[0]?.field, 'workspace');
+    assert.ok(card.items[0].url);
+  });
+}
+
+for (const title of ['면접 준비', '이력서 보강', '노트북하기', '책 읽기']) {
+  test('waits for area instead of guessing a location — ' + title, async t => {
+    const card = await prepare(t, {title}, [step(title === '면접 준비' ? 'interview' : 'task','')]);
+    assert.equal(globalThis.fetch.mock.callCount(), 1);
+    assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
+  });
+}
+
+for (const event of [
+  {title:'집에서 책 읽기'}, {title:'도서관 좌석 예약'}, {title:'친구랑 뜨개 모임'},
+  {title:'노트북 수리'}, {title:'피아노 연습'}, {title:'도예 수업'}, {title:'책 읽기 취소'},
+  {title:'노트북 구매'}, {title:'책 반납하기'}, {title:'독서 모임'}, {title:'뜨개질 수업'},
+  {title:'면접 준비',date:'2026-12-09'}, {title:'면접 준비',location:'우리집'},
+  {title:'면접 준비',clarification:'집에서 할 거야'}, {title:'면접 준비물 확인'},
+  {title:'면접 준비 취소'}, {title:'이력서 제출'}, {title:'온라인 면접 연습'},
+  {title:'예약한 회의실에서 면접 준비'}, {title:'면접 참석'}, {title:'집에서 면접 준비'},
+]) {
+  test('skips new workspace search — ' + JSON.stringify(event), async t => {
+    const card = await prepare(t, event, [step('task','')], [], '', '서울 마포구');
+    assert.equal(globalThis.fetch.mock.callCount(), 1);
+    assert.deepEqual(card.items,[advice]);
+  });
+}

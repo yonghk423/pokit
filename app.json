@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daylight",
     "slug": "pokit",
-    "version": "2.5.41",
+    "version": "2.5.43",
     "orientation": "portrait",
     "icon": "./assets/daylight-photo-calendar-icon.png",
     "scheme": "pokit",
@@ -18,7 +18,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.yonghee.pokit",
-      "buildNumber": "193",
+      "buildNumber": "195",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["instagram"],
@@ -49,8 +49,8 @@
       }
     },
     "android": {
-      "version": "2.5.41",
-      "versionCode": 193,
+      "version": "2.5.43",
+      "versionCode": 195,
       "adaptiveIcon": {
         "backgroundColor": "#F2B4C7"
       },

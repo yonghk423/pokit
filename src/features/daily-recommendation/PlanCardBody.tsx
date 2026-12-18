@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@shared/lib/i18n';
 import Svg, { Path } from 'react-native-svg';
 import { PlanFieldIcon } from './PlanFieldIcon';
+import { EditorPaperFrame, editorPaper } from '@shared/ui/editor-paper';
 import { ThemedText } from '@shared/ui/themed-text';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { replaceNaverMapSearch } from '../../../supabase/functions/daily-recommendation/naverPlaceLink';
@@ -49,16 +50,29 @@ export function PlanCardBody({ card, failed, busy, ink, muted, rule, open, save,
         </View>}
       </View>;
     })}
-    {failed && !busy && <View style={styles.item}>
-      <ThemedText style={{ color: muted }}>{t('assistant.planRetryPrompt')}</ThemedText>
-      <Pressable accessibilityRole="button" onPress={() => request()}>
-        <ThemedText style={{ color: ink }}>{t('assistant.planRetryAction')}</ThemedText>
-      </Pressable>
-    </View>}
+    {failed && !busy && <PlanRetry color={muted} onPress={() => request()} />}
+  </View>;
+}
+
+export function PlanRetry({ color, onPress }: { color: string; onPress: () => void }) {
+  const { t } = useTranslation();
+  const label = t('assistant.planRetryAction');
+  return <View style={styles.planRetry}>
+    <ThemedText accessibilityLiveRegion="polite" style={{ color, fontSize: 14, lineHeight: 22 }}>
+      {t('assistant.planRetryPrompt')}
+    </ThemedText>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [editorPaper.footerButton, styles.planRetryButton, pressed && styles.pressed]}>
+      <EditorPaperFrame ink="#29483E" paper="#D2EDDF" />
+      <ThemedText style={[editorPaper.footerLabel, editorPaper.saveLabel]}>{label}</ThemedText>
+    </Pressable>
   </View>;
 }
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.58, transform: [{ scale: 0.97 }] },
+  planRetry: { gap: 10, paddingVertical: 8 },
+  planRetryButton: { alignSelf: 'flex-start' },
   body: { gap: 12 }, item: { gap: 3 }, label: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   groupStart: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   actionDivider: { width: StyleSheet.hairlineWidth, height: 16 },
