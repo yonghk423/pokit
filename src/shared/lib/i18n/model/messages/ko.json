@@ -4099,6 +4099,8 @@
   "archive.notes.empty": "올해 작성한 다이어리가 없어요.",
   "archive.notes.one": "다이어리 {count}개",
   "archive.notes.many": "다이어리 {count}개",
+  "notes.copyA11y": "노트 복사",
+  "notes.copied": "노트를 복사했어요",
   "notes.hideKeyboard": "키보드 닫기",
   "flowReview.currentSelection": "현재 선택",
   "library.bookPicks": "책 둘러보기",

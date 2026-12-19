@@ -4099,6 +4099,8 @@
   "archive.notes.empty": "No diary entries this year.",
   "archive.notes.one": "{count} diary entry",
   "archive.notes.many": "{count} diary entries",
+  "notes.copyA11y": "Copy note",
+  "notes.copied": "Note copied",
   "notes.hideKeyboard": "Hide keyboard",
   "flowReview.currentSelection": "Current selection",
   "library.bookPicks": "Book Picks",

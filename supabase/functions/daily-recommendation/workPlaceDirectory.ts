@@ -5,7 +5,7 @@ type Place = {
   id?: string;
   displayName?: { text?: string };
   formattedAddress?: string;
-  addressComponents?: { longText?: string }[];
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
   googleMapsUri?: string;
   businessStatus?: string;
   goodForGroups?: boolean;
@@ -60,7 +60,7 @@ export async function findPlanVenue(area: string, field: keyof typeof queries, l
       if (!studyCafe && !dedicated && !(cafe && place.dineIn === true)) continue;
     } else if (!studyCafe && !(dedicated && cafe)) continue;
     return { category: 'work_place' as const, name, reason: place.primaryTypeDisplayName.text + ' · ' + address,
-      url: mapUrl, nearbyArea: address };
+      url: mapUrl, nearbyArea: address, country: place.addressComponents?.find(part => part.types?.includes('country'))?.shortText };
   }
   return null;
 }

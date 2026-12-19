@@ -4099,6 +4099,8 @@
   "archive.notes.empty": "今年還沒有寫日記。",
   "archive.notes.one": "{count} 篇日記",
   "archive.notes.many": "{count} 篇日記",
+  "notes.copyA11y": "複製筆記",
+  "notes.copied": "已複製筆記",
   "notes.hideKeyboard": "收起鍵盤",
   "flowReview.currentSelection": "目前選取的項目",
   "library.bookPicks": "找書",

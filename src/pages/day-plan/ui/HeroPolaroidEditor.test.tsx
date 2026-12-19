@@ -1,9 +1,11 @@
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
-import { Alert, Image } from 'react-native';
+import { Alert, Image, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { POLAROID_FILMS, isProPolaroidFilm } from './HeroPolaroidEffects';
+import { HeroCardEditor } from './HeroCardCaption';
 import { HeroPolaroidEditor } from './HeroPolaroidEditor';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+jest.mock('@shared/ui/icon-symbol/TrashIcon', () => ({ TrashIcon: () => null }));
 jest.mock('./HeroSceneImage', () => ({ ComicSceneImage: 'ComicSceneImage' }));
 jest.mock('./HeroPolaroidProcessor', () => ({ HeroPolaroidProcessor: 'PolaroidProcessor' }));
 const mockState = { isHydrated: true, pro: false, hydrate: jest.fn(async () => {}), refreshCustomerInfo: jest.fn(async () => null) };
@@ -87,7 +89,6 @@ it('resumes premium export only after the app subscription screen activates Pro'
 });
 
 it('flips to the memo and reuses the writing editor while persisting saved text', () => {
-  const { HeroCardEditor } = require('./HeroCardCaption');
   const onSaveText = jest.fn();
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroPolaroidEditor initial={{ title: 'Before', memo: 'Memo', date: '2026.11.08' }} busy={false} onClose={jest.fn()} onExport={jest.fn()} onSaveText={onSaveText} />); });
@@ -95,9 +96,16 @@ it('flips to the memo and reuses the writing editor while persisting saved text'
   act(() => tree.root.findAllByProps({ testID: 'polaroid-flip' })[0].props.onPress());
   expect(tree.root.findAllByProps({ testID: 'polaroid-flip' })[0].props.accessibilityLabel).toBe('사진 보기');
   act(() => tree.root.findAllByProps({ testID: 'polaroid-back-write' })[0].props.onPress());
-  act(() => tree.root.findByType(HeroCardEditor).props.onChange({ title: 'After', memo: 'Updated memo' }));
+  const [title, memo] = tree.root.findByType(HeroCardEditor).findAllByType(TextInput);
+  expect(title.props).toMatchObject({ multiline: true, scrollEnabled: true, maxLength: 80, submitBehavior: 'submit' });
+  const { fontSize, minHeight, maxHeight, lineHeight } = title.props.style;
+  expect(fontSize).toBeLessThan(memo.props.style.fontSize * 1.3);
+  expect(minHeight).toBeGreaterThan(lineHeight);
+  expect(maxHeight).toBeGreaterThanOrEqual(lineHeight * 2);
+  act(() => title.props.onChangeText('가족과 함께한\n저녁 식사'));
+  act(() => memo.props.onChangeText('Updated memo'));
   act(() => tree.root.findByType(HeroCardEditor).props.onSave());
-  expect(onSaveText).toHaveBeenCalledWith({ title: 'After', memo: 'Updated memo' });
+  expect(onSaveText).toHaveBeenCalledWith({ title: '가족과 함께한 저녁 식사', memo: 'Updated memo' });
   expect(tree.root.findAllByType(HeroCardEditor)).toHaveLength(0);
   act(() => tree.unmount());
 });

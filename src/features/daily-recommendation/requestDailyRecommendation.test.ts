@@ -1,5 +1,4 @@
-import { googleFoodLink } from './googleFoodLink';
-import { naverVenueLink } from './naverVenueLink';
+import { venuePickUrl } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
@@ -77,13 +76,30 @@ it('keeps a Korean-localized Taipei ward out of the Naver map route', () => {
     category: 'cafe' as const, name: 'Cafe', nearbyArea: '타이베이시 신이구 Xicun',
     reason: '', url: 'https://example.com/cafe',
   };
-  expect(naverVenueLink(pick)).toBeNull();
-  expect(googleFoodLink(pick)?.url).toBe('https://www.google.com/search?q=Cafe');
+  expect(venuePickUrl(pick)).toBe('https://www.google.com/search?q=Cafe');
 });
 
-it('opens an exact Naver Place listing when supplied for a venue', () => {
-  const url = 'https://m.place.naver.com/restaurant/123/home';
-  expect(naverVenueLink({
-    category: 'cafe', name: '밍글 건대화양점', nearbyArea: '서울 광진구', reason: '', url,
-  })).toBe(url);
+it.each(['restaurant', 'cafe', 'work_place', 'nearby_place', 'friend_meal', 'anniversary'])(
+  'uses Naver Search for a domestic %s even with a specific listing', category => {
+    const name = '밍글 건대화양점';
+    const url = 'https://m.place.naver.com/restaurant/123/home';
+    expect(venuePickUrl({ category, name, nearbyArea: '서울 광진구', url }))
+      .toBe('https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name));
+  });
+
+it.each([
+  ['https://www.diningcode.com/profile.php?rid=abcd', '파리바게뜨 성수점', 'm.search.naver.com'],
+  ['https://www.openstreetmap.org/node/12', '도쿄역', 'www.google.com'],
+  ['https://www.google.com/maps/place/Example', '서울 강남구', 'm.search.naver.com'],
+  ['https://www.diningcode.com/profile.php?rid=abcd', '뉴욕시', 'www.google.com'],
+  ['https://tabelog.com/tokyo/A1301/A130101/12345678/', '', 'www.google.com'],
+])('chooses the search service for %s in %s', (url, nearbyArea, host) => {
+  const result = venuePickUrl({ category:'nearby_place', name:'Coffee & Tea', url, nearbyArea });
+  expect(new URL(result!).hostname).toBe(host);
+});
+
+it('leaves non-venue and invalid links out of place searches', () => {
+  const place = { category:'restaurant', name:'Tea', nearbyArea:'서울', url:'https://example.com/tea' };
+  expect(venuePickUrl({ ...place, category:'birthday' })).toBeNull();
+  expect(venuePickUrl({ ...place, url:'http://example.com' })).toBeNull();
 });

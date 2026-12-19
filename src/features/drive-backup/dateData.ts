@@ -73,15 +73,20 @@ function validNoteDocument(document: CalendarNote['inlineDocument']) {
   return document === undefined || (document !== null && typeof document.text === 'string'
     && Array.isArray(document.icons) && document.icons.every(icon => typeof icon === 'string'));
 }
+function validOptionalColor(color: unknown) {
+  return color === undefined || (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color));
+}
 function mergeIndependentNotes(incoming: CalendarNote[]): CalendarNote[] {
   if (!Array.isArray(incoming) || incoming.some(note => !note || typeof note.id !== 'string' || !note.id
     || typeof note.text !== 'string' || !Number.isFinite(note.updatedAt)
     || (note.inkHex !== undefined && typeof note.inkHex !== 'string')
+    || !validOptionalColor(note.backgroundHex)
     || (note.inkColorId != null && typeof note.inkColorId !== 'string')
     || !validNoteDocument(note.inlineDocument)
     || (note.links !== undefined && !validNoteLinks(note.links))
     || (note.todos !== undefined && (!Array.isArray(note.todos) || note.todos.some(todo => !todo
       || typeof todo.id !== 'string' || !todo.id || typeof todo.text !== 'string'
+      || !validOptionalColor(todo.inkHex) || !validOptionalColor(todo.backgroundHex)
       || typeof todo.completed !== 'boolean' || !validNoteDocument(todo.inlineDocument))
       || new Set(note.todos.map(todo => todo.id)).size !== note.todos.length)))
     || new Set(incoming.map(note => note.id)).size !== incoming.length) throw new Error('노트 백업 데이터가 손상됐어요.');

@@ -1,5 +1,4 @@
-import { googleVenueSearch } from '../../../supabase/functions/daily-recommendation/googleVenueSearch';
-import { isTabelogRestaurantUrl } from '../../../supabase/functions/daily-recommendation/japanFoodUrl';
+import { resolvePlanLinks } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@shared/lib/i18n';
@@ -8,28 +7,17 @@ import { PlanFieldIcon } from './PlanFieldIcon';
 import { EditorPaperFrame, editorPaper } from '@shared/ui/editor-paper';
 import { ThemedText } from '@shared/ui/themed-text';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
-import { replaceNaverMapSearch } from '../../../supabase/functions/daily-recommendation/naverPlaceLink';
-import { planVenueFields, type PlanCard, type PlanItem } from '../../../supabase/functions/daily-recommendation/planCardTypes';
+import type { PlanCard, PlanItem } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 
-function cachedVenueLink(original: string, name: string) {
-  const url = new URL(original);
-  if (name.trim() && (isTabelogRestaurantUrl(original) ||
-      (['google.com', 'www.google.com', 'maps.google.com'].includes(url.hostname) && url.pathname.startsWith('/maps')))) {
-    return googleVenueSearch(name);
-  }
-  return replaceNaverMapSearch(original, name);
-}
-
-export function PlanCardBody({ card, failed, busy, ink, muted, rule, open, save, request }: {
-  card?: PlanCard; failed: boolean; busy: boolean; ink: string; muted: string; rule: string;
+export function PlanCardBody({ card, location, failed, busy, ink, muted, rule, open, save, request }: {
+  card?: PlanCard; location?: string; failed: boolean; busy: boolean; ink: string; muted: string; rule: string;
   open: (url: string) => void; save: (item: PlanItem, name: string) => ReactNode; request: (answer?: string) => void;
 }) {
   const { t } = useTranslation();
   return <View style={styles.body}>
-    {card?.items.filter(item => !item.missing).map((item, index, visible) => {
+    {resolvePlanLinks(card?.items ?? [], location).filter(item => !item.missing && (item.name || item.detail || item.url)).map((item, index, visible) => {
       const label = t(`assistant.planField.${item.field}`);
-      const originalUrl = isPublicRecommendationUrl(item.url) ? item.url : null;
-      const url = originalUrl && planVenueFields.has(item.field) ? cachedVenueLink(originalUrl, item.name) : originalUrl;
+      const url = isPublicRecommendationUrl(item.url) ? item.url : null;
       const newGroup = index > 0 && visible[index - 1].field !== item.field;
       return <View key={index} style={[styles.item, newGroup && styles.groupStart, newGroup && { borderTopColor: rule }]}>
         <View style={styles.label}><PlanFieldIcon field={item.field} color={muted} />
@@ -46,10 +34,14 @@ export function PlanCardBody({ card, failed, busy, ink, muted, rule, open, save,
             <ThemedText style={{ color: ink, fontSize: 13, textAlign: 'center' }}>{t('assistant.details')}</ThemedText>
           </Pressable>
           <View accessible={false} style={[styles.actionDivider, { backgroundColor: rule }]} />
-          {save(url === item.url ? item : { ...item, url }, item.name || label)}
+          {save(item, item.name || label)}
         </View>}
       </View>;
     })}
+    {card?.workspaceFallback && !busy && <Pressable accessibilityRole="button" style={styles.planRetryButton}
+      onPress={() => request()} accessibilityLabel={t('assistant.planRetryAction')}>
+      <ThemedText style={{color: ink, paddingVertical:12, textDecorationLine:'underline'}}>{t('assistant.planRetryAction')}</ThemedText>
+    </Pressable>}
     {failed && !busy && <PlanRetry color={muted} onPress={() => request()} />}
   </View>;
 }

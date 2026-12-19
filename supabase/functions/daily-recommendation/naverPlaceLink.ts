@@ -11,12 +11,3 @@ export function isNaverPlaceDetail(url: URL): boolean {
   return ['map.naver.com', 'm.map.naver.com'].includes(url.hostname) &&
     /^\/(?:p\/)?(?:entry\/)?place\/\d+(?:\/|$)/.test(url.pathname);
 }
-
-export function replaceNaverMapSearch(url: string, name: string): string {
-  const { hostname, pathname, port } = new URL(url);
-  if (!port && ['map.naver.com', 'm.map.naver.com'].includes(hostname) &&
-      /^\/(?:(?:p\/)?search(?:\/|$)|search2\/search\.naver$)/.test(pathname)) {
-    return naverPlaceSearchUrl(name) ?? url;
-  }
-  return url;
-}

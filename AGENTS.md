@@ -1,3 +1,7 @@
+# Daylight 홍보 콘텐츠
+
+Daylight의 SEO·GEO 기획, SNS 글, 홍보 이미지·영상의 문구와 자막을 작성하거나 검수할 때는 [공통 브랜드 가이드](docs/product/daylight-brand-guide-2026-12-19.md)를 먼저 읽고 적용한다. 현행 출시 기능과 이용 조건을 확인하고 고정 검색 측정 질문과 기존 승인 원고는 보존한다.
+
 # 일러스트 캘린더 제작
 
 다이어리용 일러스트 캘린더를 만들거나 교체할 때는 [공통 좌표 JSON](docs/design/photo-diary/city-calendar-template.json)을 원본으로 사용한다. 이 파일은 시티 애니메이션의 사무실 장면을 실측한 값이며, 제작기와 검증기가 함께 읽는다.

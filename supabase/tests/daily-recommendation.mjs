@@ -519,7 +519,7 @@ test('plan refresh sources a birthday gift and meal in the same request as prepa
   const result = await preparePlans(events, 'ko', 'test', day, '성수');
   assert.equal(provider.mock.callCount(), 1);
   assert.deepEqual(result[0].links, []);
-  assert.deepEqual(result[1].links.map(pick => pick.url), [gift.url, meal.url]);
+  assert.deepEqual(result[1].links.map(pick => pick.url), [gift.url, 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(meal.name)]);
 });
 
 test('neighborhood refresh skips previous venues and tops up with sourced local cafes and restaurants', async t => {
@@ -595,7 +595,11 @@ test('one plan request returns a verified work venue with advice for each destin
   });
   const plans = await preparePlans(events, 'ko', 'test', day);
   assert.equal(provider.mock.callCount(), 1);
-  assert.deepEqual(plans.map(plan => plan.links[0]?.url), [...venues, undefined]);
+  assert.deepEqual(plans.map(plan => plan.links[0]?.url), [
+    'https://m.search.naver.com/search.naver?query=Work%20space%200',
+    'https://m.search.naver.com/search.naver?query=Work%20space%201',
+    'https://www.google.com/search?q=Work%20space%202', undefined,
+  ]);
   assert.ok(plans.every(plan => plan.searchQuery === null && plan.name === '이용 시간 확인' && !plan.workPlaceUnavailable));
 });
 

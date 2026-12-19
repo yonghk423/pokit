@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 
+import { savedRecommendationUrl } from '../../../../supabase/functions/daily-recommendation/venueSearch';
 import type { I18nKey } from '@shared/lib/i18n';
 
 export type SavedRecommendation = { name: string; url: string; description: string; linkLabel: I18nKey };
@@ -64,9 +65,10 @@ export function appendCanvasEvent(date: string, event: Omit<CanvasEvent, 'id' | 
 }
 
 export function saveRecommendationEvent(date: string, recommendation: SavedRecommendation) {
+  const url = savedRecommendationUrl(recommendation);
   const exists = readCanvasEvents(date).some(event =>
-    event.recommendation?.url === recommendation.url && event.recommendation.name === recommendation.name);
-  if (!exists) appendCanvasEvent(date, { title: recommendation.name, recommendation });
+    event.recommendation?.name === recommendation.name && savedRecommendationUrl(event.recommendation) === url);
+  if (!exists) appendCanvasEvent(date, { title: recommendation.name, recommendation: { ...recommendation, url } });
 }
 
 export function canvasMonthDateKeys(year: number, month: number): string[] {

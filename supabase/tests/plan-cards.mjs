@@ -8,7 +8,10 @@ import { planFields } from '../functions/daily-recommendation/planCardTypes.ts';
 const date = '2026-12-12';
 const preparation = '작업할 문서를 미리 내려받아 오프라인에서도 열리는지 확인하세요.';
 const advice = { field: 'next_step', name: preparation, detail: '', url: null };
+const areaAdvice = { ...advice, detail: '작업 장소를 추천받으려면 위치 사용을 허용하거나 일정에 동네나 역 이름을 적어 주세요.' };
 const today = '2026-12-10';
+const naver = name => 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name);
+const google = name => 'https://www.google.com/search?q=' + encodeURIComponent(name);
 const cafe = 'https://place.map.kakao.com/32819';
 const restaurant = 'https://www.diningcode.com/profile.php?rid=R801';
 const trail = 'https://park.example.org/trails/412';
@@ -48,7 +51,7 @@ test('combines workspace, advice and dinner in order, carrying forward the desti
       item('next_step', '안쪽 작업석을 이용하세요.', '', '', {status: 'advice'})]),
     step('meal', '', [item('meal', '저녁 식당', restaurant, '망원동')]),
   ], [cafe, restaurant], '', '대전 서구');
-  assert.deepEqual(card.items.map(x => [x.field, x.url]), [['workspace',cafe],['next_step',null],['meal',restaurant]]);
+  assert.deepEqual(card.items.map(x => [x.field, x.url]), [['workspace',naver('작업 카페')],['next_step',null],['meal',naver('저녁 식당')]]);
 });
 
 test('keeps destination-specific stops and rejects generic content, unsourced URLs and origin-area venues', async t => {
@@ -57,7 +60,7 @@ test('keeps destination-specific stops and rejects generic content, unsourced UR
     step('meeting', '전주', [item('meeting_place', '회의 팁', article, '전주'), item('meal', '전주 한식', restaurant, '전주')]),
     step('meal', '부산', [item('meal', '전주 한식', restaurant, '전주'), item('meal', '부산 식당', cafe, '부산')]),
   ], [restaurant, article], '', '서울');
-  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meal',false,restaurant],['next_step',false,null]]);
+  assert.deepEqual(card.items.map(x => [x.field, !!x.missing, x.url]), [['meal',false,naver('전주 한식')],['next_step',false,null]]);
 });
 
 test('combines movie, showtime and meal, preserves a known film and rejects the wrong date', async t => {
@@ -196,7 +199,8 @@ test('accepts the verified operator’s own location page for an unlisted local 
   const card = await prepare(t, { title: '발표 자료 작성' }, [
     step('work', '', [item('workspace', '동네 작업실', url, '서울 화양동', {detail: '공용 작업석'})]),
   ], [url], '', '서울 화양동');
-  assert.deepEqual(card.items.map(x => [x.field,x.url]), [['workspace',url]]);
+  assert.deepEqual(card.items.map(x => [x.field,x.url]), [['workspace',naver('동네 작업실')],['next_step',null]]);
+  assert.equal(card.items[0].source.url, url);
 });
 
 test('uses public map cafes in the resolved area and sends only place queries', async t => {
@@ -354,7 +358,7 @@ for (const [title, action] of [['면접 준비 미리미리', 'interview'], ['�
 
 test('resume writing without an area waits for consent and still gives advice', async t => {
   const card = await prepare(t, {title:'이력서 쓰기'}, [solo('task','')]);
-  assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
+  assert.deepEqual(card, {question:'', needsArea:true, items:[areaAdvice]});
 });
 
 for (const title of ['집에서 이력서 쓰기', '면접 참석', '면접 준비 취소', '이력서 작성 피드백 회의', '현장 홍보', '홍보 행사 참석', '집에서 공부하기']) {
@@ -390,7 +394,9 @@ for (const [title, destination] of [['할건 해야지 daylight 홍보', 'daylig
     const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
     assert.equal(request.tool_choice, 'required');
     assert.equal(JSON.parse(request.input).events[0].actionHint, 'work');
-    assert.deepEqual(card.items.map(entry => [entry.name,entry.url]), [['검증된 카페',cafe]]);
+    assert.deepEqual(card.items.filter(i => i.field === 'workspace').map(entry => [entry.name,entry.url]), [['검증된 카페',naver('검증된 카페')]]);
+    assert.equal(card.items.some(i => i.name === '잘못된 지역'),false);
+    assert.equal(card.items[0].source, undefined);
   });
 }
 
@@ -465,7 +471,9 @@ for (const title of [...deskTasks, ...hobbies]) {
     const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
     assert.equal(request.tool_choice, 'required');
     assert.equal(card.items[0]?.field, 'workspace');
-    assert.ok(card.items[0].url);
+    assert.equal(card.items[0].url, naver('동네 카페'));
+    assert.equal(card.workspaceFallback, undefined);
+    assert.deepEqual(card.items[1],advice);
   });
 }
 
@@ -473,7 +481,7 @@ for (const title of ['면접 준비', '이력서 보강', '노트북하기', '�
   test('waits for area instead of guessing a location — ' + title, async t => {
     const card = await prepare(t, {title}, [step(title === '면접 준비' ? 'interview' : 'task','')]);
     assert.equal(globalThis.fetch.mock.callCount(), 1);
-    assert.deepEqual(card, {question:'', needsArea:true, items:[advice]});
+    assert.deepEqual(card, {question:'', needsArea:true, items:[areaAdvice]});
   });
 }
 
@@ -485,10 +493,186 @@ for (const event of [
   {title:'면접 준비',clarification:'집에서 할 거야'}, {title:'면접 준비물 확인'},
   {title:'면접 준비 취소'}, {title:'이력서 제출'}, {title:'온라인 면접 연습'},
   {title:'예약한 회의실에서 면접 준비'}, {title:'면접 참석'}, {title:'집에서 면접 준비'},
+  {title:'성수역에서 면접 준비 취소'}, {title:'성수동에서 실제 면접 참석'},
+  {title:'친구집에서 책 읽기'}, {title:'남자친구 면접 준비'},
 ]) {
   test('skips new workspace search — ' + JSON.stringify(event), async t => {
     const card = await prepare(t, event, [step('task','')], [], '', '서울 마포구');
     assert.equal(globalThis.fetch.mock.callCount(), 1);
     assert.deepEqual(card.items,[advice]);
+  });
+}
+
+for (const [action, field] of [['fixed_work','workspace'], ['fixed_meeting','meeting_place'], ['meal','meal'], ['coffee','cafe'], ['appointment','venue'], ['pickup','pickup_location']]) {
+  test('a named branch opens Naver Search when the country is omitted — ' + field, async t => {
+    const name = '커피 & 빵 성수점';
+    const card = await prepare(t, {title:name + ' 방문', location:name}, [
+      {...step(action, name, [item(field, name, restaurant, name)]), destinationCountry:''},
+    ], [restaurant], '', 'Tokyo');
+    const result = card.items.find(entry => entry.field === field);
+    assert.equal(result.url, naver(name));
+    assert.ok(!JSON.stringify(card).includes('diningcode.com'));
+  });
+}
+
+test('a foreign destination takes precedence over a Korean directory and nearby location', async t => {
+  const name = 'Cafe + Tea 新宿店';
+  const card = await prepare(t,{ title:'신주쿠역에서 식사',location:'신주쿠역' },[
+    {...step('meal','신주쿠역',[item('meal',name,restaurant,'신주쿠역')]),destinationCountry:'jp'},
+  ],[restaurant], '', '서울');
+  assert.equal(card.items[0].url, google(name));
+  assert.ok(!JSON.stringify(card).includes('diningcode.com'));
+});
+
+test('a map country code resolves an ambiguous location without a model country', async t => {
+  const geometry = {coordinates:[127,37.5]};
+  const card = await prepare(t, {title:'작업'}, [step('work','')], [], '', 'Central Park', params => [{
+    geometry, properties: params.has('bbox')
+      ? {name:'Coffee', countrycode:'KR', osm_type:'N', osm_id:321, osm_key:'amenity', osm_value:'cafe'}
+      : {name:'Central Park', osm_key:'place', extent:[126.99,37.51,127.01,37.49]},
+  }]);
+  assert.equal(card.items[0].url, naver('Coffee'));
+});
+
+test('an explicit branch never opens DiningCode from hours, constraints or an old duplicate link', async t => {
+  const name = '동네 커피 성수점';
+  const card = await prepare(t,{ title:name + '에서 콘센트 자리 작업', location:name, savedUrl:restaurant },[
+    {...step('fixed_work', name, [
+      item('hours','09:00~20:00',restaurant,name),
+      item('workspace',name,restaurant,name),
+      item('constraint','콘센트 이용 가능',restaurant,name,{evidence:'콘센트'}),
+    ],['hours','workspace','constraint']), destinationCountry:'KR'},
+  ], [restaurant]);
+  assert.deepEqual(card.items.map(i=>[i.field,i.url]), [
+    ['hours',naver(name)], ['workspace',naver(name)], ['constraint',naver(name)],
+  ]);
+});
+
+test('a separate directory citation for hours searches the chosen branch, not the time or nearby meal', async t => {
+  const name = '카페 2호점';
+  const card = await prepare(t,{ title:name + '에서 미팅',location:name },[
+    step('fixed_meeting',name,[
+      item('meeting_place',name,cafe,name),
+      item('hours','07:00~21:00',restaurant,name),
+      item('meal','식당','https://polle.com/place/abc',name),
+    ]),
+  ],[cafe,restaurant,'https://polle.com/place/abc']);
+  assert.equal(card.items.find(i=>i.field === 'hours')?.url, naver(name));
+});
+
+for (const [country, name, search] of [['KR','카페 어니언 성수점',naver],['JP','Coffee 新宿店',google]]) {
+  test('a named branch with only hours still gets its own search link in ' + country, async t => {
+    const card = await prepare(t, {title:name+'에서 노트북 작업'}, [
+      {...step('fixed_work',name,[item('hours','영업시간',restaurant,name)]), publicVenue:name, destinationCountry:country},
+    ], [restaurant], '', '서울');
+    assert.deepEqual(card.items.map(i=>[i.field,i.url]), [['workspace',search(name)],['hours',search(name)]]);
+    assert.ok(!JSON.stringify(card).includes('diningcode.com'));
+  });
+}
+
+test('a bare selected cafe does not get replaced by a nearby business', async t => {
+  const name = '성수동 어니언';
+  const card = await prepare(t, {title:name}, [
+    {...step('coffee','성수동',[item('cafe','다른 가게',restaurant,'성수동')]),publicVenue:name,destinationCountry:'KR'},
+  ], [restaurant]);
+  assert.deepEqual(card.items,[{field:'cafe',name,detail:'',url:naver(name)}]);
+});
+
+for (const [title, field, search] of [
+  ['도쿄 신주쿠 블루보틀에서 커피', 'cafe', google],
+  ['타이베이 중정구 별빛다방에서 커피 마시기', 'cafe', google],
+  ['카페 어니언 성수점에서 노트북 작업', 'workspace', naver],
+]) {
+  test('preserves the named branch even if the model returns just a task — ' + title, async t => {
+    const card = await prepare(t, {title}, [step('task','')], [], '', '서울 성동구 성수동');
+    const name = title.split('에서')[0];
+    assert.deepEqual(card.items,[{field,name,detail:'',url:search(name)}]);
+    assert.equal(globalThis.fetch.mock.callCount(),1);
+  });
+}
+
+test('an overseas branch keeps the original name and country even if the model rewrites it', async t => {
+  const name = '도쿄 신주쿠 블루보틀';
+  const card = await prepare(t, {title:name+'에서 커피'}, [
+    {...step('coffee','서울',[item('cafe','다른 카페',restaurant,'서울')]),publicVenue:'블루보틀 신주쿠점',destinationCountry:'KR'},
+  ], [restaurant], '', '서울');
+  assert.deepEqual(card.items,[{field:'cafe',name,detail:'',url:google(name)}]);
+});
+
+for (const event of [
+  {title:'도쿄 신주쿠 친구집에서 커피'}, {title:'도쿄 신주쿠 사무실에서 커피'},
+  {title:'도쿄 신주쿠 101호에서 커피'}, {title:'도쿄 신주쿠 블루보틀에서 커피 취소'},
+  {title:'도쿄 신주쿠 블루보틀에서 커피', clarification:'안 갈 거야'},
+  {title:'카페 어니언 성수점에서 노트북 작업', date:'2026-12-09'},
+]) {
+  test('does not create a selected venue from a private, cancelled or past plan — ' + JSON.stringify(event), async t => {
+    const card = await prepare(t,event,[step('task','')],[],'','서울');
+    assert.deepEqual(card.items,[advice]);
+  });
+}
+
+for (const [event,area] of [
+  [{title:'성수역에서 면접 준비'}, '성수역'],
+  [{title:'서울 성동구 성수동에서 이력서 보강'}, '서울 성동구 성수동'],
+  [{title:'화양동 책 읽기'}, '화양동'],
+  [{title:'노트북하기',location:'광진구 화양동'}, '광진구 화양동'],
+]) {
+  test('uses the requested area for desk activities even without device location — ' + event.title, async t => {
+    const card = await prepare(t,event,[step('task','')],[],'','',()=>[]);
+    const request = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+    assert.equal(request.tool_choice,'required');
+    assert.equal(JSON.parse(request.input).nearbyArea, area);
+    assert.equal(card.workspaceFallback,true);
+    assert.equal(card.items[0].url,naver(area+' 작업하기 좋은 카페 검색'));
+    assert.equal(card.needsArea,undefined);
+  });
+}
+
+test('no search for an invented venue or the time itself when only a citation is available', async t => {
+  const card = await prepare(t, {title:'업무 미팅'}, [
+    {...step('fixed_meeting','',[item('hours','10:00',restaurant,'서울')]),publicVenue:'가공의 카페',destinationCountry:'KR'},
+  ], [restaurant]);
+  assert.equal(card.items.find(i=>i.field==='hours').url,null);
+  assert.ok(!card.items.some(i=>i.url));
+});
+
+test('a failed workspace lookup abroad offers Google Search without exposing the title', async t => {
+  const card = await prepare(t,{title:'이력서 보강'},[],[],'','도쿄 신주쿠',()=>[]);
+  assert.equal(card.workspaceFallback,true);
+  assert.equal(card.items[0].url,google('도쿄 신주쿠 작업하기 좋은 카페 검색'));
+  assert.deepEqual(card.items[1],advice);
+});
+
+for (const title of ['면접 준비','이력서 보강']) {
+  test('a desk session checks multiple listings without mixing in an interview or a meal — '+title, async t => {
+    const area = '서울 성동구 성수동';
+    const card = await prepare(t,{title},[
+      {...step('interview',title,[item('workspace','타지역 카페',cafe,'서울 광진구 화양동')]),workspaceNeed:'fixed'},
+      step('meal','',[item('workspace','성수 작업실',restaurant,'서울 성동구 성수동2가'),item('meal','점심 식당',restaurant,area)]),
+    ],[cafe,restaurant],'',area);
+    const body = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+    const items = body.text.format.schema.properties.cards.items.properties.actions.items.properties.items;
+    assert.deepEqual(items.items.properties.field.enum,['workspace']);
+    assert.equal(items.maxItems,3);
+    assert.deepEqual(card.items.map(i=>[i.field,i.url]),[['workspace',naver('성수 작업실')],['next_step',null]]);
+  });
+
+  test('a failed local lookup is explicit, contains only a regional search and keeps the advice — '+title, async t => {
+    const area = '서울 성동구 성수동';
+    const card = await prepare(t,{title},[step('task','')],[],'',area,()=>[]);
+    assert.equal(card.workspaceFallback,true);
+    assert.equal(card.needsArea,undefined);
+    const [workspace,tip] = card.items;
+    assert.match(workspace.detail,/확인하지 못/);
+    assert.equal(workspace.url,naver(area+' 작업하기 좋은 카페 검색'));
+    assert.ok(!decodeURIComponent(workspace.url).includes(title));
+    assert.deepEqual(tip,advice);
+  });
+
+  test('no area means no location lookup or invented place despite a suggested branch — '+title, async t=>{
+    const card = await prepare(t,{title},[{...step('fixed_work','서울',[item('workspace','잘못된 후보',restaurant,'서울')]),publicVenue:title}],[restaurant]);
+    assert.equal(globalThis.fetch.mock.callCount(),1);
+    assert.deepEqual(JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body).tools,[]);
+    assert.deepEqual(card,{question:'',needsArea:true,items:[areaAdvice]});
   });
 }

@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { canvasEventCreatedOn, readCanvasEvents, subscribeCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
+import { savedRecommendationUrl } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import type { PlanInput } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 
 type SourceEvent = Omit<PlanInput, 'date' | 'clarification'> & { id: string; createdOn?: string };
@@ -20,7 +21,7 @@ export const daylight: PlanSource = {
   subscribe: subscribeCanvasEvents,
   readDay: date => readCanvasEvents(date).map(event => ({
     id: event.id, title: event.title, time: event.time ?? '',
-    savedUrl: event.recommendation?.url, createdOn: canvasEventCreatedOn(event),
+    savedUrl: event.recommendation && savedRecommendationUrl(event.recommendation), createdOn: canvasEventCreatedOn(event),
   })),
 };
 

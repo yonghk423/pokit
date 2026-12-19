@@ -2,6 +2,7 @@ import { weeklyNetflix } from './netflixWeekly.ts';
 import { chartWeek, netflixWeeklyCount } from './netflixChartWeek.ts';
 import { recorder, readUsage } from './openaiUsage.ts';
 import { koreanExhibitionRegion } from './exhibitionRegion.ts';
+import { withVenueSearch } from './venueSearch.ts';
 import { preparePlanCards } from './planCards.ts';
 import { preparePlans } from './planRefresh.ts';
 import { recommendationPhoto } from './recommendationPhotos.ts';
@@ -126,7 +127,7 @@ Deno.serve(async (req) => {
       try {
         const recent = Array.isArray(input.recent) ? input.recent.slice(-48).filter((v: { name?: string; url?: string }) =>
           v && typeof v.name === 'string' && v.name.length <= 300 && typeof v.url === 'string' && v.url.length <= 2048) : [];
-        return json({ area, recommendations: await generateNeighborhoodFood(area, locale, recent, key, record) });
+        return json({ area, recommendations: (await generateNeighborhoodFood(area, locale, recent, key, record)).map(withVenueSearch) });
       } catch {
         return json({ error: 'neighborhood_food_unavailable' }, 503);
       }
@@ -156,7 +157,7 @@ Deno.serve(async (req) => {
       !isExcludedBookRecommendation(pick)
     ).map(pick => pick?.url && !isPublicRecommendationUrl(pick.url)
       ? { ...pick, url: null }
-      : pick);
+      : withVenueSearch(pick));
     const recommendations = locale === 'zh-TW' ? visible.filter(pick =>
       (pick?.category !== 'next_book' && pick?.category !== 'season_book') ||
       isTaiwanAppleBookLink(pick?.url)

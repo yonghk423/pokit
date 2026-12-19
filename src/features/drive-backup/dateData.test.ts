@@ -92,9 +92,9 @@ it('backs up date-independent Notes and to-dos even when there are no dated reco
   const notes = [{
     id: 'note', text: 'file:///a literal note', updatedAt: 100,
     inlineDocument: { text: 'file:///a literal note', icons: [] },
-    inkHex: '#342211',
+    inkHex: '#342211', backgroundHex: '#E3EEF6',
     links: [{ url: 'https://site.test/', memo: 'Read', preview: { title: 'Saved', image: 'https://site.test/cover.png' } }],
-    todos: [{ id: 'task', text: 'Pack the blanket', completed: true, inlineDocument: { text: 'Pack the blanket', icons: ['checklist'] } }],
+    todos: [{ id: 'task', text: 'Pack the blanket', completed: true, inkHex: '#234C67', backgroundHex: '#FFF0AE', inlineDocument: { text: 'Pack the blanket', icons: ['checklist'] } }],
   }];
   storage.setJson(key, notes);
   expect(localDates()).toContain(dateOf(Date.now()));
@@ -151,6 +151,9 @@ it('rejects invalid note tasks and duplicate note IDs before restoring', () => {
   const note = { id: 'note', text: 'Note', updatedAt: 100 };
   const snapshot = collectDate('2026-11-06');
   expect(() => mergeDate({ ...snapshot, independentNotes: [note, note] })).toThrow('노트 백업 데이터가 손상됐어요.');
+  expect(() => mergeDate({ ...snapshot, independentNotes: [{ ...note, backgroundHex: 'invalid' }] })).toThrow('노트 백업 데이터가 손상됐어요.');
+  const invalidColor = { ...note, todos: [{ id: 'task', text: 'Task', completed: false, backgroundHex: 'invalid' }] };
+  expect(() => mergeDate({ ...snapshot, independentNotes: [invalidColor] })).toThrow('노트 백업 데이터가 손상됐어요.');
   const malformed = { ...note, todos: [{ id: 'task', text: 'Task' }] };
   expect(() => mergeDate({ ...snapshot, independentNotes: [malformed] } as typeof snapshot)).toThrow('노트 백업 데이터가 손상됐어요.');
 });

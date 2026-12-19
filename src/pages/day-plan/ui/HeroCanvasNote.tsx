@@ -6,6 +6,7 @@ import { ImportantEventStar } from './EventStar';
 import { useWritingPromptsEnabled } from '@shared/lib/writingPromptPreferences';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
 import { openWebLink } from '@shared/lib/url/openWebLink';
+import { savedRecommendationUrl } from '../../../../supabase/functions/daily-recommendation/venueSearch';
 import { isPublicRecommendationUrl } from '../../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { InlineStoryText } from './InlineStoryText';
@@ -87,7 +88,8 @@ const CanvasEventRow = memo(function CanvasEventRow({ date, event, ink, onDelete
       AppAlert.alert(saved.name, saved.description, [
         { text: t('common.close'), style: 'cancel' },
         { text: t(saved.linkLabel), onPress: async () => {
-          if (!isPublicRecommendationUrl(saved.url) || !await openWebLink(saved.url)) AppAlert.alert(t('assistant.name'), t('alert.retry'));
+          const url = savedRecommendationUrl(saved);
+          if (!isPublicRecommendationUrl(url) || !await openWebLink(url)) AppAlert.alert(t('assistant.name'), t('alert.retry'));
         } },
       ]);
     }}>

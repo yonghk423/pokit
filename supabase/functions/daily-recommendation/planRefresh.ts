@@ -1,6 +1,7 @@
 import type { UsageRecorder } from './openaiUsage.ts';
 import { languageInstruction, type RecommendationLocale } from './locale.ts';
 import { eventsInWeek, model, requestBody, validateEventPick } from './recommend.ts';
+import { withVenueSearch } from './venueSearch.ts';
 import { isUpcomingWorkPlan } from './workPlaceIntent.ts';
 import { matchesWorkArea } from './workPlace.ts';
 import { findWorkPlace, wantsWorkCafe } from './workPlaceDirectory.ts';
@@ -84,12 +85,12 @@ When a public area is available you MUST use web search to find an actual work v
         const found = await lookups.get(lookup);
         if (found) venue = { ...found, event: { date: event.date, title: event.title } };
       }
-      return { ...copy, links: venue ? [venue] : [], searchQuery: null, workPlaceArea: area, workPlaceUnavailable: Boolean(target && !venue) };
+      return { ...copy, links: venue ? [withVenueSearch(venue)] : [], searchQuery: null, workPlaceArea: area, workPlaceUnavailable: Boolean(target && !venue) };
     }
     const query = normalizePlanSearchQuery(plan.searchQuery);
     const title = normalizePlanSearchQuery(events[index].title);
     return {
-      ...(withLinks ? { links: [...(links.get(index)?.values() ?? [])] } : {}),
+      ...(withLinks ? { links: [...(links.get(index)?.values() ?? [])].map(withVenueSearch) } : {}),
       ...copy,
       searchQuery: query && query.toLowerCase() !== title?.toLowerCase() ? query : null,
     };

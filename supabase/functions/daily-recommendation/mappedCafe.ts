@@ -3,12 +3,13 @@ import type { PlanItem } from './planCardTypes.ts';
 
 type MappedField = 'workspace' | 'meeting_place' | 'outing' | 'meal' | 'cafe';
 
-type Place = { properties: { name?: string; city?: string; district?: string; street?: string;
+type MappedVenue = PlanItem & { country?: string };
+type Place = { properties: { countrycode?: string; name?: string; city?: string; district?: string; street?: string;
   osm_type?: string; osm_id?: number; osm_key?: string; osm_value?: string; extent?: number[] };
   geometry: { coordinates: number[] } };
 
 // Search only the public area. Neither request contains the event title or device coordinates.
-async function photonPlace(area: string, field: MappedField): Promise<PlanItem | undefined> {
+async function photonPlace(area: string, field: MappedField): Promise<MappedVenue | undefined> {
   const signal = AbortSignal.timeout(6500);
   async function search(params: Record<string, string>): Promise<Place[]> {
     const response = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams(params),
@@ -42,18 +43,18 @@ async function photonPlace(area: string, field: MappedField): Promise<PlanItem |
     if (!kind || !Number.isSafeInteger(p.osm_id) || !p.name || p.osm_key !== 'amenity' || p.osm_value !== category ||
         !(lon >= bounds[0] && lon <= bounds[2] && lat >= bounds[1] && lat <= bounds[3])) continue;
     if (!station && region.properties.district && p.district && region.properties.district !== p.district) continue;
-    return { field, name: p.name, detail: [p.city, p.district, p.street].filter(Boolean).join(' · '),
+    return { field, name: p.name, country: p.countrycode || region.properties.countrycode, detail: [p.city, p.district, p.street].filter(Boolean).join(' · '),
       url: 'https://www.openstreetmap.org/' + kind + '/' + p.osm_id };
   }
 }
 
 // Some geocoders return English labels for a local-language query. Request local names
 // explicitly and verify the complete target before doing a bounded category lookup.
-async function osmPlace(area: string, field: MappedField): Promise<PlanItem | undefined> {
+async function osmPlace(area: string, field: MappedField): Promise<MappedVenue | undefined> {
   const lang = /[가-힣]/.test(area) ? 'ko' : /[ぁ-ヿ]/.test(area) ? 'ja' : /[一-龯]/.test(area) ? 'zh-TW' : 'en';
   async function search(params: Record<string,string>) {
     const url = new URL('https://nominatim.openstreetmap.org/search');
-    url.search = new URLSearchParams({ format:'jsonv2', 'accept-language':lang, ...params }).toString();
+    url.search = new URLSearchParams({ format:'jsonv2', addressdetails:'1', 'accept-language':lang, ...params }).toString();
     const response = await fetch(url, { headers:{ 'User-Agent':'Daylight/2.5 (calendar venue lookup)' }, signal:AbortSignal.timeout(4500) });
     return response.ok ? await response.json() : [];
   }
@@ -76,11 +77,11 @@ async function osmPlace(area: string, field: MappedField): Promise<PlanItem | un
         (station ? !(Number(r.lon) >= left && Number(r.lon) <= right && Number(r.lat) >= bottom && Number(r.lat) <= top) :
           !matchesWorkArea(area,r.display_name ?? '')) ||
         !['node','way','relation'].includes(r.osm_type) || !Number.isSafeInteger(r.osm_id)) continue;
-    return { field, name:r.name, detail:r.display_name, url:'https://www.openstreetmap.org/'+r.osm_type+'/'+r.osm_id };
+    return { field, name:r.name, country:r.address?.country_code || region.address?.country_code, detail:r.display_name, url:'https://www.openstreetmap.org/'+r.osm_type+'/'+r.osm_id };
   }
 }
-const recent = new Map<string,{at:number;item:PlanItem}>();
-export async function mappedCafe(area: string, field: MappedField = 'workspace'): Promise<PlanItem | undefined> {
+const recent = new Map<string,{at:number;item:MappedVenue}>();
+export async function mappedCafe(area: string, field: MappedField = 'workspace'): Promise<MappedVenue | undefined> {
   const cacheKey = JSON.stringify([area, field]);
   const cached = recent.get(cacheKey);
   if (cached && Date.now()-cached.at < 86400000) return {...cached.item};

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { uuid } from 'expo-modules-core';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { appendCanvasEvent, saveCanvasEvents, toggleCanvasEventStar } from '@pages/day-plan/model/heroCanvasEvents';
+import { appendCanvasEvent, readCanvasEvents, saveCanvasEvents, saveRecommendationEvent, toggleCanvasEventStar } from '@pages/day-plan/model/heroCanvasEvents';
 import { localStorageClient as storage } from '@shared/lib/storage/localStorageClient';
 import { assistantLocationChoiceKey, clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
@@ -282,4 +282,16 @@ it('replaces the old movie card once when the server revision changes while the 
   } finally {
     storage.removeItem(updatedKey);
   }
+});
+
+it('reuses an old DiningCode calendar entry when saving the same venue via Naver Search', () => {
+  const name = '파리바게뜨 성수점';
+  const old = { name, description: '서울 성동구', linkLabel: 'assistant.details' as const,
+    url: 'https://www.diningcode.com/profile.php?rid=abc123' };
+  saveCanvasEvents(date, [{id:'branch', title:name, recommendation:old}]);
+  const url = 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name);
+  expect(daylight.readDay(date)[0].savedUrl).toBe(url);
+  saveRecommendationEvent(date, { ...old, url });
+  expect(readCanvasEvents(date)).toHaveLength(1);
+  expect(readCanvasEvents(date)[0].recommendation).toEqual(old);
 });

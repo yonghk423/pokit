@@ -4099,6 +4099,8 @@
   "archive.notes.empty": "今年はまだ日記を書いていません。",
   "archive.notes.one": "日記 {count}件",
   "archive.notes.many": "日記 {count}件",
+  "notes.copyA11y": "ノートをコピー",
+  "notes.copied": "ノートをコピーしました",
   "notes.hideKeyboard": "キーボードを閉じる",
   "flowReview.currentSelection": "現在の選択",
   "library.bookPicks": "本を探す",

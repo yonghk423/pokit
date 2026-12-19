@@ -28,8 +28,7 @@ import Svg, { Rect, Circle, Path } from 'react-native-svg';
 import { assistantLocationChoiceKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
-import { naverVenueLink } from './naverVenueLink';
-import { googleFoodLink } from './googleFoodLink';
+import { venuePickUrl } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import { loadExhibitions, neighborhoodKey, prefetchExhibitions, readExhibitionRegion, readExhibitions, rememberExhibitionRegion } from './exhibitions';
 import { RecommendationSectionIcon } from './RecommendationSectionIcon';
 import { AssistantMark } from './AssistantMark';
@@ -87,7 +86,7 @@ const saveConfirmationFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Syst
 const galleryEnter = FadeIn.duration(280).reduceMotion(ReduceMotion.System);
 const galleryExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 
-type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string; plan?: { id: string; card?: PlanCard; failed: boolean } };
+type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string; plan?: { id: string; location?: string; card?: PlanCard; failed: boolean } };
 
 type Neighborhood = { area: string; picks: AssistantPick[]; history?: { name: string; url: string | null }[] };
 
@@ -273,7 +272,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     const matches = matchesPlanSignature(stored?.signature, event.signature);
     return { category: 'event_prep', event: { date: event.date, title: event.title }, eventTime: event.time,
       createdOn: event.createdOn, name: '', reason: '', url: null,
-      plan: { id: event.id, card: matches ? stored.card : undefined, failed: matches && !stored.card } };
+      plan: { id: event.id, location: event.location, card: matches ? stored.card : undefined, failed: matches && !stored.card } };
   });
   plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
@@ -474,18 +473,16 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
           {date && <ThemedText style={[styles.eventDate, { color: muted }]}>{[`${date.getMonth() + 1}/${date.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}</ThemedText>}
           <PlanTitle id={plan.id} title={pick.event.title} dark={dark} style={{ ...styles.eventTitle, color: heading }} />
         </View>
-        <PlanCardBody card={plan.card} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted} rule={rule}
+        <PlanCardBody card={plan.card} location={plan.location} failed={plan.failed} busy={updatingPlans} ink={ink} muted={muted} rule={rule}
           open={url => open(pick, url)}
           save={(item, name) => item.url && saveButton({ name, description: item.detail, url: item.url, linkLabel: item.field === 'gift' ? 'assistant.viewProduct' : 'assistant.details' }, 'assistant.compactSave', true)}
           request={clarification => { void refreshPlansOnEntry(new Date(), { id: plan.id, clarification }).catch(() => setPlanFailed(true)); }} />
       </View>;
     }
     const source = 'event' in pick ? pick.event.title : t(sourceLabels[pick.category]);
-    const naverUrl = naverVenueLink(pick);
-    const googleLink = naverUrl ? null : googleFoodLink(pick);
-    const url = naverUrl ?? googleLink?.url ?? pick.url;
+    const map = venuePickUrl(pick);
+    const url = map ?? pick.url;
     const inlineActions = 'event' in pick || isFoodPick(pick) || pick.category === 'nearby_place';
-    const map = naverUrl || googleLink;
     const shelfBook = pick.category === 'next_book' && pick.source === 'shelf' && !!pick.bookId;
     const link = isFoodPick(pick) ? 'assistant.details' : (pick.category === 'season_book' ? 'assistant.viewBook'
       : pick.category === 'next_book'

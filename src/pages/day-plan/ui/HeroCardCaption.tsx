@@ -89,10 +89,14 @@ export function HeroCardEditor({ number, ink: savedInk, muted: savedMuted, paper
               <HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={ink} />
             </Pressable>
           </View>
-          <ThemedTextInput fontId={draft.fontId} ref={titleRef} allowFontScaling={false} typographyScale={1} accessibilityLabel={t('comicDay.sceneTitle')} placeholder={t('comicDay.sceneTitle')} placeholderTextColor={muted}
-            value={draft.title} onChangeText={title => onChange({ ...draft, title })} maxLength={80}
-            returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => memoRef.current?.focus()}
-            style={[s.titleInput, { color: ink, borderBottomColor: muted, fontSize: titleSize, lineHeight: titleLineHeight, minHeight: titleLineHeight + 20 }]} />
+          <View style={[s.titleField, { borderBottomColor: muted }]}>
+            <ThemedTextInput fontId={draft.fontId} ref={titleRef} allowFontScaling={false} typographyScale={1}
+              accessibilityLabel={t('comicDay.sceneTitle')} placeholder={t('comicDay.sceneTitle')} placeholderTextColor={muted}
+              value={draft.title} onChangeText={title => onChange({ ...draft, title: title.replace(/[\r\n]+/g, ' ') })} maxLength={80}
+              multiline scrollEnabled returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => memoRef.current?.focus()}
+              style={[s.titleInput, { color: ink, fontSize: titleSize, lineHeight: titleLineHeight,
+                minHeight: titleLineHeight + 8, maxHeight: titleLineHeight * 2 + 8 }]} />
+          </View>
           <View testID="hero-card-summary-editor" style={s.memoArea} onLayout={event => setMemoHeight(event.nativeEvent.layout.height)}>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: -(scrollY % lineHeight) }] }]}>
               {Array.from({ length: Math.ceil(memoHeight / lineHeight) + 1 }, (_, index) => <View key={index} style={{ height: lineHeight, borderBottomWidth: 0.5, borderBottomColor: muted, opacity: 0.4 }} />)}
@@ -130,7 +134,8 @@ const s = StyleSheet.create({
   editorSafeArea: { flex: 1, minHeight: 0, alignItems: 'center' },
   editorPaper: { flex: 1, width: '100%', maxWidth: 580, minHeight: 0, borderRadius: 20, overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 8 },
   editorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingTop: 8, flexShrink: 0 },
-  titleInput: { fontSize: 26, minHeight: 60, paddingVertical: 10, paddingHorizontal: 0, borderBottomWidth: 0.6, flexShrink: 0 },
+  titleField: { paddingVertical: 4, borderBottomWidth: 0.6, flexShrink: 0 },
+  titleInput: { paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top' },
   memoArea: { flex: 1, minHeight: 32, overflow: 'hidden', marginTop: 12, marginBottom: 12 },
   memoInput: { paddingHorizontal: 0, paddingVertical: 0, textAlignVertical: 'top', includeFontPadding: false },
   actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 0.5, paddingTop: 8, flexShrink: 0 },

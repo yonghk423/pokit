@@ -1,8 +1,12 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
+import { Path } from 'react-native-svg';
+import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
+import * as Clipboard from 'expo-clipboard';
 import { HeroCalendarNote } from './HeroCalendarNote';
 import { readIndependentNotes, saveIndependentNotes, readCalendarNotes } from '../model/calendarNotes';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('react-native-reanimated', () => {
   const transition = { duration: () => transition, withInitialValues: () => transition, reduceMotion: () => transition };
   return { __esModule: true, default: { View: jest.requireActual('react-native').View }, FadeInDown: transition, FadeOut: transition, LinearTransition: transition, ReduceMotion: { System: 'system' } };
@@ -68,7 +72,7 @@ const mockEntitlement = { pro: true };
 const mockPaywall = jest.fn(async () => 'cancelled');
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: (state: { pro: boolean }) => state.pro, useSubscriptionStore: Object.assign((select: (state: { pro: boolean }) => boolean) => select(mockEntitlement), { getState: () => mockEntitlement }) }));
 jest.mock('./usePremiumPackPaywall', () => ({ usePremiumPackPaywall: () => ({ present: mockPaywall, modal: null }) }));
-jest.mock('@shared/ui/icon-symbol/handdrawnControls', () => ({ HanddrawnControl: () => null }));
+jest.mock('@shared/ui/icon-symbol/TrashIcon', () => ({ TrashIcon: () => null }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').View }));
 jest.mock('./DiaryNoteColorPalette', () => ({ DiaryNoteColorPalette: (props: object) => { const React = jest.requireActual('react'); return React.createElement(jest.requireActual('react-native').View, { ...props, testID: 'ink-palette' }); } }));
 beforeEach(() => mockPaywall.mockClear());
@@ -257,4 +261,160 @@ it('saves preview cards per note, blocks duplicates and keeps link-only notes wh
   act(() => state.press(useAppAlertStore.getState().queue[0].id, 1));
   expect(readIndependentNotes()[1].links).toEqual([]);
   act(() => tree.unmount());
+});
+
+it('copies only this checklist, in order, without empty rows or note content', async () => {
+  saveIndependentNotes([{ id: 'one', text: 'Private', links: [{ url: 'https://site.test/' }], updatedAt: 1,
+    todos: [
+      { id: 'first', text: '우유 사기', completed: false },
+      { id: 'empty', text: ' ', completed: false },
+      { id: 'second', text: '도서관 가기', completed: true },
+      { id: 'icon', text: '', completed: false, inlineDocument: { text: '\uFFFC', icons: ['color:routine:reading'] } },
+    ] }]);
+  let tree!: ReactTestRenderer;
+  const get = (testID: string) => tree.root.findByProps({ testID });
+  try {
+    act(() => { tree = create(<HeroCalendarNote design="bold" height={450} onFocus={jest.fn()} />); });
+    expect(tree.root.findAllByProps({ testID: 'todo-copy' })).toHaveLength(0);
+    act(() => get('calendar-mode-todo').props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'todo-share' })).toHaveLength(0);
+    const icons = ['todo-copy', 'calendar-note-scroll-top'].map(id => get(id).findByType(HanddrawnControl));
+    expect(icons.map(icon => icon.props.name)).toEqual(['doc.on.doc', 'arrow.up.to.line']);
+    for (const icon of icons) {
+      expect(icon.props.size).toBe(20);
+      const paths = icon.findAllByType(Path);
+      expect(paths.length).toBeGreaterThan(0);
+      for (const path of paths) {
+        expect(path.props).toMatchObject({ stroke: icons[1].props.color, strokeWidth: 1.35, fill: 'none' });
+      }
+    }
+    await act(async () => get('todo-copy').props.onPress());
+    const message = '☐ 우유 사기\n☑ 도서관 가기\n☐ [책읽기]';
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(message);
+    expect(get('todo-copy').props.accessibilityLabel).toBe('todo.copied');
+    expect(readIndependentNotes()[0].todos).toHaveLength(4);
+    act(() => saveIndependentNotes([]));
+    expect(get('todo-copy').props.disabled).toBe(true);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+it('keeps task colors independent across drafts, edits, completion, remount and reset', async () => {
+  saveIndependentNotes([{ id: 'one', text: 'Note', inkHex: '#234C67', updatedAt: 1,
+    todos: [{ id: 'first', text: 'Read', completed: false }] }]);
+  mockEntitlement.pro = true;
+  let tree!: ReactTestRenderer;
+  const get = (testID: string) => tree.root.findByProps({ testID });
+  const mount = () => {
+    act(() => { tree = create(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />); });
+    expect(tree.root.findAllByProps({ testID: 'todo-background-color' })).toHaveLength(0);
+    act(() => get('calendar-mode-todo').props.onPress());
+  };
+  const choose = async (button: string, color?: string) => {
+    act(() => get(button).props.onPress());
+    await act(async () => get('ink-palette').props.onChange(color));
+  };
+  mount();
+  act(() => get('todo-text-first').props.onFocusChange(true));
+  await choose('note-text-color', '#763849');
+  await choose('todo-background-color', '#F6E3E6');
+  act(() => get('todo-text-first').props.onDocumentChange({ text: 'Read more', icons: [] }));
+  act(() => get('todo-check-first').props.onPress());
+  act(() => get('todo-draft-input').props.onFocusChange(true));
+  await choose('todo-background-color', '#222222');
+  expect(get('todo-draft-input').props.ink).toBe('#FFFFFF');
+  expect(readIndependentNotes()[0].todos).toHaveLength(1);
+  act(() => get('todo-draft-input').props.onDocumentChange({ text: 'Walk', icons: [] }));
+  expect(get('todo-draft-input').props.ink).toBe('#234C67');
+  expect(readIndependentNotes()[0]).toMatchObject({ inkHex: '#234C67', todos: [
+    { text: 'Read more', completed: true, inkHex: '#763849', backgroundHex: '#F6E3E6' },
+    { text: 'Walk', backgroundHex: '#222222' },
+  ] });
+  act(() => tree.unmount());
+  mount();
+  expect(get('todo-text-first').props.ink).toBe('#763849');
+  expect(StyleSheet.flatten(get('todo-background-first').props.style).backgroundColor).toBe('#F6E3E6');
+  act(() => get('todo-text-first').props.onFocusChange(true));
+  await choose('todo-background-color');
+  expect(tree.root.findAllByProps({ testID: 'todo-background-first' })).toHaveLength(0);
+  expect(get('todo-text-first').props.ink).toBe('#763849');
+  await choose('note-text-color');
+  expect(get('todo-text-first').props.ink).toBe('#234C67');
+  expect(readIndependentNotes()[0].todos![1].backgroundHex).toBe('#222222');
+  act(() => tree.unmount());
+});
+
+it('copies only the current note including live edits, line breaks and illustration labels', async () => {
+  saveIndependentNotes([{ id: 'a', text: '', updatedAt: 1, todos: [{ id: 't', text: 'Separate task', completed: true }],
+    links: [{ url: 'https://site.test/' }] }]);
+  let tree!: ReactTestRenderer;
+  const get = (testID: string) => tree.root.findByProps({ testID });
+  try {
+    act(() => { tree = create(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />); });
+    expect(get('note-copy').props.disabled).toBe(true);
+    act(() => get('calendar-note-input').props.onDocumentChange({ text: '오늘의 기록\n\n  \uFFFC 두 장', icons: ['routine:reading'] }));
+    expect(get('note-copy').findByType(HanddrawnControl).props.name).toBe('doc.on.doc');
+    await act(async () => get('note-copy').props.onPress());
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith('오늘의 기록\n\n  [책읽기] 두 장');
+    expect(get('note-copy').props.accessibilityLabel).toBe('notes.copied');
+    act(() => get('calendar-mode-todo').props.onPress());
+    expect(get('todo-copy').props.accessibilityLabel).toBe('todo.copyA11y');
+    act(() => get('calendar-mode-link').props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'note-copy' })).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+it('keeps the background on the selected note and aligns writing tools to the left', async () => {
+  const originalPaper = calendarNoteStyle('bold').paper;
+  saveIndependentNotes([
+    { id: 'one', text: 'First', updatedAt: 1, todos: [{ id: 'task', text: 'Read', completed: false }] },
+    { id: 'two', text: 'Second', inkHex: '#234C67', updatedAt: 2 },
+  ]);
+  let tree!: ReactTestRenderer;
+  const get = (testID: string) => tree.root.findByProps({ testID });
+  const mount = () => act(() => { tree = create(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />); });
+  const press = (id: string) => act(() => { get(id).props.onPress(); });
+  const paper = () => get('calendar-note-body').props.style.backgroundColor;
+  const choose = async (color?: string) => {
+    press('note-background-color');
+    await act(async () => get('ink-palette').props.onChange(color));
+  };
+  mount();
+  try {
+    expect(get('note-writing-actions').props.style).toMatchObject({ justifyContent: 'flex-start', marginHorizontal: 20 });
+    expect(get('note-dismiss-keyboard').props.style.right).toBe(0);
+    mockEntitlement.pro = false;
+    await choose('#222222');
+    expect(mockPaywall).toHaveBeenCalled();
+    expect(paper()).toBe(originalPaper);
+    mockEntitlement.pro = true;
+    await choose('#222222');
+    expect(paper()).toBe('#222222');
+    expect(get('calendar-note-input').props.style.color).toBe('#FFFFFF');
+    act(() => get('calendar-note-input').props.onChangeText('Edited'));
+    act(() => tree.unmount());
+    mount();
+    expect(paper()).toBe('#222222');
+    expect(get('calendar-note-input').props.value).toBe('Edited');
+    press('calendar-mode-todo');
+    expect(paper()).toBe(originalPaper);
+    expect(get('todo-text-task').props.ink).toBe(calendarNoteStyle('bold').ink);
+    press('calendar-mode-note');
+    press('note-background-color');
+    expect(get('ink-palette').props.value).toBe('#222222');
+    await act(async () => get('ink-palette').props.onChange());
+    expect(paper()).toBe(originalPaper);
+    press('calendar-note-list');
+    press('calendar-note-open-two');
+    await choose('#E4EFE4');
+    expect(get('calendar-note-input').props.style.color).toBe('#234C67');
+    expect(readIndependentNotes()[0].backgroundHex).toBeUndefined();
+    expect(readIndependentNotes()[1].backgroundHex).toBe('#E4EFE4');
+  } finally {
+    mockEntitlement.pro = true;
+    act(() => tree.unmount());
+  }
 });
