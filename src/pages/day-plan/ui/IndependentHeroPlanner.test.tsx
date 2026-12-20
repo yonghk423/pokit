@@ -1,34 +1,20 @@
-jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: {} }));
-jest.mock('react-native-purchases-ui', () => ({ __esModule: true, default: {} }));
-jest.mock('./HeroPolaroidEditor', () => ({ HeroPolaroidEditor: jest.requireActual('react-native').View }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPresentationStyle: { FULL_SCREEN: 'fullScreen' } }));
 import { launchImageLibraryAsync } from 'expo-image-picker';
-jest.mock('../lib/heroPremiumPack', () => ({ PREMIUM_CHARACTER_ID: 'protagonist-7', premiumSceneTitle: () => '햇살 아래 버스 정류장', loadPremiumPack: jest.fn(async () => []), loadPremiumPackPreview: jest.fn(async () => ({ files: [{ url: 'https://example.com/cover.webp' }] })), downloadPremiumPack: jest.fn(async () => [{ id: 'p7-01', uri: 'file:///pack/p7-01.webp' }]) }));
-jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false, selectCanTestProStoreItems: () => false, useSubscriptionStore: (selector: (state: object) => unknown) => selector({}) }));
-jest.mock('../../settings/ui/ProPreviewPage', () => ({ ProPreviewPage: () => null }));
 import * as heroAiClient from '../lib/heroAiClient';
 import * as originalPhotoLibrary from '../lib/heroOriginalPhoto';
-import { saveHeroCardLayout, loadHeroCardLayout } from '../model/heroCardLayout';
 import { ComicSceneDeck } from './HeroSceneDeck';
-import { HeroCardAppearanceControls } from './HeroCardAppearanceControls';
-import * as heroAiLibrary from '../lib/heroAiLibrary';
-import { useHeroTabArtwork } from '../model/heroTabArtwork';
-import { HeroGeneratedArtworkPicker } from './HeroGeneratedArtworkPicker';
-import { ComicSceneImage } from './HeroSceneImage';
+import { HeroImageActions } from './HeroImageActions';
+import { DayPlanTabFocusContext } from '../model/dayPlanTabFocus';
 import { readHeroCharacterOrder } from '../lib/heroCharacterOrder';
 import { HeroInlineComposer } from './HeroInlineComposer';
-import { HeroPersonalizationFlow } from './HeroPersonalizationFlow';
 import { COMIC_DIARY_HOME_DATE_KEY, COMIC_DIARY_HOME_SELECTION_KEY } from '../lib/heroDiaryHome';
-import { Animated, Modal, PanResponder, type PanResponderCallbacks } from 'react-native';
+import { Image, PanResponder, StyleSheet, type PanResponderCallbacks } from 'react-native';
 import { ComicDiaryLibrary } from './HeroDiaryLibrary';
 import { COMIC_DIARY_STORAGE_KEY, type ComicDiaryLibrary as DiaryState } from '../lib/heroDiaryStorage';
 import { clearComicNavigation, saveComicNavigation } from '../lib/heroNavigation';
-import { HeroCharacterList } from './HeroCharacterList';
 import { HeroCharacterPickerOverlay } from './HeroCharacterPickerOverlay';
 import { COMIC_CHARACTERS } from '../lib/heroCharacters';
 import { COMIC_SCENES } from '../lib/heroSceneImages';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
-import { ComicScenePicker } from './HeroScenePicker';
 import { createRef, useRef, useState } from 'react';
 import { HeroCalendarBackground } from './HeroCalendarBackground';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -36,8 +22,26 @@ import { IndependentComicPlanner, type ComicDiaryHandle } from './IndependentHer
 import { ComicDayBoard } from './HeroDayBoard';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { newComicScene, saveComicDay } from '../lib/heroDayStorage';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { clearPokitLocalStorage, localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { FIRST_INSTALL_GUIDES_KEY } from '@shared/lib/storage/firstInstallGuides';
+import { finishDiaryWritingGuideStep, initializeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { initialServiceProgress, resetServiceTutorialSession, useServiceTutorial } from '../../welcome-intro/model/serviceTutorial';
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: {} }));
+jest.mock('react-native-purchases-ui', () => ({ __esModule: true, default: {} }));
+jest.mock('./HeroPolaroidEditor', () => ({ HeroPolaroidEditor: jest.requireActual('react-native').View }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPresentationStyle: { FULL_SCREEN: 'fullScreen' } }));
+jest.mock('../lib/heroPremiumPack', () => ({
+  PREMIUM_CHARACTER_ID: 'protagonist-7',
+  premiumSceneTitle: () => '햇살 아래 버스 정류장',
+  loadPremiumPack: jest.fn(async () => []),
+}));
+let mockPro = false;
+jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
+  selectIsPro: () => mockPro,
+  selectCanTestProStoreItems: () => mockPro,
+  useSubscriptionStore: Object.assign((selector: (state: object) => unknown) => selector({}), { getState: () => ({}) }),
+}));
+jest.mock('../../settings/ui/ProPreviewPage', () => ({ ProPreviewPage: () => null }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker', () => ({ NativeHhmmWheelPicker: jest.requireActual('react-native').View }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').Modal }));
 jest.mock('@shared/ui/completion-radio-button', () => ({ CompletionRadioButton: jest.requireActual('react-native').Pressable }));
@@ -57,9 +61,10 @@ jest.mock('react-native-reanimated', () => {
   const fade = { duration: () => fade, delay: () => fade, withInitialValues: () => fade, reduceMotion: () => fade, easing: () => fade };
   const native = jest.requireActual('react-native');
   return { __esModule: true, default: { View: native.View, FlatList: native.FlatList, ScrollView: native.ScrollView }, Easing: native.Easing,
-    useSharedValue: (value: number) => require('react').useRef({ value }).current,
+    useSharedValue: (value: number) => jest.requireActual('react').useRef({ value }).current,
     useAnimatedStyle: (factory: () => unknown) => factory(),
     withTiming: (value: number) => value,
+    withRepeat: (value: number) => value,
     interpolate: (value: number, input: number[], output: number[]) => {
       const index = Math.max(0, Math.min(input.length - 2, input.findIndex((stop, i) => i > 0 && value <= stop) - 1));
       return output[index] + (value - input[index]) / (input[index + 1] - input[index]) * (output[index + 1] - output[index]);
@@ -67,7 +72,7 @@ jest.mock('react-native-reanimated', () => {
     LinearTransition: fade, FadeOutUp: fade, FadeInDown: fade, FadeIn: fade, FadeOut: fade, ReduceMotion: { System: 'system' }, runOnJS: (fn: (...args: unknown[]) => unknown) => fn };
 });
 jest.mock('../model/useHeroLoopingRail', () => ({ useHeroLoopingRail: (span: number) => ({
-  ref: require('react').useRef(null), onScroll: jest.fn(), onTouchStart: jest.fn(), onTouchEnd: jest.fn(), initialOffset: { x: span, y: 0 }, autoPlaying: false,
+  ref: jest.requireActual('react').useRef(null), onScroll: jest.fn(), onTouchStart: jest.fn(), onTouchEnd: jest.fn(), initialOffset: { x: span, y: 0 }, autoPlaying: false,
 }) }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
@@ -78,7 +83,8 @@ function loadComicDay(_date: string) {
   return library?.diaries.find(diary => diary.id === library.activeId)?.scenes ?? [];
 }
 beforeEach(() => {
-  jest.spyOn(require('react-native').Image, 'getSize').mockImplementation((_uri: unknown, success: unknown) => {
+  jest.mocked(launchImageLibraryAsync).mockReset();
+  jest.spyOn(Image, 'getSize').mockImplementation((_uri: unknown, success: unknown) => {
     if (typeof success === 'function') success(320, 240);
     return Promise.resolve({ width: 320, height: 240 });
   });
@@ -91,6 +97,13 @@ beforeEach(() => {
   useServiceTutorial.setState(initialServiceProgress);
 });
 afterEach(() => {
+  jest.restoreAllMocks();
+  mockPro = false;
+  localStorageClient.removeItem('pokit:hero-info-hint:character:v1');
+  localStorageClient.removeItem('pokit:photo-add-guide:v1');
+  localStorageClient.removeItem(FIRST_INSTALL_GUIDES_KEY);
+  localStorageClient.removeItem('pokit:agenda-guide:v1');
+  localStorageClient.removeItem('pokit:diary-writing-guide:v1');
   localStorageClient.removeItem(COMIC_DIARY_HOME_DATE_KEY);
   localStorageClient.removeItem(COMIC_DIARY_HOME_SELECTION_KEY);
   localStorageClient.removeItem(COMIC_DIARY_STORAGE_KEY);
@@ -102,31 +115,30 @@ afterEach(() => {
   useServiceTutorial.setState(initialServiceProgress);
 });
 
+async function pickPhoto(tree: ReactTestRenderer, uri: string | null, open = () => tree.root.findByType(ComicDayBoard).props.onAdd()) {
+  jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce(uri
+    ? { canceled: false, assets: [{ uri, width: 320, height: 240 }] }
+    : { canceled: true, assets: null });
+  act(open);
+  await act(async () => { tree.root.findByProps({ testID: 'hero-camera-import-host' }).props.onShow(); });
+}
 
-it('opens a scene choice on plus and adds only the explicitly selected illustration', () => {
+it('leaves existing scenes alone until a photo is selected and explicitly saved', async () => {
   saveComicDay('2026-10-21', [newComicScene('Keep existing')]);
   let tree!: ReactTestRenderer;
-  act(() => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
+  await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
   try {
     const original = loadComicDay('2026-10-21');
-    act(() => tree.root.findByType(ComicDayBoard).props.onAdd());
+    await pickPhoto(tree, null);
     expect(loadComicDay('2026-10-21')).toEqual(original);
-    expect(tree.root.findByType(ComicScenePicker).props.selectionPurpose).toBe('add');
-    act(() => tree.root.findByType(ComicScenePicker).props.onClose());
+    expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
+    await pickPhoto(tree, 'file:///selected.jpg');
     expect(loadComicDay('2026-10-21')).toEqual(original);
-    act(() => tree.root.findByType(ComicDayBoard).props.onAdd());
-    act(() => tree.root.findByType(ComicScenePicker).props.onSelectScene('05-work'));
-    expect(loadComicDay('2026-10-21')).toHaveLength(original.length + 1);
-    expect(loadComicDay('2026-10-21').at(-1)).toMatchObject({ image: '05-work', title: '', memo: '' });
-    expect(tree.root.findAllByType(ComicScenePicker)).toHaveLength(0);
+    const uri = 'file:///Documents/hero-photos/photo-selected.jpg';
+    await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'Selected', memo: '' }, uri));
+    expect(loadComicDay('2026-10-21')).toEqual([...original, expect.objectContaining({ title: 'Selected', artworkUri: uri })]);
   } finally { act(() => tree.unmount()); }
 });
-
-
-
-
-
-
 
 it('has no protagonist rename action or name editor', () => {
   const ref = createRef<ComicDiaryHandle>();
@@ -138,23 +150,6 @@ it('has no protagonist rename action or name editor', () => {
   expect(tree.root.findAllByProps({ testID: 'hero-personal-name' })).toHaveLength(0);
   act(() => tree.unmount());
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 it('confirms bulk diary deletion once, preserves other diaries and persists the active replacement', () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -184,48 +179,46 @@ it('confirms bulk diary deletion once, preserves other diaries and persists the 
   } finally { alert.mockRestore(); }
 });
 
-it('starts with a chosen protagonist and preserves its memo when adding another card', async () => {
+it('preserves the memo of a legacy character card when a photo is added', async () => {
+  const scene = newComicScene('My story');
+  const diary = { id: 'legacy', title: 'Diary', date: '2026-10-30', characterId: 'protagonist-6', scenes: [scene], createdAt: 1, updatedAt: 1 };
+  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [diary], activeId: diary.id, migratedLegacyKeys: [] });
   let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-30" ink="#222" muted="#888" isDark={false} />); });
-  act(() => tree.root.findAllByProps({ testID: 'hero-empty-character-protagonist-6' })[0].props.onPress());
-  const first = tree.root.findByType(ComicDayBoard).props.items[0];
-  act(() => tree.root.findByType(ComicDayBoard).props.onEditCard(first.key, { title: '내 기록', memo: '보존할 내용' }));
-  act(() => tree.root.findByType(ComicDayBoard).props.onAdd());
-  expect(tree.root.findByType(ComicDayBoard).props.items).toHaveLength(1);
-  act(() => tree.root.findByType(ComicScenePicker).props.onSelectScene(COMIC_CHARACTERS.find(character => character.id === 'protagonist-6')!.scenes[1].id));
-  const board = tree.root.findByType(ComicDayBoard);
-  expect(board.props.items).toHaveLength(2);
-  expect(board.props.items[0].memo).toBe('보존할 내용');
-  expect(board.props.character.id).toBe('protagonist-6');
-  expect(tree.root.findAllByType(ComicScenePicker)).toHaveLength(0);
-  act(() => tree.unmount());
+  await act(async () => { tree = create(<IndependentComicPlanner date={diary.date} ink="#222" muted="#888" isDark={false} />); });
+  try {
+    act(() => tree.root.findByType(ComicDayBoard).props.onEditCard(scene.id, { title: '내 기록', memo: '보존할 내용' }));
+    await pickPhoto(tree, 'file:///photo.jpg');
+    const uri = 'file:///Documents/hero-photos/photo-next.jpg';
+    await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'Added', memo: '' }, uri));
+    expect(loadComicDay(diary.date)).toEqual([
+      expect.objectContaining({ id: scene.id, memo: '보존할 내용', title: '내 기록' }),
+      expect.objectContaining({ title: 'Added', artworkUri: uri }),
+    ]);
+  } finally { act(() => tree.unmount()); }
 });
 
-
-
-it('registers the protagonist choices in the shared header row beside the entry icons', () => {
-  const onHeaderCharacterListChange = jest.fn();
-  const ref = createRef<ComicDiaryHandle>();
+it('refreshes the saved title and memo when returning from the Library tab without opening the character menu', () => {
+  const day = '2026-10-21';
+  saveComicDay(day, [newComicScene('First')]);
+  const header = jest.fn();
+  const render = (focus: boolean) => <DayPlanTabFocusContext.Provider value={focus}>
+    <IndependentComicPlanner onHeaderCharacterListChange={header} date={day} ink="#222" muted="#888" isDark={false} />
+  </DayPlanTabFocusContext.Provider>;
   let tree!: ReactTestRenderer;
-  act(() => { tree = create(<IndependentComicPlanner ref={ref} onHeaderCharacterListChange={onHeaderCharacterListChange} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  onHeaderCharacterListChange.mockClear();
-  act(() => ref.current!.openSceneEntry());
-  const registeredList = onHeaderCharacterListChange.mock.calls.at(-1)?.[0];
-  expect(registeredList.type).toBe(HeroCharacterList);
-  expect(registeredList.props.inline).toBe(true);
-  expect(registeredList.props.open).toBe(true);
-  let listTree!: ReactTestRenderer;
-  act(() => { listTree = create(registeredList); });
-  expect(listTree.root.findByProps({ testID: 'hero-header-character-list' }).props.style[0].top).toBe(8);
-  act(() => listTree.unmount());
-  act(() => ref.current!.openSceneEntry());
-  expect(onHeaderCharacterListChange).toHaveBeenLastCalledWith(null);
-  act(() => tree.unmount());
+  act(() => { tree = create(render(true)); });
+  try {
+    act(() => tree.update(render(false)));
+    const saved = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
+    saved.diaries[0].title = 'Renamed';
+    saved.diaries[0].scenes[0].memo = 'Edited in Library';
+    localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, saved);
+    act(() => tree.update(render(true)));
+    const board = tree.root.findByType(ComicDayBoard).props;
+    expect(board.diaryTitle).toBe('Renamed');
+    expect(board.items[0].memo).toBe('Edited in Library');
+    expect(header).toHaveBeenLastCalledWith(null);
+  } finally { act(() => tree.unmount()); }
 });
-
-
-
-
 
 it.each([true, false])('starts the new day empty even when yesterday has an unfinished tutorial (active=%s)', active => {
   const yesterday = { id: 'yesterday-tutorial', title: 'Yesterday', characterId: COMIC_CHARACTERS[0].id, scenes: [newComicScene('Keep yesterday')], createdAt: new Date(2026, 9, 29, 20).getTime(), updatedAt: 0 };
@@ -280,6 +273,38 @@ it('Today exits past history and returns to today without automatically opening 
   act(() => tree.unmount());
 });
 
+it('adds an imported photo to the explicitly opened month and restores today without mixing records', async () => {
+  const today = '2026-11-01';
+  const past = '2026-10-31';
+  const diaries = [today, past].map(date => ({
+    id: date, date, title: date, characterId: COMIC_CHARACTERS[0].id,
+    scenes: [newComicScene(date)], createdAt: 1, updatedAt: 1,
+  }));
+  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries, activeId: today, migratedLegacyKeys: [] });
+  const ref = createRef<ComicDiaryHandle>();
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<IndependentComicPlanner ref={ref} date={today} showMonthPhotos overviewOpen ink="#222" muted="#888" isDark={false} />);
+  });
+  try {
+    const board = () => tree.root.findByType(ComicDayBoard).props;
+    act(() => ref.current!.openLibrary());
+    act(() => tree.root.findByType(ComicDiaryLibrary).props.onOpen(past));
+    expect(board().items).toEqual([expect.objectContaining({ exportDate: past, label: past })]);
+    await pickPhoto(tree, 'file:///october.jpg');
+    const uri = 'file:///Documents/hero-photos/photo-october.jpg';
+    await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'October', memo: '' }, uri));
+    expect(board().items).toHaveLength(2);
+    expect(board().items[1]).toMatchObject({ exportDate: past, artworkUri: uri });
+    act(() => ref.current!.openToday());
+    expect(board().items).toEqual([expect.objectContaining({ exportDate: today, label: today })]);
+    const saved = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
+    expect(saved.diaries).toHaveLength(2);
+    expect(saved.diaries.find(item => item.id === today)?.scenes).toEqual(diaries[0].scenes);
+    expect(saved.diaries.find(item => item.id === past)?.scenes[1].artworkUri).toBe(uri);
+  } finally { act(() => tree.unmount()); }
+});
+
 it('Today shows the empty home without a library popup when only past records exist', () => {
   saveComicDay('2026-10-21', [newComicScene('Keep history')]);
   const ref = createRef<ComicDiaryHandle>();
@@ -293,28 +318,27 @@ it('Today shows the empty home without a library popup when only past records ex
   act(() => tree.unmount());
 });
 
-
-
-
-
-it.each(['protagonist-1', 'protagonist-6'])('creates a diary by tapping %s directly, and restores it after remount', async characterId => {
+it.each(['hero-duvet-camera', 'hero-empty-photo-print'])('creates only one diary on a double tap of %s and restores it after remount', async button => {
   let tree!: ReactTestRenderer;
   const render = () => <IndependentComicPlanner date="2026-10-30" ink="#222" muted="#888" isDark={false} />;
   await act(async () => { tree = create(render()); });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-character-start' })).toHaveLength(0);
-  expect(localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)?.diaries).toEqual([]);
-  const choose = tree.root.findAllByProps({ testID: `hero-empty-character-${characterId}` })[0].props.onPress;
-  act(() => { choose(); choose(); });
-  const stored = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
-  expect(stored.diaries).toHaveLength(1);
-  expect(stored.diaries[0].characterId).toBe(characterId);
-  expect(stored.diaries[0].scenes).toHaveLength(1);
-  const sceneId = stored.diaries[0].scenes[0].id;
-  act(() => tree.root.findByType(ComicDayBoard).props.onEditCard(sceneId, { title: '오늘의 기록', memo: '메모 유지' }));
-  act(() => { tree.unmount(); tree = create(render()); });
-  expect(tree.root.findByType(ComicDayBoard).props.items[0]).toMatchObject({ label: '오늘의 기록', memo: '메모 유지' });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-today-chooser' })).toHaveLength(0);
-  act(() => tree.unmount());
+  try {
+    const press = tree.root.findByProps({ testID: button }).props.onPress;
+    await pickPhoto(tree, 'file:///selected.jpg', () => { press(); press(); });
+    expect(launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+    expect(localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)?.diaries).toEqual([]);
+    const uri = 'file:///Documents/hero-photos/photo-first.jpg';
+    await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'First', memo: '' }, uri));
+    const stored = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
+    expect(stored.diaries).toHaveLength(1);
+    expect(stored.diaries[0].scenes).toHaveLength(1);
+    const sceneId = stored.diaries[0].scenes[0].id;
+    act(() => tree.root.findByType(ComicDayBoard).props.onEditCard(sceneId, { title: '오늘의 기록', memo: '메모 유지' }));
+    await act(async () => { tree.unmount(); tree = create(render()); });
+    expect(tree.root.findByType(ComicDayBoard).props.items).toEqual([
+      expect.objectContaining({ key: sceneId, label: '오늘의 기록', memo: '메모 유지', artworkUri: uri }),
+    ]);
+  } finally { act(() => tree.unmount()); }
 });
 
 it('keeps source cards unchanged and saves generated writing only on a new focused card', async () => {
@@ -388,38 +412,36 @@ it('remaps a saved retired scene id to a kept scene when opening diary detail', 
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
   act(() => tree.root.findByType(ComicDayBoard).props.onOpen(card.id));
-  const artwork = tree.root.findAllByProps({ imageKey: `${remappedImage}:original` })[0];
+  const artwork = tree.root.findByType(HeroImageActions);
   expect(artwork.props.source).toBe(COMIC_SCENES.find(scene => scene.id === remappedImage)!.source);
   expect(loadComicDay('2026-10-21')[0]).toMatchObject({ id: card.id, image: remappedImage });
   act(() => tree.unmount());
 });
 
-it('replaces only the selected card artwork from the detail gallery and preserves its writing and tasks', () => {
-  const target = { ...newComicScene('Keep title'), image: '05-work' as const, artworkUri: 'file:///generated.png', memo: 'Keep memo', todos: [{ id: 'keep-task', text: 'Keep task', completed: true }] };
+it('saves the edited print separately without overwriting the source writing, tasks or other cards', async () => {
+  const target = { ...newComicScene('Keep title'), artworkUri: 'file:///generated.png', memo: 'Keep memo',
+    todos: [{ id: 'keep-task', text: 'Keep task', completed: false }] };
   const other = newComicScene('Other');
   saveComicDay('2026-10-21', [target, other]);
+  const copy = 'file:///Documents/hero-photos/photo-edited.jpg';
+  const save = jest.spyOn(originalPhotoLibrary, 'saveHeroOriginalPhoto').mockResolvedValue(copy);
   let tree!: ReactTestRenderer;
-  act(() => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  act(() => tree.root.findByType(ComicDayBoard).props.onOpen(target.id));
-  const frames = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 0; });
-  const timing = jest.spyOn(Animated, 'timing').mockImplementation(() => ({ start: callback => callback?.({ finished: true }), stop: jest.fn(), reset: jest.fn() }));
-  act(() => tree.root.findAllByType(Modal).find(node => node.props.visible)?.props.onShow());
-  frames.mockRestore(); timing.mockRestore();
-  const change = () => tree.root.findAllByProps({ testID: 'hero-detail-change-scene' })[0];
-  act(() => change().props.onPress());
-  let picker = tree.root.findByType(ComicScenePicker);
-  expect(picker.props.embedded).toBe(true);
-  act(() => picker.props.onClose());
-  expect(loadComicDay('2026-10-21')).toEqual([target, other]);
-  act(() => change().props.onPress());
-  picker = tree.root.findByType(ComicScenePicker);
-  act(() => picker.props.onSelectScene('06-reading'));
-  expect(loadComicDay('2026-10-21')).toEqual([{ ...target, image: '06-reading', artworkUri: undefined }, other]);
-  expect(tree.root.findAllByType(ComicScenePicker)).toHaveLength(0);
-  act(() => tree.unmount());
+  await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
+  try {
+    const open = () => act(() => tree.root.findByType(ComicDayBoard).props.onOpen(target.id));
+    open();
+    act(() => tree.root.findByType(HeroImageActions).props.onEditorClose());
+    const originals = loadComicDay('2026-10-21');
+    expect(originals).toEqual([target, other]);
+    open();
+    await act(async () => tree.root.findByType(HeroImageActions).props.onSaveDraft({ title: 'Copy', memo: 'New note', photoFit: 'contain' }));
+    expect(save).toHaveBeenCalledWith(target.artworkUri);
+    expect(loadComicDay('2026-10-21')).toEqual([...originals, expect.objectContaining({
+      title: 'Copy', memo: 'New note', artworkUri: copy, originalArtworkUri: target.artworkUri,
+    })]);
+    expect(tree.root.findAllByType(HeroImageActions)).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
 });
-
-
 
 it('starts new AI entries empty instead of copying the viewed card or a previously closed entry', async () => {
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
@@ -445,11 +467,14 @@ it('starts new AI entries empty instead of copying the viewed card or a previous
   act(() => tree.unmount());
 });
 
-it('starts AI generation empty instead of copying the board draft', async () => {
+it('starts AI generation empty after leaving a photo draft without saving', async () => {
   const ref = createRef<ComicDiaryHandle>();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  act(() => tree.root.findByType(ComicDayBoard).props.onDraftChange('05-work', { title: 'Board draft title', memo: 'Board draft story' }));
+  await pickPhoto(tree, 'file:///draft.jpg');
+  expect(tree.root.findByType(HeroInlineComposer).props.initialMode).toBe('original');
+  act(() => tree.root.findByType(HeroInlineComposer).props.onClose());
+  expect(loadComicDay('2026-10-21')).toEqual([]);
   await act(async () => ref.current!.openPhotoEntry());
   expect(tree.root.findAllByProps({ testID: 'hero-inline-title' })[0].props.value).toBe('');
   expect(tree.root.findAllByProps({ testID: 'hero-inline-story' })[0].props.value).toBe('');
@@ -470,7 +495,7 @@ it('retains the AI mode, title and writing when switching header entries', async
   expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
   expect(tree.root.findAllByProps({ testID: 'hero-header-character-list' })[0].props.pointerEvents).toBe('none');
   act(() => ref.current!.openSceneEntry());
-  expect(tree.root.findAllByProps({ testID: 'hero-header-character-list' })[0].props.pointerEvents).toBe('auto');
+  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
   expect(onPhotoEntryChange).toHaveBeenLastCalledWith(false);
   await act(async () => ref.current!.openPhotoEntry());
   expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(true);
@@ -481,7 +506,6 @@ it('retains the AI mode, title and writing when switching header entries', async
   expect(onPhotoEntryChange).toHaveBeenLastCalledWith(false);
   act(() => tree.unmount());
 });
-
 
 it('reorders a long-pressed character without selecting it and restores order after reopening', () => {
   let handlers!: PanResponderCallbacks;
@@ -533,19 +557,16 @@ it('reorders a long-pressed character without selecting it and restores order af
   spy.mockRestore();
 });
 
-
-
-
-it.each(['protagonist-1', 'protagonist-6'])('shows the new chooser for an existing zero-card diary and reuses it for %s', async characterId => {
-  const empty = { id: 'existing-empty-today', title: '내가 지은 제목', characterId: COMIC_CHARACTERS[0].id, characterName: '기존 이름', scenes: [], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 0 };
+it.each(['protagonist-1', 'protagonist-6'])('reuses the existing zero-card diary for %s when adding a photo', async characterId => {
+  const empty = { id: 'existing-empty-today', title: '내가 지은 제목', characterId, characterName: '기존 이름', scenes: [], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 0 };
   const history = { ...empty, id: 'history-to-keep', createdAt: new Date(2026, 9, 20, 8).getTime(), scenes: [newComicScene('이전 기록')] };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [empty, history], activeId: empty.id, migratedLegacyKeys: [] });
   saveComicNavigation(COMIC_CHARACTERS[0].id, 'board', empty.id);
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-today-chooser' }).length).toBeGreaterThan(0);
-  expect(tree.root.findAllByProps({ testID: 'hero-random-title' })).toHaveLength(0);
-  act(() => tree.root.findAllByProps({ testID: `hero-empty-character-${characterId}` })[0].props.onPress());
+  await pickPhoto(tree, 'file:///photo.jpg');
+  const uri = 'file:///Documents/hero-photos/photo-new.jpg';
+  await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'First photo', memo: '' }, uri));
   const stored = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
   expect(stored.diaries).toHaveLength(2);
   const diary = stored.diaries.find(item => item.id === empty.id)!;
@@ -556,27 +577,33 @@ it.each(['protagonist-1', 'protagonist-6'])('shows the new chooser for an existi
   act(() => tree.unmount());
 });
 
-it('always shows plain guidance even after the previous tutorial was dismissed', async () => {
+it('keeps the first-photo hint independent of the character tutorial on a fresh install', async () => {
+  await clearPokitLocalStorage();
+  initializeDiaryWritingGuide();
   localStorageClient.setItemRaw('pokit:hero-info-hint:character:v1', 'done');
+  finishDiaryWritingGuideStep('clip');
+  finishDiaryWritingGuideStep('dice');
   let tree!: ReactTestRenderer;
   const render = () => <IndependentComicPlanner date="2026-10-30" ink="#222" muted="#888" isDark={false} />;
   await act(async () => { tree = create(render()); });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-intro' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' }).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'hero-empty-first-use-hint-close' })).toHaveLength(0);
   act(() => tree.unmount());
   await act(async () => { tree = create(render()); });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-intro' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' }).length).toBeGreaterThan(0);
   act(() => tree.unmount());
 });
-it('shows plain guidance to a returning user whose Today is empty', async () => {
+it('does not offer a photo tutorial to an upgraded user even after rolling the dice', async () => {
+  localStorageClient.setItemRaw('pokit:diary-writing-guide:v1', 'done');
   saveComicDay('2026-10-21', [newComicScene('이전 기록')]);
+  initializeDiaryWritingGuide();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-30" ink="#222" muted="#888" isDark={false} />); });
-  expect(tree.root.findAllByProps({ testID: 'hero-empty-intro' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' })).toHaveLength(0);
+  act(() => { finishDiaryWritingGuideStep('dice'); });
+  expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' })).toHaveLength(0);
   act(() => tree.unmount());
 });
-
-
 
 it('updates and reloads only the selected card font from the scene detail', () => {
   const target = { ...newComicScene('First'), memo: 'Keep memo' };
@@ -586,9 +613,9 @@ it('updates and reloads only the selected card font from the scene detail', () =
   const render = () => <IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />;
   act(() => { tree = create(render()); });
   act(() => tree.root.findByType(ComicDayBoard).props.onOpen(target.id));
-  const controls = tree.root.findByType(HeroCardAppearanceControls);
-  expect(controls.props.fontsOnly).toBe(true);
-  act(() => controls.props.onChange({ fontId: 'cafe24Syongsyong' }));
+  const editor = tree.root.findByType(HeroImageActions);
+  expect(editor.props.title).toBe(target.title);
+  act(() => editor.props.onSaveText({ title: target.title, memo: target.memo, fontId: 'cafe24Syongsyong' }));
   const items = tree.root.findByType(ComicDayBoard).props.items;
   expect(items.find((item: { key: string }) => item.key === target.id).fontId).toBe('cafe24Syongsyong');
   expect(items.find((item: { key: string }) => item.key === other.id).fontId).toBe('hiMelody');
@@ -600,28 +627,26 @@ it('updates and reloads only the selected card font from the scene detail', () =
   act(() => tree.unmount());
 });
 
-
-it.each([1, 2])('lets the user choose among %s saved original photos without auto-adding any', async count => {
-  const images = Array.from({ length: count }, (_, i) => ({ uri: `file:///Documents/hero-photos/photo-${i}-saved.jpg` }));
-  const createdAt = new Date(2026, 9, 21, 12).getTime();
-  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, migratedLegacyKeys: [], activeId: 'photos', diaries: [{ id: 'photos', title: '내 사진', characterId: 'protagonist-1', artworkCollection: 'original', createdAt, updatedAt: createdAt, scenes: [{ ...newComicScene('보존'), artworkUri: images[0].uri }] }] });
-  const loadImages = jest.spyOn(originalPhotoLibrary, 'loadHeroOriginalPhotoLibrary').mockResolvedValue(images);
+it.each([1, 2])('keeps all %s existing photos when cancelling or adding a selection from the native album', async count => {
+  const scenes = Array.from({ length: count }, (_, i) => ({
+    ...newComicScene('Saved ' + i), artworkUri: 'file:///Documents/hero-photos/photo-' + i + '-saved.jpg',
+  }));
+  const diary = { id: 'photos', title: '내 사진', characterId: COMIC_CHARACTERS[0].id,
+    artworkCollection: 'original', createdAt: new Date(2026, 9, 21, 12).getTime(), updatedAt: 1, scenes };
+  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, migratedLegacyKeys: [], activeId: diary.id, diaries: [diary] });
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
   try {
-    await act(async () => tree.root.findByType(ComicDayBoard).props.onAdd());
-    expect(tree.root.findByType(HeroGeneratedArtworkPicker).props.images).toEqual(images);
-    expect(loadComicDay('2026-10-21')).toHaveLength(1);
-    act(() => tree.root.findByType(HeroGeneratedArtworkPicker).props.onClose());
-    expect(loadComicDay('2026-10-21')).toHaveLength(1);
-    await act(async () => tree.root.findByType(ComicDayBoard).props.onAdd());
-    act(() => tree.root.findByType(HeroGeneratedArtworkPicker).props.onChoose(images.at(-1)));
-    expect(loadComicDay('2026-10-21')).toHaveLength(2);
-    expect(loadComicDay('2026-10-21').at(-1)?.artworkUri).toBe(images.at(-1)!.uri);
-  } finally { act(() => tree.unmount()); loadImages.mockRestore(); }
+    await pickPhoto(tree, null);
+    expect(loadComicDay('2026-10-21')).toEqual(scenes);
+    await pickPhoto(tree, 'file:///selected.jpg');
+    expect(tree.root.findByType(HeroInlineComposer).props.initialOriginalPhoto.uri).toBe('file:///selected.jpg');
+    expect(loadComicDay('2026-10-21')).toEqual(scenes);
+    const uri = 'file:///Documents/hero-photos/photo-extra.jpg';
+    await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'Extra', memo: '' }, uri));
+    expect(loadComicDay('2026-10-21')).toEqual([...scenes, expect.objectContaining({ artworkUri: uri })]);
+  } finally { act(() => tree.unmount()); }
 });
-
-
 
 it('returns from the camera to the diary without opening the photo upload form', async () => {
   const ref = createRef<ComicDiaryHandle>();
@@ -656,16 +681,26 @@ it('lets the diary tab hide a recoverable AI workspace without discarding its jo
   } finally { if (tree) act(() => tree.unmount()); getPending.mockRestore(); resume.mockRestore(); }
 });
 
-it('downloads protagonist 7 from the character overlay and opens its saved scenes', async () => {
+it('only opens locally installed premium artwork for an eligible account', async () => {
+  const pack = jest.requireMock('../lib/heroPremiumPack');
+  const images = [{ id: 'p7-01', uri: 'file:///pack/p7-01.webp' }];
+  pack.loadPremiumPack.mockResolvedValueOnce(images);
+  const render = () => <HeroCharacterPickerOverlay isDark={false} onSelect={jest.fn()} onClose={jest.fn()} onChooseGenerated={jest.fn()} />;
   let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<HeroCharacterPickerOverlay isDark={false} onSelect={jest.fn()} onClose={jest.fn()} onChooseGenerated={jest.fn()} />); });
-  const card = () => tree.root.findAllByProps({ testID: 'hero-character-picker-premium' })[0];
-  expect(card().props.accessibilityLabel).toBe('주인공6 다운로드');
-  await act(async () => { card().props.onPress(); });
-  expect(require('../lib/heroPremiumPack').downloadPremiumPack).toHaveBeenCalledTimes(1);
-  expect(tree.root.findAllByProps({ accessibilityLabel: '햇살 아래 버스 정류장 선택' }).length).toBeGreaterThan(0);
-  expect(card().props.accessibilityLabel).toBe('주인공6 선택');
-  act(() => tree.unmount());
+  await act(async () => { tree = create(render()); });
+  try {
+    const card = () => tree.root.findAllByProps({ testID: 'hero-character-picker-premium' });
+    expect(card()).toHaveLength(0);
+    mockPro = true;
+    await act(async () => tree.update(render()));
+    expect(pack.loadPremiumPack).toHaveBeenCalledTimes(1);
+    act(() => card()[0].props.onPress());
+    expect(tree.root.findByProps({ accessibilityLabel: '햇살 아래 버스 정류장 선택' })).toBeDefined();
+    mockPro = false;
+    await act(async () => tree.update(render()));
+    expect(card()).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: '햇살 아래 버스 정류장 선택' })).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
 });
 
 it.each([false, true])('keeps one preview host underneath the native album through selection; cancelled=%s', async (cancelled) => {
@@ -714,19 +749,59 @@ it.each([false, true])('keeps one preview host underneath the native album throu
   act(() => tree.unmount());
 });
 
-
-it('shows the empty main board and camera instead of the retired blank photo composer', async () => {
+it.each(['hero-duvet-camera', 'hero-empty-photo-print'])('shows the photo guide after rolling and until the album is opened via %s', async button => {
+  await clearPokitLocalStorage();
+  initializeDiaryWritingGuide();
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [], activeId: null, migratedLegacyKeys: [] });
+  jest.mocked(launchImageLibraryAsync).mockReset().mockResolvedValue({ canceled: true, assets: null });
   let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} overviewOpen />); });
+  const planner = (date: string) => <IndependentComicPlanner date={date} ink="#222" muted="#888" isDark={false} overviewOpen />;
+  await act(async () => { tree = create(planner('2026-10-21')); });
   try {
     expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
     expect(tree.root.findByType(ComicDayBoard).props.items).toEqual([]);
-    expect(tree.root.findAllByProps({ testID: 'hero-duvet-camera' }).length).toBeGreaterThan(0);
-    act(() => tree.root.findByType(ComicDayBoard).props.onAddPhoto());
-    expect(tree.root.findAllByProps({ testID: 'hero-camera-import-host' }).length).toBeGreaterThan(0);
+    const guide = () => tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' });
+    const camera = () => tree.root.findByProps({ testID: 'hero-duvet-camera' });
+    expect(guide()).toHaveLength(0);
+    expect(camera().props.accessibilityHint).toBeUndefined();
+    act(() => { finishDiaryWritingGuideStep('clip'); });
+    expect(guide()).toHaveLength(0);
+    act(() => { finishDiaryWritingGuideStep('dice'); });
+    expect(guide()[0].props.pointerEvents).toBe('none');
+    const label = tree.root.findByProps({ testID: 'photo-guide-label' }).props;
+    expect(label.children).toBe('comicDay.writingGuide.photo');
+    expect(label.numberOfLines).toBeUndefined();
+    const labelStyle = StyleSheet.flatten(label.style);
+    expect(labelStyle.height).toBeUndefined();
+    expect(labelStyle.maxHeight).toBeUndefined();
+    expect(camera().props.accessibilityHint).toBe('comicDay.writingGuide.photo');
+    act(() => tree.root.findByProps({ testID: button }).props.onPress());
+    expect(guide()).toHaveLength(0);
+    await act(async () => { tree.root.findByProps({ testID: 'hero-camera-import-host' }).props.onShow(); });
+    expect(launchImageLibraryAsync).toHaveBeenCalledTimes(1);
     expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
+    await act(async () => { tree.update(planner('2026-10-22')); });
+    expect(camera().props.accessibilityHint).toBeUndefined();
+    expect(guide()).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
+});
+
+it('skips the photo guide on an empty day when an earlier diary already has an imported photo', async () => {
+  await clearPokitLocalStorage();
+  initializeDiaryWritingGuide();
+  finishDiaryWritingGuideStep('clip');
+  finishDiaryWritingGuideStep('dice');
+  const diary = { id: 'album', date: '2026-10-20', title: 'Diary', artworkCollection: 'original',
+    characterId: COMIC_CHARACTERS[0].id, scenes: [{ ...newComicScene('Photo'), artworkUri: 'file:///original.jpg' }],
+    createdAt: 1, updatedAt: 1 };
+  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [diary], activeId: diary.id, migratedLegacyKeys: [] });
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} overviewOpen />); });
+  try {
+    expect(tree.root.findByType(ComicDayBoard).props.items).toEqual([]);
+    expect(tree.root.findByProps({ testID: 'hero-duvet-camera' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-photo' })).toHaveLength(0);
   } finally { act(() => tree.unmount()); }
 });
 
@@ -761,7 +836,7 @@ it('saves camera writing to the selected calendar day without mixing another day
   expect(library.diaries.find(diary => diary.id === old.id)?.scenes).toEqual(old.scenes);
   expect(saved).toHaveBeenCalledTimes(1);
   const uri = 'file:///Documents/hero-photos/photo-new.jpg';
-  const imageSize = jest.spyOn(require('react-native').Image, 'getSize').mockImplementation((_uri: unknown, success: unknown) => {
+  const imageSize = jest.spyOn(Image, 'getSize').mockImplementation((_uri: unknown, success: unknown) => {
     if (typeof success === 'function') success(320, 240);
     return Promise.resolve({ width: 320, height: 240 });
   });
@@ -808,19 +883,17 @@ it('passes deletion to the main card editor and waits for confirmation', () => {
   const target = { ...newComicScene('Delete me') };
   saveComicDay('2026-10-21', [target]);
   const alert = jest.spyOn(Alert, 'alert');
-  const Actions = require('./HeroImageActions').HeroImageActions;
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<IndependentComicPlanner date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
   try {
     act(() => tree.root.findByType(ComicDayBoard).props.onOpen(target.id));
-    const editor = tree.root.findAllByType(Actions).find(node => node.props.editorOnly)!;
+    const editor = tree.root.findAllByType(HeroImageActions).find(node => node.props.editorOnly)!;
     expect(typeof editor.props.onDelete).toBe('function');
     act(() => editor.props.onDelete());
     expect(alert).toHaveBeenCalled();
     expect(tree.root.findByType(ComicDayBoard).props.items.some((item: { key: string }) => item.key === target.id)).toBe(true);
   } finally { act(() => tree.unmount()); alert.mockRestore(); }
 });
-
 
 it('appends an imported photo to the current mixed diary without hiding existing cards', async () => {
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });

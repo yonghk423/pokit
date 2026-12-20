@@ -6,7 +6,7 @@ import {
   initLocalStorageClient,
   localStorageClient,
 } from './localStorageClient';
-import { StorageKeys } from './storageKeys';
+import { STORAGE_MIGRATION_FLAG_KEY, StorageKeys } from './storageKeys';
 
 describe('localStorageClient (native memory cache)', () => {
   beforeEach(async () => {
@@ -66,6 +66,19 @@ describe('localStorageClient (native memory cache)', () => {
 });
 
 describe('initLocalStorageClient', () => {
+  it.each(['empty', 'previous launch', 'legacy', 'failed read'])('detects installation history after hydration (%s)', async scenario => {
+    jest.resetModules();
+    const disk = jest.requireMock('@react-native-async-storage/async-storage').default as typeof AsyncStorage;
+    const client = jest.requireActual<typeof import('./localStorageClient')>('./localStorageClient');
+    await disk.clear();
+    if (scenario === 'previous launch') await disk.setItem(STORAGE_MIGRATION_FLAG_KEY, '1');
+    if (scenario === 'legacy') await disk.setItem('lockflow:settings', '{}');
+    if (scenario === 'failed read') jest.mocked(disk.getAllKeys).mockRejectedValueOnce(new Error('offline'));
+    await client.initLocalStorageClient();
+    expect(await disk.getItem(STORAGE_MIGRATION_FLAG_KEY)).toBe('1');
+    expect(client.hasExistingAppData()).toBe(scenario !== 'empty');
+  });
+
   it('hydrates memory cache from AsyncStorage on native', async () => {
     jest.resetModules();
     let mod: typeof import('./localStorageClient');

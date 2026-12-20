@@ -5,10 +5,9 @@ import { readInlineNoteDocument } from '../lib/readInlineNoteDocument';
 import { InlineStoryText } from './InlineStoryText';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
 import { DiaryWritingGuide } from './DiaryWritingGuide';
-import { finishDiaryWritingGuideStep } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
-import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { WebView } from 'react-native-webview';
@@ -20,8 +19,8 @@ import { inlineNoteHtml, writingPromptUnderlinePath, writingPromptUnderlineViewB
 
 export type HeroInlineNoteHandle = { insertIllustration: (id: string) => void; blur: () => void; reportFocus: () => void; focus: () => void; scrollToTop: () => void };
 
-export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, showDiceGuide = false, previewBeforeEdit = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
-  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean; showDiceGuide?: boolean; previewBeforeEdit?: boolean;
+export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources, ink, placeholder, promptColor, randomPrompts = false, showDiceGuide = false, onPromptRolled, previewBeforeEdit = false, onContentHeight, testID, completed = false, ruled, scrollWithinPanel = false, initialDocument, onDocumentChange, onFocusChange, onIllustrationInserted, ref }: {
+  storageKey: string; sources: Record<string, number>; ink: string; placeholder: string; promptColor?: string; randomPrompts?: boolean; showDiceGuide?: boolean; onPromptRolled?: () => void; previewBeforeEdit?: boolean;
   testID?: string; completed?: boolean; onContentHeight?: (height: number) => void;
   ruled?: { color: string; lineHeight: number; bottomInset?: number };
   scrollWithinPanel?: boolean;
@@ -43,7 +42,7 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     localStorageClient.setJson(storageKey + ':writing-prompt', next);
     animatePrompt.current = true;
     setPromptIndex(next);
-    if (showDiceGuide) finishDiaryWritingGuideStep('dice');
+    onPromptRolled?.();
   };
   const fontId = useEffectiveAppFontId();
   const scale = useAppFontSizeScale();
@@ -58,11 +57,11 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
     return !document.text.trim() && !document.icons.length;
   });
   const showPreview = previewBeforeEdit && !initialized && !failed;
-  const source = useMemo(() => {
+  // Keep the document stable; subsequent styles are sent through the bridge.
+  const [source] = useState(() => {
     const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     return { html: inlineNoteHtml.replace('id="editor" role=', `id="editor" data-placeholder="${escape(effectivePlaceholder)}" style="color:${escape(ink)};font-size:${17 * scale}px;line-height:${25 * scale}px" role=`) };
-    // Keep the document stable; subsequent styles are sent through the bridge.
-  }, []);
+  });
   const callbacks = useRef({ onFocusChange, onIllustrationInserted, onDocumentChange, onContentHeight });
   useEffect(() => { callbacks.current = { onFocusChange, onIllustrationInserted, onDocumentChange, onContentHeight }; }, [onFocusChange, onIllustrationInserted, onDocumentChange, onContentHeight]);
   const ready = useRef(false);

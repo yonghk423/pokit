@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as fs from 'expo-file-system/legacy';
 import { clearPokitLocalStorage, flushLocalStorageClientWrites, localStorageClient } from './localStorageClient';
 import { resetAppLocalData } from './resetAppLocalData';
+import { initializeDiaryWritingGuide, readCalendarGuide, readDiaryWritingGuide } from './diaryWritingGuideStorage';
 import { completeHeroCardEditHint, HERO_CARD_EDIT_HINT_KEY, initializeHeroCardEditHint, isHeroCardEditHintPending, subscribeHeroCardEditHint } from './heroCardEditHintStorage';
 import { StorageKeys } from './storageKeys';
 import { completeHeroInfoHint, isHeroInfoHintPending, subscribeHeroInfoHint } from './heroInfoHintStorage';
@@ -31,7 +32,9 @@ it('preserves AI illustrations, captions and previous deletions while clearing d
   expect(localStorageClient.getJson('pokit:comic-diaries:v1')).toBeNull();
 });
 
-it('re-enables both information hints on reset and keeps their completion independent', async () => {
+it('keeps the information hints independent and retires them on a Settings reset', async () => {
+  initializeDiaryWritingGuide();
+  expect(isHeroInfoHintPending('diary')).toBe(true);
   completeHeroInfoHint('diary');
   expect(isHeroInfoHintPending('diary')).toBe(false);
   expect(isHeroInfoHintPending('ai')).toBe(true);
@@ -39,29 +42,33 @@ it('re-enables both information hints on reset and keeps their completion indepe
   const update = jest.fn();
   const unsubscribe = subscribeHeroInfoHint(update);
   await resetAppLocalData();
-  expect(isHeroInfoHintPending('diary')).toBe(true);
-  expect(isHeroInfoHintPending('ai')).toBe(true);
+  expect(isHeroInfoHintPending('diary')).toBe(false);
+  expect(isHeroInfoHintPending('ai')).toBe(false);
   expect(update).toHaveBeenCalledTimes(1);
   unsubscribe();
 });
 
-it('re-enables the pencil hint after reset, before defaults are restored, and persists it for restart', async () => {
+it('does not treat a Settings reset or a subsequent restart as a fresh install', async () => {
+  initializeDiaryWritingGuide();
   localStorageClient.setJson(StorageKeys.dayPlan, { blocks: [] });
   initializeHeroCardEditHint();
-  expect(isHeroCardEditHintPending()).toBe(false);
+  expect(isHeroCardEditHintPending()).toBe(true);
   const update = jest.fn();
   const unsubscribe = subscribeHeroCardEditHint(update);
   await resetAppLocalData();
-  expect(isHeroCardEditHintPending()).toBe(true);
+  expect(isHeroCardEditHintPending()).toBe(false);
   expect(update).toHaveBeenCalledTimes(1);
-  expect(await AsyncStorage.getItem(HERO_CARD_EDIT_HINT_KEY)).toBe('pending');
+  expect(await AsyncStorage.getItem(HERO_CARD_EDIT_HINT_KEY)).toBe('done');
+  initializeDiaryWritingGuide();
+  expect(readCalendarGuide()).toBeUndefined();
+  expect(readDiaryWritingGuide()).toBe('done');
   // Settings recreates the day plan after the reset returns.
   localStorageClient.setJson(StorageKeys.dayPlan, { blocks: [] });
   initializeHeroCardEditHint();
-  expect(isHeroCardEditHintPending()).toBe(true);
+  expect(isHeroCardEditHintPending()).toBe(false);
   completeHeroCardEditHint();
   expect(isHeroCardEditHintPending()).toBe(false);
   await resetAppLocalData();
-  expect(isHeroCardEditHintPending()).toBe(true);
+  expect(isHeroCardEditHintPending()).toBe(false);
   unsubscribe();
 });

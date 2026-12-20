@@ -2,7 +2,7 @@ import { uuid } from 'expo-modules-core';
 import { randomUUID } from 'node:crypto';
 import { chartWeek, netflixDayIndex } from '../../../supabase/functions/daily-recommendation/netflixChartWeek';
 import { recommendationDay } from './recommendationDay';
-import { AppState, Linking, type AppStateStatus } from 'react-native';
+import { AppState, Linking, StyleSheet, type AppStateStatus } from 'react-native';
 import { appendCanvasEvent, saveCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { recommendationActivityKey, startRecommendationActivity } from './recommendationActivity';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -171,7 +171,7 @@ it('labels a December 8 event with its scheduled day when registered on December
   }
 });
 
-it('sorts every event by registration date descending with undated events last', async () => {
+it('keeps newer registrations first within a single scheduled day', async () => {
   jest.useFakeTimers().setSystemTime(new Date(2026, 11, 4, 12));
   const monday = '2026-11-30';
   const sunday = '2026-12-06';
@@ -193,6 +193,41 @@ it('sorts every event by registration date descending with undated events last',
   } finally {
     act(() => tree?.unmount());
     for (const day of [monday, sunday]) localStorageClient.removeItem(key(day));
+    jest.useRealTimers();
+  }
+});
+
+it('moves the expired day below today at midnight, dims past cards and keeps the cafe link active', async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 18, 23, 59, 59));
+  const entries = ['16','18','19','20'].map(day => ({
+    date:'2026-12-'+day, id:'event-'+day, title:day+'일 일정', createdOn:'2026-12-16',
+  }));
+  const name = '카페 헬리어드';
+  const link = 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name);
+  const key = 'pokit:assistant:plan-cards:v2:4:ko';
+  for (const event of entries) localStorageClient.setJson('pokit:canvas-events:'+event.date,[event]);
+  const past = entries[1];
+  localStorageClient.setJson(key,{[past.id]:{
+    date:past.date, signature:planSignature(past.date,past.title),
+    card:{question:'',items:[{field:'meeting_place',name,detail:'',url:link}]},
+  }});
+  let tree!: ReactTestRenderer;
+  const cards = () => tree.root.findAll(node => typeof node.type === 'string' && node.props.testID === 'plan-card');
+  const order = () => cards().map(node => [
+    node.findAll(n => typeof n.props.children === 'string' && n.props.children.endsWith('일 일정'))[0].props.children,
+    StyleSheet.flatten(node.props.style).opacity ?? 1,
+  ]);
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    expect(order()).toEqual([['18일 일정',1],['19일 일정',1],['20일 일정',1],['16일 일정',0.45]]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+    expect(order()).toEqual([['19일 일정',1],['20일 일정',1],['18일 일정',0.45],['16일 일정',0.45]]);
+    await act(async () => tree.root.findAllByProps({testID:'plan-link-meeting_place'})[0].props.onPress());
+    expect(openWebLink).toHaveBeenCalledWith(link);
+  } finally {
+    act(() => tree?.unmount());
+    for (const event of entries) localStorageClient.removeItem('pokit:canvas-events:'+event.date);
+    localStorageClient.removeItem(key);
     jest.useRealTimers();
   }
 });
@@ -237,15 +272,34 @@ it('automatically resolves a pending first load after a transient failure and op
 });
 
 
+it('opens the calendar recommendations directly without changing location consent', async () => {
+  jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: recommendationDay(), recommendation: null, recommendations: [] });
+  let tree!: ReactTestRenderer;
+  async function show() {
+    await act(async () => { tree = create(<AssistantRecommendationSheet entry="calendar" onClose={jest.fn()} />); });
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+  }
+  try {
+    await show();
+    expect(tree.root.findAllByProps({ testID: 'assistant-guide-toggle' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'assistant-guide' })).toHaveLength(0);
+    expect(localStorageClient.getJson('pokit:diary-assistant:location-consent')).toBeNull();
+    expect(readNearbyArea).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
 it('opens from a reminder without asking for location or blocking recommendations', async () => {
   jest.mocked(requestDailyRecommendation).mockResolvedValue({ day: recommendationDay(), recommendation: null, recommendations: [] });
   let tree!: ReactTestRenderer;
   try {
     await act(async () => {
-      tree = create(<AssistantRecommendationSheet onClose={jest.fn()} promptForLocationOnOpen={false} />);
+      tree = create(<AssistantRecommendationSheet onClose={jest.fn()} entry="reminder" />);
     });
     await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
     expect(tree.root.findAll(node => node.props.children === 'assistant.locationPrompt')).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'assistant-guide' })).toHaveLength(0);
     expect(readNearbyArea).not.toHaveBeenCalled();
     expect(requestDailyRecommendation).toHaveBeenCalledWith(undefined, '', { day: recommendationDay() });
   } finally {
@@ -922,6 +976,57 @@ it('publishes work advice and its venue together and never shows the old prepara
   } finally {
     act(() => tree?.unmount());
     localStorageClient.removeItem(key);
+  }
+});
+
+it('refreshes both Sunday application events from advice-only cards to linked workspaces and meals', async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 20, 11));
+  const day = '2026-12-20';
+  const events = [
+    { id:'postings', title:'공고 확인 및\n이력서 제출' },
+    { id:'resume', title:'이력서 준비 할 수 있는데 까지 다하고 제출' },
+  ];
+  const oldKey = 'pokit:assistant:plan-cards:v2:3:ko';
+  saveCachedDailyRecommendation(day, [], '', 'ko', currentRecommendationCacheVersion);
+  localStorageClient.setJson('pokit:diary-assistant:location-consent', true);
+  localStorageClient.setJson('pokit:canvas-events:' + day, events);
+  localStorageClient.setJson('pokit:assistant:plan-card-policy:v2', 3);
+  localStorageClient.setJson(oldKey, Object.fromEntries(events.map(({id,title}) => [id,{
+    date:day, signature:planSignature(day,title),
+    card:{question:'',items:[{field:'next_step',name:'이전 조언',detail:'',url:null}]},
+  }])));
+  jest.mocked(readNearbyArea).mockResolvedValueOnce('서울 성동구 성수동');
+  mockPlanToken.mockResolvedValue('test');
+  const search = (name: string) => 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(name);
+  mockPlanInvoke.mockResolvedValue({data:{plans:[{question:'',items:[
+    {field:'workspace',name:'동네 서재',detail:'',url:search('동네 서재')},
+    {field:'meal',name:'동네 식당',detail:'',url:search('동네 식당')},
+    {field:'next_step',name:'새 조언',detail:'',url:null},
+  ]}]}});
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(<AssistantRecommendationSheet onClose={jest.fn()} />); });
+    await act(async () => { tree.root.find(node => typeof node.props.onShow === 'function').props.onShow(); });
+    const section = pressable(tree, 'assistant.sectionPlans');
+    if (!section.props.accessibilityState.expanded) act(() => section.props.onPress());
+    const requests = mockPlanInvoke.mock.calls.filter(([,opts]) => opts.body.mode === 'plan_cards');
+    expect(requests.map(([,opts]) => opts.body.events[0].title).sort()).toEqual(events.map(e=>e.title).sort());
+    for (const [,opts] of requests) {
+      expect(opts.body).toMatchObject({day,mode:'plan_cards',nearbyArea:'서울 성동구 성수동'});
+    }
+    for (const field of ['workspace','meal']) {
+      const links = tree.root.findAllByProps({testID:'plan-link-'+field});
+      expect(links.length).toBeGreaterThanOrEqual(2);
+      await act(async () => links[0].props.onPress());
+      expect(openWebLink).toHaveBeenCalledWith(search(field === 'workspace' ? '동네 서재' : '동네 식당'));
+    }
+    expect(tree.root.findAllByProps({children:'이전 조언'})).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    localStorageClient.removeItem('pokit:canvas-events:' + day);
+    localStorageClient.removeItem(oldKey);
+    mockPlanInvoke.mockReset();
+    jest.useRealTimers();
   }
 });
 

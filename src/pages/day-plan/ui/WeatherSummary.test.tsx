@@ -20,12 +20,12 @@ jest.mock('../../welcome-intro/ui/ServiceTutorialTarget', () => ({ ServiceTutori
 jest.mock('../../welcome-intro/ui/ServiceTutorialCoach', () => ({ ServiceTutorialCoach: () => null }));
 jest.mock('../../welcome-intro/model/serviceTutorial', () => ({ useServiceTutorial: () => false }));
 
-it('shows saved weather while refreshing, switches cities on a fresh fix, and clears weather when permission is revoked', async () => {
+it.each(['summary', 'toolbar'] as const)('keeps the %s blank without data, refreshes cities and clears weather when permission is revoked', async presentation => {
   jest.useFakeTimers();
   const previousKey = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY;
   process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY = 'weather-test-key';
   // Load after setting the bundle configuration, without using a real credential.
-  const { WeatherSummary, getCalendarWeatherReport } = require('./WeatherSummary');
+  const { WeatherSummary, getCalendarWeatherReport } = jest.requireActual<typeof import('./WeatherSummary')>('./WeatherSummary');
   let appStateChanged!: (state: 'active' | 'background') => void;
   const subscription = jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
     appStateChanged = listener;
@@ -49,7 +49,9 @@ it('shows saved weather while refreshing, switches cities on a fresh fix, and cl
     onPosition({ timestamp, coords: { latitude, longitude } } as Location.LocationObject);
   });
   let tree!: ReactTestRenderer;
-  const render = (focused: boolean) => <DayPlanTabFocusContext.Provider value={focused}><WeatherSummary ink="#222" muted="#888" /></DayPlanTabFocusContext.Provider>;
+  const render = (focused: boolean) => <DayPlanTabFocusContext.Provider value={focused}>
+    <WeatherSummary ink="#222" muted="#888" presentation={presentation} />
+  </DayPlanTabFocusContext.Provider>;
   try {
     localStorageClient.setJson(assistantLocationChoiceKey, false);
     await act(async () => { tree = create(render(true)); });
@@ -65,11 +67,12 @@ it('shows saved weather while refreshing, switches cities on a fresh fix, and cl
     await act(async () => { appStateChanged('active'); });
     expect(Location.getForegroundPermissionsAsync).not.toHaveBeenCalled();
     await act(async () => { tree.update(render(true)); });
+    expect(tree.toJSON()).toBeNull();
     await locate(37.54, 127.06);
     expect(tree.root.findAllByProps({ testID: 'weather-retry' })).toHaveLength(0);
     expect(JSON.stringify(tree.toJSON())).toContain('16°'); 
     const label = tree.root.findByProps({ testID: 'weather-summary-label' });
-    expect(label.props.numberOfLines).toBeUndefined();
+    expect(label.props.numberOfLines).toBe(presentation === 'toolbar' ? 1 : undefined);
     expect(label.props.children).toBe('16° · Seoul');
 
     await act(async () => { tree.unmount(); });

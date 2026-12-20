@@ -1,15 +1,14 @@
 import * as notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { cancelReminder, ensureDefaultReminder, readReminder, refreshReminder, reminderId, scheduleReminder } from './reminder';
+import { cancelReminder, ensureDefaultReminder, readReminder, reminderId, scheduleReminder } from './reminder';
 
-jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn() }));
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
   IosAuthorizationStatus: { NOT_DETERMINED: 0, DENIED: 1, AUTHORIZED: 2 },
   setNotificationChannelAsync: jest.fn(), AndroidImportance: { DEFAULT: 3 },
   getAllScheduledNotificationsAsync: jest.fn(), scheduleNotificationAsync: jest.fn(),
-  cancelScheduledNotificationAsync: jest.fn(), SchedulableTriggerInputTypes: { DATE: 'date' },
+  cancelScheduledNotificationAsync: jest.fn(), SchedulableTriggerInputTypes: { DAILY: 'daily' },
 }));
 jest.mock('@shared/lib/i18n', () => ({
   t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key,
@@ -24,40 +23,81 @@ beforeEach(() => {
 });
 const scheduled = () => jest.mocked(notifications.scheduleNotificationAsync).mock.calls.map(([request]) => request);
 
-it('schedules the next two weeks of alarms, including midnight, and cancels every one of them', async () => {
+it('registers one daily trigger at local midnight and keeps reminders off after cancellation', async () => {
   await scheduleReminder('00:00');
-  const requests = scheduled();
-  expect(requests).toHaveLength(14);
-  expect(requests[0]).toMatchObject({ identifier: reminderId, content: { body: 'assistant.notificationBody', data: { type: reminderId, time: '00:00' } } });
-  expect(new Set(requests.map(request => request.identifier)).size).toBe(14);
-  const first = (requests[0].trigger as { date: Date }).date;
-  expect([first.getHours(), first.getMinutes()]).toEqual([0, 0]);
-
-  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue(requests.map(({ identifier }) => ({ identifier })) as never);
-  jest.mocked(notifications.cancelScheduledNotificationAsync).mockClear();
+  expect(scheduled()).toEqual([{
+    identifier: reminderId,
+    content: {
+      title: 'assistant.notificationTitle', body: 'assistant.notificationBody',
+      sound: 'default', data: { type: reminderId, time: '00:00' },
+    },
+    trigger: { type: 'daily', hour: 0, minute: 0, channelId: reminderId },
+  }]);
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue(scheduled() as never);
   await cancelReminder();
-  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(14);
+  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(1);
+  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(reminderId);
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
   expect(await readReminder()).toEqual({ enabled: false, time: '00:00', blocked: false });
-  jest.mocked(notifications.scheduleNotificationAsync).mockClear();
   await ensureDefaultReminder();
-  expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  expect(scheduled()).toHaveLength(1);
 });
 
-it('uses the same message for every day instead of the recommendation names', async () => {
-  await scheduleReminder('08:30');
-  const bodies = scheduled().map(request => request.content.body);
-  expect(bodies).toHaveLength(14);
-  expect(new Set(bodies)).toEqual(new Set(['assistant.notificationBody']));
+const legacy = (identifier: string, time = '07:10') => ({
+  identifier, content: { data: { time, type: reminderId } }, trigger: { type: 'timeInterval', repeats: false },
 });
 
-it('refreshes without asking for permission and skips when there is no existing schedule', async () => {
-  await refreshReminder();
-  expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([{ identifier: `${reminderId}:2026-12-02`, content: { data: { time: '07:10' } } }] as never);
-  await refreshReminder();
+it('replaces the first one-off request before removing the 13 dated alarms, leaving other notifications alone', async () => {
+  const dated = Array.from({ length: 13 }, (_, i) => legacy(`${reminderId}:2026-12-${i + 10}`));
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([
+    legacy(reminderId), ...dated, legacy('other-app-feature'),
+  ] as never);
+  await ensureDefaultReminder();
   expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '07:10' } } });
+  expect(scheduled()).toHaveLength(1);
+  expect(scheduled()[0]).toMatchObject({
+    identifier: reminderId, content: { data: { time: '07:10' } },
+    trigger: { type: 'daily', hour: 7, minute: 10 },
+  });
+  const cancel = jest.mocked(notifications.cancelScheduledNotificationAsync).mock;
+  expect(cancel.calls).toEqual(dated.map(request => [request.identifier]));
+  expect(cancel.invocationCallOrder[0]).toBeGreaterThan(jest.mocked(notifications.scheduleNotificationAsync).mock.invocationCallOrder[0]);
+});
+
+it('keeps the old alarms if registration fails and retries with the original time on the next entry', async () => {
+  const dated = legacy(`${reminderId}:2026-12-21`, '18:23');
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([dated] as never);
+  jest.mocked(notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('scheduler unavailable'));
+  await expect(ensureDefaultReminder()).rejects.toThrow('scheduler unavailable');
+  expect(notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  await ensureDefaultReminder();
+  expect(scheduled()[1].trigger).toMatchObject({ type: 'daily', hour: 18, minute: 23 });
+  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(dated.identifier);
+});
+
+it('recognizes iOS calendar repeats, even when old dated alarms remain after a time change', async () => {
+  await scheduleReminder('08:30');
+  const daily = { ...scheduled()[0], trigger: { type: 'calendar', repeats: true, dateComponents: { hour: 8, minute: 30 } } };
+  const dated = legacy(`${reminderId}:2026-12-21`);
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([dated, daily] as never);
+  await ensureDefaultReminder();
+  expect((await readReminder()).time).toBe('08:30');
+  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(dated.identifier);
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([daily] as never);
+  await ensureDefaultReminder();
+  expect(scheduled()).toHaveLength(1);
+  expect(notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(1);
+});
+
+it('changes time under the same ID without canceling, then restores a missing alarm at the saved time', async () => {
+  await scheduleReminder('08:00');
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue(scheduled() as never);
+  await scheduleReminder('21:05');
+  expect(scheduled()[1]).toMatchObject({ identifier: reminderId, trigger: { type: 'daily', hour: 21, minute: 5 } });
+  expect(notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
+  await ensureDefaultReminder();
+  expect(scheduled()[2]).toEqual(scheduled()[1]);
 });
 
 const undecided = { granted: false, status: 'undetermined', canAskAgain: true, ios: { status: 0 } } as const;
@@ -66,7 +106,7 @@ const onEntry = () => ensureDefaultReminder({ requestIfUndecided: true });
 
 it('uses 08:00 with existing permission and keeps passive reads silent before the first decision', async () => {
   await ensureDefaultReminder();
-  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } } });
+  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } }, trigger: { type: 'daily', hour: 8, minute: 0 } });
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue(scheduled() as never);
   jest.mocked(notifications.scheduleNotificationAsync).mockClear();
   await ensureDefaultReminder();
@@ -82,7 +122,7 @@ it('uses 08:00 with existing permission and keeps passive reads silent before th
   expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
   await ensureDefaultReminder();
-  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } } });
+  expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } }, trigger: { type: 'daily', hour: 8, minute: 0 } });
 });
 
 describe('first active app entry', () => {
@@ -106,7 +146,7 @@ describe('first active app entry', () => {
     await Promise.all([onEntry(), onEntry()]);
     expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(notifications.requestPermissionsAsync).toHaveBeenCalledWith({ ios: { allowAlert: true, allowSound: true } });
-    expect(scheduled()).toHaveLength(14);
+    expect(scheduled()).toHaveLength(1);
     expect(scheduled()[0].content).toMatchObject({ sound: 'default', data: { time: '08:00' } });
     expect(await readReminder()).toEqual({ enabled: true, blocked: false, time: '08:00' });
   });
@@ -127,7 +167,7 @@ describe('first active app entry', () => {
     jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
     await onEntry();
     expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(scheduled()).toHaveLength(14);
+    expect(scheduled()).toHaveLength(1);
   });
 
   it('respects disabled reminders and the legacy saved time of an opted-out user', async () => {

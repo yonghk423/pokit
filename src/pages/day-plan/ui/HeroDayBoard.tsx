@@ -2,6 +2,7 @@ import { diaryItemSize } from '../model/diaryItemSize';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintBorder } from './HeroPrintBorder';
+import { DiaryWritingGuide } from './DiaryWritingGuide';
 import { PhotoDecorations } from './ProDiaryDecoration';
 import { useDiaryTheme } from '../model/diaryTheme';
 import { HeroCardFlipContext } from './HeroDiaryCardSides';
@@ -48,7 +49,6 @@ import { COMIC_SCENE_THUMBNAILS } from '../lib/heroSceneThumbnails';
 import { COMIC_BOARD_MODES, comicCardLayout, comicPageLayout, diagonalComicPage, diagonalPanelPath, type ComicPanel, loadComicBoardMode, saveComicBoardMode, type ComicBoardMode } from '../lib/heroBoardLayout';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { PaperGrain } from '@shared/ui/paper-grain';
-import { Image } from 'expo-image';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Image as NativeImage, Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -72,7 +72,8 @@ let lastBoardWidth = 0;
 type BoardItem = Omit<CircularRoutineItem, 'completed'> & { photoFit?: 'cover' | 'contain'; completed?: boolean; memo?: string; artworkUri?: string; archiveDate?: string; exportDate?: string | number; fontId?: AppFontId };
 type Common = { ink: string; muted: string; isDark: boolean; choices: Record<string, ComicSceneId> };
 type SceneLibrary = readonly typeof COMIC_SCENES[number][];
-export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pendingPrintUri, syncMainState = true, presentationOverride, emptyContent, focusSceneId, onOpenBag, historyOverview = false, overviewOpen, onOverviewChange, onAddPhoto, onCreateRandom, onDraftChange, onActiveSceneChange, hideEntryActions = false, sceneLibrary = SELECTABLE_COMIC_SCENES, hideCharacterHeading = false, detailOpen = false, diaryTitle, trashBinStyle, items, ink, muted, isDark, choices, onOpen, onEditCard, onComplete, onAdd, onEditTime, onRemove, onRemoveMany, characterName, character = COMIC_CHARACTERS[0], onSelectCharacter, onRenameCharacter }: Common & {
+export function ComicDayBoard({ showPhotoGuide = false, extraNoteHeight = 0, monthOverview = false, pendingPrintUri, syncMainState = true, presentationOverride, emptyContent, focusSceneId, onOpenBag, historyOverview = false, overviewOpen, onOverviewChange, onAddPhoto, onCreateRandom, onDraftChange, onActiveSceneChange, hideEntryActions = false, sceneLibrary = SELECTABLE_COMIC_SCENES, hideCharacterHeading = false, detailOpen = false, diaryTitle, trashBinStyle, items, ink, muted, isDark, choices, onOpen, onEditCard, onComplete, onAdd, onEditTime, onRemove, onRemoveMany, characterName, character = COMIC_CHARACTERS[0], onSelectCharacter, onRenameCharacter }: Common & {
+  showPhotoGuide?: boolean;
   extraNoteHeight?: number;
   monthOverview?: boolean;
   pendingPrintUri?: string | null;
@@ -110,19 +111,7 @@ export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pend
   const focused = useContext(DayPlanTabFocusContext);
   const randomDraftRef = useRef<HeroRandomDraftHandle>(null);
   const [emptyScene] = useState(() => sceneLibrary[Math.floor(Math.random() * sceneLibrary.length)] ?? COMIC_SCENES[0]);
-  const [viewMode, updateViewMode] = useState<ComicBoardMode>(() => diaryTitle ? 'small' : loadComicBoardMode());
-  useEffect(() => {
-    if (viewMode === 'diagonal') {
-      updateViewMode('comic');
-      saveComicBoardMode('comic');
-    }
-  }, [viewMode]);
-  const animateLayout = () => undefined;
-  const setViewMode = (mode: ComicBoardMode) => {
-    if (mode === viewMode) return;
-    animateLayout();
-    updateViewMode(mode);
-  };
+  const [viewMode, setViewMode] = useState<ComicBoardMode>(() => diaryTitle ? 'small' : loadComicBoardMode());
   const [menuOpen, setMenuOpen] = useState(false);
   // Diaries open as a card deck; the comic grid appears only from the layout button.
   const cardsFirst = !!diaryTitle;
@@ -174,7 +163,12 @@ export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pend
   const selectedKeys = items.filter(item => selectedForDeletion.includes(item.key)).map(item => item.key);
   const toggleSelected = (key: string) => setSelectedForDeletion(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key]);
   const [overviewFocusKey, setOverviewFocusKey] = useState<string | null>(null);
-  useEffect(() => { if (gridOpen) setOverviewFocusKey(null); }, [gridOpen]);
+  // A controlled grid can stay open until its parent accepts a selection.
+  const [wasGridOpen, setWasGridOpen] = useState(gridOpen);
+  if (wasGridOpen !== gridOpen) {
+    setWasGridOpen(gridOpen);
+    if (gridOpen) setOverviewFocusKey(null);
+  }
   const openItem = (key: string) => {
     if (deleteMode && onRemoveMany) toggleSelected(key);
     else if (cardsFirst) { setOverviewFocusKey(key); setGridOpen(false); }
@@ -394,8 +388,11 @@ export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pend
     : heroCameraBottom(safeInsets.bottom) + extraNoteHeight;
   // Keep photos visible behind the transparent note in every layout.
   const dockVisible = cardsFirst && (gridOpen || !items.length) && !detailOpen;
+  const guideCamera = showPhotoGuide && focused && dockVisible && syncMainState && !historyOverview &&
+    !items.length && !pendingPrintUri && !!onAddPhoto;
   const mainCamera = dockVisible && (syncMainState || historyOverview) ? <Pressable
     testID="hero-duvet-camera" accessibilityRole="button" accessibilityLabel={t('comicDay.photo.choose')}
+    accessibilityHint={guideCamera ? t('comicDay.writingGuide.photo') : undefined}
     onPress={() => { tapHaptic(); (onAddPhoto ?? onAdd)(); }}
     style={{ position: 'absolute', right: 20, bottom: dockBottom, zIndex: 3, width: 75, height: 53 }}>
     {({ pressed }) => <View style={{ position: 'absolute', right: 0, bottom: 0, width: photoWallActive ? 51 : diaryItemSize.camera.width, height: photoWallActive ? 36 : diaryItemSize.camera.height }}>{pendingPrintUri && <HeroCameraPrintAnimation key={pendingPrintUri} uri={pendingPrintUri} />}<HeroRestingCamera active={pressed || !!pendingPrintUri} dark={isDark} raised={historyOverview} onPhotoWall={photoWallActive} /></View>}
@@ -428,6 +425,9 @@ export function ComicDayBoard({ extraNoteHeight = 0, monthOverview = false, pend
         <View style={{ width: '100%', aspectRatio: 1, backgroundColor: '#DADBD6', borderWidth: 0.6, borderTopColor: '#C7C8C2', borderLeftColor: '#CECFCA', borderRightColor: '#FFFFFF55', borderBottomColor: '#FFFFFF80' }} /></><HeroPrintBorder />
       </Pressable>
     </View>
+    {guideCamera && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: dockBottom + 53 }}>
+      <DiaryWritingGuide step="photo" />
+    </View>}
     {mainCamera}
     {mainTrash}
   </View>;

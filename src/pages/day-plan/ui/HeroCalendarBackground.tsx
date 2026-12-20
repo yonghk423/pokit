@@ -16,9 +16,9 @@ import { useTranslation } from '@shared/lib/i18n';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeroIllustrationCalendar } from './HeroIllustrationCalendar';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { CalendarNotesHint } from './CalendarNotesHint';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { markCalendarPanelOpened, readCalendarGuide, subscribeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { CalendarNotesHint, calendarHintSpace } from './CalendarNotesHint';
 import { HeroCalendarNote } from './HeroCalendarNote';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 import { useCalendarPhotosHidden } from '@shared/lib/calendarLayoutPreferences';
@@ -28,21 +28,6 @@ import { CalendarPaper } from './HeroCalendarDesigns';
 import { DayPlanCanvasContext } from '../model/dayPlanHeaderActions';
 import { isIllustrationCalendarDesign, CITY_CALENDAR_THEMES, useHeroCalendarDesign } from '../model/heroCalendarDesign';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
-
-const notesOpenedKey = 'pokit:calendar-notes-opened-v1';
-const plansOpenedKey = 'pokit:calendar-plans-opened-v1';
-
-function useCalendarOpeningHint(key: string, eligible: boolean) {
-  const [show, setShow] = useState(() => !localStorageClient.getItemRaw(key));
-  useEffect(() => {
-    if (eligible) setShow(!localStorageClient.getItemRaw(key));
-  }, [eligible, key]);
-  const markOpened = useCallback(() => {
-    if (!localStorageClient.getItemRaw(key)) localStorageClient.setItemRaw(key, 'opened');
-    setShow(false);
-  }, [key]);
-  return [show, markOpened] as const;
-}
 
 /** Measure the available canvas before painting, avoiding a provisional calendar size. */
 export function HeroCalendarBackground({ visible = true, focused = true, planner, lastVisibleSize, date, month, selectedDate, diaries, onSelectDate, onPreviousMonth, onNextMonth, bottomInset = 0 }: { planner?: PlannerControls; focused?: boolean; lastVisibleSize?: { current: { width: number; height: number } }; visible?: boolean; date: Date; month: Date; selectedDate?: string; isDark: boolean; diaries: ComicDiary[]; onSelectDate: (date: string) => void; bottomInset?: number; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
@@ -85,21 +70,20 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const headingClearance = shellCanvas
     ? Math.max(0, insets.top + ((shellCanvas.calendarHeaderHeight ?? shellCanvas.headerHeight) || 44) + 14 - rootTop)
     : 0;
-  const quickEditorActive = useRef(false);
-  const onQuickEditorActive = useCallback((active: boolean) => { quickEditorActive.current = active; }, []);
+  const [quickEditorActive, onQuickEditorActive] = useState(false);
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
     if (!visible) return;
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', event => {
-      if (quickEditorActive.current) return;
+      if (quickEditorActive) return;
       setKeyboardHeight(event.endCoordinates.height);
       setKeyboardTop(event.endCoordinates.screenY);
       root.current?.measureInWindow((_x, y) => setRootTop(y));
     });
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => { setKeyboardHeight(0); setKeyboardTop(null); });
     return () => { show.remove(); hide.remove(); };
-  }, [visible]);
+  }, [visible, quickEditorActive]);
   const paperWidth = paperSize.width;
   const scroll = useRef<ScrollView>(null);
   const userDrag = useRef(false);
@@ -136,26 +120,37 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
     extrapolate: 'clamp',
   }), [scrollY, panelHeight, expandedOffset]);
   const hintEligible = visible && focused && paperWidth > 0 && calendarHeight > 0;
-  const [showHint, markNotesOpened] = useCalendarOpeningHint(notesOpenedKey, hintEligible);
-  const [showPlansHint, markPlansOpened] = useCalendarOpeningHint(plansOpenedKey, hintEligible);
-  const hintVisible = hintEligible && showHint && keyboardHeight === 0;
-  const plansHintVisible = hintEligible && calendarCentered && !showHint && showPlansHint && keyboardHeight === 0;
-  const plansHintTop = Math.max(8, insets.top + 42 - rootTop);
+  const [agendaCollapsed, setAgendaCollapsed] = useState(false);
+  const step = useSyncExternalStore(subscribeDiaryWritingGuide, readCalendarGuide, readCalendarGuide);
+  const canGuide = hintEligible && keyboardHeight === 0 && !quickEditorActive;
+  const agendaVisible = canGuide && calendarCentered && !plansOpen;
+  const calendarIntro = planner && step !== 'notes' && step !== 'plans' ? step : undefined;
+  const hintVisible = agendaVisible && step === 'notes';
+  const plansHintVisible = agendaVisible && step === 'plans';
+  const plansHintTop = illustrated || freePhoto ? Math.max(headingClearance, insets.top + 42 - rootTop, 0) : 0;
   // The calendar stays mounted behind the diary. Keep its measured grid
   // intact while only hiding the hint itself.
-  const hintSpace = showHint && keyboardHeight === 0 ? 44 : 0;
+  const hintSpace = step === 'notes' && keyboardHeight === 0 ? calendarHintSpace : 0;
+  const plansClearance = step === 'plans' && keyboardHeight === 0 ? plansHintTop + calendarHintSpace : 0;
   const openNotes = useCallback(() => {
     userDrag.current = false;
     setCalendarCentered(false);
     setNotesRevealed(true);
-    markNotesOpened();
+    markCalendarPanelOpened('notes');
     scroll.current?.scrollTo({ y: panelHeight + expandedOffset, animated: true });
-  }, [panelHeight, expandedOffset, markNotesOpened]);
+  }, [panelHeight, expandedOffset]);
   const openPlans = useCallback(() => {
     userDrag.current = false;
-    markPlansOpened();
+    setCalendarCentered(false);
+    markCalendarPanelOpened('plans');
     scroll.current?.scrollTo({ y: 0, animated: true });
-  }, [markPlansOpened]);
+  }, []);
+  const returnFromPlans = useCallback(() => {
+    userDrag.current = false;
+    markCalendarPanelOpened('plans');
+    Keyboard.dismiss();
+    scroll.current?.scrollTo({ y: panelHeight, animated: true });
+  }, [panelHeight]);
   useEffect(() => {
     if (!hintEligible) userDrag.current = false;
   }, [hintEligible]);
@@ -177,12 +172,12 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
     if (!userDrag.current || !hintEligible || keyboardHeight > 0) return;
     if (y <= 4) {
       userDrag.current = false;
-      markPlansOpened();
+      markCalendarPanelOpened('plans');
     } else if (y >= panelHeight + expandedOffset - 4) {
       userDrag.current = false;
-      markNotesOpened();
+      markCalendarPanelOpened('notes');
     }
-  }, [panelHeight, expandedOffset, scrollY, hintEligible, keyboardHeight, markNotesOpened, markPlansOpened, visible]);
+  }, [panelHeight, expandedOffset, scrollY, hintEligible, keyboardHeight, visible]);
   const onMovePeriod = planner?.onMovePeriod;
   const calendarSwipe = useMemo(() => Gesture.Pan()
     .enabled(Boolean(onMovePeriod || onPreviousMonth || onNextMonth))
@@ -201,7 +196,6 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const agendaTheme = { paper: noteStyle.headerPaper ?? noteStyle.paper, ink: noteStyle.headerInk ?? noteStyle.ink,
     rule: noteStyle.rule, accent: noteStyle.accent };
   const { paper, ink, rule, accent } = noteStyle;
-  const [agendaCollapsed, setAgendaCollapsed] = useState(false);
   const toggleAgenda = useCallback(() => setAgendaCollapsed(value => !value), []);
   const agendaControl = planner ? { collapsed: agendaCollapsed, onToggle: toggleAgenda } : undefined;
   const photoSummaryThemes: Partial<Record<string, PlannerControls['agendaSummaryTheme']>> = {
@@ -212,7 +206,8 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
     'mint-sneakers': { ink: '#42685E', rule: '#C9DCD1', accent: '#548978' },
   };
   const agendaSummaryTheme = photoSummaryThemes[design] ?? colorCalendar(design);
-  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive };
+  const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive,
+    calendarIntro: agendaVisible ? calendarIntro : undefined };
   // Non-illustrated papers extend 24pt below the shell. Measure tab clearance
   // from the shell edge even when the opening hint is dismissed.
   const paperBleed = illustrated || basicCream ? 0 : 24;
@@ -242,16 +237,43 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
       setPaperSize(previous => previous.width === size.width && previous.height === size.height ? previous : size);
     }} />}
     {lastVisibleSize && <CompactCalendarWidgetSync design={design} today={date} />}
-    <AgendaGuideEnabled.Provider value={hintEligible && calendarCentered && !plansOpen && !plansHintVisible && keyboardHeight === 0}>
+    <AgendaGuideEnabled.Provider value={agendaVisible && !calendarIntro && !hintVisible && !plansHintVisible}>
     <PlanAccentContext.Provider value={noteStyle.accent}><PlanContext.Provider value={plans}>{paperWidth > 0 && paperSize.height > 0 ? <ScrollView key={lastVisibleSize ? panelHeight : undefined} ref={scroll} testID="calendar-note-scroll" contentOffset={calendarOffset} onScroll={onCalendarScroll} onScrollBeginDrag={event => {
         notesDrag.current = true;
-        userDrag.current = Math.abs(event.nativeEvent.contentOffset.y - panelHeight) <= 4;
+        // A second drag can continue an unfinished swipe before the calendar snaps back.
+        const y = event.nativeEvent.contentOffset.y;
+        userDrag.current = y > 4 && y < panelHeight + expandedOffset - 4;
       }} scrollEventThrottle={16} style={lastVisibleSize ? { position: 'absolute', top: 0, left: 0, width: paperWidth, height: calendarHeight } : { flex: 1 }} showsVerticalScrollIndicator={false} snapToOffsets={keyboardHeight > 0 ? undefined : [0, panelHeight, panelHeight + expandedOffset]} decelerationRate="fast" disableIntervalMomentum bounces={false} directionalLockEnabled keyboardShouldPersistTaps="handled" scrollEnabled={visible && keyboardHeight === 0} keyboardDismissMode="none" automaticallyAdjustKeyboardInsets={false} contentInsetAdjustmentBehavior="never">
-    <CalendarPlansPanel theme={noteStyle} plans={plans} onSave={setPlans} month={month} open={plansOpen} topInset={Math.max(0, insets.top + 42 - rootTop)} maxHeight={panelHeight}/>
-    <GestureDetector gesture={calendarSwipe}><View collapsable={false} style={{ width: paperWidth, height: calendarHeight, overflow: 'hidden' }}><View style={{ width: paperWidth, height: paperSize.height }}>{freePhoto ? <FreePhotoCalendarPaper minimumHeadingTop={headingClearance} agendaControl={agendaControl} renderRange={renderRange} bottomInset={bottomInset + tabClearance} eventDates={eventDates} background design={design} width={paperWidth} height={Math.max(1, paperSize.height - hintSpace)} month={month} today={date} diaries={displayDiaries} onSelectDate={onSelectDate} onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} /> : illustrated ? <HeroIllustrationCalendar selectedDate={selectedDate} tabAccent={tabAccent} planner={rangeControls} linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} bottomInset={bottomInset + hintSpace + tabClearance} themeId={themeId} onMoveMonth={delta => { if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); }} topInset={Math.max(insets.top, headingClearance)} width={paperWidth} height={paperSize.height} month={month} today={date} diaries={displayDiaries} eventDates={eventDates} onSelectDate={onSelectDate} /> : <CalendarPaper agendaControl={agendaControl} renderRange={renderRange} viewportHeight={calendarHeight} paperCenterProgress={paperCenterProgress} design={paperDesign} month={month} today={date} diaries={displayDiaries} eventDates={eventDates} onSelectDate={onSelectDate} layoutWidth={paperWidth} layoutHeight={Math.max(1, paperSize.height - hintSpace - paperBottomInset)} wallpaper onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />}</View>{plansHintVisible && <CalendarNotesHint edge="top" inset={plansHintTop} ink={noteStyle.ink} paper={noteStyle.paper} onOpen={openPlans} />}{hintVisible && <CalendarNotesHint inset={bottomInset} ink={noteStyle.ink} paper={noteStyle.paper} onOpen={openNotes} />}</View></GestureDetector>
+    <CalendarPlansPanel theme={noteStyle} plans={plans} onSave={setPlans} month={month} open={plansOpen}
+      onTutorialComplete={returnFromPlans} topInset={Math.max(0, insets.top + 42 - rootTop)} maxHeight={panelHeight}/>
+    <GestureDetector gesture={calendarSwipe}>
+      <View collapsable={false} style={{ width: paperWidth, height: calendarHeight, overflow: 'hidden' }}>
+        <View style={{ width: paperWidth, height: paperSize.height, paddingTop: illustrated || freePhoto ? 0 : plansClearance }}>
+          {freePhoto ? <FreePhotoCalendarPaper minimumHeadingTop={Math.max(headingClearance, plansClearance)}
+            agendaControl={agendaControl} renderRange={renderRange} bottomInset={bottomInset + tabClearance}
+            eventDates={eventDates} background design={design} width={paperWidth} height={Math.max(1, paperSize.height - hintSpace)}
+            month={month} today={date} diaries={displayDiaries} onSelectDate={onSelectDate}
+            onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />
+          : illustrated ? <HeroIllustrationCalendar selectedDate={selectedDate} tabAccent={tabAccent} planner={rangeControls}
+            linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} bottomInset={bottomInset + hintSpace + tabClearance}
+            themeId={themeId} onMoveMonth={delta => { if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); }}
+            topInset={Math.max(insets.top, headingClearance, plansClearance)} width={paperWidth} height={paperSize.height}
+            month={month} today={date} diaries={displayDiaries} eventDates={eventDates} onSelectDate={onSelectDate} />
+          : <CalendarPaper agendaControl={agendaControl} renderRange={renderRange} viewportHeight={calendarHeight}
+            paperCenterProgress={paperCenterProgress} design={paperDesign} month={month} today={date} diaries={displayDiaries}
+            eventDates={eventDates} onSelectDate={onSelectDate} layoutWidth={paperWidth}
+            layoutHeight={Math.max(1, paperSize.height - hintSpace - plansClearance - paperBottomInset)}
+            wallpaper onPreviousMonth={onPreviousMonth} onNextMonth={onNextMonth} />}
+        </View>
+        {plansHintVisible && <CalendarNotesHint edge="top" inset={plansHintTop} ink={noteStyle.ink} paper={noteStyle.paper} onOpen={openPlans} />}
+        {hintVisible && <CalendarNotesHint inset={illustrated || freePhoto ? bottomInset + tabClearance : paperBottomInset}
+          ink={noteStyle.ink} paper={noteStyle.paper} onOpen={openNotes} />}
+      </View>
+    </GestureDetector>
     <View style={!notesRevealed && { opacity: 0 }} pointerEvents={notesRevealed ? 'auto' : 'none'}
       accessibilityElementsHidden={!notesRevealed} importantForAccessibility={notesRevealed ? 'auto' : 'no-hide-descendants'}>
-      <HeroCalendarNote design={design} height={noteHeight} bottomInset={keyboardHeight > 0 ? 0 : bottomInset} keyboardVisible={keyboardHeight > 0} onFocus={openNotes} />
+      <HeroCalendarNote design={design} active={notesRevealed && hintEligible} height={noteHeight}
+        bottomInset={keyboardHeight > 0 ? 0 : bottomInset} keyboardVisible={keyboardHeight > 0} onFocus={openNotes} />
     </View>
     {keyboardHeight > 0 && <View pointerEvents="none" style={{ height: keyboardHeight + 56, backgroundColor: noteStyle.paper }} />}
     </ScrollView> : null}</PlanContext.Provider></PlanAccentContext.Provider>

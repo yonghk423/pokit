@@ -19,5 +19,5 @@ export type PlanAction = keyof typeof planFields;
 export type PlanField = (typeof planFields)[PlanAction][number] | 'constraint' | 'saved_link';
 export const planVenueFields = new Set<PlanField>(['workspace', 'meeting_place', 'cafe', 'meal', 'facility', 'outing', 'venue', 'pickup_location']);
 export type PlanItem = { field: PlanField; name: string; detail: string; url: string | null; source?: { name: string; url: string }; missing?: boolean };
-export type PlanCard = { items: PlanItem[]; question: string; needsArea?: boolean; workspaceFallback?: boolean };
+export type PlanCard = { items: PlanItem[]; question: string; needsArea?: boolean; workspaceFallback?: boolean; mealFallback?: boolean };
 export type PlanInput = { title: string; date: string; time: string; location?: string; savedUrl?: string; clarification?: string };

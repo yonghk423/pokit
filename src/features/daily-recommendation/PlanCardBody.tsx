@@ -38,7 +38,7 @@ export function PlanCardBody({ card, location, failed, busy, ink, muted, rule, o
         </View>}
       </View>;
     })}
-    {card?.workspaceFallback && !busy && <Pressable accessibilityRole="button" style={styles.planRetryButton}
+    {(card?.workspaceFallback || card?.mealFallback) && !failed && !busy && <Pressable accessibilityRole="button" style={styles.planRetryButton}
       onPress={() => request()} accessibilityLabel={t('assistant.planRetryAction')}>
       <ThemedText style={{color: ink, paddingVertical:12, textDecorationLine:'underline'}}>{t('assistant.planRetryAction')}</ThemedText>
     </Pressable>}

@@ -4,6 +4,8 @@ import { Path } from 'react-native-svg';
 import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import * as Clipboard from 'expo-clipboard';
 import { HeroCalendarNote } from './HeroCalendarNote';
+import { clearPokitLocalStorage, localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { initializeDiaryWritingGuide, markCalendarPanelOpened } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { readIndependentNotes, saveIndependentNotes, readCalendarNotes } from '../model/calendarNotes';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
@@ -18,10 +20,51 @@ jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'ko', t:
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 jest.mock('@shared/ui/themed-text-input', () => ({ ThemedTextInput: jest.requireActual('react-native').TextInput }));
 jest.mock('@shared/lib/ui-font', () => ({ useEffectiveAppFontId: () => 'default', useAppFontSizeScale: () => 1 }));
-jest.mock('@shared/lib/storage/localStorageClient', () => {
-  const data = new Map();
-  return { localStorageClient: { listKeys: (prefix: string) => [...data.keys()].filter(key => key.startsWith(prefix)), getJson: (key: string) => data.get(key), setJson: (key: string, value: unknown) => data.set(key, value) } };
+afterEach(clearPokitLocalStorage);
+
+it('walks through the real note tabs without creating content and remembers completion', () => {
+  initializeDiaryWritingGuide();
+  saveIndependentNotes([]);
+  const key = 'pokit:calendar-notes-tutorial:v1';
+  const props = { active: true, design: 'basic-cream', height: 650, onFocus: jest.fn() };
+  let tree!: ReactTestRenderer;
+  const find = (testID: string) => tree.root.findByProps({ testID });
+  const next = () => act(() => find('calendar-tutorial-next').props.onPress());
+  try {
+    act(() => { tree = create(<HeroCalendarNote {...props} />); });
+    expect(localStorageClient.getJson(key)).toBeNull();
+    act(() => markCalendarPanelOpened('notes'));
+    expect(find('calendar-tutorial-note')).toBeDefined();
+    act(() => tree.update(<HeroCalendarNote {...props} keyboardVisible />));
+    expect(tree.root.findAllByProps({ testID: 'calendar-tutorial-note' })).toHaveLength(0);
+    act(() => tree.update(<HeroCalendarNote {...props} />));
+    next();
+    expect(find('calendar-tutorial-todo')).toBeDefined();
+    expect(find('calendar-mode-todo').props.accessibilityState.selected).toBe(true);
+    next();
+    expect(find('calendar-tutorial-link')).toBeDefined();
+    expect(find('calendar-mode-link').props.accessibilityState.selected).toBe(true);
+    next();
+    expect(readIndependentNotes()).toEqual([]);
+    expect(localStorageClient.getJson(key)).toBe(true);
+    act(() => tree.update(<HeroCalendarNote {...props} key="reopen" />));
+    expect(tree.root.findAllByProps({ testID: 'calendar-tutorial-note' })).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+  }
 });
+
+it('never coaches an empty note panel on an upgraded install', () => {
+  localStorageClient.setItemRaw('pokit:calendar-notes-opened-v1', 'opened');
+  initializeDiaryWritingGuide();
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<HeroCalendarNote active design="basic-cream" height={650} onFocus={jest.fn()} />); });
+    expect(tree.root.findByProps({ testID: 'calendar-mode-note' })).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'calendar-tutorial-note' })).toHaveLength(0);
+  } finally { act(() => tree?.unmount()); }
+});
+
 it('persists writing across remount and theme changes, and switches notes without losing text', () => {
   saveIndependentNotes([]);
   const props = { monthKey: '2026-11', design: 'city-animation-05', height: 400, onFocus: jest.fn() };

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { migrateLegacyStorageKeys } from './migrateLegacyStorageKeys';
+import { STORAGE_MIGRATION_FLAG_KEY } from './storageKeys';
 
 type StorageLike = {
   readonly length?: number;
@@ -14,6 +15,8 @@ type StorageLike = {
 const memoryStorage = new Map<string, string>();
 const isWeb = Platform.OS === 'web';
 let nativeCacheReady = false;
+let migrationFlagCreatedAtLaunch = false;
+let nativeReadFailed = false;
 let nativeInitPromise: Promise<void> | null = null;
 const pendingNativeWrites = new Set<Promise<void>>();
 /** 초기화 이후 늦게 끝나는 쓰기가 디스크를 덮어쓰지 않도록 세대를 올린다. */
@@ -93,7 +96,7 @@ export async function initLocalStorageClient(): Promise<void> {
 
   nativeInitPromise = (async () => {
     try {
-      await migrateLegacyStorageKeys();
+      migrationFlagCreatedAtLaunch = await migrateLegacyStorageKeys();
       // A terminated Drive restore must never leave half of a date applied.
       const pendingDriveRestore = await AsyncStorage.getItem('pokit:drive-restore-pending');
       if (pendingDriveRestore) {
@@ -116,7 +119,8 @@ export async function initLocalStorageClient(): Promise<void> {
         }
       }
     } catch {
-      // ignore
+      // An empty cache after a failed read is not evidence of a new installation.
+      nativeReadFailed = true;
     } finally {
       nativeCacheReady = true;
       nativeInitPromise = null;
@@ -124,6 +128,12 @@ export async function initLocalStorageClient(): Promise<void> {
   })();
 
   return nativeInitPromise;
+}
+
+/** Check immediately after hydration, before the app saves its default settings. */
+export function hasExistingAppData(): boolean {
+  return nativeReadFailed || localStorageClient.listKeys().some(key =>
+    isPokitStorageKey(key) && !(migrationFlagCreatedAtLaunch && key === STORAGE_MIGRATION_FLAG_KEY));
 }
 
 export async function flushLocalStorageClientWrites(): Promise<void> {

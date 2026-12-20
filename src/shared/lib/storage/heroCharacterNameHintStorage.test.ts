@@ -1,12 +1,15 @@
 import { localStorageClient } from './localStorageClient';
+import { FIRST_INSTALL_GUIDES_KEY, initializeFirstInstallGuides } from './firstInstallGuides';
 import { completeHeroCardEditHint, HERO_CARD_EDIT_HINT_KEY } from './heroCardEditHintStorage';
 import { completeHeroCharacterNameHint, HERO_CHARACTER_NAME_HINT_KEY, initializeHeroCharacterNameHint, isHeroCharacterNameHintPending, subscribeHeroCharacterNameHint } from './heroCharacterNameHintStorage';
 
 beforeEach(() => {
+  initializeFirstInstallGuides();
   localStorageClient.removeItem(HERO_CHARACTER_NAME_HINT_KEY);
   localStorageClient.setItemRaw(HERO_CARD_EDIT_HINT_KEY, 'pending');
 });
 afterEach(() => {
+  localStorageClient.removeItem(FIRST_INSTALL_GUIDES_KEY);
   localStorageClient.removeItem(HERO_CHARACTER_NAME_HINT_KEY);
   localStorageClient.removeItem(HERO_CARD_EDIT_HINT_KEY);
 });

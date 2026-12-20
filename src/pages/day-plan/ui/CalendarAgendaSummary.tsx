@@ -1,12 +1,16 @@
 import { WeeklyAgendaCount, WeeklyAgendaTabs, weeklyAgendaCounts } from './WeeklyAgendaTabs';
+import { calendarConnectionHint, CalendarIntroGuide } from './DiaryWritingGuide';
+import { useAppPresentationReady } from '@shared/lib/app-presentation';
+import { finishCalendarIntroStep, type CalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { recordGuideShown } from '@shared/lib/storage/firstInstallGuides';
 import { AgendaEventFields } from './AgendaEventFields';
 import { diarySheetBackground } from '@shared/config/theme';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { ImportantEventStar } from './EventStar';
 import { ThemedText } from '@shared/ui/themed-text';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View, type AppStateStatus } from 'react-native';
 import { AppModal } from '@shared/ui/app-modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@shared/lib/i18n';
@@ -18,7 +22,41 @@ import { formatPlannerAgendaRange, type PlannerControls } from '../model/illustr
 
 type Props = { linkedEvents?: DeviceEvent[]; controls: PlannerControls; today: Date; bottom?: number; accent: string; onAdd?: () => void; tab?: PlannerCalendarTab; onTabChange?: (tab: PlannerCalendarTab) => void };
 
-export function CalendarAddIcon({ ink, ring = ink }: { ink: string; ring?: string }) {
+// The inline header is also mounted for measurement when the compact bar is visible.
+export function useCalendarIntro<T extends CalendarIntroStep>(step?: T) {
+  const ready = useAppPresentationReady();
+  useEffect(() => {
+    if (!ready || !step) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = (state: AppStateStatus) => {
+      clearTimeout(timer);
+      if (state === 'active') {
+        recordGuideShown(step);
+        timer = setTimeout(() => finishCalendarIntroStep(step), 7000);
+      }
+    };
+    update(AppState.currentState ?? 'active');
+    const subscription = AppState.addEventListener('change', update);
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [ready, step]);
+  return ready ? step : undefined;
+}
+
+export function CalendarQuickAddButton({ ink, ring, onPress, guide, compact, visible = true }: {
+  ink: string; ring?: string; onPress: () => void; guide?: Exclude<CalendarIntroStep, 'period'>; compact?: boolean; visible?: boolean;
+}) {
+  const { t } = useTranslation();
+  return <>
+    <Pressable testID={visible ? 'calendar-quick-add' : undefined} accessibilityRole="button"
+      accessibilityLabel={t('calendar.range.add')} accessibilityHint={guide === 'quickAdd' ? t('comicDay.writingGuide.quickAdd') : undefined}
+      onPress={onPress} style={styles.close}>
+      <CalendarAddIcon ink={ink} ring={ring} />
+    </Pressable>
+    {guide && <CalendarIntroGuide key={guide} step={guide} compact={compact} />}
+  </>;
+}
+
+function CalendarAddIcon({ ink, ring = ink }: { ink: string; ring?: string }) {
   return <Svg accessible={false} width={26} height={26} viewBox="0 0 26 26">
     <Path d="M15.6 2.3C10.4 1.1 5.1 4.1 3.2 9.1C1.4 13.3 2.3 19 6.6 22.1C10.4 25 16 24.7 20.1 21.6C24.1 18.4 25 12.6 22.9 8.1C21.6 5.2 18.7 3.2 15.2 2.8" fill="none" stroke={ring} strokeWidth={1.25} strokeLinecap="round" />
     <Path d="M12.4 6.9Q12 6.4 11.8 7.3C11.6 10.5 12.3 15.4 12.1 19.1Q12.5 20.2 13.4 19.2C13.8 15.6 13.1 10.7 13.2 7.6Q13.1 7 12.4 6.9Z" fill={ink} />
@@ -49,6 +87,8 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
   const textColor = { color: palette.ink };
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const guide = useCalendarIntro(onAdd && !controls.agendaCollapsed && controls.calendarIntro !== 'period' && (!open || controls.calendarIntro === 'connect')
+    ? controls.calendarIntro : undefined);
   const [localTab, setLocalTab] = useState<PlannerCalendarTab>();
 
   const days = useMemo(() => buildWeekCalendarRow(today), [today]);
@@ -71,9 +111,10 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
       style={[styles.summary, { borderColor: buttonPalette.rule, backgroundColor: controls.agendaSummaryTheme?.paper }, bottom !== undefined && { position: 'absolute', left: 16, right: 16, bottom }]}>
 
         <Pressable testID="calendar-agenda-summary" accessibilityRole="button" accessibilityState={{ expanded: open }}
+          accessibilityHint={guide === 'connect' ? t(calendarConnectionHint) : undefined}
           accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => setOpen(true)}>
           <AgendaListIcon color={buttonPalette.ink} />
-          <View style={styles.summaryLabels}>
+          <View style={[styles.summaryLabels, guide && { opacity: 0 }]}>
             <View style={styles.range}>
               <Svg width="100%" height={9} viewBox="0 0 100 9" preserveAspectRatio="none" style={styles.marker}>
                 <Path d="M2 5 Q49 1 98 4" stroke={highlight} strokeOpacity={0.34} strokeWidth={7} strokeLinecap="round" fill="none" />
@@ -86,9 +127,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
             ) : <ThemedText style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>}
           </View>
         </Pressable>
-        {onAdd && <Pressable testID="calendar-quick-add" accessibilityRole="button" accessibilityLabel={t('calendar.range.add')} onPress={onAdd} style={styles.close}>
-          <CalendarAddIcon ink={buttonPalette.ink} ring={buttonPalette.accent} />
-        </Pressable>}
+        {onAdd && <CalendarQuickAddButton ink={buttonPalette.ink} ring={buttonPalette.accent} onPress={onAdd} guide={guide} compact />}
     </View>
     {open && <AppModal visible transparent nativeAnimation="slide" onRequestClose={() => setOpen(false)}>
       <View style={styles.overlay}>
@@ -108,6 +147,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}>
             <WeeklyAgendaTabs entries={orderedEvents} tab={onTabChange ? tab : localTab} onTabChange={onTabChange ?? setLocalTab} beforeOpenSettings={() => setOpen(false)}
+              guideConnections={guide === 'connect'}
               ink={palette.ink} rule={palette.rule} renderEntry={({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
               <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>
                 <AgendaEventFields date={date} todayKey={todayKey} event={event} dateStyle={[styles.count, textColor]}

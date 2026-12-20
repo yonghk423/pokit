@@ -1,6 +1,7 @@
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import type { CalendarPlan } from './calendarRangePlans';
+import type { CalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
 
 export const plannerPeriods = [
   { days: 1, label: '1D' }, { days: 7, label: '1W' }, { days: 14, label: '2W' },
@@ -14,6 +15,7 @@ export type PlannerControls = {
   agendaActionsTheme?: { paper: string; ink: string; rule: string; accent: string };
   layoutKey?: string;
   onQuickEditorActive?: (active: boolean) => void;
+  calendarIntro?: CalendarIntroStep;
   agendaCollapsed?: boolean;
   onToggleAgenda?: () => void;
   period: PlannerPeriod;

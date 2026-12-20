@@ -5,7 +5,7 @@ import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { flushLocalStorageClientWrites, localStorageClient as storage } from '@shared/lib/storage/localStorageClient';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 import { isPublicRecommendationUrl } from '../../../supabase/functions/daily-recommendation/publicRecommendationUrl';
-import type { PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
+import { planVenueFields, type PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 import { assistantLocationChoiceKey } from './cache';
 import { fetchRecommendationCacheRevision } from './cachePolicy';
 import { matchesPlanSignature, planAgenda, planWeekDates, type PlanEntry } from './planSources';
@@ -14,7 +14,10 @@ import { recommendationActivityKey, trackRecommendation } from './recommendation
 
 export { planSignature } from './planSources';
 
-type StoredPlan = { signature: string; date: string; clarification?: string; card?: PlanCard };
+type StoredPlan = {
+  signature: string; date: string; clarification?: string; card?: PlanCard;
+  retainedCard?: PlanCard; refreshOnEntry?: boolean;
+};
 type Plans = Record<string, StoredPlan>;
 type Retry = { id: string; clarification?: string };
 const listeners = new Set<() => void>();
@@ -23,13 +26,30 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 const revisionKey = 'pokit:assistant:plan-card-policy:v2';
-const keyFor = (locale: string) =>
-  'pokit:assistant:plan-cards:v2:' + (storage.getJson<number>(revisionKey) ?? 0) + ':' + locale;
+const keyFor = (locale: string, revision = storage.getJson<number>(revisionKey) ?? 0) =>
+  'pokit:assistant:plan-cards:v2:' + revision + ':' + locale;
 
-async function selectPlanRevision() {
+async function selectPlanRevision(locale: string, today: string, week: string[]) {
   try {
     const revision = await fetchRecommendationCacheRevision();
     if (storage.getJson<number>(revisionKey) === revision) return;
+    // Past visits keep their links. Today's and upcoming cards still refresh,
+    // but their last successful result stays visible if the request fails.
+    const old = storage.getJson<Plans>(keyFor(locale)) ?? {};
+    const nextKey = keyFor(locale, revision);
+    const next = storage.getJson<Plans>(nextKey) ?? {};
+    for (const event of planAgenda.read(week)) {
+      if (next[event.id]) continue;
+      const saved = old[event.id];
+      const card = saved?.card ?? saved?.retainedCard;
+      if (!card || !matchesPlanSignature(saved.signature, event.signature)) continue;
+      if (!card.items.some(item => !item.missing && planVenueFields.has(item.field) &&
+          !(item.field === 'workspace' && card.workspaceFallback) && !(item.field === 'meal' && card.mealFallback) &&
+          isPublicRecommendationUrl(item.url))) continue;
+      const base = { signature: event.signature, date: event.date, clarification: saved.clarification };
+      next[event.id] = event.date < today ? { ...base, card } : { ...base, retainedCard: card, refreshOnEntry: true };
+    }
+    if (Object.keys(next).length) storage.setJson(nextKey, next);
     storage.setJson(revisionKey, revision);
     listeners.forEach(listener => listener());
   } catch (error) {
@@ -69,7 +89,8 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
   const dates = planWeekDates(now);
   const current = planAgenda.read(dates).filter(event => !retry || retry.id === event.id);
   if (!current.length) return;
-  await selectPlanRevision();
+  const today = getLocalDateKey(now);
+  await selectPlanRevision(locale, today, dates);
   const key = keyFor(locale);
   const records = storage.getJson<Plans>(key) ?? {};
   function publish(records: Plans) {
@@ -85,11 +106,10 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
   const revisit = allowed() && current.some(event => records[event.id]?.card?.needsArea);
   const recoveredArea = revisit ? await readNearbyArea() : '';
   function needsRequest(event: PlanEntry, saved?: StoredPlan) {
-    return !!retry || !matchesPlanSignature(saved?.signature, event.signature) || !!(saved?.card?.needsArea && recoveredArea);
+    return !!retry || !!saved?.refreshOnEntry || !matchesPlanSignature(saved?.signature, event.signature) || !!(saved?.card?.needsArea && recoveredArea);
   }
   const changed = current.filter(event => needsRequest(event, records[event.id]));
   if (!changed.length) return;
-  const today = getLocalDateKey(now);
   await trackRecommendation(recommendationActivityKey('plans', locale, today), async () => {
     const area = recoveredArea || (allowed() ? await readNearbyArea() : '');
     async function prepare(event: PlanEntry) {
@@ -101,9 +121,10 @@ async function refresh(now: Date, locale: ReturnType<typeof getAppLocale>, retry
       const latest = storage.getJson<Plans>(key) ?? {};
       const existing = latest[id];
       if (!needsRequest(event, existing)) return;
-      const clarification = retry?.clarification?.trim().slice(0, 180) ||
-        (matchesPlanSignature(existing?.signature, signature) ? existing?.clarification : undefined);
-      latest[id] = { signature, date, clarification };
+      const prior = matchesPlanSignature(existing?.signature, signature) ? existing : undefined;
+      const clarification = retry?.clarification?.trim().slice(0, 180) || prior?.clarification;
+      const retainedCard = clarification === prior?.clarification ? prior?.card ?? prior?.retainedCard : undefined;
+      latest[id] = { signature, date, clarification, retainedCard };
       publish(latest);
       try {
         await flushLocalStorageClientWrites();

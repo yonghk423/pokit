@@ -1,15 +1,13 @@
+import type { CalendarNotificationTrigger, NotificationRequest } from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 import { t } from '@shared/lib/i18n';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { kstDayKey } from './cache';
 
 export const reminderId = 'diary-assistant-daily';
 const storageKey = 'pokit:diary-assistant:reminder-time';
 const enabledKey = 'pokit:diary-assistant:reminder-enabled';
 const androidPromptKey = 'pokit:diary-assistant:android-permission-requested';
 export const defaultReminderTime = '08:00';
-// One-off alarms let each day carry its own recommendation; the app extends this window whenever it opens.
-const horizonDays = 14;
 const validTime = (time: unknown): time is string => typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 const isReminder = (id: string) => id === reminderId || id.startsWith(reminderId + ':');
 
@@ -28,15 +26,33 @@ function isUndecided(permission: import('expo-notifications').NotificationPermis
   return permission.status === 'undetermined';
 }
 
+async function scheduledReminders(notifications: Notifications) {
+  const requests = await notifications.getAllScheduledNotificationsAsync();
+  return requests.filter(request => isReminder(request.identifier));
+}
+
+// Expo returns the daily trigger as a repeating calendar on iOS and as "daily" on Android.
+function matchesDailyTime(trigger: NotificationRequest['trigger'] | CalendarNotificationTrigger, time: string) {
+  if (!trigger || !('type' in trigger)) return false;
+  const [hour, minute] = time.split(':').map(Number);
+  if (trigger.type === 'daily') return trigger.hour === hour && trigger.minute === minute;
+  if (trigger.type !== 'calendar' || !trigger.repeats || !('dateComponents' in trigger)) return false;
+  const parts = trigger.dateComponents;
+  return parts?.hour === hour && parts.minute === minute &&
+    parts.weekday == null && parts.day == null && parts.month == null && parts.year == null;
+}
+
 async function readReminderState() {
   const notifications = nativeNotifications();
-  const [requests, permission] = await Promise.all([
-    notifications.getAllScheduledNotificationsAsync(),
+  const [scheduled, permission] = await Promise.all([
+    scheduledReminders(notifications),
     notifications.getPermissionsAsync(),
   ]);
-  const scheduled = requests.filter(request => isReminder(request.identifier));
+  const primary = scheduled.find(request => request.identifier === reminderId);
   const saved = localStorageClient.getItemRaw(storageKey);
-  const time = scheduled.map(request => request.content.data?.time).find(validTime);
+  // A previous migration may have installed the new time before deleting older dated requests.
+  const primaryTime = primary?.content.data?.time;
+  const time = validTime(primaryTime) ? primaryTime : scheduled.map(request => request.content.data?.time).find(validTime);
   const preference = localStorageClient.getJson<boolean>(enabledKey);
   // Older installs kept the last time after turning reminders off.
   const enabled = preference ?? (!validTime(saved) || scheduled.length > 0);
@@ -44,7 +60,8 @@ async function readReminderState() {
     localStorageClient.setJson(enabledKey, enabled);
   }
   return {
-    scheduled: scheduled.length > 0,
+    scheduled,
+    primary,
     granted: permission.granted,
     reminder: {
       enabled,
@@ -65,50 +82,19 @@ function updateReminder<T>(run: () => Promise<T>): Promise<T> {
   return result;
 }
 
-async function cancelScheduled(notifications: Notifications) {
-  const requests = await notifications.getAllScheduledNotificationsAsync();
-  const ids = new Set([reminderId, ...requests.map(request => request.identifier).filter(isReminder)]);
-  await Promise.all([...ids].map(id => notifications.cancelScheduledNotificationAsync(id)));
+async function cancelRequests(requests: NotificationRequest[]) {
+  const notifications = nativeNotifications();
+  await Promise.all(requests.map(request => notifications.cancelScheduledNotificationAsync(request.identifier)));
 }
 
 export function cancelReminder() {
   return updateReminder(async () => {
-    if (Platform.OS !== 'web') await cancelScheduled(nativeNotifications());
+    if (Platform.OS !== 'web') await cancelRequests(await scheduledReminders(nativeNotifications()));
     localStorageClient.setJson(enabledKey, false);
   });
 }
 
-export function upcomingReminderDates(time: string, now = new Date(), count = horizonDays) {
-  const [hour, minute] = time.split(':').map(Number);
-  const first = new Date(now);
-  first.setHours(hour, minute, 0, 0);
-  if (first <= now) first.setDate(first.getDate() + 1);
-  return Array.from({ length: count }, (_, i) => {
-    const date = new Date(first);
-    date.setDate(first.getDate() + i);
-    return date;
-  });
-}
-
-async function scheduleDates(notifications: Notifications, time: string) {
-  await cancelScheduled(notifications);
-  const dates = upcomingReminderDates(time);
-  for (const [index, date] of dates.entries()) {
-    const day = kstDayKey(date);
-    await notifications.scheduleNotificationAsync({
-      identifier: index === 0 ? reminderId : `${reminderId}:${day}`,
-      content: {
-        title: t('assistant.notificationTitle'),
-        body: t('assistant.notificationBody'),
-        sound: 'default',
-        data: { type: reminderId, time },
-      },
-      trigger: { type: notifications.SchedulableTriggerInputTypes.DATE, date, channelId: reminderId },
-    });
-  }
-}
-
-async function scheduleEnabledReminder(time: string, prompt: 'manual' | 'startup' | 'silent') {
+async function scheduleEnabledReminder(time: string, prompt: 'manual' | 'startup' | 'silent', existing?: NotificationRequest[]) {
   if (!validTime(time)) throw Error('invalid_time');
   const notifications = nativeNotifications();
   if (Platform.OS === 'android') {
@@ -124,7 +110,19 @@ async function scheduleEnabledReminder(time: string, prompt: 'manual' | 'startup
   }
   if (!permission.granted) return false;
 
-  const schedule = () => scheduleDates(notifications, time);
+  const scheduled = existing ?? await scheduledReminders(notifications);
+  const [hour, minute] = time.split(':').map(Number);
+  // Reuse the original ID so changing the time replaces the pending alarm without a cancellation gap.
+  const schedule = () => notifications.scheduleNotificationAsync({
+    identifier: reminderId,
+    content: {
+      title: t('assistant.notificationTitle'),
+      body: t('assistant.notificationBody'),
+      sound: 'default',
+      data: { type: reminderId, time },
+    },
+    trigger: { type: notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: reminderId },
+  });
   try {
     await schedule();
   } catch (error) {
@@ -144,6 +142,8 @@ async function scheduleEnabledReminder(time: string, prompt: 'manual' | 'startup
   }
   localStorageClient.setItemRaw(storageKey, time);
   localStorageClient.setJson(enabledKey, true);
+  // Only remove old one-off alarms after the OS has accepted their replacement.
+  await cancelRequests(scheduled.filter(request => request.identifier !== reminderId));
   return true;
 }
 
@@ -155,20 +155,16 @@ export function scheduleReminder(time: string, { askPermission = true } = {}) {
 export function ensureDefaultReminder({ requestIfUndecided = false } = {}) {
   return updateReminder(async () => {
     if (Platform.OS === 'web') return;
-    const { reminder, scheduled, granted } = await readReminderState();
+    const { reminder, scheduled, primary, granted } = await readReminderState();
     if (!reminder.enabled || reminder.blocked) return;
-    if (granted && scheduled) return;
     if (!granted && !requestIfUndecided) return;
-    return scheduleEnabledReminder(reminder.time, requestIfUndecided ? 'startup' : 'silent');
-  });
-}
-
-/** Extends an enabled reminder without prompting. The message stays the same so a new recommendation does not send another alert. */
-export function refreshReminder() {
-  return updateReminder(async () => {
-    if (Platform.OS === 'web') return;
-    const { reminder, scheduled, granted } = await readReminderState();
-    if (!scheduled || !reminder.enabled || !granted) return;
-    await scheduleDates(nativeNotifications(), reminder.time);
+    if (granted && primary && matchesDailyTime(primary.trigger, reminder.time)
+      && primary.content.title === t('assistant.notificationTitle')
+      && primary.content.body === t('assistant.notificationBody')) {
+      // Retry interrupted cleanup without replacing a healthy daily reminder.
+      await cancelRequests(scheduled.filter(request => request.identifier !== reminderId));
+      return;
+    }
+    return scheduleEnabledReminder(reminder.time, requestIfUndecided ? 'startup' : 'silent', scheduled);
   });
 }

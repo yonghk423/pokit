@@ -9,11 +9,10 @@ import { AppState, Platform } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
   assistantLocationChoiceKey,
-  kstDayKey,
   readWeekCache,
   readCachedDailyRecommendation,
 } from './cache';
-import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder';
+import { ensureDefaultReminder } from './reminder';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 const cooldownMs = 10 * 60_000;
@@ -22,18 +21,6 @@ const followUpDelaysMs = [10_000, 15_000, 20_000, 30_000, 30_000, 30_000];
 const running = new Set<string>();
 const timers = new Map<string, { timer: ReturnType<typeof setTimeout>; finish: () => void }>();
 const lastAttempt = new Map<string, number>();
-let lastReminderSync = '';
-
-async function maintainReminder(now: Date, requestIfUndecided: boolean) {
-  const scheduledNow = await ensureDefaultReminder({ requestIfUndecided });
-  const reminder = await readReminder();
-  if (!reminder?.enabled || reminder.blocked) return;
-  const key = kstDayKey(now) + reminder.time;
-  if (lastReminderSync === key) return;
-  lastReminderSync = key;
-  if (scheduledNow) return;
-  try { await refreshReminder(); } catch { lastReminderSync = ''; }
-}
 
 async function prepareDay(day: string, step = 0) {
   const cached = readCachedDailyRecommendation(day);
@@ -65,7 +52,7 @@ async function prepareDay(day: string, step = 0) {
 
 export async function prefetchDailyRecommendation(now = new Date(), { requestIfUndecided = false } = {}): Promise<void> {
   if (Platform.OS === 'web') return;
-  void maintainReminder(now, requestIfUndecided).catch(() => undefined);
+  void ensureDefaultReminder({ requestIfUndecided }).catch(() => undefined);
   prefetchExhibitions(getAppLocale(), now);
   if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) === null) return;
   const today = recommendationDay(now);
@@ -115,5 +102,4 @@ export function resetPrefetchState() {
   }
   timers.clear();
   lastAttempt.clear();
-  lastReminderSync = '';
 }

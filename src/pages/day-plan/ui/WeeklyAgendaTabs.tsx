@@ -8,6 +8,8 @@ import { contrastingForeground } from '@shared/lib/colorMath';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
+import { finishCalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { calendarConnectionHint, DiaryWritingGuide } from './DiaryWritingGuide';
 import type { PlannerAgendaEntry, PlannerCalendarTab } from '../model/linkedEventStars';
 
 const logos = {
@@ -54,6 +56,7 @@ export function WeeklyAgendaCount({ item, ink, textStyle, textTestID }: {
 }
 
 type Props = {
+  guideConnections?: boolean;
   entries: PlannerAgendaEntry[];
   village?: boolean;
   tab?: PlannerCalendarTab;
@@ -64,7 +67,7 @@ type Props = {
   renderEntry: (entry: PlannerAgendaEntry) => ReactNode;
 };
 
-export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry }: Props) {
+export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry, guideConnections }: Props) {
   const { t } = useTranslation();
   const appleConnected = useAppleCalendar(state => !state.disconnected && state.ids.length > 0);
   const googleConnected = useGoogleCalendar(state => !!state.email);
@@ -78,9 +81,15 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
       {sources.map(option => {
         const active = option === tab;
         const label = labels[option];
+        const highlight = guideConnections && (option === 'gmail' || (option === 'ios' && Platform.OS === 'ios'));
         return <Pressable key={option} testID={`weekly-agenda-tab-${option}`} accessibilityRole="tab"
           accessibilityLabel={label} accessibilityState={{ selected: active }}
-          onPress={() => { tapHaptic('select'); onTabChange(option); }}
+          accessibilityHint={highlight ? t(calendarConnectionHint) : undefined}
+          onPress={() => {
+            if (highlight) finishCalendarIntroStep('connect');
+            tapHaptic('select');
+            onTabChange(option);
+          }}
           style={styles.tab}>
           <View style={styles.tabFace}>
             {active && <Svg accessible={false} pointerEvents="none" width="100%" height="100%"
@@ -96,6 +105,7 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
               ? <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: ink }]}>{label}</ThemedText>
               : <AgendaSourceIcon source={option} ink={ink} />}
           </View>
+          {highlight && <DiaryWritingGuide step="ring" />}
         </Pressable>;
       })}
     </View>

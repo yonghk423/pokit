@@ -2,10 +2,12 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, View, useAnimatedValue } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { isHeroCardEditHintPending, subscribeHeroCardEditHint } from '@shared/lib/storage/heroCardEditHintStorage';
+import { useGuidePresentation } from './useGuidePresentation';
 
 /** Draw a short underline with the live pencil; card geometry stays fixed. */
 export function HeroEditPencil({ ink, enabled }: { ink: string; enabled: boolean }) {
   const pending = useSyncExternalStore(subscribeHeroCardEditHint, isHeroCardEditHintPending, () => false);
+  useGuidePresentation(enabled && pending ? 'edit' : undefined);
   const motion = useAnimatedValue(0);
   useEffect(() => {
     if (!enabled || !pending) return;

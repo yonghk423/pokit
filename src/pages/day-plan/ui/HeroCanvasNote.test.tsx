@@ -1,3 +1,17 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Path } from 'react-native-svg';
+import { AppAlert } from '@shared/lib/app-alert';
+import * as webLinks from '@shared/lib/url/openWebLink';
+import { Animated, PanResponder, Pressable, View, type PanResponderCallbacks } from 'react-native';
+import { PostItColorGrid } from '@shared/ui/post-it-color-palette';
+import { router } from 'expo-router';
+import { EventTitleField } from './EventTitleField';
+import { HeroCanvasNote } from './HeroCanvasNote';
+import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
+import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
+import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+import * as installGuides from '@shared/lib/storage/firstInstallGuides';
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: unknown }) => children }));
 let mockPro = false;
 jest.mock('react-native-purchases-ui', () => ({}));
@@ -19,17 +33,6 @@ jest.mock('./CalendarEventReveal', () => ({ CalendarEventReveal: ({ open, childr
 jest.mock('./HeroMiniMemo', () => ({ HeroMiniMemo: () => null }));
 jest.mock('./HeroMovablePocket', () => ({ HeroMovablePocket: () => null }));
 jest.mock('./HeroTrashIcon', () => ({ HeroTrashIcon: () => null }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Path } from 'react-native-svg';
-import { Animated, PanResponder, View, type PanResponderCallbacks } from 'react-native';
-import { PostItColorGrid } from '@shared/ui/post-it-color-palette';
-import { router } from 'expo-router';
-import { EventTitleField } from './EventTitleField';
-import { HeroCanvasNote } from './HeroCanvasNote';
-import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
-import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
-import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(() => null), setJson: jest.fn(), getItemRaw: jest.fn((key: string) => key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story'), setItemRaw: jest.fn(), removeItem: jest.fn() } }));
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: jest.fn() }));
@@ -54,16 +57,20 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('advances from the clip arrow to the dice guide when the user opens the writing area', () => {
+it('reveals the camera after the clip and the first guided dice roll only', () => {
+  jest.spyOn(installGuides, 'firstInstallGuidesEnabled').mockReturnValue(true);
   const key = 'pokit:diary-writing-guide:v1';
   let step = 'clip';
+  const photoKey = 'pokit:photo-add-guide:v1';
+  let photo: string | null = null;
   const read = jest.mocked(localStorageClient.getItemRaw);
   const write = jest.mocked(localStorageClient.setItemRaw);
   const previousRead = read.getMockImplementation()!;
   const previousWrite = write.getMockImplementation();
-  read.mockImplementation(name => name === key ? step : name === 'pokit:canvas-note:2026-12-13' ? null : previousRead(name));
+  read.mockImplementation(name => name === key ? step : name === photoKey ? photo : name === 'pokit:canvas-note:2026-12-13' ? null : previousRead(name));
   write.mockImplementation((name, value) => {
     if (name === key) step = value;
+    else if (name === photoKey) photo = value;
     else previousWrite?.(name, value);
   });
   let tree!: ReactTestRenderer;
@@ -79,7 +86,13 @@ it('advances from the clip arrow to the dice guide when the user opens the writi
     expect(tree.root.findByProps({ testID: 'diary-writing-guide-dice' })).toBeDefined();
     act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
     expect(step).toBe('done');
+    expect(photo).toBe('pending');
     expect(tree.root.findAllByProps({ testID: 'diary-writing-guide-dice' })).toHaveLength(0);
+    const handle = () => tree.root.findByProps({ testID: 'hero-canvas-clip-handle' }).props;
+    expect(handle().accessibilityState.expanded).toBe(false);
+    act(() => handle().onAccessibilityAction());
+    act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
+    expect(handle().accessibilityState.expanded).toBe(true);
   } finally {
     act(() => tree?.unmount());
     read.mockImplementation(previousRead);
@@ -181,9 +194,13 @@ it.each(['story', 'calendar', 'event'].flatMap(tab => [-1000, -40].map(distance 
   act(() => tree.root.findByProps({ testID: `hero-canvas-tab-${tab}` }).props.onPress());
   expect(top()).toBe(58);
   act(() => gesture.onPanResponderGrant!({} as any, {} as any));
-  act(() => gesture.onPanResponderMove!({} as any, { dy: 1000 } as any));
+  // Moving past the collapsed panel leaves just the 60-point handle area.
+  act(() => gesture.onPanResponderMove!({} as any, { dy: 524 } as any));
   expect(top()).toBe(582);
+  act(() => gesture.onPanResponderMove!({} as any, { dy: 1000 } as any));
+  expect(top()).toBe(740);
   act(() => gesture.onPanResponderRelease!({} as any, { dy: 1000, dx: 0, vy: 1 } as any));
+  expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:canvas-panel-lowered', true);
   expect(tree.root.findByProps({ testID: 'hero-canvas-clip-handle' }).props.accessibilityState.expanded).toBe(false);
   expect(localStorageClient.setItemRaw).not.toHaveBeenCalled();
   act(() => tree.unmount());
@@ -222,8 +239,6 @@ it('restores the expanded panel on another date without a collapsed first render
 });
 
 it('shows time controls only while editing and deletes only the confirmed event', () => {
-  const { AppAlert } = require('@shared/lib/app-alert');
-  const { saveCanvasEvents } = require('../model/heroCanvasEvents');
   const alert = jest.spyOn(AppAlert, 'alert').mockImplementation(() => {});
   const events = [{ id: 'one', title: 'First', time: '09:00' }, { id: 'two', title: 'Second' }];
   saveCanvasEvents('2026-11-11', events);
@@ -246,7 +261,6 @@ it('shows time controls only while editing and deletes only the confirmed event'
 
 it('places the return action inside the editing canvas and keeps it tappable above the input', () => {
   const back = jest.fn();
-  const { Pressable } = require('react-native');
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date="2026-11-14" ink="#222222" returnAction={<Pressable testID="note-back" onPress={back} />} />); });
   try {
@@ -336,8 +350,8 @@ it('opens the original product link from a saved calendar recommendation', async
   const saved = { name: '차 세트', description: '생일 선물', url: 'https://example.com/tea', linkLabel: 'assistant.viewProduct' as const };
   const event = { id: 'gift', title: saved.name, recommendation: saved };
   saveCanvasEvents(day, [event]);
-  const alert = jest.spyOn(require('@shared/lib/app-alert').AppAlert, 'alert');
-  const open = jest.spyOn(require('@shared/lib/url/openWebLink'), 'openWebLink').mockResolvedValue(true);
+  const alert = jest.spyOn(AppAlert, 'alert');
+  const open = jest.spyOn(webLinks, 'openWebLink').mockResolvedValue(true);
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date={day} ink="#222222" openEvents />); });
   try {
@@ -394,7 +408,7 @@ it('groups the selected month’s events by their saved dates and edits the corr
   saveCanvasEvents(earlier, [lunch, earlierEvent]);
   saveCanvasEvents(later, [{ id: 'party', title: 'Party' }]);
   saveCanvasEvents('2027-01-01', [{ id: 'next', title: 'Next month' }]);
-  const alert = jest.spyOn(require('@shared/lib/app-alert').AppAlert, 'alert').mockImplementation(() => {});
+  const alert = jest.spyOn(AppAlert, 'alert').mockImplementation(() => {});
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date={selected} ink="#222222" showMonthEvents enableImportant openEvents />); });
   const sections = () => tree.root.findByProps({ testID: 'hero-canvas-event-list' }).props.sections;

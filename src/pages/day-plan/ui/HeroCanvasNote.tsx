@@ -37,11 +37,10 @@ import { parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { t as translate, useTranslation } from '@shared/lib/i18n';
 import { EventTitleField } from './EventTitleField';
 import type { WebView } from 'react-native-webview';
-import { Image as NativeImage, Text } from 'react-native';
+import { Image as NativeImage, Text, Animated, PanResponder, FlatList, SectionList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Animated, PanResponder, FlatList, SectionList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker';
@@ -151,6 +150,37 @@ const CanvasEventList = memo(function CanvasEventList({ date, showMonth, dateFor
     keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 6 }} style={{ flex: 1, minHeight: 0 }} />;
 });
 
+function createClipGesture(
+  expansion: Animated.Value, travel: number, hiddenTravel: number, monthly: boolean,
+  settlePanel: (state: boolean | 'hidden', position: number) => void,
+) {
+  let start = 0;
+  let position = 0;
+  return PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
+    onPanResponderGrant: () => expansion.stopAnimation(value => { start = value; position = value; }),
+    onPanResponderMove: (_, gesture) => {
+      const offset = gesture.dy - start * (start < 0 ? hiddenTravel : travel);
+      position = Math.max(-1, Math.min(1, -offset / (offset > 0 ? hiddenTravel : travel)));
+      if (monthly) setMonthlyCanvasExpanded(position > 0.03);
+      expansion.setValue(position);
+    },
+    onPanResponderRelease: (_, { dx, dy }) => {
+      if (Math.abs(dy) < 5 && Math.abs(dx) < 5) {
+        settlePanel(start < 0.5, position);
+      } else if (dy >= 12 && (start <= 0 || position < -0.4)) {
+        settlePanel('hidden', position);
+      } else {
+        // Ignore the small reverse velocity that often occurs on finger lift.
+        settlePanel(Math.abs(dy) >= 12 ? dy < 0 && start >= 0 : start >= 0.5, position);
+      }
+    },
+    onPanResponderTerminate: () => settlePanel(position < -0.4 ? 'hidden' : position >= 0.5, position),
+    onPanResponderTerminationRequest: () => false,
+  });
+}
+
 export type CanvasTab = 'story' | 'calendar' | 'event';
 
 type HeroCanvasNoteProps = {
@@ -207,7 +237,7 @@ export function HeroCanvasNote({
   const [calendarFilter, setCalendarFilter] = calendarFilterState ?? localFilterState;
   const eventKey = `pokit:canvas-events:${date}`;
   const [eventToEdit, setEventToEdit] = useState<{ date: string; event: OwnCanvasEvent } | null>(null);
-  const editEvent = useCallback((date: string, event: OwnCanvasEvent) => setEventToEdit({ date, event }), []);
+  const editEvent = useCallback((date: string, event: OwnCanvasEvent) => setEventToEdit({ date, event }), [setEventToEdit]);
   const [eventTitle, setEventTitle] = useState('');
   const [draftEventId, setDraftEventId] = useState(createCanvasEventId);
   const [draftImportant, setDraftImportant] = useState(false);
@@ -215,10 +245,12 @@ export function HeroCanvasNote({
   const eventInput = useRef<WebView>(null);
   const [eventTime, setEventTime] = useState<string | undefined>(() => localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined);
   const [showTime, setShowTime] = useState(false);
-  useEffect(() => {
+  const [draftKey, setDraftKey] = useState(eventKey);
+  if (draftKey !== eventKey) {
+    setDraftKey(eventKey);
     setEventToEdit(null);
     setDraftImportant(false); setEventIcons([]); setEventTitle(''); setEventTime(localStorageClient.getJson<string>(`${eventKey}:draft-time`) ?? undefined); setShowTime(false);
-  }, [eventKey]);
+  }
   const addEvent = () => {
     const title = eventTitle.replace(/\uFFFC/g, '').trim();
     if (!title) return;
@@ -235,10 +267,7 @@ export function HeroCanvasNote({
   const [expanded, setExpanded] = useState(() => !!openEvents || localStorageClient.getJson<boolean>('pokit:canvas-panel-expanded') === true);
   useEffect(() => { if (monthly && !archiveView) setMonthlyCanvasExpanded(expanded); }, [monthly, expanded, archiveView]);
   const [lowered, setLowered] = useState(() => !openEvents && !archiveView && localStorageClient.getJson<boolean>('pokit:canvas-panel-lowered') === true);
-  const expansion = useRef(new Animated.Value(lowered ? -1 : expanded ? 1 : 0)).current;
-  const currentExpansion = useRef(lowered ? -1 : expanded ? 1 : 0);
-  const dragStart = useRef(0);
-  const dragDistance = useRef(0);
+  const [expansion] = useState(() => new Animated.Value(lowered ? -1 : expanded ? 1 : 0));
   const collapsedTop = archiveView ? 0 : Math.max(0, canvasHeight - (monthlyHeight ?? (218 + extraNoteHeight)));
   const headerHeight = insets.top + 54;
   const expandedTop = monthly || archiveView ? 0 : Math.min(collapsedTop, returnAction ? headerHeight : insets.top + 4);
@@ -255,14 +284,11 @@ export function HeroCanvasNote({
   const dailyWritingGuide = !monthly && !archiveView && tab === 'story';
   const visibleExpansion = expansion.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const paperOpacity = editing || archiveView ? 1 : expansion.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1], extrapolate: 'clamp' });
-  useEffect(() => {
-    const listener = expansion.addListener(({ value }) => { currentExpansion.current = value; });
-    return () => { expansion.removeListener(listener); expansion.stopAnimation(); };
-  }, [expansion]);
-  const settlePanel = useCallback((state: boolean | 'hidden') => {
+  useEffect(() => () => expansion.stopAnimation(), [expansion]);
+  const settlePanel = useCallback((state: boolean | 'hidden', position = 0) => {
     const open = state === true;
     if (open && dailyWritingGuide) finishDiaryWritingGuideStep('clip');
-    if (open || (state === false && currentExpansion.current < 0)) changePromptColor();
+    if (open || (state === false && position < 0)) changePromptColor();
     setLowered(state === 'hidden');
     localStorageClient.setJson('pokit:canvas-panel-lowered', state === 'hidden');
     setExpanded(open);
@@ -270,30 +296,16 @@ export function HeroCanvasNote({
     localStorageClient.setJson('pokit:canvas-panel-expanded', open);
     Animated.spring(expansion, { toValue: state === 'hidden' ? -1 : open ? 1 : 0, stiffness: 240, damping: 28, mass: 1, useNativeDriver: false }).start();
   }, [changePromptColor, dailyWritingGuide, expansion, monthly]);
-  const clipGesture = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
-    onPanResponderGrant: () => { dragDistance.current = 0; expansion.stopAnimation(value => { dragStart.current = value; }); },
-    onPanResponderMove: (_, gesture) => {
-      dragDistance.current = gesture.dy;
-      const startOffset = dragStart.current < 0 ? -dragStart.current * hiddenTravel : -dragStart.current * travel;
-      const offset = startOffset + gesture.dy;
-      currentExpansion.current = Math.max(-1, Math.min(1, offset > 0 ? -offset / hiddenTravel : -offset / travel));
-      if (monthly) setMonthlyCanvasExpanded(currentExpansion.current > 0.03);
-      expansion.setValue(currentExpansion.current);
-    },
-    onPanResponderRelease: (_, gesture) => {
-      if (Math.abs(gesture.dy) < 5 && Math.abs(gesture.dx) < 5) {
-        settlePanel(dragStart.current < 0.5);
-      } else {
-        // A deliberate upward drag opens even before the midpoint. Ignore the
-        // tiny reverse velocity that often occurs when lifting a finger.
-        settlePanel(gesture.dy >= 12 && (dragStart.current <= 0 || currentExpansion.current < -0.4) ? 'hidden' : Math.abs(gesture.dy) >= 12 ? gesture.dy < 0 && dragStart.current >= 0 : dragStart.current >= 0.5);
-      }
-    },
-    onPanResponderTerminate: () => settlePanel(currentExpansion.current < -0.4 ? 'hidden' : currentExpansion.current >= 0.5),
-    onPanResponderTerminationRequest: () => false,
-  }), [expansion, travel, hiddenTravel, settlePanel]);
+  const onPromptRolled = useCallback(() => {
+    if (!dailyWritingGuide) return;
+    const nextGuide = finishDiaryWritingGuideStep('dice');
+    // The expanded writing panel covers the camera. Reveal it only on the first guided roll.
+    if (expanded && nextGuide === 'photo') settlePanel(false);
+  }, [dailyWritingGuide, expanded, settlePanel]);
+  const clipGesture = useMemo(
+    () => createClipGesture(expansion, travel, hiddenTravel, monthly, settlePanel),
+    [expansion, travel, hiddenTravel, monthly, settlePanel],
+  );
 
   useEffect(() => {
     if (tab !== 'story') return;
@@ -304,7 +316,7 @@ export function HeroCanvasNote({
   }, [tab]);
   const storageKey = monthly ? `pokit:monthly-album-note:${date.slice(0, 7)}` : `pokit:canvas-note:${date}`;
   const [picker, setPicker] = useState<NoteColor | null>(null);
-  const paletteProgress = useRef(new Animated.Value(0)).current;
+  const [paletteProgress] = useState(() => new Animated.Value(0));
   useLayoutEffect(() => {
     if (!picker) return;
     paletteProgress.setValue(0);
@@ -330,9 +342,12 @@ export function HeroCanvasNote({
   const panelPaper = tab === 'event' ? eventColors.paper : notePaper;
   const noteInk = colors.pen ?? (notePaper ? paperInk(notePaper) : ink);
   const eventInk = eventColors.pen ?? (eventColors.paper ? paperInk(eventColors.paper) : ink);
-  useEffect(() => { if (!editing) { setPicker(null); setIllustrationsOpen(false); } }, [editing]);
   const [illustrationMode, setIllustrationMode] = useState<'mono' | 'color'>('mono');
   const [illustrationsOpen, setIllustrationsOpen] = useState(false);
+  if (!editing && (picker || illustrationsOpen)) {
+    setPicker(null);
+    setIllustrationsOpen(false);
+  }
   const renderStoryDay = useCallback(({ item }: { item: StoryDay }) =>
     onStoryDatePress ? <StoryDayRow entry={item} dateFormat={dateFormat} ink={noteInk} onSelect={onStoryDatePress} /> : null,
   [dateFormat, noteInk, onStoryDatePress]);
@@ -375,6 +390,7 @@ export function HeroCanvasNote({
         <View style={monthStory && storyDays.length > 0 && !editing ? { height: expanded ? 90 : 48 } : { flex: 1 }}>
           {(!onStoryDatePress || monthStory) && <HeroInlineNote previewBeforeEdit={monthStory} key={storageKey} ref={inlineNote} storageKey={storageKey} sources={noteIllustrationSources} ink={noteInk} onIllustrationInserted={rememberIllustration}
             promptColor={promptPastels[promptColorIndex]} randomPrompts={!monthly && writingPromptsEnabled}
+            onPromptRolled={onPromptRolled}
             showDiceGuide={dailyWritingGuide && expanded && !editing && guideStep === 'dice'}
             placeholder={monthly ? (translateUiText("이달의 이야기를 적어보세요.")) : t('comicDay.memoHint')}
             onFocusChange={setEditing} />}

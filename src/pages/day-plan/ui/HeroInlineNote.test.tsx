@@ -83,15 +83,14 @@ it('reads the monthly story before mounting a WebView and focuses the editor on 
 it('shows and changes an empty day’s question before starting the editor', () => {
   jest.mocked(localStorageClient.getJson).mockReturnValue(null);
   let tree!: ReturnType<typeof create>;
-  const guideKey = 'pokit:diary-writing-guide:v1';
-  jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key === guideKey ? 'dice' : '');
-  act(() => { tree = create(<HeroInlineNote storageKey="empty-day" previewBeforeEdit randomPrompts showDiceGuide sources={{}}
+  const onPromptRolled = jest.fn();
+  act(() => { tree = create(<HeroInlineNote storageKey="empty-day" previewBeforeEdit randomPrompts showDiceGuide onPromptRolled={onPromptRolled} sources={{}}
     ink="#222" placeholder="Write" onFocusChange={() => {}} onIllustrationInserted={() => {}} />); });
   try {
     expect(tree.root.findByProps({ testID: 'diary-writing-guide-dice' })).toBeDefined();
     act(() => tree.root.findByProps({ testID: 'hero-writing-prompt-dice' }).props.onPress());
     expect(localStorageClient.setJson).toHaveBeenCalledWith('empty-day:writing-prompt', expect.any(Number));
-    expect(localStorageClient.setItemRaw).toHaveBeenCalledWith(guideKey, 'done');
+    expect(onPromptRolled).toHaveBeenCalledTimes(1);
     expect(tree.root.findAllByProps({ testID: 'hero-canvas-note' })).toHaveLength(0);
   } finally {
     act(() => tree.unmount());

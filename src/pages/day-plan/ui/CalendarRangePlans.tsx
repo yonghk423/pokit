@@ -1,6 +1,5 @@
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { rangePlansKey as key, readPlans, plansOnDate, reachesPlanLimit, usedPlanColors, type CalendarPlan } from '../model/calendarRangePlans';
-export { readPlans, type CalendarPlan } from '../model/calendarRangePlans';
 import type { CalendarNoteStyle } from '../model/calendarNoteStyle';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +13,10 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { usePremiumPackPaywall } from './usePremiumPackPaywall';
+import { CalendarPanelGuide, useCalendarPanelGuide } from './CalendarPanelGuide';
+import { DiaryWritingGuide } from './DiaryWritingGuide';
+
+export { readPlans, type CalendarPlan } from '../model/calendarRangePlans';
 
 const colors = ['#C6D6A5','#E4B3AD','#ACCCDE','#D0BCE1','#E8CE97'];
 const proColors = [
@@ -102,7 +105,10 @@ const planEnter = FadeInDown.duration(200)
 const planExit = FadeOutUp.duration(160).reduceMotion(ReduceMotion.System);
 const planLayout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
 
-export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeight, topInset }: { theme:CalendarNoteStyle; month:Date; plans:CalendarPlan[]; onSave:(p:CalendarPlan[])=>void; open:boolean; maxHeight:number; topInset:number }) {
+export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeight, topInset, onTutorialComplete }: {
+  theme: CalendarNoteStyle; month: Date; plans: CalendarPlan[]; onSave: (p: CalendarPlan[]) => void;
+  open: boolean; maxHeight: number; topInset: number; onTutorialComplete?: () => void;
+}) {
   const { locale, t } = useTranslation();
   const language = locale?.startsWith('zh') ? 'zh' : locale === 'ko' || locale === 'ja' ? locale : 'en';
   const l = labels[language];
@@ -113,8 +119,16 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   const [draft,setDraft]=useState<CalendarPlan|null>(null);
   const [field,setField]=useState<'start'|'end'|null>(null);
   const [error,setError]=useState('');
+  const tutorial = useCalendarPanelGuide('plans', open, !plans.length);
+  const [showSavedTip, setShowSavedTip] = useState(false);
+  const showTutorial = tutorial.visible;
+  const completeSavedTip = () => {
+    setShowSavedTip(false);
+    onTutorialComplete?.();
+  };
   useEffect(() => {
     if (!open) {
+      setShowSavedTip(false);
       setDraft(null);
       setField(null);
       setError('');
@@ -125,6 +139,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   const first=getLocalDateKey(new Date(month.getFullYear(),month.getMonth(),1));
   const last=getLocalDateKey(new Date(month.getFullYear(),month.getMonth()+1,0));
   function edit(plan: CalendarPlan | null) {
+    if (plan) setShowSavedTip(false);
     editVersion.current++;
     Keyboard.dismiss();
     setField(null);
@@ -164,6 +179,11 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     const next = [...others, { ...draft, name: draft.name.trim(), visibleOnCalendar }]
       .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
     localStorageClient.setJson(key, next);
+    if (showTutorial) {
+      tutorial.finish();
+      setShowSavedTip(visibleOnCalendar);
+      planScroll.current?.scrollTo({ y: 0, animated: false });
+    }
     onSave(next);
     edit(null);
     if (!visibleOnCalendar) setError(displayCopy[language].hidden);
@@ -236,6 +256,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     <ScrollView bounces={false} contentInsetAdjustmentBehavior="never" scrollEnabled={!paletteOpen} showsVerticalScrollIndicator={false} ref={planScroll} keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={{gap:10,paddingBottom:16}}>
       {draft ? <Animated.View entering={planEnter} exiting={planExit} layout={planLayout} style={s.form}>
         {!paletteOpen && <>
+        {showTutorial && !field && <CalendarPanelGuide step="dates" onClose={tutorial.finish} />}
         <ThemedTextInput placeholder={l[2]} accessibilityLabel={l[2]} placeholderTextColor={theme.ink+'99'} value={draft.name} onChangeText={name=>setDraft({...draft,name})} style={[s.input,{color:theme.ink,borderColor:theme.rule}]}/>
         <View style={s.row}>
           {(['start', 'end'] as const).map((dateField, index) => (
@@ -362,8 +383,12 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
               edit({ ...newPlan, color: colors.find(color => !used.has(color)) ?? colors[0] });
             }}
           >
-            <ThemedText style={{ color: theme.ink }}>＋ {l[1]}</ThemedText>
+            <View style={showTutorial && s.guidedPlanLabel}>
+              <ThemedText style={{ color: theme.ink }}>＋ {l[1]}</ThemedText>
+              {showTutorial && <DiaryWritingGuide step="plan" />}
+            </View>
           </Pressable>
+          {showTutorial && <CalendarPanelGuide step="plan" onClose={tutorial.finish} />}
         </Animated.View>
       )}
       {!paletteOpen && <Animated.View layout={planLayout} style={s.form}>
@@ -394,6 +419,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
             </Animated.View>
           );
         })}
+        {showSavedTip && <CalendarPanelGuide step="saved" onClose={completeSavedTip} onNext={completeSavedTip} />}
         <ThemedText style={[s.listFooter, { color: theme.ink }]}>{planListCopy[language].footer}</ThemedText>
       </Animated.View>}
 
@@ -479,6 +505,7 @@ const s=StyleSheet.create({row:{flexDirection:'row',alignItems:'center',justifyC
   listFooter: { fontSize: 12, paddingTop: 6, paddingBottom: 4 },
   formActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12 },
   newPlan: { minHeight: 44, justifyContent: 'center' },
+  guidedPlanLabel: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 46, paddingHorizontal: 17, paddingVertical: 10 },
   planRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 9 },
   planColor: { width: 18, height: 5 },
   planName: { flex: 1, minWidth: 0 },

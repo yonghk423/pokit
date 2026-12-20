@@ -20,6 +20,7 @@ import { NoteIllustrationPicker, noteSources } from './NoteIllustrationPicker';
 import { Image } from 'expo-image';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 import { NoteLinks } from './NoteLinks';
+import { CalendarPanelGuide, useCalendarPanelGuide } from './CalendarPanelGuide';
 import { noteLabel, subscribeToNotes, readIndependentNotes, saveIndependentNotes, type CalendarNote, type CalendarTodo } from '../model/calendarNotes';
 
 const TODO_ROW_ENTER = FadeInDown.duration(200).withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] }).reduceMotion(ReduceMotion.System);
@@ -39,7 +40,9 @@ const copy = {
   zh: { deleteNote: '要刪除這篇筆記嗎？', taskHint: '有什麼待辦事項？', hint: '自由寫下想記住的事。', add: '新增筆記', list: '列表', back: '返回筆記', top: '回到頂部', done: '完成', empty: '還沒有筆記，開始寫一篇吧。', untitled: '新筆記' },
 };
 
-export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisible = false, onFocus }: { design: string; height: number; bottomInset?: number; keyboardVisible?: boolean; onFocus: () => void }) {
+export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisible = false, onFocus, active = false }: {
+  design: string; height: number; bottomInset?: number; keyboardVisible?: boolean; onFocus: () => void; active?: boolean;
+}) {
   const { locale, t } = useTranslation();
   const paywall = usePremiumPackPaywall();
   const [picker, setPicker] = useState<ColorField | null>(null);
@@ -68,6 +71,16 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   const [activeTodoId, setActiveTodoId] = useState<string | null>(null);
   const linkScroll = useRef<ScrollView>(null);
   const [listing, setListing] = useState(false);
+  const tutorial = useCalendarPanelGuide('notes', active,
+    notes.length === 0 && !listing && !keyboardVisible && height - bottomInset >= 370);
+  function switchTab(value: typeof mode) {
+    richInput.current?.blur();
+    Keyboard.dismiss();
+    setPicker(null);
+    setIconsOpen(false);
+    setActiveTodoId(null);
+    setMode(value);
+  }
   function selectNote(id: string) {
     setSelectedId(id);
     setDraftTodo(newTask());
@@ -184,6 +197,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
     if (focusRequest > 0) richInput.current?.focus();
   }, [focusRequest]);
   const add = () => {
+    tutorial.finish();
     // Reuse an empty page rather than accumulating blank notes.
     const blank = notes.find(item => !item.text.trim() && !item.todos?.length && !item.links?.length && !item.inlineDocument?.icons.length);
     const id = blank?.id ?? newNoteId();
@@ -216,7 +230,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
       <View style={{ flex: 1, flexDirection: 'row', columnGap: showCopy ? 9 : 16, flexWrap: 'wrap', alignItems: 'center' }}>
         {(['note', 'todo', 'link'] as const).map(value => <Pressable key={value} testID={`calendar-mode-${value}`}
           accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
-          onPress={() => { richInput.current?.blur(); Keyboard.dismiss(); setPicker(null); setIconsOpen(false); setActiveTodoId(null); setMode(value); }}
+          onPress={() => switchTab(value)}
           style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: mode === value ? 1 : 0, borderColor: theme.ink }}>
           <ThemedText style={[{ color: theme.ink, opacity: mode === value ? 1 : .6 }, showCopy && { fontSize: 14 }]}>
             {value === 'note' ? 'Note' : value === 'link' ? `Link (${note?.links?.length ?? 0})` : `To-do (${todos.filter(item => item.completed).length}/${todos.length})`}
@@ -227,6 +241,10 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
       <Pressable testID="calendar-note-scroll-top" accessibilityRole="button" accessibilityLabel={labels.top} onPress={scrollCurrentToTop} style={{ width: 40, height: 44, alignItems: showCopy ? 'center' : 'flex-end', justifyContent: 'center' }}>
         <HanddrawnControl name="arrow.up.to.line" size={20} color={theme.ink} />
       </Pressable>
+    </View>}
+    {tutorial.visible && <View style={{ marginHorizontal: 20 }}>
+      <CalendarPanelGuide step={mode} onClose={tutorial.finish}
+        onNext={mode === 'link' ? tutorial.finish : () => switchTab(mode === 'note' ? 'todo' : 'link')} />
     </View>}
     <View testID="calendar-note-body" style={{ flex: 1, backgroundColor: paper ?? theme.paper, overflow: 'hidden' }}>
 

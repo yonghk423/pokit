@@ -9,7 +9,7 @@ import { PlanCardBody, PlanRetry } from './PlanCardBody';
 import { PlanTitle } from './PlanTitle';
 import type { PlanCard } from '../../../supabase/functions/daily-recommendation/planCardTypes';
 import { refreshPlansOnEntry, usePreparedPlans } from './planRefresh';
-import { matchesPlanSignature, usePlanAgenda } from './planSources';
+import { matchesPlanSignature, useCurrentPlanWeek } from './planSources';
 import { RecommendationThumbnail } from './RecommendationThumbnail';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
 import { MusicRecommendationGallery } from './MusicRecommendationGallery';
@@ -21,9 +21,7 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { saveRecommendationEvent, type SavedRecommendation } from '@pages/day-plan/model/heroCanvasEvents';
 import { MonthDateGrid } from '@pages/day-plan/ui/HeroPolaroidDatePicker';
 import { addDaysToLocalDateKey, getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
-import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { formatPlannerAgendaRange } from '@pages/day-plan/model/illustrationPlanner';
-import { useTodayDate } from '@shared/lib/time/useTodayDate';
 import Svg, { Rect, Circle, Path } from 'react-native-svg';
 import { assistantLocationChoiceKey, readCachedDailyRecommendation, subscribeDailyRecommendationCache } from './cache';
 import { readNearbyArea } from './nearbyArea';
@@ -32,7 +30,7 @@ import { venuePickUrl } from '../../../supabase/functions/daily-recommendation/v
 import { loadExhibitions, neighborhoodKey, prefetchExhibitions, readExhibitionRegion, readExhibitions, rememberExhibitionRegion } from './exhibitions';
 import { RecommendationSectionIcon } from './RecommendationSectionIcon';
 import { AssistantMark } from './AssistantMark';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { AccordionBody, AccordionToggle } from './AccordionBody';
@@ -86,7 +84,7 @@ const saveConfirmationFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Syst
 const galleryEnter = FadeIn.duration(280).reduceMotion(ReduceMotion.System);
 const galleryExit = FadeOut.duration(180).reduceMotion(ReduceMotion.System);
 
-type SheetPick = AssistantPick & { createdOn?: string; eventTime?: string; plan?: { id: string; location?: string; card?: PlanCard; failed: boolean } };
+type SheetPick = AssistantPick & { eventTime?: string; plan?: { id: string; location?: string; card?: PlanCard; failed: boolean } };
 
 type Neighborhood = { area: string; picks: AssistantPick[]; history?: { name: string; url: string | null }[] };
 
@@ -140,9 +138,9 @@ function ExhibitionPoster({ url, title }: { url?: string; title: string }) {
   </View>;
 }
 
-export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen = true }: {
+export function AssistantRecommendationSheet({ onClose, entry = 'calendar' }: {
   onClose: () => void;
-  promptForLocationOnOpen?: boolean;
+  entry?: 'calendar' | 'reminder';
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -189,7 +187,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const [dailyItems, setItems] = useState<AssistantPick[]>(initialCache?.recommendations.filter(pick => !generalPlaceRegion || initialCache.generalPlaceRegion === generalPlaceRegion || !(pick.category === 'nearby_place' || isFoodPick(pick))) ?? []);
   const [presented, setPresented] = useState(false);
   const [askingLocation, setAskingLocation] = useState(false);
-  const showingLocationPrompt = askingLocation || (promptForLocationOnOpen && locationChoice === null);
+  const showingLocationPrompt = askingLocation || (entry === 'calendar' && locationChoice === null);
   const storageKey = neighborhoodKey + ':' + locale;
   const [neighborhood, setNeighborhood] = useState(() => localStorageClient.getJson<Neighborhood>(storageKey));
   const [exhibitionArea, setExhibitionArea] = useState(() => readExhibitionRegion(locale));
@@ -237,9 +235,7 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
   const locationInFlight = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState<SectionKey | 'netflix' | null | undefined>(undefined);
-  const today = getLocalDateKey(useTodayDate());
-  const days = useMemo(() => buildWeekCalendarRow(parseLocalDateKeyToDate(today)!), [today]);
-  const agenda = usePlanAgenda(days);
+  const { today, days, agenda } = useCurrentPlanWeek();
   const prepared = usePreparedPlans(locale);
   const updatingPlans = useRecommendationActivity(recommendationActivityKey('plans', locale, today));
   const updatingDaily = useRecommendationActivity(recommendationActivityKey('daily', locale, dailyDay));
@@ -267,14 +263,19 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     );
     return () => { active = false; };
   }, [presented, today, locale, agendaKey, locationChoice, neighborhood?.area]);
-  const plans: SheetPick[] = agenda.map(event => {
+  const plans: SheetPick[] = [...agenda].sort((a, b) => {
+    if (a.date === b.date) return (b.createdOn ?? '').localeCompare(a.createdOn ?? '');
+    const past = a.date < today;
+    if (past !== (b.date < today)) return past ? 1 : -1;
+    return past ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
+  }).map(event => {
     const stored = prepared[event.id];
     const matches = matchesPlanSignature(stored?.signature, event.signature);
     return { category: 'event_prep', event: { date: event.date, title: event.title }, eventTime: event.time,
-      createdOn: event.createdOn, name: '', reason: '', url: null,
-      plan: { id: event.id, location: event.location, card: matches ? stored.card : undefined, failed: matches && !stored.card } };
+      name: '', reason: '', url: null,
+      plan: { id: event.id, location: event.location, card: matches ? stored.card ?? stored.retainedCard : undefined,
+        failed: matches && !stored.card && !stored.refreshOnEntry } };
   });
-  plans.sort((a, b) => (b.createdOn ?? '').localeCompare(a.createdOn ?? ''));
   const remaining = dailyItems.filter(pick => !('event' in pick));
   const localFood = locationChoice ? neighborhood?.picks ?? [] : [];
   const seoul = generalPlaceRegion === '서울';
@@ -467,7 +468,8 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     if (pick.plan && 'event' in pick) {
       const plan = pick.plan;
       const date = parseLocalDateKeyToDate(pick.event.date);
-      return <View key={plan.id} testID="plan-card" style={[styles.recommendation, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
+      return <View key={plan.id} testID="plan-card" style={[styles.recommendation, pick.event.date < today && styles.pastPlan,
+        index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: rule }]}>
         <View style={styles.titleWrap}>
           <View style={[styles.titleAccent, { backgroundColor: dark ? galleryMint : '#58977C' }]} />
           {date && <ThemedText style={[styles.eventDate, { color: muted }]}>{[`${date.getMonth() + 1}/${date.getDate()}`, pick.eventTime].filter(Boolean).join(' · ')}</ThemedText>}
@@ -569,7 +571,9 @@ export function AssistantRecommendationSheet({ onClose, promptForLocationOnOpen 
     setState('loading');
     setAttempt(value => value + 1);
   }
-  return <AppModal transparent visible nativeAnimation="slide" onShow={() => setPresented(true)} onRequestClose={closePanel}>
+  return <AppModal transparent visible nativeAnimation="slide" onShow={() => {
+    setPresented(true);
+  }} onRequestClose={closePanel}>
     <View style={styles.overlay}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closePanel} />
       <View testID="assistant-recommendation-sheet" accessibilityViewIsModal={!viewingRecommendationsGallery}
@@ -872,6 +876,7 @@ const styles = StyleSheet.create({
   bookSummary: { gap: 12 },
   bookCopy: { gap: 4 },
   recommendation: { gap: 4, paddingTop: 14, paddingBottom: 14 },
+  pastPlan: { opacity: 0.45 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
   titleAccent: { width: 3, height: 13, borderRadius: 2 },
   eventDate: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },

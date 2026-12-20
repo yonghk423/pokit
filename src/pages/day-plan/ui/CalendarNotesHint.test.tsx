@@ -1,13 +1,12 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { ScrollView } from 'react-native';
+import { clearPokitLocalStorage, localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { initializeDiaryWritingGuide, readCalendarGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { CalendarPlansPanel } from './CalendarRangePlans';
+import { HeroCalendarBackground } from './HeroCalendarBackground';
+
 jest.mock('./IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 jest.mock('../model/calendarWidgetSnapshot', () => ({ updateCalendarWidget: jest.fn() }));
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true, default: { View: require('react-native').View }, ReduceMotion: { System: 'system' },
-  useSharedValue: (value: number) => ({ value }), useAnimatedStyle: (fn: () => unknown) => fn(),
-  withRepeat: jest.fn(), withTiming: jest.fn(),
-}));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { HeroCalendarBackground } from './HeroCalendarBackground';
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key: string) => key }) }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: require('react-native').Text }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
@@ -28,8 +27,55 @@ jest.mock('./CalendarRangePlans', () => {
   return { CalendarPlansPanel: () => null, PlanAccentContext: createContext(null), PlanContext: createContext([]), readPlans: () => [] };
 });
 
+afterEach(clearPokitLocalStorage);
+
+it('does not offer either swipe or the calendar intro to an upgraded installation', () => {
+  localStorageClient.setItemRaw('pokit:calendar-intro:v1', 'done');
+  initializeDiaryWritingGuide();
+  const day = new Date(2026, 11, 20);
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<HeroCalendarBackground date={day} month={day} diaries={[]}
+      lastVisibleSize={{ current: { width: 390, height: 700 } }} isDark={false} onSelectDate={jest.fn()} />); });
+    expect(tree.root.findAllByProps({ testID: 'calendar-notes-guide' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'calendar-plans-guide' })).toHaveLength(0);
+    expect(readCalendarGuide()).toBeUndefined();
+  } finally { act(() => tree?.unmount()); }
+});
+
+it('opens both panels by tap and returns to the calendar for the period guide after completing a plan', () => {
+  initializeDiaryWritingGuide();
+  const day = new Date(2026, 11, 20);
+  const planner = { period: 14 as const, selectedDate: '2026-12-20', onOpenEvents: jest.fn(), onPeriodChange: jest.fn() };
+  let tree!: ReactTestRenderer;
+  const hint = (testID: string) => tree.root.findAllByProps({ testID })[0]?.props;
+  try {
+    act(() => { tree = create(<HeroCalendarBackground planner={planner} date={day} month={day} diaries={[]}
+      lastVisibleSize={{ current: { width: 320, height: 560 } }} isDark={false} onSelectDate={jest.fn()} />); });
+    const scrollTo = jest.spyOn(tree.root.findByType(ScrollView).instance, 'scrollTo');
+    expect(hint('calendar-notes-guide').accessibilityHint).toBe('comicCalendar.notesHint');
+    expect(hint('calendar-plans-guide')).toBeUndefined();
+    act(() => hint('calendar-notes-guide').onPress());
+    const scroll = hint('calendar-note-scroll');
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: scroll.snapToOffsets[2], animated: true });
+    act(() => scroll.onScroll({ nativeEvent: { contentOffset: { y: scroll.snapToOffsets[1] } } }));
+    expect(hint('calendar-plans-guide').accessibilityHint).toBe('comicCalendar.plansHint');
+    act(() => hint('calendar-plans-guide').onPress());
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true });
+    expect(hint('calendar-plans-guide')).toBeUndefined();
+    act(() => scroll.onScroll({ nativeEvent: { contentOffset: { y: 0 } } }));
+    act(() => tree.root.findByType(CalendarPlansPanel).props.onTutorialComplete());
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: scroll.snapToOffsets[1], animated: true });
+    act(() => scroll.onScroll({ nativeEvent: { contentOffset: { y: scroll.snapToOffsets[1] } } }));
+    expect(readCalendarGuide()).toBe('period');
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
 it('shows first-time plans guidance independently for someone who has opened notes', () => {
   const notesKey = 'pokit:calendar-notes-opened-v1';
+  initializeDiaryWritingGuide();
   const plansKey = 'pokit:calendar-plans-opened-v1';
   localStorageClient.setItemRaw(notesKey, 'opened');
   localStorageClient.removeItem(plansKey);
@@ -57,8 +103,7 @@ it('shows first-time plans guidance independently for someone who has opened not
 it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action => {
   const key = 'pokit:calendar-notes-opened-v1';
   const plansKey = 'pokit:calendar-plans-opened-v1';
-  const previousHintKey = 'pokit:calendar-notes-hint-seen-v1';
-  localStorageClient.setItemRaw(previousHintKey, 'seen');
+  initializeDiaryWritingGuide();
   localStorageClient.removeItem(key);
   localStorageClient.removeItem(plansKey);
   const params = { date: new Date(2026, 10, 1), month: new Date(2026, 10, 1), diaries: [], isDark: false, onSelectDate: jest.fn(), lastVisibleSize: { current: { width: 390, height: 700 } } };
@@ -82,11 +127,11 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
     const scrollToOffset = (y: number) => scroll.onScroll({ nativeEvent: { contentOffset: { y } } });
     act(() => scrollToOffset(0));
     expect(localStorageClient.getItemRaw(plansKey)).toBeNull();
+    act(() => scrollToOffset(364));
     if (action === 'tap') {
       act(() => hints()[0].props.onPress());
       expect(localStorageClient.getItemRaw(plansKey)).toBeNull();
     } else {
-      act(() => scrollToOffset(364));
       act(() => { scroll.onScrollBeginDrag({ nativeEvent: { contentOffset: { y: 364 } } }); scrollToOffset(420); });
       expect(localStorageClient.getItemRaw(key)).toBeNull();
       act(() => scrollToOffset(notesOffset));
@@ -101,7 +146,7 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
     act(() => tree.update(<HeroCalendarBackground {...params} visible={false} />));
     act(() => tree.update(<HeroCalendarBackground {...params} />));
     expect(hints()).toHaveLength(0);
-  } finally { act(() => tree.unmount()); localStorageClient.removeItem(key); localStorageClient.removeItem(plansKey); localStorageClient.removeItem(previousHintKey); }
+  } finally { act(() => tree.unmount()); }
 });
 
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));

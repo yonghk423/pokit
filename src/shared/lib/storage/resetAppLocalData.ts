@@ -4,7 +4,7 @@ import { clearDailyRhythmOnboardingCompleted } from './dailyMateOnboardingStorag
 import { clearReadingBookstoreTapGuide } from './readingBookstoreTapGuideStorage';
 import { clearPokitLocalStorage, flushLocalStorageClientWrites, getDevelopmentStorageProfile, localStorageClient } from './localStorageClient';
 import { initializeHeroCardEditHint } from './heroCardEditHintStorage';
-import { initializeDiaryWritingGuide } from './diaryWritingGuideStorage';
+import { disableFirstInstallGuides } from './firstInstallGuides';
 import { notifyHeroInfoHintReset } from './heroInfoHintStorage';
 
 /** AI 일러스트 보관함을 보존하고 앱 데이터를 초기화합니다. */
@@ -45,13 +45,13 @@ export async function resetAppLocalData(): Promise<void> {
   }
   if (Platform.OS === 'ios') NativeModules.PokitWidgetSync?.clearNoteShares?.();
   await clearPokitLocalStorage();
+  // A Settings reset clears content but does not create a new installation.
+  disableFirstInstallGuides();
   for (const [key, value] of preserved) localStorageClient.setItemRaw(key, value);
   notifyHeroInfoHintReset();
   // clearPokitLocalStorage 이후에도 세션 래치가 남으면 온보딩이 다시 안 뜬다
   clearDailyRhythmOnboardingCompleted();
   clearReadingBookstoreTapGuide();
-  // Opt back into the hint before Settings saves the fresh default day plan.
-  initializeDiaryWritingGuide();
   initializeHeroCardEditHint();
   await flushLocalStorageClientWrites();
 }

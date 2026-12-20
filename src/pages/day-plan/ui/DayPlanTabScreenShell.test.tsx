@@ -1,8 +1,12 @@
-import { useLayoutEffect } from 'react';
+import { useContext, useLayoutEffect, type ReactElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { DayPlanTabScreenShell } from './DayPlanTabScreenShell';
-import { useDayPlanHeaderActions } from '../model/dayPlanHeaderActions';
+import { DayPlanComposerKeyboardContext, DayPlanHeaderCenterActionsContext, DayPlanWeatherActionsContext, useDayPlanHeaderActions } from '../model/dayPlanHeaderActions';
+import { applyHeroCalendarDesign, readHeroCalendarDesign, setCalendarBackdropVisible } from '../model/heroCalendarDesign';
+import { DayPlanLayoutModeTabs } from './DayPlanLayoutModeTabs';
+import { palette } from '../lib/dayPlanPalette';
+import { PlanModeSwitch } from './PlanModeSwitch';
 
 let mockSafeTop = 0;
 let mockWeatherAvailable = true;
@@ -62,8 +66,6 @@ it('hosts daily layout controls in the settings row and hides them in other mode
 });
 
 it('keeps diary and cards available while hiding paused daily layouts', async () => {
-  const { DayPlanLayoutModeTabs } = require('./DayPlanLayoutModeTabs');
-  const { palette } = require('../lib/dayPlanPalette');
   const onCards = jest.fn();
   const onCircle = jest.fn();
   const onList = jest.fn();
@@ -86,7 +88,6 @@ it.each(['day-plan', 'comic-day'])('keeps %s header ownership while another tab 
   let tree!: ReactTestRenderer;
   const render = () => <DayPlanTabScreenShell tabName={tabName}><RegisterActions onPress={onPress} /></DayPlanTabScreenShell>;
   await act(async () => { tree = create(render()); });
-  const { PlanModeSwitch } = require('./PlanModeSwitch');
   expect(tree.root.findByType(PlanModeSwitch).props.fixedMiddle).toBe(tabName === 'comic-day');
   mockSegments = ['(tabs)', tabName === 'comic-day' ? 'day-plan' : 'comic-day'];
   await act(async () => { tree.update(render()); });
@@ -98,7 +99,6 @@ it.each(['day-plan', 'comic-day'])('keeps %s header ownership while another tab 
 
 
 it.each(['bold', 'basic-cream', 'jet-black'] as const)('keeps the %s header steady as weather loads and fails', async design => {
-  const { applyHeroCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign') as typeof import('../model/heroCalendarDesign');
   const previousDesign = readHeroCalendarDesign();
   act(() => applyHeroCalendarDesign(design));
   mockWeatherAvailable = false;
@@ -108,14 +108,29 @@ it.each(['bold', 'basic-cream', 'jet-black'] as const)('keeps the %s header stea
   await act(async () => { tree = create(render(false)); });
   const dimensions = () => ({
     header: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'comic-header-trailing' })[0].props.style).minHeight,
-    weather: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'comic-header-weather-slot' })[0].props.style).minHeight,
+    weather: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'comic-header-weather-slot' })[0].props.style),
+    lamps: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'village-art-lamps' })[0]?.props.style),
+    cloud: StyleSheet.flatten(tree.root.findAllByProps({ testID: 'village-art-cloud' })[0]?.props.style),
   });
   const reserved = dimensions();
   if (design === 'bold') {
-    expect(reserved.weather).toBeGreaterThanOrEqual(28);
-    expect(reserved.header).toBe(46 + reserved.weather);
+    expect(reserved.weather.minHeight).toBeGreaterThanOrEqual(28);
+    expect(reserved.header).toBe(46 + reserved.weather.minHeight);
   } else {
-    expect(reserved).toEqual({ header: 44, weather: 44 });
+    expect(reserved).toMatchObject({ header: 44, weather: { minHeight: 44 } });
+  }
+  if (design === 'basic-cream') {
+    const { leading, fitTrailing } = tree.root.findByType(PlanModeSwitch).props;
+    expect(StyleSheet.flatten((leading as ReactElement<{ style: ViewStyle }>).props.style).marginStart).toBeLessThan(0);
+    expect(fitTrailing).toBe(true);
+    expect(reserved.weather.minWidth).toBeGreaterThan(0);
+    expect(reserved.weather.maxWidth).toBeGreaterThan(reserved.weather.minWidth);
+    expect(reserved.lamps).toMatchObject({ position: 'absolute', left: 0, right: '21%', height: 38 });
+    expect(reserved.cloud).toMatchObject({ position: 'absolute', right: 0, width: '16%', overflow: 'hidden' });
+    expect(tree.root.findAllByType(View).filter(node => node.props.testID === 'village-art-cloud')).toHaveLength(1);
+  } else {
+    expect(reserved.lamps).toBeUndefined();
+    expect(reserved.cloud).toBeUndefined();
   }
   mockWeatherAvailable = true;
   await act(async () => tree.update(render(true)));
@@ -145,9 +160,8 @@ it('does not show the old right-hand date, even across midnight', async () => {
 });
 
 it('reclaims header space only while the comic composer keyboard is open', async () => {
- const { DayPlanComposerKeyboardContext }=require('../model/dayPlanHeaderActions');
  function ComposerKeyboard({open}:{open:boolean}) {
-  const setOpen=require('react').useContext(DayPlanComposerKeyboardContext);
+  const setOpen=useContext(DayPlanComposerKeyboardContext);
   useLayoutEffect(()=>{setOpen?.(open);return()=>setOpen?.(false);},[open,setOpen]);
   return <View testID="composer-content"/>;
  }
@@ -164,8 +178,6 @@ it('reclaims header space only while the comic composer keyboard is open', async
 });
 
 it('places the menu, Today and settings in one flex row with equal side slots', async () => {
-  const { useContext } = require('react');
-  const { DayPlanHeaderCenterActionsContext } = require('../model/dayPlanHeaderActions');
   function RegisterHeader() {
     const registerMenu = useDayPlanHeaderActions();
     const registerCenter = useContext(DayPlanHeaderCenterActionsContext);
@@ -186,7 +198,9 @@ it('places the menu, Today and settings in one flex row with equal side slots', 
   expect(row.findAllByProps({ testID: 'aligned-menu' }).length).toBeGreaterThan(0);
   expect(row.findAllByProps({ testID: 'fixed-settings' }).length).toBeGreaterThan(0);
   expect(center.props.style.position).toBeUndefined();
-  const slots = row.props.children.filter(Boolean);
+  const slots = row.props.children.filter((child: ReactElement | undefined) => child?.type === View);
+  expect(slots).toHaveLength(3);
+  expect(slots[1].props.testID).toBe('day-plan-header-center-actions');
   expect(StyleSheet.flatten(slots[0].props.style)).toMatchObject({ flex: 1, minWidth: 0, alignSelf: 'flex-start' });
   expect(StyleSheet.flatten(slots.at(-1).props.style)).toMatchObject({ flex: 1, minWidth: 0 });
   act(() => tree.unmount());
@@ -196,8 +210,8 @@ it('hides the home header for the camera tab even when the keyboard is closed', 
   const React = jest.requireActual('react') as typeof import('react');
   const { HeroCharacterPickerActionProvider, HeroCharacterPickerActionContext } = jest.requireActual('../model/heroCharacterPickerAction');
   function CameraSelection() {
-    const actions = React.useContext(HeroCharacterPickerActionContext) as { setPhotoActive: (active: boolean) => void };
-    React.useLayoutEffect(() => { actions.setPhotoActive(true); }, [actions.setPhotoActive]);
+    const { setPhotoActive } = React.useContext(HeroCharacterPickerActionContext) as { setPhotoActive: (active: boolean) => void };
+    React.useLayoutEffect(() => { setPhotoActive(true); }, [setPhotoActive]);
     return <View />;
   }
   let tree!: ReactTestRenderer;
@@ -222,7 +236,6 @@ it('keeps calendar collection controls below the notch in normal layout flow', a
 });
 
 it.each(['bold', 'basic-cream', 'jet-black'] as const)('shows weather on the %s main calendar and removes it when entering a diary', async design => {
-  const { applyHeroCalendarDesign, readHeroCalendarDesign, setCalendarBackdropVisible } = require('../model/heroCalendarDesign') as typeof import('../model/heroCalendarDesign');
   const previousDesign = readHeroCalendarDesign();
   mockWeatherAvailable = true;
   mockSegments = ['(tabs)'];
@@ -242,13 +255,10 @@ it.each(['bold', 'basic-cream', 'jet-black'] as const)('shows weather on the %s 
 });
 
 it('keeps only the calendar return action visible over the diary while recording', async () => {
-  const { DayPlanComposerKeyboardContext, DayPlanWeatherActionsContext } = require('../model/dayPlanHeaderActions');
-  const { setCalendarBackdropVisible } = require('../model/heroCalendarDesign');
   const back = jest.fn();
   function Recording({ open }: { open: boolean }) {
-    const React = require('react');
-    const setOpen = React.useContext(DayPlanComposerKeyboardContext);
-    const setActions = React.useContext(DayPlanWeatherActionsContext);
+    const setOpen = useContext(DayPlanComposerKeyboardContext);
+    const setActions = useContext(DayPlanWeatherActionsContext);
     useLayoutEffect(() => {
       setOpen?.(open);
       setActions?.(<Pressable testID="recording-calendar-back" onPress={back} />);

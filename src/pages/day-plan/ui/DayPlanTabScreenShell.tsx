@@ -1,10 +1,8 @@
-import { VillageArtwork } from './VillageArtwork';
+import { VillageLamps } from './VillageArtwork';
 import { isPlainCalendar } from '../model/colorCalendars';
-import { Image as CalendarBackdropImage } from 'react-native';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
 import { calendarHeaderInk } from '../model/calendarHeaderInk';
 import { isIllustrationCalendarDesign, useHeroCalendarDesign, useCalendarBackdropVisible } from '../model/heroCalendarDesign';
-import { DayPlanCanvasContext } from '../model/dayPlanHeaderActions';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { HeroCharacterPickerActionContext } from '../model/heroCharacterPickerAction';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -29,7 +27,7 @@ import { PlanModeSwitch } from './PlanModeSwitch';
 import { InitialDeckSurface } from './InitialDeckSurface';
 import { SettingsTopBarButton } from './SettingsTopBarButton';
 import { WeatherSummary } from './WeatherSummary';
-import { DayPlanComposerKeyboardContext, DayPlanHeaderCenterActionsContext, DayPlanHeaderActionsContext, DayPlanShellBackgroundContext, DayPlanSettingsActionsContext, DayPlanWeatherActionsContext } from '../model/dayPlanHeaderActions';
+import { DayPlanCanvasContext, DayPlanComposerKeyboardContext, DayPlanHeaderCenterActionsContext, DayPlanHeaderActionsContext, DayPlanShellBackgroundContext, DayPlanSettingsActionsContext, DayPlanWeatherActionsContext } from '../model/dayPlanHeaderActions';
 
 
 const WIDGET_PLAN_MODES: readonly PlanMode[] = [
@@ -77,9 +75,10 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
   const illustrationSelected = isIllustrationCalendarDesign(calendarDesign) || !!photoCalendar;
   const calendarBackdrop = useCalendarBackdropVisible();
   const basicCalendar = tabName === 'comic-day' && calendarBackdrop && isPlainCalendar(calendarDesign);
+  const creamHeader = basicCalendar && calendarDesign === 'basic-cream';
   const immersiveIllustration = tabName === 'comic-day' && illustrationSelected && calendarBackdrop;
   const { t } = useTranslation();
-  const [canvasExpanded, setCanvasExpanded] = useState(false);
+  const [, setCanvasExpanded] = useState(false);
   const [headerHeights, setHeaderHeights] = useState({ calendar: 0, diary: 0 });
   const headerMode = calendarBackdrop ? 'calendar' : 'diary';
   const measuredHeaderHeight = headerHeights[headerMode];
@@ -102,6 +101,10 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
     + Math.ceil(scaleTypeSize(20, appFontScale) * fontScale) + 2;
   const characterHeight = Math.max(26, Math.ceil(scaleTypeSize(23, appFontScale) * fontScale));
   const weatherSlotHeight = basicCalendar ? 44 : weatherHeight;
+  // Leave space for a short forecast and let longer city names borrow room from the lamps.
+  const weatherSlotSize = creamHeader
+    ? { minWidth: Math.min(112, Math.round(windowWidth * 0.23)), maxWidth: Math.min(168, Math.round(windowWidth * 0.36)) }
+    : { width: Math.min(290, windowWidth - 92) };
   // Plain calendar themes fit the weather into the existing toolbar row.
   const showWeatherInfo = tabName !== 'calendar' && calendarBackdrop;
   const comicHeaderHeight = showWeatherInfo && !basicCalendar ? Math.max(44 + characterHeight, 46 + weatherHeight) : 44;
@@ -191,20 +194,34 @@ export function DayPlanTabScreenShell({ children, tabName, onClose }: Props) {
             c={shellPalette}
             /** 빠른메모 힌트는 오늘 탭에서만 — 루틴/퍼즐 등에서 planMode 잔상으로 비치지 않게 */
             description={isDayPlanTab ? undefined : null}
-            middle={isComicTab || (isDayPlanTab && planMode === 'priority') ? headerActions : null}
-            background={basicCalendar && calendarDesign === 'basic-cream' && !hideComicHeader
-              ? <VillageArtwork part="lamps" frame={{ left: '32%', right: '7%', top: 5, height: 38, maxWidth: 225 }} /> : undefined}
+            middle={creamHeader && !hideComicHeader ? <>
+              <VillageLamps />
+              {headerActions}
+            </> : isComicTab || (isDayPlanTab && planMode === 'priority') ? headerActions : null}
             fixedMiddle={isComicTab}
+            fitTrailing={creamHeader && !centerActions}
             center={isComicTab ? centerActions : undefined}
             trailingAlign={isComicTab ? 'start' : 'center'}
-            leading={<View style={[styles.trailingRow, headerOverBackdrop && styles.backdropHeaderLeading]}><SettingsTopBarButton c={c} compact={headerOverBackdrop} backdropInk={calendarControlsInk} />{isComicTab && !hideComicHeader && settingsActions ? <View style={{ marginStart: 6 }}>{settingsActions}</View> : null}</View>}
+            leading={<View style={[styles.trailingRow, headerOverBackdrop && styles.backdropHeaderLeading, creamHeader && styles.creamLeading]}>
+              <SettingsTopBarButton c={c} compact={headerOverBackdrop} backdropInk={calendarControlsInk} />
+              {isComicTab && !hideComicHeader && settingsActions ? <View style={{ marginStart: 6 }}>{settingsActions}</View> : null}
+            </View>}
             trailing={
               <View testID={isComicTab ? 'comic-header-trailing' : undefined} style={isComicTab ? [styles.comicTrailing, { minHeight: shellOverride === '#FAFAF6' ? 44 : comicHeaderHeight }] : styles.trailingRow}>
                 {isComicTab && !hideComicHeader && !showWeatherInfo ? weatherActions : null}
                 {onClose ? <View style={[styles.trailingRow, isComicTab && styles.comicHeaderButtons]}>
                   {onClose ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => { tapHaptic(); onClose(); }} style={styles.closeButton}><ThemedText style={{ fontSize: 28, color: c.onSurface }}>×</ThemedText></Pressable> : null}
                 </View> : null}
-                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot" accessibilityElementsHidden={!showWeatherInfo} importantForAccessibility={showWeatherInfo ? 'auto' : 'no-hide-descendants'} style={[styles.comicWeather, { width: Math.min(290, windowWidth - 92), minHeight: weatherSlotHeight }]}><View style={styles.weatherControls}><View style={{ flexShrink: 1 }}><WeatherSummary ink={c.onSurface} muted={c.onVariant} summaryInk={calendarControlsInk} /></View>{weatherActions}</View></View> : null}
+                {isComicTab && showWeatherInfo ? <View testID="comic-header-weather-slot"
+                  style={[styles.comicWeather, weatherSlotSize, { minHeight: weatherSlotHeight }]}>
+                  <View style={styles.weatherControls}>
+                    <View style={{ flexShrink: 1, minWidth: 0 }}>
+                      <WeatherSummary ink={c.onSurface} muted={c.onVariant} summaryInk={calendarControlsInk}
+                        presentation={creamHeader ? 'toolbar' : 'summary'} />
+                    </View>
+                    {weatherActions}
+                  </View>
+                </View> : null}
               </View>
             }
           />
@@ -246,6 +263,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backdropHeaderLeading: { minHeight: 44, justifyContent: 'center' },
+  creamLeading: { marginStart: -6 },
   comicHeaderButtons: { minHeight: 44, width: '100%', justifyContent: 'flex-end' },
   comicTrailing: {
     alignItems: 'flex-end',

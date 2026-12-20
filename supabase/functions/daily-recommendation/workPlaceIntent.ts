@@ -26,13 +26,26 @@ const hobbyPhrases = [
   /^(?:(?:이어폰으로)?(?:음악|노래|팟캐스트|오디오북)듣기|좋아하는노래모으기|새앨범감상|가사해석)$/u,
 ];
 
+// A submission reminder alone needs no workspace. Reviewing openings or
+// preparing a document before submitting it is still a desk session.
+function isApplicationSession(text: string) {
+  if (!/(?:이력서|자소서|자기소개서|경력기술서|지원서|포트폴리오)/u.test(text)) return false;
+  if (!/(?:제출|지원|접수|보내기|전송)(?:까지|완료하기|해두기)?$/u.test(text)) return false;
+  // Keep fixed locations, group activities, negations and other outings in
+  // the full classifier. A deadline describing the posting is not a cancellation.
+  if (/에서|집공|재택|자택|사무실|예약|카페|도서관|방문|현장|대면|직접제출|우편|회의|상담|피드백|같이|함께|모임|참석|취소|보류|안하기|하지않|안(?:할|하|해|제출)|말고|포기|식사|점심|저녁|면접장|준비물/u.test(text)) return false;
+  const review = /(?:공고|채용정보|채용요강|구인정보)(?:를|을)?(?:다시)?(?:확인|검토|검색|정리|찾기|살펴보|체크)/u;
+  const editing = /(?:이력서|자소서|자기소개서|경력기술서|지원서|포트폴리오)(?:를|을)?(?:다시|최종)?(?:준비|작성|보강|보완|수정|정리|검토|다듬|완성|마무리|업데이트|고치|쓰)/u;
+  return review.test(text) || editing.test(text);
+}
+
 // Only override a generic model decision for a complete, standalone activity.
 // Longer titles can contain bookings, negations or several different plans.
 export function isStandaloneDeskTask(title: string) {
   const text = title.normalize('NFKC').toLowerCase().replace(/\s+/gu, '').replace(/[.!~]+$/u, '');
   if (/^(?:노트북|아이패드|태블릿)(?:을|를)?(?:하기|하다|하러가기|할거야|해야지|좀하기)$/u.test(text)) return true;
   const task = text.replace(/(?:하기|할거야|해야지|미리미리)$/u, '');
-  if (hobbyPhrases.some(pattern => pattern.test(task))) return true;
+  if (isApplicationSession(task) || hobbyPhrases.some(pattern => pattern.test(task))) return true;
   return /^(?:기술면접|면접|시험|중간고사|기말고사|1분자기소개)(?:을|를)?(?:미리미리|미리)?(?:준비|대비|연습)$/u.test(task)
     || (documentAction.test(task) && documents.has(task.replace(documentAction, '')))
     || /^(?:(?:토익|알고리즘|수학)?(?:기출)?문제(?:풀기|풀이)|오답노트정리|영어단어암기|한국사복습|자격증공부|과제|독서|글쓰기|코딩)$/u.test(task)

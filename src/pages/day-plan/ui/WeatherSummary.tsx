@@ -224,7 +224,7 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
   ink: string;
   muted: string;
   showUnavailable?: boolean;
-  presentation?: 'summary' | 'calendar';
+  presentation?: 'summary' | 'calendar' | 'toolbar';
   scale?: number;
   summaryInk?: { color: string; outlineColor?: string };
 }) {
@@ -508,14 +508,15 @@ export function WeatherSummary({ ink, muted, showUnavailable = false, presentati
     <View style={styles.container}>
       <ServiceTutorialCoach steps={['comicWeather']} />
       {presentation === 'calendar' ? <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={openDetails}><WeatherCalendarHeader report={report} scale={scale} /></Pressable> : <View style={styles.weatherRow}>
-        <ServiceTutorialTarget steps={weatherTutorialActive ? ['comicWeather'] : []}>
+        <ServiceTutorialTarget steps={weatherTutorialActive ? ['comicWeather'] : []} style={presentation === 'toolbar' ? styles.toolbarTarget : undefined}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           onPress={openDetails}
-          style={styles.weatherButton}>
+          style={[styles.weatherButton, presentation === 'toolbar' && styles.toolbarButton]}>
           <WeatherMark color={summaryInk?.color ?? muted} outlineColor={summaryInk?.outlineColor} />
-          <ThemedText testID="weather-summary-label" style={[
+          <ThemedText testID="weather-summary-label" numberOfLines={presentation === 'toolbar' ? 1 : undefined}
+            adjustsFontSizeToFit={presentation === 'toolbar'} minimumFontScale={0.8} style={[
             styles.weatherText,
             { color: summaryInk?.color ?? ink },
             summaryInk?.outlineColor && {
@@ -644,6 +645,8 @@ const styles = StyleSheet.create({
   container: { minHeight: 26, maxWidth: '100%' },
   weatherRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%' },
   weatherButton: { minWidth: 0, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  toolbarButton: { minHeight: 44, justifyContent: 'flex-end' },
+  toolbarTarget: { flexShrink: 1, minWidth: 0 },
   weatherText: { fontSize: 15, lineHeight: 22, flexShrink: 1, textAlign: 'right' },
   modalRoot: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(25, 23, 20, 0.38)' },

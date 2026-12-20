@@ -27,6 +27,34 @@ jest.mock('./IndependentHeroPlanner', () => ({
   IndependentComicPlanner: ({ homeCalendar }: { homeCalendar: (diaries: never[]) => React.ReactNode }) => homeCalendar([]),
 }));
 
+it('opens the recommendation guide from the calendar bulb and returns to the same calendar', () => {
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<ComicDayPage />); });
+  try {
+    const calendar = tree.root.findByType(HeroCalendarBackground);
+    act(() => tree.root.findByProps({ testID: 'open-diary-assistant' }).props.onPress());
+    const sheet = tree.root.findByType(AssistantRecommendationSheet);
+    expect(sheet.props.entry).toBe('calendar');
+    act(() => sheet.props.onClose());
+    expect(tree.root.findAllByType(AssistantRecommendationSheet)).toHaveLength(0);
+    expect(tree.root.findByType(HeroCalendarBackground)).toBe(calendar);
+  } finally { act(() => tree.unmount()); }
+});
+
+it('starts on a single two-week home calendar and respects later choices', () => {
+  let tree!: ReactTestRenderer;
+  try {
+    act(() => { tree = create(<ComicDayPage />); });
+    const calendar = () => tree.root.findByType(HeroCalendarBackground).props.planner;
+    expect(tree.root.findAllByType(HeroCalendarBackground)).toHaveLength(1);
+    expect(calendar().period).toBe(14);
+    act(() => calendar().onPeriodChange(7, '2026-12-03'));
+    expect(calendar().period).toBe(7);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
 it('keeps month arrows, period swipes and returning from a diary on the same selected date', () => {
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<ComicDayPage />); });
@@ -37,18 +65,19 @@ it('keeps month arrows, period swipes and returning from a diary on the same sel
   };
   try {
     expect(tree.root.findAllByType(AssistantRecommendationSheet)).toHaveLength(0);
+    expect(calendar().planner.period).toBe(14);
     expectDate('2026-12-03');
     act(() => calendar().onNextMonth());
     expectDate('2027-01-03');
     act(() => calendar().planner.onMovePeriod(1));
-    expectDate('2027-01-10');
-    act(() => calendar().planner.onPeriodChange(28, '2027-01-10'));
+    expectDate('2027-01-17');
+    act(() => calendar().planner.onPeriodChange(28, '2027-01-17'));
     act(() => calendar().onPreviousMonth());
-    expectDate('2026-12-10');
+    expectDate('2026-12-17');
     act(() => calendar().onSelectDate('2026-12-31'));
     act(() => tree.root.findByProps({ testID: 'comic-return-calendar' }).props.onPress());
     expect(calendar().planner.selectedDate).toBe('2026-12-31');
-    expect(getLocalDateKey(calendar().month)).toBe('2026-12-10');
+    expect(getLocalDateKey(calendar().month)).toBe('2026-12-17');
     expect(calendar().planner.period).toBe(28);
     act(() => { calendar().onNextMonth(); calendar().onNextMonth(); });
     expectDate('2027-02-28');
@@ -85,8 +114,8 @@ it('moves by month in all diary tabs and retains the linked calendar filter', ()
 });
 
 it('reads the month’s stories once across repeated tab switches and refreshes for another date', () => {
-  const read = jest.spyOn(require('../lib/heroNoteArchive'), 'loadOtherStoryDays').mockReturnValue([]);
-  const idle = jest.spyOn(require('@shared/lib/scheduleIdleTask'), 'scheduleIdleTask').mockImplementation((work: unknown) => {
+  const read = jest.spyOn(jest.requireActual('../lib/heroNoteArchive'), 'loadOtherStoryDays').mockReturnValue([]);
+  const idle = jest.spyOn(jest.requireActual('@shared/lib/scheduleIdleTask'), 'scheduleIdleTask').mockImplementation((work: unknown) => {
     (work as () => void)();
     return { cancel: jest.fn() };
   });

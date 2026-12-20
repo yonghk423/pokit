@@ -284,6 +284,36 @@ it('replaces the old movie card once when the server revision changes while the 
   }
 });
 
+it('keeps a past cafe meeting and its hours across revisions while refreshing today and edited events', async () => {
+  const past = '2026-12-09';
+  const title = '카페 헬리어드에서 체육관 모임';
+  const url = 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent('카페 헬리어드');
+  const meeting = {question:'', items:[
+    {field:'meeting_place',name:'카페 헬리어드',url,detail:''},
+    {field:'hours',name:'영업시간',url,detail:'10:00–21:00'},
+  ]};
+  const revisedKey = 'pokit:assistant:plan-cards:v2:5:ko';
+  saveCanvasEvents(past,[{id:'keep',title},{id:'edit',title},{id:'fallback',title:'책 읽기'}]);
+  saveCanvasEvents(date,[{id:'today',title:'이력서 준비 후 제출'}]);
+  storage.setJson(key,{
+    keep:{date:past,signature:JSON.stringify([past,title,'','']),card:meeting},
+    edit:{date:past,signature:JSON.stringify([past,'이전 제목','','']),card:meeting},
+    fallback:{date:past,signature:JSON.stringify([past,'책 읽기','','']),card:{
+      question:'',workspaceFallback:true,items:[{field:'workspace',name:'주변 카페 검색',url,detail:''}],
+    }},
+  });
+  jest.mocked(fetchRecommendationCacheRevision).mockResolvedValue(5);
+  mockInvoke.mockResolvedValue({data:{plans:[card]}});
+  try {
+    await refreshPlansOnEntry(now);
+    expect(mockInvoke).toHaveBeenCalledTimes(3);
+    expect(storage.getJson(revisedKey)).toMatchObject({keep:{card:meeting},edit:{card},today:{card},fallback:{card}});
+  } finally {
+    saveCanvasEvents(past,[]);
+    storage.removeItem(revisedKey);
+  }
+});
+
 it('reuses an old DiningCode calendar entry when saving the same venue via Naver Search', () => {
   const name = '파리바게뜨 성수점';
   const old = { name, description: '서울 성동구', linkLabel: 'assistant.details' as const,
@@ -294,4 +324,31 @@ it('reuses an old DiningCode calendar entry when saving the same venue via Naver
   saveRecommendationEvent(date, { ...old, url });
   expect(readCanvasEvents(date)).toHaveLength(1);
   expect(readCanvasEvents(date)[0].recommendation).toEqual(old);
+});
+
+it('keeps a working result on a failed refresh and discards it if the event is edited', async () => {
+  const title = '이력서 보강';
+  const id = 'resume';
+  const previous = {question:'',items:[{
+    field:'workspace',name:'동네 서재',detail:'',url:'https://m.search.naver.com/search.naver?query=library',
+  }]};
+  const revisedKey = 'pokit:assistant:plan-cards:v2:5:ko';
+  saveCanvasEvents(date,[{id,title}]);
+  storage.setJson(key,{[id]:{date,signature:JSON.stringify([date,title,'','']),card:previous}});
+  jest.mocked(fetchRecommendationCacheRevision).mockResolvedValue(5);
+  mockInvoke.mockRejectedValue(Error('interrupted'));
+  try {
+    await refreshPlansOnEntry(now);
+    await refreshPlansOnEntry(now);
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(storage.getJson(revisedKey)).toMatchObject({resume:{retainedCard:previous}});
+    await refreshPlansOnEntry(now,{id});
+    expect(storage.getJson(revisedKey)).toMatchObject({resume:{retainedCard:previous}});
+    saveCanvasEvents(date,[{id,title:'해외 출장'}]);
+    await refreshPlansOnEntry(now);
+    expect(mockInvoke).toHaveBeenCalledTimes(3);
+    expect(storage.getJson(revisedKey)).not.toHaveProperty('resume.retainedCard');
+  } finally {
+    storage.removeItem(revisedKey);
+  }
 });

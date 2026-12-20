@@ -1,5 +1,7 @@
+import { Image } from 'expo-image';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { AssistantReminderSection } from './AssistantReminderSection';
+import { SettingsChatSheet } from './SettingsChatSheet';
 import { CalendarConnectionsSection } from '@features/apple-calendar/CalendarConnectionsSection';
 import { selectGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { DriveBackupSection } from '@features/drive-backup/DriveBackupSection';
@@ -125,6 +127,7 @@ export function SettingsPage() {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [isSubscriptionBusy, setIsSubscriptionBusy] = useState(false);
   const [hasUnreadAnnouncements, setHasUnreadAnnouncements] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const locale = useAppLocaleStore((s) => s.locale);
   const appearanceMode = useAppearanceStore((s) => s.mode);
   const appearanceLabel =
@@ -340,7 +343,7 @@ export function SettingsPage() {
             chrome.container,
             {
               paddingTop: 12,
-              paddingBottom: insets.bottom + 20,
+              paddingBottom: insets.bottom + 96,
             },
           ]}
           showsVerticalScrollIndicator={false}>
@@ -714,12 +717,40 @@ export function SettingsPage() {
             )}
           </SettingsSection>
         </ScrollView>
+        <Pressable
+          testID="settings-chat"
+          accessibilityRole="button"
+          accessibilityLabel={t('settings.chatTitle', locale)}
+          accessibilityHint={t('settings.chatDesc', locale)}
+          onPress={tap(() => setChatOpen(true))}
+          style={[styles.chatButton, { bottom: insets.bottom + 16, right: (insets.right ?? 0) + 18 }]}>
+          <Image source={require('../../../../assets/tutorial-guide/library-book.webp')}
+            contentFit="cover" contentPosition="top" style={styles.chatAvatar} />
+          <View style={styles.chatBadge}>
+            {[0, 1, 2].map(dot => <View key={dot} style={styles.chatDot} />)}
+          </View>
+        </Pressable>
       </View>
+      {chatOpen && <SettingsChatSheet locale={locale} onClose={() => setChatOpen(false)} />}
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
+  chatButton: {
+    position: 'absolute', width: 48, height: 48, borderRadius: 24,
+    borderWidth: 3, borderColor: '#fff', backgroundColor: '#DCF1E7',
+    shadowColor: '#345D50', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16,
+    shadowRadius: 9, elevation: 5,
+  },
+  chatAvatar: { width: 42, height: 42, borderRadius: 21 },
+  chatBadge: {
+    position: 'absolute', right: -4, bottom: -2, width: 28, height: 22,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
+    backgroundColor: '#FFDC83', borderWidth: 2, borderColor: '#fff',
+    borderRadius: 11, borderBottomLeftRadius: 4,
+  },
+  chatDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#28231D' },
   root: {
     flex: 1,
   },

@@ -1,7 +1,11 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { withTiming } from 'react-native-reanimated';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { AppPresentationReadyContext } from '@shared/lib/app-presentation';
+import { clearPokitLocalStorage, localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { finishCalendarIntroStep, initializeDiaryWritingGuide, markCalendarPanelOpened, readCalendarIntro, subscribeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
+import { useSyncExternalStore } from 'react';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
 import { IllustrationPlanner } from './IllustrationPlanner';
@@ -30,6 +34,160 @@ jest.mock('./CalendarRangePlans', () => ({
 }));
 jest.mock('./HeroCalendarPhoto', () => ({ HeroCalendarPhoto: () => null }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
+
+const previousAppState = AppState.currentState;
+afterEach(clearPokitLocalStorage);
+
+function startCalendarIntro() {
+  initializeDiaryWritingGuide();
+  AppState.currentState = 'active';
+  markCalendarPanelOpened('notes');
+  markCalendarPanelOpened('plans');
+}
+
+function resetCalendarIntro() {
+  AppState.currentState = previousAppState;
+  localStorageClient.removeItem('pokit:calendar-notes-opened-v1');
+  localStorageClient.removeItem('pokit:calendar-plans-opened-v1');
+  localStorageClient.removeItem('pokit:calendar-intro:v2');
+}
+
+it.each([['1W', 7], ['4W', 28], ['timeout', null]] as const)(
+  'teaches the range buttons on the live 2W calendar and advances after %s', (label, days) => {
+    jest.useFakeTimers();
+    startCalendarIntro();
+    const change = jest.fn();
+    const today = new Date(2026, 11, 20);
+    function Screen() {
+      const calendarIntro = useSyncExternalStore(subscribeDiaryWritingGuide, readCalendarIntro);
+      return <AppPresentationReadyContext.Provider value>
+        <IllustrationPlanner anchor={today} today={today} width={320} ink="#222" diaries={[]} linkedEvents={[]}
+          gridRule="#aaa" onMove={jest.fn()} onSelectDate={jest.fn()} controls={{
+            period: 14, selectedDate: '2026-12-20', onOpenEvents: jest.fn(), onPeriodChange: change, calendarIntro,
+          }} />
+      </AppPresentationReadyContext.Provider>;
+    }
+    let tree!: ReactTestRenderer;
+    const tab = (name: string) => tree.root.findByProps({ testID: `illustration-planner-period-${name}` });
+    try {
+      act(() => { tree = create(<Screen />); });
+      expect(tree.root.findByProps({ testID: 'calendar-period-guide' }).props.pointerEvents).toBe('none');
+      expect(tab('2W').props.accessibilityState.selected).toBe(true);
+      for (const name of ['1W', '4W']) expect(tab(name).findByProps({ testID: 'calendar-guide-ring' })).toBeDefined();
+      expect(tree.root.findAllByProps({ testID: 'calendar-quick-add-guide' })).toHaveLength(0);
+      if (days) {
+        act(() => tab(label).props.onPress());
+        expect(change).toHaveBeenCalledWith(days, '2026-12-20');
+      } else {
+        const changeState = jest.mocked(AppState.addEventListener).mock.calls.filter(([event]) => event === 'change').at(-1)![1];
+        act(() => changeState('background'));
+        act(() => { jest.advanceTimersByTime(30000); });
+        expect(readCalendarIntro()).toBe('period');
+        act(() => changeState('active'));
+        act(() => { jest.advanceTimersByTime(7000); });
+        expect(change).not.toHaveBeenCalled();
+      }
+      expect(readCalendarIntro()).toBe('quickAdd');
+      expect(tree.root.findAllByProps({ testID: 'calendar-period-guide' })).toHaveLength(0);
+    } finally {
+      act(() => tree?.unmount());
+      resetCalendarIntro();
+      jest.useRealTimers();
+    }
+  },
+);
+
+it.each([false, true])('guides only the visible add button and opens the editor directly (compact %s)', compact => {
+  jest.useFakeTimers();
+  startCalendarIntro();
+  finishCalendarIntroStep('period');
+  const select = jest.fn();
+  const today = new Date(2026, 11, 20);
+  const screen = (ready: boolean, collapsed = false, preview = false) =>
+    <AppPresentationReadyContext.Provider value={ready}>
+      <IllustrationPlanner preview={preview} anchor={today} today={today} width={320} ink="#222"
+        diaries={[]} linkedEvents={[]} onSelectDate={select}
+        controls={{ period: 7, selectedDate: '2026-12-20', onOpenEvents: select, onPeriodChange: jest.fn(),
+          agendaCollapsed: collapsed, calendarIntro: 'quickAdd' }} />
+    </AppPresentationReadyContext.Provider>;
+  let tree!: ReactTestRenderer;
+  const node = (testID: string) => tree.root.findByProps({ testID });
+  const measure = (id: string, height: number) => node(id).props.onLayout({ nativeEvent: { layout: { height } } });
+  const hasGuide = () => tree.root.findAllByProps({ testID: 'calendar-quick-add-guide' }).length > 0;
+  try {
+    act(() => { tree = create(screen(false)); });
+    act(() => { measure('planner-body', 320); measure('planner-weekdays', 24); measure('planner-agenda', 150); });
+    act(() => measure('planner-grid-measure', compact ? 240 : 90));
+    act(() => { jest.advanceTimersByTime(8000); });
+    expect(hasGuide()).toBe(false);
+    act(() => tree.update(screen(true, true)));
+    act(() => { jest.advanceTimersByTime(8000); });
+    expect(hasGuide()).toBe(false);
+    act(() => tree.update(screen(true, false, true)));
+    act(() => { jest.advanceTimersByTime(8000); });
+    expect(readCalendarIntro()).toBe('quickAdd');
+    act(() => tree.update(screen(true)));
+    act(() => { jest.advanceTimersByTime(700); });
+    expect(hasGuide()).toBe(true);
+    expect(node('calendar-quick-add-guide').props.pointerEvents).toBe('none');
+    expect(node('calendar-quick-add').props.accessibilityHint).toBeTruthy();
+    expect(node('planner-agenda-container').props.accessibilityElementsHidden).toBe(compact);
+    act(() => node('calendar-quick-add').props.onPress());
+    expect(readCalendarIntro()).toBe('connect');
+    expect(select).not.toHaveBeenCalled();
+    expect(node('calendar-event-editor')).toBeDefined();
+  } finally {
+    act(() => tree?.unmount());
+    resetCalendarIntro();
+    jest.useRealTimers();
+  }
+});
+
+it.each([false, true])('follows quick add with a guide to the calendar tabs (compact %s)', compact => {
+  jest.useFakeTimers();
+  startCalendarIntro();
+  finishCalendarIntroStep('period');
+  const today = new Date(2026, 11, 20);
+  function Screen() {
+    const calendarIntro = useSyncExternalStore(subscribeDiaryWritingGuide, readCalendarIntro);
+    return <AppPresentationReadyContext.Provider value>
+      <IllustrationPlanner anchor={today} today={today} width={320} ink="#222" diaries={[]} linkedEvents={[]} onSelectDate={jest.fn()}
+        controls={{ period: 7, selectedDate: '2026-12-20', onOpenEvents: jest.fn(), onPeriodChange: jest.fn(), calendarIntro }} />
+    </AppPresentationReadyContext.Provider>;
+  }
+  let tree!: ReactTestRenderer;
+  const node = (testID: string) => tree.root.findByProps({ testID });
+  const measure = (id: string, height: number) => node(id).props.onLayout({ nativeEvent: { layout: { height } } });
+  const wait = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+  try {
+    act(() => { tree = create(<Screen />); });
+    act(() => { measure('planner-body', 320); measure('planner-weekdays', 24); measure('planner-agenda', 150); });
+    act(() => measure('planner-grid-measure', compact ? 240 : 90));
+    wait(700);
+    expect(node('calendar-quick-add-guide')).toBeDefined();
+    wait(7000);
+    wait(700);
+    expect(tree.root.findAllByProps({ testID: 'calendar-quick-add-guide' })).toHaveLength(0);
+    expect(node('calendar-connect-guide').props.pointerEvents).toBe('none');
+    if (compact) act(() => node('calendar-agenda-summary').props.onPress());
+    const tabs = tree.root.findAllByProps({ testID: 'weekly-agenda-tab-gmail', accessibilityRole: 'tab' });
+    const google = tabs.find(tab => tab.props.accessibilityHint);
+    expect(google).toBeDefined();
+    expect(tree.root.findAllByProps({ testID: 'weekly-agenda-tab-ios' }).some(tab => tab.props.accessibilityHint)).toBe(true);
+    if (compact) act(() => google!.props.onPress());
+    else wait(7000);
+    expect(readCalendarIntro()).toBeUndefined();
+    expect(tree.root.findAllByProps({ testID: 'calendar-connect-guide' })).toHaveLength(0);
+    if (compact) {
+      const sheet = tree.root.findByProps({ accessibilityViewIsModal: true });
+      expect(sheet.findByProps({ testID: 'weekly-agenda-open-settings' })).toBeDefined();
+    }
+  } finally {
+    act(() => tree?.unmount());
+    resetCalendarIntro();
+    jest.useRealTimers();
+  }
+});
 
 it('reads events across months, keeps events after unstar and opens the selected event day', () => {
   const birthday = { id: 'birthday', title: 'Birthday', important: true };

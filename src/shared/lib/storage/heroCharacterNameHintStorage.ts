@@ -1,5 +1,6 @@
 import { localStorageClient } from './localStorageClient';
 import { isHeroCardEditHintPending } from './heroCardEditHintStorage';
+import { firstInstallGuidesEnabled } from './firstInstallGuides';
 
 export const HERO_CHARACTER_NAME_HINT_KEY = 'pokit:hero-character-name-hint:v1';
 const listeners = new Set<() => void>();
@@ -10,7 +11,7 @@ export function initializeHeroCharacterNameHint() {
   localStorageClient.setItemRaw(HERO_CHARACTER_NAME_HINT_KEY, isHeroCardEditHintPending() ? 'pending' : 'done');
   listeners.forEach(listener => listener());
 }
-export const isHeroCharacterNameHintPending = () => localStorageClient.getItemRaw(HERO_CHARACTER_NAME_HINT_KEY) === 'pending';
+export const isHeroCharacterNameHintPending = () => firstInstallGuidesEnabled() && localStorageClient.getItemRaw(HERO_CHARACTER_NAME_HINT_KEY) === 'pending';
 export function subscribeHeroCharacterNameHint(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

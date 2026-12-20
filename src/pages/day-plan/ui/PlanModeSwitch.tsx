@@ -48,7 +48,8 @@ type Props = {
   description?: string | null;
   /** 상단 행 오른쪽(문의 등) — 좌측 모드 버튼과 동일 베이스라인 */
   trailing?: ReactNode;
-  background?: ReactNode;
+  /** Allow the middle to use any space left by a right-aligned control. */
+  fitTrailing?: boolean;
   leading?: ReactNode;
   middle?: ReactNode;
   center?: ReactNode;
@@ -65,7 +66,7 @@ export function PlanModeSwitch({
   c,
   description,
   trailing,
-  background,
+  fitTrailing = false,
   leading,
   middle,
   center,
@@ -124,7 +125,6 @@ export function PlanModeSwitch({
             { backgroundColor: c.containerLow, borderBottomColor: c.border },
             trailing ? styles.rowWithTrailing : null,
           ]}>
-          {background}
           {leading && !fixedMiddle ? <View testID="day-plan-header-leading" style={{ alignSelf: 'flex-start' }}>{leading}</View> : null}
           {showModeButtons ? <View style={styles.leftButtonGroup}>
             {visibleModes.map((btn) => {
@@ -159,7 +159,7 @@ export function PlanModeSwitch({
           </View> : null}
           {fixedMiddle ? <View pointerEvents="box-none" style={[styles.fixedMiddle, { flexDirection: 'row' }]}>{leading ? <View testID="day-plan-header-leading">{leading}</View> : null}<View pointerEvents="box-none" style={{ flex: 1, minWidth: 0 }}>{middle}</View></View> : middle ? <ScrollView testID="day-plan-header-layout-actions" horizontal showsHorizontalScrollIndicator={false} style={styles.middle} contentContainerStyle={styles.middleContent}>{middle}</ScrollView> : null}
           {fixedMiddle ? <View pointerEvents="box-none" testID="day-plan-header-center-actions" style={styles.fixedCenter}>{center}</View> : null}
-          {trailing ? <View style={[styles.trailing, trailingAlign === 'start' && styles.trailingStart, fixedMiddle && styles.fixedTrailing]}>{trailing}</View> : null}
+          {trailing ? <View style={[styles.trailing, trailingAlign === 'start' && styles.trailingStart, fixedMiddle && !fitTrailing && styles.fixedTrailing]}>{trailing}</View> : null}
         </View>
       </View>
       {hint != null && hint !== '' ? (

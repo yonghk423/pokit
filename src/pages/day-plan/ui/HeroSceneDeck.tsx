@@ -14,7 +14,7 @@ import type { HeroDeckFrame } from './HeroOverviewCardMotion';
 import { ServiceTutorialTarget } from '../../welcome-intro/ui/ServiceTutorialTarget';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Gesture, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { ComicSceneImage } from './HeroSceneImage';
@@ -221,6 +221,7 @@ export function ComicSceneDeck({ syncMainState = true, presentationOverride, foc
     measureStage(width, height);
   }}>
     {size.width > 0 && size.height > 0 ?
+      <GestureDetector gesture={verticalSwipe}>
       <GestureScrollView ref={carouselRef} testID="comic-scene-carousel" horizontal
         contentOffset={{ x: carouselOffset, y: 0 }}
         style={StyleSheet.absoluteFill} showsHorizontalScrollIndicator={false}
@@ -240,6 +241,7 @@ export function ComicSceneDeck({ syncMainState = true, presentationOverride, foc
           </View>
         </View>)}
       </GestureScrollView>
+      </GestureDetector>
     : null}
 
   </View>;

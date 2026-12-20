@@ -17,7 +17,7 @@ import {
   resetPrefetchState,
   useDailyRecommendationPrefetch,
 } from './prefetch';
-import { ensureDefaultReminder, readReminder, refreshReminder } from './reminder';
+import { ensureDefaultReminder } from './reminder';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 jest.mock('./planRefresh', () => ({ refreshPlansOnEntry: jest.fn().mockResolvedValue(undefined) }));
@@ -25,8 +25,6 @@ jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: jest.fn() }));
 jest.mock('./exhibitions', () => ({ prefetchExhibitions: jest.fn(), readExhibitionRegion: () => '' }));
 jest.mock('./reminder', () => ({
-  readReminder: jest.fn(),
-  refreshReminder: jest.fn().mockResolvedValue(undefined),
   ensureDefaultReminder: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn(), cleanAssistantCopy: (value: string) => value }));
@@ -38,7 +36,6 @@ beforeEach(() => {
   clearCachedDailyRecommendation();
   localStorageClient.removeItem(assistantLocationChoiceKey);
   jest.mocked(readNearbyArea).mockResolvedValue('서울 강남구');
-  jest.mocked(readReminder).mockResolvedValue({ enabled: true, blocked: false, time: '08:00' });
   jest.mocked(fetchRecommendationCacheRevision).mockResolvedValue(1);
 });
 
@@ -61,16 +58,14 @@ it('skips prefetch when consent is unset or cache already exists', async () => {
   ], '', 'ko', currentRecommendationCacheVersion, '', 1);
   await prefetchDailyRecommendation(now);
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
-  expect(refreshReminder).toHaveBeenCalledWith();
-  await prefetchDailyRecommendation(now);
-  expect(refreshReminder).toHaveBeenCalledTimes(1);
+  expect(ensureDefaultReminder).toHaveBeenCalledTimes(2);
 });
 
 it('updates once per local date across repeated launches, independently of reminders', async () => {
   const now = new Date(2026, 11, 4, 2);
   jest.useFakeTimers().setSystemTime(now);
   localStorageClient.setJson(assistantLocationChoiceKey, false);
-  jest.mocked(readReminder).mockResolvedValue({ enabled: false, blocked: false, time: '08:00' });
+  jest.mocked(ensureDefaultReminder).mockRejectedValueOnce(new Error('scheduler unavailable'));
   jest.mocked(requestDailyRecommendation).mockImplementation(async (_events, _area, options) => {
     const day = options!.day!;
     saveCachedDailyRecommendation(day, [], '', 'ko');
@@ -107,7 +102,6 @@ it('checks plans and first-time reminder permission on active entry without resc
     });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(2);
     expect(ensureDefaultReminder).toHaveBeenCalledTimes(2);
-    expect(refreshReminder).not.toHaveBeenCalled();
   } finally {
     AppState.currentState = previousState;
     act(() => tree?.unmount());

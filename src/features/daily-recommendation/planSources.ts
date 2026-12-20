@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
+import { useTodayDate } from '@shared/lib/time/useTodayDate';
 import { canvasEventCreatedOn, readCanvasEvents, subscribeCanvasEvents } from '@pages/day-plan/model/heroCanvasEvents';
 import { savedRecommendationUrl } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import type { PlanInput } from '../../../supabase/functions/daily-recommendation/planCardTypes';
@@ -94,7 +95,11 @@ function createWeekStore(dates: string[]) {
   return { subscribe, snapshot: () => entries };
 }
 
-export function usePlanAgenda(days: Date[]) {
+// The bulb follows the same week and sources as the sheet, even while browsing another month.
+export function useCurrentPlanWeek() {
+  const today = getLocalDateKey(useTodayDate());
+  const days = useMemo(() => buildWeekCalendarRow(parseLocalDateKeyToDate(today)!), [today]);
   const store = useMemo(() => createWeekStore(days.map(getLocalDateKey)), [days]);
-  return useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+  const agenda = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+  return { today, days, agenda };
 }
