@@ -1,3 +1,4 @@
+import { isCafeCalendar } from '../model/winterCafe';
 import { Image } from 'expo-image';
 import * as fs from 'expo-file-system/legacy';
 import { CALENDAR_ARTWORK_LAYOUTS } from './illustrationCalendarLayouts';
@@ -13,7 +14,7 @@ const isCitypopRetro = (themeId: string) => themeId.startsWith('citypop-retro-')
 const isTexturedWatercolor = (themeId: string) => themeId.startsWith('textured-watercolor-');
 const legacyRoot = () => `${fs.documentDirectory}calendar-themes/${CALENDAR_ASSET_REVISION}/`;
 const collectionSeason = (id: string) => /^season-(spring|summer|autumn)-/.exec(id)?.[1];
-const cacheRoot = (themeId: string) => themeId === 'daylight-cafe' ? fs.documentDirectory + 'calendar-themes/daylight-cafe-v1/' : posterCollectionTheme(themeId) ? posterCollectionFolder(fs.documentDirectory) : collectionSeason(themeId) ? `${fs.documentDirectory}calendar-themes/season-${collectionSeason(themeId)}-v1/` : themeId.startsWith('season-winter-') ? `${fs.documentDirectory}calendar-themes/season-winter-v2/` : themeId === 'textured-watercolor-01-fly-kite' ? `${fs.documentDirectory}calendar-themes/textured-watercolor-kite-v2/` : isEveryday(themeId)
+const cacheRoot = (themeId: string) => isCafeCalendar(themeId) ? `${fs.documentDirectory}calendar-themes/${themeId}-v1/` : posterCollectionTheme(themeId) ? posterCollectionFolder(fs.documentDirectory) : collectionSeason(themeId) ? `${fs.documentDirectory}calendar-themes/season-${collectionSeason(themeId)}-v1/` : themeId.startsWith('season-winter-') ? `${fs.documentDirectory}calendar-themes/season-winter-v2/` : themeId === 'textured-watercolor-01-fly-kite' ? `${fs.documentDirectory}calendar-themes/textured-watercolor-kite-v2/` : isEveryday(themeId)
   ? `${fs.documentDirectory}calendar-themes/20261112-everyday-cinema-top-only-v4/`
   : isWarmSepia(themeId) ? `${fs.documentDirectory}calendar-themes/warm-sepia-open-panel-v2/`
     : isCitypopRetro(themeId) ? `${fs.documentDirectory}calendar-themes/citypop-retro-v1/`
@@ -60,7 +61,7 @@ async function installFiles(themeId = '01-rush-hour-commute', refresh = false, o
   const citypopRetro = isCitypopRetro(themeId);
   const texturedWatercolor = isTexturedWatercolor(themeId);
   const poster = posterCollectionTheme(themeId);
-  const revision = themeId === 'daylight-cafe' ? 'daylight-cafe-v1' : poster ? POSTER_COLLECTION_REVISION : collectionSeason(themeId) ? `season-${collectionSeason(themeId)}-v1` : themeId.startsWith('season-winter-') ? 'season-winter-v2' : everyday ? 'everyday-cinema-v2' : warmSepia ? 'warm-sepia-open-panel-v2' : citypopRetro ? 'citypop-retro-v1' : texturedWatercolor ? themeId === 'textured-watercolor-01-fly-kite' ? 'textured-watercolor-v1' : 'textured-watercolor-v2' : 'fullbleed-v2';
+  const revision = isCafeCalendar(themeId) ? `${themeId}-v1` : poster ? POSTER_COLLECTION_REVISION : collectionSeason(themeId) ? `season-${collectionSeason(themeId)}-v1` : themeId.startsWith('season-winter-') ? 'season-winter-v2' : everyday ? 'everyday-cinema-v2' : warmSepia ? 'warm-sepia-open-panel-v2' : citypopRetro ? 'citypop-retro-v1' : texturedWatercolor ? themeId === 'textured-watercolor-01-fly-kite' ? 'textured-watercolor-v1' : 'textured-watercolor-v2' : 'fullbleed-v2';
   onDownload?.();
   const { data, error } = await invokeDownload('calendar-theme', { body: { themeId, revision }, ...(poster ? { includePurchaseProof: false } : {}) });
   if (error) {
@@ -76,7 +77,7 @@ async function installFiles(themeId = '01-rush-hour-commute', refresh = false, o
     if (!refresh && expectedMd5 && info.exists && !info.isDirectory && info.size > 0 && info.md5 === expectedMd5) continue;
     const file = data.files.find((item: { name: string; url: string }) => item.name === `${name}.webp`);
     if (!file?.url?.startsWith('https://')) throw new Error('invalid_theme');
-    const expectedPath = themeId === 'daylight-cafe' ? '/calendar-themes/daylight-cafe/v1/background.webp' : poster ? `/calendar-themes/poster-collection/20261203-v1/${poster.themeId.slice('poster-collection-'.length)}.webp` : collectionSeason(themeId) ? `/calendar-themes/season-${collectionSeason(themeId)}/20261115-v1/${themeId.replace(`season-${collectionSeason(themeId)}-`, '')}.webp` : themeId.startsWith('season-winter-') ? `/calendar-themes/season-winter/20261114-v2/${themeId.replace('season-winter-', '')}.webp` : everyday
+    const expectedPath = isCafeCalendar(themeId) ? `/calendar-themes/${themeId}/v1/background.webp` : poster ? `/calendar-themes/poster-collection/20261203-v1/${poster.themeId.slice('poster-collection-'.length)}.webp` : collectionSeason(themeId) ? `/calendar-themes/season-${collectionSeason(themeId)}/20261115-v1/${themeId.replace(`season-${collectionSeason(themeId)}-`, '')}.webp` : themeId.startsWith('season-winter-') ? `/calendar-themes/season-winter/20261114-v2/${themeId.replace('season-winter-', '')}.webp` : everyday
       ? `/calendar-themes/everyday-cinema/20261112-v2/${themeId.replace('everyday-cinema-', '')}.webp`
       : warmSepia
         ? `/calendar-themes/warm-sepia-open-panel/20261112-v2/${themeId.replace('warm-sepia-open-panel-', '')}.webp`
@@ -196,7 +197,7 @@ export async function removeIllustrationCalendarDownloads() {
 // Retired decorations are neither downloaded nor required for readiness.
 // Legacy housekeeping must not invalidate an already verified background.
 async function cleanupAfterVerification(themeId: string, justInstalled = false) {
-  if (themeId === 'daylight-cafe') return; // The café has no legacy assets.
+  if (isCafeCalendar(themeId)) return; // The café has no legacy assets.
   await Promise.allSettled([pruneOlderThemes(themeId, justInstalled), removeUnusedCalendarDecorations()]);
 }
 

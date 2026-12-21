@@ -1,3 +1,5 @@
+import { WinterCafeLight } from './WinterCafeLight';
+import { winterCafeColors } from '../model/winterCafe';
 import type { ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
@@ -10,6 +12,7 @@ import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { finishCalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { calendarConnectionHint, DiaryWritingGuide } from './DiaryWritingGuide';
+import { CalendarLoadingHint } from './HeroContentSkeleton';
 import type { PlannerAgendaEntry, PlannerCalendarTab } from '../model/linkedEventStars';
 
 const logos = {
@@ -56,9 +59,11 @@ export function WeeklyAgendaCount({ item, ink, textStyle, textTestID }: {
 }
 
 type Props = {
+  linkedLoading?: boolean;
   guideConnections?: boolean;
   entries: PlannerAgendaEntry[];
   village?: boolean;
+  winterCafe?: boolean;
   tab?: PlannerCalendarTab;
   onTabChange: (tab: PlannerCalendarTab) => void;
   beforeOpenSettings?: () => void;
@@ -67,7 +72,7 @@ type Props = {
   renderEntry: (entry: PlannerAgendaEntry) => ReactNode;
 };
 
-export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry, guideConnections }: Props) {
+export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry, guideConnections, linkedLoading }: Props) {
   const { t } = useTranslation();
   const appleConnected = useAppleCalendar(state => !state.disconnected && state.ids.length > 0);
   const googleConnected = useGoogleCalendar(state => !!state.email);
@@ -77,9 +82,10 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
   const labels = weeklyAgendaLabels(t('calendar.range.mainEvents'));
 
   return <View>
-    <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: rule }]}>
+    <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: rule }, winterCafe && { borderBottomWidth: 0 }]}>
       {sources.map(option => {
         const active = option === tab;
+        const labelInk = winterCafe && active ? winterCafeColors.lit : ink;
         const label = labels[option];
         const highlight = guideConnections && (option === 'gmail' || (option === 'ios' && Platform.OS === 'ios'));
         return <Pressable key={option} testID={`weekly-agenda-tab-${option}`} accessibilityRole="tab"
@@ -92,7 +98,8 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
           }}
           style={styles.tab}>
           <View style={styles.tabFace}>
-            {active && <Svg accessible={false} pointerEvents="none" width="100%" height="100%"
+            {active && winterCafe && <WinterCafeLight kind={option === 'main' ? 'agenda' : 'icon'} />}
+            {active && !winterCafe && <Svg accessible={false} pointerEvents="none" width="100%" height="100%"
               viewBox="0 0 108 34" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
               <Path d="M12 2.8C32 1.3 72 2.4 95 2C103 1.8 106 6 105.9 12.6L106 23.5C106.2 29 103 32 96 32C74 31.8 35 33.1 12 31.9C5.9 31.7 2.2 29 2.2 23.4L2.5 12C2.3 6.3 5.8 3.2 12 2.8Z"
                 fill="none" stroke={ink} strokeWidth={1.1} strokeLinecap="round" strokeLinejoin="round" />
@@ -102,8 +109,8 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
               <Path d="M2 7h104v2H2z" fill="#DAAD73" stroke={ink} />
             </Svg>}
             {option === 'main'
-              ? <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: ink }]}>{label}</ThemedText>
-              : <AgendaSourceIcon source={option} ink={ink} />}
+              ? <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: labelInk }]}>{label}</ThemedText>
+              : <AgendaSourceIcon source={option} ink={labelInk} />}
           </View>
           {highlight && <DiaryWritingGuide step="ring" />}
         </Pressable>;
@@ -121,7 +128,9 @@ export function WeeklyAgendaTabs({ village, entries, tab = 'main', onTabChange, 
         <ThemedText style={[styles.settingsLabel, { color: ink }]}>{t('calendar.range.openConnectionSettings')}</ThemedText>
         <ThemedText accessible={false} style={[styles.settingsArrow, { color: ink }]}>›</ThemedText>
       </Pressable>
-      : <ThemedText style={[styles.empty, { color: ink }]}>{t('calendar.range.noEvents')}</ThemedText>}
+      : tab !== 'main' && linkedLoading
+        ? <CalendarLoadingHint ink={ink} testID="linked-agenda-loading" />
+        : <ThemedText style={[styles.empty, { color: ink }]}>{t('calendar.range.noEvents')}</ThemedText>}
   </View>;
 }
 

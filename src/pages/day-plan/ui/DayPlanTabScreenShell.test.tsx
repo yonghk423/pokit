@@ -177,7 +177,7 @@ it('reclaims header space only while the comic composer keyboard is open', async
  act(()=>tree.unmount());
 });
 
-it('places the menu, Today and settings in one flex row with equal side slots', async () => {
+it('reserves equal button widths around the flexible diary month', async () => {
   function RegisterHeader() {
     const registerMenu = useDayPlanHeaderActions();
     const registerCenter = useContext(DayPlanHeaderCenterActionsContext);
@@ -193,16 +193,17 @@ it('places the menu, Today and settings in one flex row with equal side slots', 
   const row = tree.root.findAllByProps({ testID: 'day-plan-header-row' })[0];
   expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
   const center = row.findAllByProps({ testID: 'day-plan-header-center-actions' })[0];
-  expect(StyleSheet.flatten(center.props.style)).toMatchObject({ minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' });
+  const centerStyle = StyleSheet.flatten(center.props.style);
+  expect(centerStyle).toMatchObject({ flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', alignSelf: 'flex-start', justifyContent: 'center' });
   expect(center.findAllByProps({ testID: 'aligned-today' }).length).toBeGreaterThan(0);
   expect(row.findAllByProps({ testID: 'aligned-menu' }).length).toBeGreaterThan(0);
   expect(row.findAllByProps({ testID: 'fixed-settings' }).length).toBeGreaterThan(0);
-  expect(center.props.style.position).toBeUndefined();
+  expect(centerStyle.position).toBeUndefined();
   const slots = row.props.children.filter((child: ReactElement | undefined) => child?.type === View);
   expect(slots).toHaveLength(3);
   expect(slots[1].props.testID).toBe('day-plan-header-center-actions');
-  expect(StyleSheet.flatten(slots[0].props.style)).toMatchObject({ flex: 1, minWidth: 0, alignSelf: 'flex-start' });
-  expect(StyleSheet.flatten(slots.at(-1).props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+  expect(StyleSheet.flatten(slots[0].props.style)).toMatchObject({ width: 44, alignSelf: 'flex-start' });
+  expect(StyleSheet.flatten(slots[2].props.style)).toMatchObject({ width: 44, marginLeft: 0 });
   act(() => tree.unmount());
 });
 

@@ -115,6 +115,9 @@ export function PlanModeSwitch({
   );
   // 전환할 모드가 하나뿐이면 왼쪽 모드 버튼은 비운다.
   const showModeButtons = visibleModes.length > 1;
+  // Keep the month centered when the weather slot changes to the calendar button.
+  const hasCenter = fixedMiddle && center != null;
+  const sideSlot = hasCenter ? styles.actionSlot : styles.flexSlot;
 
   return (
     <View pointerEvents="box-none" style={styles.root}>
@@ -157,9 +160,12 @@ export function PlanModeSwitch({
               );
             })}
           </View> : null}
-          {fixedMiddle ? <View pointerEvents="box-none" style={[styles.fixedMiddle, { flexDirection: 'row' }]}>{leading ? <View testID="day-plan-header-leading">{leading}</View> : null}<View pointerEvents="box-none" style={{ flex: 1, minWidth: 0 }}>{middle}</View></View> : middle ? <ScrollView testID="day-plan-header-layout-actions" horizontal showsHorizontalScrollIndicator={false} style={styles.middle} contentContainerStyle={styles.middleContent}>{middle}</ScrollView> : null}
-          {fixedMiddle ? <View pointerEvents="box-none" testID="day-plan-header-center-actions" style={styles.fixedCenter}>{center}</View> : null}
-          {trailing ? <View style={[styles.trailing, trailingAlign === 'start' && styles.trailingStart, fixedMiddle && !fitTrailing && styles.fixedTrailing]}>{trailing}</View> : null}
+          {fixedMiddle ? <View pointerEvents="box-none" style={[styles.fixedMiddle, sideSlot]}>
+            {leading ? <View testID="day-plan-header-leading">{leading}</View> : null}
+            <View pointerEvents="box-none" style={styles.flexSlot}>{middle}</View>
+          </View> : middle ? <ScrollView testID="day-plan-header-layout-actions" horizontal showsHorizontalScrollIndicator={false} style={styles.middle} contentContainerStyle={styles.middleContent}>{middle}</ScrollView> : null}
+          {fixedMiddle ? <View pointerEvents="box-none" testID="day-plan-header-center-actions" style={[styles.fixedCenter, hasCenter && styles.flexSlot]}>{center}</View> : null}
+          {trailing ? <View style={[styles.trailing, trailingAlign === 'start' && styles.trailingStart, fixedMiddle && !fitTrailing && sideSlot]}>{trailing}</View> : null}
         </View>
       </View>
       {hint != null && hint !== '' ? (
@@ -195,9 +201,10 @@ const styles = StyleSheet.create({
   },
   middle: { flexGrow: 0, flexShrink: 1, minWidth: 0 },
   middleContent: { flexGrow: 0, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 1 },
-  fixedMiddle: { flex: 1, minWidth: 0, alignSelf: 'flex-start' },
+  fixedMiddle: { flexDirection: 'row', alignSelf: 'flex-start' },
+  flexSlot: { flex: 1, minWidth: 0 },
+  actionSlot: { width: 44, marginLeft: 0 },
   fixedCenter: { minHeight: 44, flexShrink: 1, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
-  fixedTrailing: { flex: 1, minWidth: 0 },
   trailing: {
     marginLeft: 'auto',
     alignItems: 'center',

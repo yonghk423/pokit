@@ -1,3 +1,4 @@
+import { isCafeCalendar } from '../model/winterCafe';
 import { POSTER_COLLECTION_LAYOUTS } from './posterCollectionLayouts';
 import { CALENDAR_ARTWORK_LAYOUTS, CALENDAR_ARTWORK_SIZES, type CalendarRegion } from './illustrationCalendarLayouts';
 export { CALENDAR_ARTWORK_SIZES };
@@ -37,7 +38,7 @@ export function calendarCellContents(width: number, height: number, themeId?: st
   const numberHeight = numberSize * 1.18;
   const numberTop = inset;
   // Leave room for the date ring and the tilted photo on the café paper.
-  const photoTop = numberTop + (themeId === 'daylight-cafe' ? numberHeight + numberSize * .06 + inset : numberHeight * .72);
+  const photoTop = numberTop + (isCafeCalendar(themeId) ? numberHeight + numberSize * .06 + inset : numberHeight * .72);
   // Expand only the photo; the date and calibrated cell coordinates stay unchanged.
   const photoHeight = height - photoTop - inset;
   const photoWidth = width * .82;

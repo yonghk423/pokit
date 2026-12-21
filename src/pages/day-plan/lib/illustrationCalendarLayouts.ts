@@ -1,3 +1,4 @@
+import { WINTER_CAFE } from '../model/winterCafe';
 /** Measured against the 50 WebPs uploaded on 2026-11-10. Regenerate with scripts/calibrate-calendar-v8.py. */
 export type CalendarRegion = readonly [left: number, top: number, width: number, height: number];
 export type CalendarArtworkLayout = {
@@ -1790,6 +1791,11 @@ CALENDAR_ARTWORK_LAYOUTS['daylight-cafe'] = {
     cafeTemplate.grid[1] + i * cafeTemplate.grid[3] / cafeTemplate.dateRows),
   md5: '5759186674c6918e9b8372c36d804bd4',
   sha256: 'a8e700b2df68f930a714765a76c42d3ef2239d43ac60ad93e673b59a416ed1bb',
+};
+CALENDAR_ARTWORK_LAYOUTS[WINTER_CAFE] = {
+  ...CALENDAR_ARTWORK_LAYOUTS['daylight-cafe'],
+  md5: 'ff55a26a2394c987e4862a05cf024e97',
+  sha256: '1c1ebe91c49ae46463c9167589507be1ea5196d5d5c7cccf0af754d97af78720',
 };
 export const CALENDAR_GRID_LAYOUTS: Record<string, CalendarRegion> = Object.fromEntries(Object.entries(CALENDAR_ARTWORK_LAYOUTS).map(([id, layout]) => [id, layout.grid]));
 export const CALENDAR_ARTWORK_SIZES: Record<string, readonly [number, number]> = Object.fromEntries(Object.entries(CALENDAR_ARTWORK_LAYOUTS).map(([id, layout]) => [id, layout.size]));

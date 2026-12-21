@@ -1,3 +1,5 @@
+import { WINTER_CAFE, winterCafeColors } from '../model/winterCafe';
+import { WinterCafeArtwork } from './WinterCafeArtwork';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CafeArtwork, cafePaper } from './CafeArtwork';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -71,7 +73,9 @@ type Props = {
 
 export function HeroIllustrationCalendar(props: Props) {
   const selectedDesign = useHeroCalendarDesign();
+  const onWidgetReady = useCalendarWidgetImageReady();
   const themeId = props.themeId ?? CITY_CALENDAR_THEMES.find(theme => theme.design === selectedDesign)?.themeId ?? DEFAULT_THEME;
+  const winterCafe = themeId === WINTER_CAFE;
   const poster = posterCollectionTheme(themeId);
   const [loaded, setLoaded] = useState(() => ({ themeId, assets: getLoadedIllustrationCalendarAssets(themeId) }));
   const [cafeSpace, setCafeSpace] = useState<number | null>(null);
@@ -91,7 +95,7 @@ export function HeroIllustrationCalendar(props: Props) {
   }, [themeId]);
   const assets = loaded.themeId === themeId ? loaded.assets : getLoadedIllustrationCalendarAssets(themeId);
   if (failed) return <CalendarPaper widgetSize={props.widget ? (props.height > props.width ? 'large' : 'small') : undefined} design={DEFAULT_HERO_CALENDAR_DESIGN} month={props.month} today={props.today} diaries={props.diaries} eventDates={props.eventDates} onSelectDate={props.onSelectDate} onPreviousMonth={() => props.onMoveMonth?.(-1)} onNextMonth={() => props.onMoveMonth?.(1)} layoutWidth={props.width} layoutHeight={Math.max(1, props.height - (props.bottomInset ?? 0))} wallpaper hideMonthHeading={props.hideMonthHeading} />;
-  if (!assets) return <View style={{ width: props.width, height: props.height, backgroundColor: '#F7F6F4' }} />;
+  if (!assets) return <View style={{ width: props.width, height: props.height, backgroundColor: winterCafe ? winterCafeColors.paper : '#F7F6F4' }} />;
   const layout = CALENDAR_ARTWORK_LAYOUTS[themeId] ?? CALENDAR_ARTWORK_LAYOUTS[DEFAULT_THEME];
   // The widget contains the calendar itself, without the phone artwork's surrounding scene.
   const regions = [layout.month, layout.weekdays, layout.grid];
@@ -110,7 +114,7 @@ export function HeroIllustrationCalendar(props: Props) {
     // Seasonal artwork is a backdrop for the range planner. Use the screen's
     // safe content area so artwork bounds never shorten the date grid or agenda.
     const cafe = themeId === 'daylight-cafe';
-    const seasonal = themeId.startsWith('season-') || cafe;
+    const seasonal = themeId.startsWith('season-') || cafe || winterCafe;
     const leftInset = seasonal ? 16 : Math.max(10, frame.left + grid.left);
     const rightInset = seasonal ? 16 : Math.max(10, props.width - (frame.left + grid.left + grid.width));
     const headingTop = props.topInset ?? 0;
@@ -120,8 +124,8 @@ export function HeroIllustrationCalendar(props: Props) {
     const sceneHeight = props.width * 662 / 651;
     const aboveSummary = cafeSpace !== null && !props.planner.agendaCollapsed;
     const overlap = aboveSummary ? Math.max(0, sceneHeight - cafeSpace) : 0;
-    return <View style={{ width: props.width, height: props.height, overflow: 'hidden', backgroundColor: cafe ? cafePaper : undefined }}>
-      {cafe ? <>
+    return <View style={{ width: props.width, height: props.height, overflow: 'hidden', backgroundColor: winterCafe ? winterCafeColors.paper : cafe ? cafePaper : undefined }}>
+      {winterCafe ? <WinterCafeArtwork uri={assets.background} width={props.width} height={props.height} bottomInset={tabInset} /> : cafe ? <>
         <View pointerEvents="none" style={{ position: 'absolute', bottom: props.height - topInset, width: props.width }}>
           <CafeArtwork source={{ uri: assets.background }} width={props.width * .72} height={Math.min(40, topInset)} lamps />
         </View>
@@ -143,17 +147,18 @@ export function HeroIllustrationCalendar(props: Props) {
       </> : <Image testID="illustration-calendar-artwork" pointerEvents="none" source={{ uri: assets.background }}
         contentFit={themeId.startsWith('season-winter-') ? 'cover' : 'fill'} cachePolicy="memory" transition={0} style={{ position: 'absolute', ...(poster ? { width: props.width, height: props.height } : frame) }} />}
       <View testID="illustration-planner-viewport" style={{ position: 'absolute', top: topInset, bottom: tabInset, left: leftInset, right: rightInset }}>
-        <IllustrationPlanner cafe={cafe} onCafeSpace={cafe ? setCafeSpace : undefined} posterDateStyle={poster} tabAccent={props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
+        <IllustrationPlanner winterCafe={winterCafe} cafe={cafe} onCafeSpace={cafe ? setCafeSpace : undefined} posterDateStyle={poster} tabAccent={winterCafe ? winterCafeColors.accent : props.tabAccent} controls={props.planner} anchor={props.month} today={props.today} diaries={props.diaries}
           linkedEvents={props.linkedEvents ?? []} agendaLinkedEvents={props.agendaLinkedEvents} width={props.width - leftInset - rightInset}
           ink={CALENDAR_CONTRAST[themeId]?.title ?? '#28231D'} onSelectDate={props.onSelectDate}
           onMove={delta => { tapHaptic('select'); props.onMoveMonth?.(delta); }} />
       </View>
     </View>;
   }
-  return <View style={{ width: props.width, height: props.height, backgroundColor: '#F7F6F4', overflow: 'hidden' }}>
-    {props.widget || poster ? <Image testID={poster && !props.widget ? 'illustration-calendar-artwork' : undefined} source={{ uri: assets.background }} contentFit={props.widget ? 'cover' : 'fill'} transition={0} cachePolicy="memory" style={{ position: 'absolute', width: props.width, height: props.height }} /> : null}
+  return <View style={{ width: props.width, height: props.height, backgroundColor: winterCafe ? winterCafeColors.paper : '#F7F6F4', overflow: 'hidden' }}>
+    {props.widget || poster || winterCafe ? <Image onLoad={winterCafe ? onWidgetReady : undefined} testID={poster && !props.widget ? 'illustration-calendar-artwork' : undefined} source={{ uri: assets.background }} contentFit={props.widget ? 'cover' : 'fill'} transition={0} cachePolicy="memory" style={{ position: 'absolute', width: props.width, height: props.height }} /> : null}
+    {winterCafe && <View pointerEvents="none" style={{ position: 'absolute', width: props.width, height: props.height, backgroundColor: 'rgba(4,9,18,.42)' }} />}
     <View testID="illustration-calendar-frame" style={{ position: 'absolute', ...frame }}>
-      <ArtworkCalendar {...props} themeId={themeId} assets={assets} hideArtwork={!!poster && !props.widget} width={frame.width} height={frame.height} />
+      <ArtworkCalendar {...props} themeId={themeId} assets={assets} hideArtwork={winterCafe || (!!poster && !props.widget)} width={frame.width} height={frame.height} />
     </View>
   </View>;
 }

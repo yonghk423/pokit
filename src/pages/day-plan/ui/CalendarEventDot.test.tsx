@@ -5,6 +5,8 @@ import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
 import { newComicScene } from '../lib/heroDayStorage';
 import type { PremiumPaper } from '../model/premiumCalendarPapers';
 
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
 jest.mock('react-native-purchases', () => ({}));
 jest.mock('react-native-purchases-ui', () => ({}));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').View }));

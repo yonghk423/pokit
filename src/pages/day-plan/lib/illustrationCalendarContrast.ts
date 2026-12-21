@@ -1,3 +1,4 @@
+import { WINTER_CAFE, winterCafeColors } from '../model/winterCafe';
 import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { EVERYDAY_CINEMA_THEMES } from '../model/everydayCinemaThemes';
 import { WARM_SEPIA_OPEN_PANEL_THEMES } from '../model/warmSepiaThemes';
@@ -10,6 +11,11 @@ export const CALENDAR_CONTRAST: Record<string, { dates: string[]; weekdays: stri
 const everydayInk = '#28231D';
 const everydayPalette = { title: everydayInk, weekdays: Array(7).fill(everydayInk), dates: Array(42).fill(everydayInk) };
 CALENDAR_CONTRAST['daylight-cafe'] = everydayPalette;
+CALENDAR_CONTRAST[WINTER_CAFE] = {
+  title: winterCafeColors.ink,
+  weekdays: Array(7).fill(winterCafeColors.ink),
+  dates: Array(42).fill(winterCafeColors.ink),
+};
 for (const theme of [...EVERYDAY_CINEMA_THEMES, ...WARM_SEPIA_OPEN_PANEL_THEMES, ...TEXTURED_WATERCOLOR_THEMES, ...CITYPOP_RETRO_THEMES, ...SEASON_WINTER_THEMES]) {
   CALENDAR_CONTRAST[theme.themeId] = everydayPalette;
 }

@@ -1,30 +1,124 @@
+import { useLayoutEffect } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
+import { deviceEvents, useAppleCalendar } from './appleCalendar';
+import type { DeviceEvent } from './calendarDates';
+import { googleEvents, useGoogleCalendar } from './googleCalendar';
 import { useDeviceEvents } from './useDeviceEvents';
-import { deviceEvents } from './appleCalendar';
+
 let mockPro = true;
-const mockIds = ['saved'];
-jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => mockPro, useSubscriptionStore: (select: () => boolean) => select() }));
-jest.mock('./appleCalendar', () => ({ useAppleCalendar: (select: (state: object) => unknown) => select({ids:mockIds}), deviceEvents: jest.fn(), calendarError: () => 'error' }));
-jest.mock('./googleCalendar', () => ({ useGoogleCalendar: (select: (state: object) => unknown) => select({email:null,tasksEmail:null}), googleEvents: jest.fn() }));
+jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
+  selectIsPro: () => mockPro, useSubscriptionStore: (select: () => boolean) => select(),
+}));
+jest.mock('./appleCalendar', () => ({ ...jest.requireActual('./appleCalendar'), deviceEvents: jest.fn() }));
+jest.mock('./googleCalendar', () => ({ ...jest.requireActual('./googleCalendar'), googleEvents: jest.fn() }));
 jest.mock('./googleTasks', () => ({ googleTasks: jest.fn() }));
+
+const event: DeviceEvent = { id: '1', title: 'Meeting', calendarId: 'work',
+  startDate: new Date(2026, 10, 15, 10), endDate: new Date(2026, 10, 15, 11) };
+const originalAccess = FEATURE_FLAGS.googleCalendarFreeDuringReview;
+let tree: ReactTestRenderer;
 let result: ReturnType<typeof useDeviceEvents>;
-function Host() { result = useDeviceEvents(2026,10,true); return null; }
-it('hides loaded events immediately on expiry and rejects an in-flight result while preserving selections', async () => {
+const frames: typeof result[] = [];
+const changes = new Set<(state: AppStateStatus) => void>();
+function Host({ month = 10, nearby = true, enabled = true } = {}) {
+  const current = useDeviceEvents(2026, month, true, enabled, nearby);
+  useLayoutEffect(() => {
+    result = current;
+    frames.push(current);
+  });
+  return null;
+}
+
+beforeEach(() => {
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_, handler) => {
+    changes.add(handler);
+    return { remove: () => { changes.delete(handler); } };
+  });
+  jest.mocked(deviceEvents).mockReset();
+  jest.mocked(googleEvents).mockReset();
+  frames.length = 0;
   mockPro = true;
-  jest.mocked(deviceEvents).mockResolvedValue([{id:'saved-event',title:'Event',calendarId:'saved',startDate:new Date(),endDate:new Date(),allDay:false}]);
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<Host />); });
-  expect(result.events).toHaveLength(1);
-  let finish!: (events: never[]) => void;
+  useAppleCalendar.setState({ ids: ['work'], disconnected: false });
+  useGoogleCalendar.setState({ email: null, tasksEmail: null });
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  jest.restoreAllMocks();
+  FEATURE_FLAGS.googleCalendarFreeDuringReview = originalAccess;
+  expect(changes.size).toBe(0);
+});
+
+it('starts pending, shares a single read across calendar and widget, and revalidates without an empty frame', async () => {
+  let finish!: (events: DeviceEvent[]) => void;
   jest.mocked(deviceEvents).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  await act(async () => { result.refresh(); });
-  const calls = jest.mocked(deviceEvents).mock.calls.length;
+  await act(async () => { tree = create(<><Host /><Host /><Host nearby={false} /></>); });
+  expect(frames.every(frame => frame.loading)).toBe(true);
+  expect(deviceEvents).toHaveBeenCalledTimes(1);
+  await act(async () => { finish([event]); });
+  expect(result.loading).toBe(false);
+  expect(result.events).toEqual([event]);
+  act(() => tree.unmount());
+  frames.length = 0;
+  await act(async () => { tree = create(<Host nearby={false} />); });
+  expect(deviceEvents).toHaveBeenCalledTimes(2);
+  expect(frames[0]).toMatchObject({ loading: false, events: [event] });
+  await act(async () => { finish([]); });
+  expect(result).toMatchObject({ loading: false, events: [] });
+  // A confirmed empty month is also a valid snapshot.
+  await act(async () => { void result.refresh(); });
+  expect(result.loading).toBe(false);
+  await act(async () => { finish([event]); });
+  expect(result.events).toEqual([event]);
+});
+
+it('keeps nearby events on month changes and ignores old connections, even after reconnecting', async () => {
+  const finishes: ((events: DeviceEvent[]) => void)[] = [];
+  jest.mocked(deviceEvents).mockImplementation(() => new Promise(resolve => finishes.push(resolve)));
+  await act(async () => { tree = create(<Host />); });
+  await act(async () => { finishes[0]([event]); });
+  await act(async () => { tree.update(<Host month={11} />); });
+  expect(result).toMatchObject({ loading: false, events: [event] });
+  act(() => useAppleCalendar.setState({ ids: [] }));
+  expect(result).toMatchObject({ connected: false, loading: false, events: [] });
+  act(() => useAppleCalendar.setState({ ids: ['work'] }));
+  expect(result).toMatchObject({ loading: true, events: [] });
+  await act(async () => { finishes[1]([event]); });
+  expect(result).toMatchObject({ loading: true, events: [] });
+  await act(async () => { finishes[2]([]); });
+  expect(result).toMatchObject({ loading: false, events: [] });
+});
+
+it('refreshes once on foreground without rendering again for identical data', async () => {
+  const change = (state: AppStateStatus) => changes.forEach(listener => listener(state));
+  jest.mocked(deviceEvents).mockImplementation(async () => [{ ...event }]);
+  await act(async () => { tree = create(<><Host /><Host /></>); });
+  const renders = frames.length;
+  await act(async () => { change('inactive'); change('active'); });
+  expect(deviceEvents).toHaveBeenCalledTimes(1);
+  await act(async () => { change('background'); change('inactive'); change('active'); });
+  expect(deviceEvents).toHaveBeenCalledTimes(2);
+  expect(frames).toHaveLength(renders);
+  expect(result.events).toEqual([event]);
+});
+
+it('drops Google results on access expiry while retaining the free Apple calendar and saved selections', async () => {
+  FEATURE_FLAGS.googleCalendarFreeDuringReview = false;
+  useGoogleCalendar.setState({ email: 'saved@example.com' });
+  const google = { ...event, calendarId: 'google:saved@example.com', id: 'google:1' };
+  jest.mocked(deviceEvents).mockResolvedValue([event]);
+  jest.mocked(googleEvents).mockResolvedValue([google]);
+  await act(async () => { tree = create(<Host />); });
+  expect(result.events).toEqual([google, event]);
+  let finish!: (events: DeviceEvent[]) => void;
+  jest.mocked(googleEvents).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => { void result.refresh(); });
   mockPro = false;
   await act(async () => { tree.update(<Host />); });
-  expect(result.connected).toBe(false);
-  expect(result.events).toEqual([]);
-  await act(async () => { finish([]); result.refresh(); });
-  expect(result.events).toEqual([]);
-  expect(deviceEvents).toHaveBeenCalledTimes(calls);
-  act(() => tree.unmount());
+  expect(result.events).toEqual([event]);
+  await act(async () => { finish([google]); });
+  expect(result.events).toEqual([event]);
+  expect(googleEvents).toHaveBeenCalledTimes(2);
+  expect(useGoogleCalendar.getState().email).toBe('saved@example.com');
 });

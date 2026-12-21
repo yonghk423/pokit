@@ -1,3 +1,4 @@
+import { isCafeCalendar, WINTER_CAFE, WINTER_CAFE_TITLE } from '../model/winterCafe';
 import { CafeCalendarPreview } from './CafeCalendarPreview';
 import { downloadIllustrationCalendarAssets } from '../lib/illustrationCalendarAssets';
 import { VillageStreetBackground } from './VillageArtwork';
@@ -39,6 +40,7 @@ import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 export const CALENDAR_DESIGNS = [
   { id: 'basic-cream', get name() { return t('calendar.basicCream.name'); }, get description() { return t('calendar.basicCream.description'); } },
   { id: 'daylight-cafe', name: 'Daylight Café' },
+  { id: WINTER_CAFE, name: WINTER_CAFE_TITLE },
   ...colorCalendars,
   ...PHOTO_CALENDARS,
   { id: 'clipboard', name: 'Blue Clipboard', description: translateUiText("주황 보드와 파란 클립의 달력") },
@@ -183,10 +185,10 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
   const previewStageHeight = previewTopPadding + previewLayoutHeight + 4;
   const visibleDesigns = CALENDAR_DESIGNS
     .filter(item => !RETIRED_CALENDAR_DESIGNS.has(item.id) &&
-      (collection === 'all' || (item.id === 'basic-cream' || item.id === 'daylight-cafe') === (collection === 'village')))
+      (collection === 'all' || (item.id === 'basic-cream' || isCafeCalendar(item.id)) === (collection === 'village')))
     .map(item => {
       const photo = freePhotoCalendar(item.id);
-      return { item, pro: item.id === 'daylight-cafe' || !!colorCalendar(item.id) || (!!photo && 'pro' in photo && photo.pro) };
+      return { item, pro: isCafeCalendar(item.id) || !!colorCalendar(item.id) || (!!photo && 'pro' in photo && photo.pro) };
     })
     .filter(({ pro }) => matchesStoreAccess(props.accessFilter ?? 'all', pro))
     .sort((a, b) => Number(a.pro) - Number(b.pro));
@@ -201,7 +203,7 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
       const previewTop = item.id === 'clipboard' ? -previewLayoutHeight * 41 / 1298 : 0;
       const downloadable = requiresCalendarPaperDownload(item.id);
       const installed = downloadable && !!installedPaper(item.id);
-      const applied = selected === item.id && (!proTheme || (isPro && (item.id === 'daylight-cafe' || !!diaryImages(item.id)?.image))) && (!downloadable || installed);
+      const applied = selected === item.id && (!proTheme || (isPro && (isCafeCalendar(item.id) || !!diaryImages(item.id)?.image))) && (!downloadable || installed);
       const status = downloading === item.id ? translateUiText("다운로드 중") : applied ? translateUiText("적용 중") : proTheme ? (isPro ? 'Pro · 선택하기' : 'Pro') : downloadable ? installed ? translateUiText("무료 · 적용하기") : translateUiText("무료 · 다운로드") : translateUiText("무료");
       return <Pressable key={item.id} testID={`calendar-store-item-${item.id}`} accessibilityRole="button" accessibilityLabel={`${item.name}, ${status}${'description' in item ? ', ' + item.description : ''}`} accessibilityState={{ selected: selected === item.id, disabled: applied || !!downloading }} disabled={applied || !!downloading} onPress={async () => {
         if (lock.current) return;
@@ -214,7 +216,7 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
         }
         if (proTheme) {
           const onDownload = () => setDownloading(item.id);
-          if (item.id === 'daylight-cafe') await downloadIllustrationCalendarAssets(item.id, onDownload);
+          if (isCafeCalendar(item.id)) await downloadIllustrationCalendarAssets(item.id, onDownload);
           else await installDiaryItem(item.id, onDownload);
         }
         if (downloadable && !installed) {
@@ -231,7 +233,7 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
       }} style={{ width: previewWidth }}>
       <StoreProductContent title={item.name} access={proTheme ? 'Pro' : translateUiText("무료")} status={downloading === item.id ? (proTheme ? 'Pro' : translateUiText("무료")) + ' · ' + status : undefined} applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
-        {item.id === 'daylight-cafe' ? <CafeCalendarPreview width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
+        {isCafeCalendar(item.id) ? <CafeCalendarPreview winter={item.id === WINTER_CAFE} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
       </View>
       </StoreProductContent>

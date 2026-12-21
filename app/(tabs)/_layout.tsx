@@ -1,3 +1,4 @@
+import { WINTER_CAFE } from '../../src/pages/day-plan/model/winterCafe';
 import { colorCalendar } from '../../src/pages/day-plan/model/colorCalendars';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'react-native';
@@ -29,7 +30,7 @@ function TabWallpaper() {
   const showCalendar = home && calendarVisible && !photoActive;
   const colorTheme = colorCalendar(design);
   const isDark = useColorScheme() === 'dark';
-  const statusBarStyle = resolveStatusBarStyle(isDark || (showCalendar && !!colorTheme));
+  const statusBarStyle = resolveStatusBarStyle(isDark || (showCalendar && (!!colorTheme || design === WINTER_CAFE)));
   const screenOptions = useMemo(() => ({ statusBarStyle }), [statusBarStyle]);
 
   return <>

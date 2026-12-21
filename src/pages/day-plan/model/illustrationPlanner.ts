@@ -17,6 +17,7 @@ export type PlannerControls = {
   onQuickEditorActive?: (active: boolean) => void;
   calendarIntro?: CalendarIntroStep;
   agendaCollapsed?: boolean;
+  linkedAgendaLoading?: boolean;
   onToggleAgenda?: () => void;
   period: PlannerPeriod;
   selectedDate: string;

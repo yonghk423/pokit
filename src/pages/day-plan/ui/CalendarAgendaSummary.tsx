@@ -124,7 +124,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
             {summaries.length ? summaries.map(item =>
               <WeeklyAgendaCount key={item.source} item={item} ink={buttonPalette.ink} textStyle={[styles.count, buttonText]}
                 textTestID={`calendar-agenda-count-${item.source}`} />,
-            ) : <ThemedText style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>}
+            ) : !controls.linkedAgendaLoading && <ThemedText style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>}
           </View>
         </Pressable>
         {onAdd && <CalendarQuickAddButton ink={buttonPalette.ink} ring={buttonPalette.accent} onPress={onAdd} guide={guide} compact />}
@@ -139,7 +139,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
               <ThemedText style={[styles.title, textColor]}>{range} ·</ThemedText>
               {summaries.length ? summaries.map(item =>
                 <WeeklyAgendaCount key={item.source} item={item} ink={palette.ink} textStyle={[styles.title, textColor]} />,
-              ) : <ThemedText style={[styles.title, textColor]}>{summaryLabel}</ThemedText>}
+              ) : !controls.linkedAgendaLoading && <ThemedText style={[styles.title, textColor]}>{summaryLabel}</ThemedText>}
             </View>
           </View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
@@ -147,6 +147,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}>
             <WeeklyAgendaTabs entries={orderedEvents} tab={onTabChange ? tab : localTab} onTabChange={onTabChange ?? setLocalTab} beforeOpenSettings={() => setOpen(false)}
+              linkedLoading={controls.linkedAgendaLoading}
               guideConnections={guide === 'connect'}
               ink={palette.ink} rule={palette.rule} renderEntry={({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
               <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>

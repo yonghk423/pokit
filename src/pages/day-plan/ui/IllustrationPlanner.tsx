@@ -1,3 +1,5 @@
+import { WinterCafeLight } from './WinterCafeLight';
+import { winterCafeColors } from '../model/winterCafe';
 import Svg, { Path } from 'react-native-svg';
 import { AgendaEventFields } from './AgendaEventFields';
 import { PosterCalendarDateMark, type PosterDateStyle } from './PosterCalendarDateMark';
@@ -49,6 +51,7 @@ type Props = {
   preview?: boolean;
   village?: boolean;
   cafe?: boolean;
+  winterCafe?: boolean;
   onCafeSpace?: (height: number | null) => void;
   posterDateStyle?: PosterDateStyle;
   agendaSurface?: { paper: string; ink: string };
@@ -110,7 +113,7 @@ export function IllustrationPlanner(props: Props) {
   return <PlannerPage key={controls.layoutKey} {...props} controls={controls} />;
 }
 
-function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, onCafeSpace, cafe = false, village = false, onSelectDate, onMove }: Props) {
+function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLinkedEvents = linkedEvents, width, ink, tabAccent = ink, agendaSurface, posterDateStyle, gridRule, preview = false, onCafeSpace, cafe = false, winterCafe = false, village = false, onSelectDate, onMove }: Props) {
   const { period, onPeriodChange, onOpenEvents } = controls;
   const { t } = useTranslation();
   const weeks = useMemo(() => plannerWeeks(anchor, period), [anchor, period]);
@@ -218,7 +221,8 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const canMeasureGrid = bodyHeight > 0 && weekdayHeight > 0;
   const measured = canMeasureGrid && !!gridLayout && agendaHeight > 0;
   const loadingAgenda = measured && gridLayout.key !== gridKey && !preview && !agendaCollapsed;
-  const showSummary = preview || (!!gridRule && (gridLayout?.period ?? period) === 28) ||
+  const visiblePeriod = gridLayout?.period ?? period;
+  const showSummary = preview || (winterCafe && visiblePeriod >= 21) || (!!gridRule && visiblePeriod === 28) ||
     (measured && (gridLayout.pinnedSummary ?? gridLayout.height + agendaHeight > bodyHeight + 1));
   const showInline = measured && !showSummary;
   const periodStep = controls.calendarIntro === 'period';
@@ -233,13 +237,20 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
     setAgendaTab(tab);
   };
 
+  // A pinned footer covers the shoes in the full-screen café. Keep the same
+  // agenda actions in the scroll content directly below the last date row.
+  const compactAgenda = showSummary && <CalendarAgendaReveal collapsed={agendaCollapsed}><View style={styles.compactActions}>
+    {loadingAgenda && <AgendaLayoutHint ink={agendaInk} />}
+    <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} tab={agendaTab} onTabChange={selectAgendaTab} />
+  </View></CalendarAgendaReveal>;
+
   return <>
     {onMove && <View style={styles.heading}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.previous')} onPress={() => onMove(-1)} style={styles.arrow}>
         <Text style={[styles.arrowText, { color: ink }]}>‹</Text>
       </Pressable>
       {showPeriodGuide ? <View style={{ flex: 1 }}><CalendarPeriodGuide /></View>
-        : gridRule ? <Text numberOfLines={1} style={[styles.month, { color: ink, fontWeight: '500' }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</Text>
+        : gridRule || winterCafe ? <Text numberOfLines={1} style={[styles.month, { color: ink, fontWeight: '500' }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</Text>
         : <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.month, { color: ink }]}>{months[anchor.getMonth()]} {anchor.getFullYear()}</ThemedText>}
       {controls.onToggleAgenda && <CalendarAgendaToggleButton control={{ collapsed: agendaCollapsed, onToggle: controls.onToggleAgenda }} color={ink} />}
       <Pressable accessibilityRole="button" accessibilityLabel={t('calendar.range.next')} onPress={() => onMove(1)} style={styles.arrow}>
@@ -248,8 +259,8 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
     </View>}
     {!onMove && showPeriodGuide && <CalendarPeriodGuide />}
     <View accessibilityRole="tablist" style={styles.row} onLayout={event => setTabWidth(event.nativeEvent.layout.width / plannerPeriods.length)}>
-      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: cafe ? 'transparent' : tabAccent + '38' }, village && { backgroundColor: '#80D4C9', borderRadius: 4, borderWidth: 1.4, borderColor: ink }, indicatorStyle]}>
-        {cafe ? <CafePeriodCup /> : village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
+      <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: cafe || winterCafe ? 'transparent' : tabAccent + '38' }, village && { backgroundColor: '#80D4C9', borderRadius: 4, borderWidth: 1.4, borderColor: ink }, indicatorStyle]}>
+        {winterCafe ? <WinterCafeLight kind="period" /> : cafe ? <CafePeriodCup /> : village ? [8, 17, 26].map(left => <View key={left} style={{ position: 'absolute', top: -4, left, width: 3, height: 6, borderRadius: 2, backgroundColor: ink }} />) : <View style={[styles.underline, { backgroundColor: tabAccent }]} />}
       </Animated.View>
       {plannerPeriods.map(({ days, label }) => <Pressable key={label} accessibilityRole="tab" testID={`illustration-planner-period-${label}`}
         accessibilityState={{ selected: days === period }}
@@ -264,7 +275,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         }}
         style={styles.periodTab}>
         <View style={styles.tabSurface}>
-          <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }, cafe && days === period && { color: '#000000', transform: [{ translateY: 2 }] }]}>{label}</ThemedText>
+          <ThemedText useAppFontSize={false} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: ink }, winterCafe && days === period && { color: winterCafeColors.lit, fontSize: 17 }, cafe && days === period && { color: '#000000', transform: [{ translateY: 2 }] }]}>{label}</ThemedText>
         </View>
         {showPeriodGuide && (days === 7 || days === 28) && <DiaryWritingGuide step="ring" />}
       </Pressable>)}
@@ -303,13 +314,13 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
             const dateLabel = key + (records.length ? translateUiText(", 기록 있음") : '') + (marked.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : '');
             return <Pressable key={key} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected }}
               onPress={() => openDate(key)} style={[styles.day, spaciousFourWeeks && { minHeight: rowHeight }, gridRule && !single && column > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: gridRule }]}>
-              <View style={[styles.dateSurface, { height: numberHeight }, selected && !posterDateStyle && styles.selectedDate]}>
+              <View style={[styles.dateSurface, { height: numberHeight }, selected && !posterDateStyle && styles.selectedDate, selected && winterCafe && { borderColor: winterCafeColors.accent, minWidth: numberHeight }]}>
                 {selected && posterDateStyle && <PosterCalendarDateMark appearance={posterDateStyle} size={dateSize} top={(numberHeight - dateSize * 1.6) / 2} />}
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: dateInk(day), fontFamily: gridRule ? undefined : serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: winterCafe && selected ? winterCafeColors.accent : dateInk(day), fontFamily: gridRule || winterCafe ? undefined : serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
                   {showMonth && <Text style={styles.monthMarker}>{months[day.getMonth()].slice(0, 3).toUpperCase()} </Text>}{day.getDate()}
                 </Text>
               </View>
-              <View style={styles.dotSpace}>{marked.has(key) && <View style={[styles.dot, posterDateStyle && { backgroundColor: posterDateStyle.accent }]} />}</View>
+              <View style={styles.dotSpace}>{marked.has(key) && <View style={[styles.dot, winterCafe && { backgroundColor: winterCafeColors.accent }, posterDateStyle && { backgroundColor: posterDateStyle.accent }]} />}</View>
               {photo && <View style={[styles.photo, { width: photoSize, height: photoSize }]}><HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} />{village && <View pointerEvents="none" style={{ position: 'absolute', top: -1, right: 1, width: 10, height: 4, backgroundColor: '#F6CD68', borderColor: ink, borderWidth: 0.7, transform: [{ rotate: '23deg' }] }} />}</View>}
             </Pressable>;
           })}
@@ -325,18 +336,20 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
             if (height > 0) setAgendaHeight(height);
           }}
           style={[agendaColors && { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
-            agendaSurface && { backgroundColor: agendaSurface.paper, borderRadius: 16 }]}>
+            agendaSurface && { backgroundColor: agendaSurface.paper, borderRadius: 16 },
+            winterCafe && agenda.length > 0 && { backgroundColor: 'rgba(6,12,24,.72)', borderRadius: 16 }]}>
           <View style={styles.agendaHeader}>
             <View testID="planner-agenda-title" accessible accessibilityRole="header" accessibilityLabel={periodTitle}
               style={[styles.agendaLabels, guide && { opacity: 0 }]}>
-              <ThemedText style={agendaTitleStyle}>{agendaRange} ·</ThemedText>
+              <ThemedText style={agendaTitleStyle}>{agendaRange}{overview.length || !controls.linkedAgendaLoading ? ' ·' : ''}</ThemedText>
               {overview.length ? overview.map(item =>
                 <WeeklyAgendaCount key={item.source} item={item} ink={agendaInk} textStyle={agendaTitleStyle} />,
-              ) : <ThemedText style={agendaTitleStyle}>{agendaTitle}</ThemedText>}
+              ) : !controls.linkedAgendaLoading && <ThemedText style={agendaTitleStyle}>{agendaTitle}</ThemedText>}
             </View>
             <CalendarQuickAddButton ink={agendaInk} onPress={openEditor} visible={showInline} guide={guide} />
           </View>
-          <WeeklyAgendaTabs village={village} entries={agenda} tab={agendaTab} onTabChange={selectAgendaTab} ink={agendaInk}
+          <WeeklyAgendaTabs winterCafe={winterCafe} village={village} entries={agenda} tab={agendaTab} onTabChange={selectAgendaTab} ink={agendaInk}
+            linkedLoading={controls.linkedAgendaLoading}
             guideConnections={guide === 'connect'}
             rule={controls.agendaTheme?.rule ?? '#92796A55'}
             renderEntry={({ date, event, linked }) => <View key={date + ':' + event.id}
@@ -354,6 +367,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </View>
         </CalendarAgendaReveal>
         </View>
+        {winterCafe && compactAgenda}
         <CalendarEventReveal open={adding} onContentLayout={showSummary ? scrollToEditor : undefined} naturalHeightAfterOpen>
           <CalendarEventEditor date={getLocalDateKey(today)} allowImportant
           colors={{ paper: (controls.agendaActionsTheme?.paper ?? '#FCFAF6') + 'CC', ink: controls.agendaActionsTheme?.ink ?? ink, rule: controls.agendaActionsTheme?.rule ?? '#B8C4BA' }}
@@ -364,10 +378,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
           }} />
         </CalendarEventReveal>
       </ScrollView>
-        {showSummary && <CalendarAgendaReveal collapsed={agendaCollapsed}><View style={styles.compactActions}>
-          {loadingAgenda && <AgendaLayoutHint ink={agendaInk} />}
-          <CalendarAgendaSummary controls={controls} today={today} linkedEvents={agendaLinkedEvents} accent={tabAccent} onAdd={openEditor} tab={agendaTab} onTabChange={selectAgendaTab} />
-        </View></CalendarAgendaReveal>}
+      {!winterCafe && compactAgenda}
     </View>
   </>;
 }

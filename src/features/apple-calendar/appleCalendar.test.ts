@@ -1,7 +1,10 @@
-jest.mock('./calendarProAccess', () => ({ hasCalendarProAccess: jest.fn(() => true) }));
 import { deviceCalendars, deviceEvents, useAppleCalendar } from './appleCalendar';
 import * as Calendar from 'expo-calendar/legacy';
-jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+import { Platform } from 'react-native';
+
+jest.mock('./calendarProAccess', () => ({ hasCalendarProAccess: jest.fn(() => true) }));
+beforeAll(() => { jest.replaceProperty(Platform, 'OS', 'ios'); });
+afterAll(() => { jest.restoreAllMocks(); });
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: () => [], setJson: jest.fn() } }));
 jest.mock('expo-calendar/legacy', () => ({ EntityTypes: { EVENT: 'event' }, requestCalendarPermissionsAsync: jest.fn(), getCalendarPermissionsAsync: jest.fn(), getCalendarsAsync: jest.fn(), getEventsAsync: jest.fn() }));
 beforeEach(() => { jest.clearAllMocks(); jest.mocked(Calendar.getCalendarPermissionsAsync).mockResolvedValue({ granted: true } as never); jest.mocked(Calendar.getCalendarsAsync).mockResolvedValue([{ id: 'selected', title: 'Personal', color: '#000', source: { name: 'iCloud' } }] as never); jest.mocked(Calendar.getEventsAsync).mockResolvedValue([]); });

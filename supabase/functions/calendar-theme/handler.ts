@@ -29,7 +29,8 @@ return async (request: Request) => {
       if (error || !signed?.signedUrl) throw error;
       return new Response(JSON.stringify({ themeId, revision, files: [{ name: 'background.webp', url: signed.signedUrl }] }), { headers });
     }
-    const knownProTheme = themeId === 'daylight-cafe' || typeof themeId === 'string' && [SEASON_COLLECTION_FILES, SEASON_WINTER_FILES, TEXTURED_WATERCOLOR_FILES, EVERYDAY_CINEMA_FILES, WARM_SEPIA_OPEN_PANEL_FILES, CITYPOP_RETRO_FILES].some(files => Object.hasOwn(files, themeId));
+    const cafe = themeId === 'daylight-cafe' || themeId === 'daylight-cafe-winter';
+    const knownProTheme = cafe || typeof themeId === 'string' && [SEASON_COLLECTION_FILES, SEASON_WINTER_FILES, TEXTURED_WATERCOLOR_FILES, EVERYDAY_CINEMA_FILES, WARM_SEPIA_OPEN_PANEL_FILES, CITYPOP_RETRO_FILES].some(files => Object.hasOwn(files, themeId));
     if (!allowed.includes(themeId) && !knownProTheme) return new Response(JSON.stringify({ error: 'invalid_theme' }), { status: 400, headers });
     // City Animation stays free. Check every paid pack before signing any file URL.
     if (knownProTheme) {
@@ -37,11 +38,11 @@ return async (request: Request) => {
       if (access) return new Response(JSON.stringify({ error: access.error }), { status: access.status, headers });
     }
 
-    if (themeId === 'daylight-cafe') {
-      const revision = 'daylight-cafe-v1';
+    if (cafe) {
+      const revision = `${themeId}-v1`;
       if (body.revision !== revision) return new Response(JSON.stringify({ error: 'calendar_update_required' }), { status: 409, headers });
       const { data, error } = await admin.storage.from('character-illustrations')
-        .createSignedUrl('calendar-themes/daylight-cafe/v1/background.webp', 300);
+        .createSignedUrl(`calendar-themes/${themeId}/v1/background.webp`, 300);
       if (error || !data?.signedUrl) throw error;
       return new Response(JSON.stringify({ themeId, revision, files: [{ name: 'background.webp', url: data.signedUrl }] }), { headers });
     }

@@ -12,11 +12,12 @@ jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
 jest.mock('../googleSignin', () => ({ googleSdk: jest.fn() }));
 jest.mock('expo-calendar/legacy', () => ({ getCalendarPermissionsAsync: jest.fn(), requestCalendarPermissionsAsync: jest.fn() }));
 
-it('blocks device calendar reads without deleting saved selections or asking for permission', async () => {
+it('checks device permission on the free tier without prompting or deleting saved selections', async () => {
+  jest.mocked(Calendar.getCalendarPermissionsAsync).mockResolvedValue({ granted: false } as never);
   useAppleCalendar.getState().select(['existing']);
-  expect(await deviceCalendars(true)).toEqual([]);
-  expect(await deviceEvents(['existing'], new Date(), new Date())).toEqual([]);
-  expect(Calendar.getCalendarPermissionsAsync).not.toHaveBeenCalled();
+  await expect(deviceCalendars()).rejects.toThrow('permission_denied');
+  await expect(deviceEvents(['existing'], new Date(), new Date())).rejects.toThrow('permission_denied');
+  expect(Calendar.getCalendarPermissionsAsync).toHaveBeenCalledTimes(2);
   expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
   expect(useAppleCalendar.getState().ids).toEqual(['existing']);
 });

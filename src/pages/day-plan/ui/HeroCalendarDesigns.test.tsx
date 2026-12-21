@@ -47,14 +47,21 @@ it('lists Basic Calendar in Daylight Village and keeps the other designs in the 
     expect(items()).not.toContain('calendar-store-item-basic-cream');
     expect(items()).not.toContain('calendar-store-item-daylight-cafe');
     act(() => tree.update(<HeroCalendarDesigns {...props} collection="village" />));
-    expect(items()).toEqual(['calendar-store-item-basic-cream', 'calendar-store-item-daylight-cafe']);
+    expect(items()).toEqual(['calendar-store-item-basic-cream', 'calendar-store-item-daylight-cafe', 'calendar-store-item-daylight-cafe-winter']);
     const { width, height } = tree.root.findByProps({ testID: 'basic-cream-store-preview' }).props.style;
     expect(tree.root.findByProps({ testID: 'cafe-preview' }).props.style).toMatchObject({ width, height, overflow: 'hidden' });
+    const winter = tree.root.findByProps({ testID: 'calendar-store-item-daylight-cafe-winter' });
+    expect(winter.props.accessibilityLabel).toContain('따뜻한 겨울 너와');
+    expect(winter.findByProps({ testID: 'winter-cafe-preview' }).props.style).toMatchObject({ width, height });
+    expect(winter.findAllByProps({ testID: 'cafe-scene' })).toHaveLength(0);
+    expect(winter.findByProps({ testID: 'winter-cafe-preview-image' }).props.source)
+      .toBe(require('../../../../assets/illustration-store-previews/daylight-cafe-winter.webp'));
+    expect(winter.findByProps({ testID: 'illustration-thumbnail-day-31' })).toBeTruthy();
     const preview = tree.root.findByProps({ testID: 'cafe-preview' });
     const parts = preview.findAll(node => ['cafe-lamps', 'illustration-thumbnail-calendar', 'cafe-scene'].includes(node.props.testID));
     expect([...new Set(parts.map(node => node.props.testID))]).toEqual(['cafe-lamps', 'illustration-thumbnail-calendar', 'cafe-scene']);
     act(() => tree.update(<HeroCalendarDesigns {...props} collection="village" accessFilter="pro" />));
-    expect(items()).toEqual(['calendar-store-item-daylight-cafe']);
+    expect(items()).toEqual(['calendar-store-item-daylight-cafe', 'calendar-store-item-daylight-cafe-winter']);
     act(() => tree.update(<HeroCalendarDesigns {...props} collection="village" accessFilter="free" />));
     expect(items()).toEqual(['calendar-store-item-basic-cream']);
   } finally {
@@ -234,23 +241,23 @@ it('uses the selected monthly cover in Photo Paper and leaves an unselected mont
   act(() => tree.unmount());
 });
 
-it('keeps Daylight Café exclusive to Pro and the default calendar free', async () => {
+it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻한 겨울 너와']])('keeps %s exclusive to Pro and the default calendar free', async (id, title) => {
   const { isProCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign');
-  expect(isProCalendarDesign('daylight-cafe')).toBe(true);
+  expect(isProCalendarDesign(id)).toBe(true);
   expect(isProCalendarDesign('basic-cream')).toBe(false);
   let tree!: ReactTestRenderer;
   await act(async () => {
     tree = create(<HeroCalendarDesigns month={new Date()} today={new Date()} diaries={[]} onSelectDate={jest.fn()} />);
   });
-  const item = tree.root.findByProps({ testID: 'calendar-store-item-daylight-cafe' });
-  expect(item.props.accessibilityLabel).toContain('Daylight Café, Pro');
+  const item = tree.root.findByProps({ testID: 'calendar-store-item-' + id });
+  expect(item.props.accessibilityLabel).toContain(title + ', Pro');
   await act(async () => { await item.props.onPress(); });
   expect(require('../lib/illustrationCalendarAssets').downloadIllustrationCalendarAssets).not.toHaveBeenCalled();
   expect(readHeroCalendarDesign()).toBe('basic-cream');
   act(() => tree.unmount());
 });
 
-it('applies Daylight Café from the Pro store using the illustration file alone', async () => {
+it.each(['daylight-cafe', 'daylight-cafe-winter'])('applies %s from the Pro store using the illustration file alone', async id => {
   const { useSubscriptionStore, selectCanTestProStoreItems } = require('@features/subscriptions');
   const { downloadIllustrationCalendarAssets } = require('../lib/illustrationCalendarAssets');
   const { installDiaryItem, installPaper } = require('../lib/calendarStoreDownload');
@@ -262,13 +269,13 @@ it('applies Daylight Café from the Pro store using the illustration file alone'
     await act(async () => {
       tree = create(<HeroCalendarDesigns collection="village" month={new Date()} today={new Date()} diaries={[]} onSelectDate={jest.fn()} />);
     });
-    const card = () => tree.root.findByProps({ testID: 'calendar-store-item-daylight-cafe' });
+    const card = () => tree.root.findByProps({ testID: 'calendar-store-item-' + id });
     await act(async () => { await card().props.onPress(); });
-    expect(downloadIllustrationCalendarAssets).toHaveBeenCalledWith('daylight-cafe', expect.any(Function));
+    expect(downloadIllustrationCalendarAssets).toHaveBeenCalledWith(id, expect.any(Function));
     expect(installDiaryItem).not.toHaveBeenCalled();
     expect(installPaper).not.toHaveBeenCalled();
     expect(card().props.accessibilityState.selected).toBe(true);
-    expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:calendar-design', 'daylight-cafe');
+    expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:calendar-design', id);
   } finally {
     act(() => tree?.unmount());
     useSubscriptionStore.mockReturnValue(false);

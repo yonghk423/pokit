@@ -2,6 +2,7 @@ import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
 import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { router } from 'expo-router';
+import { t } from '@shared/lib/i18n/model/translate';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ImportantEventStar } from './EventStar';
@@ -12,6 +13,39 @@ jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPr
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+it('does not flash an empty Google tab or show dots for a fast initial read', async () => {
+  jest.useFakeTimers();
+  const previousEmail = useGoogleCalendar.getState().email;
+  const today = new Date(2026, 11, 12, 12);
+  const controls = { period: 14 as const, selectedDate: '2026-12-12', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() };
+  const screen = (loading: boolean) => <CalendarAgendaSummary controls={{ ...controls, linkedAgendaLoading: loading }}
+    today={today} accent="#777777" tab="gmail" onTabChange={jest.fn()} />;
+  let tree!: ReactTestRenderer;
+  const empty = () => tree.root.findAllByProps({ children: t('calendar.range.noEvents') });
+  const dots = () => tree.root.findAll(node => typeof node.type === 'string' && node.props.testID === 'linked-agenda-loading');
+  try {
+    useGoogleCalendar.setState({ email: 'calendar@example.com' });
+    act(() => { tree = create(screen(true)); });
+    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+    act(() => { jest.advanceTimersByTime(200); });
+    expect(empty()).toHaveLength(0);
+    expect(dots()).toHaveLength(0);
+    act(() => tree.update(screen(false)));
+    act(() => { jest.advanceTimersByTime(100); });
+    expect(empty().length).toBeGreaterThan(0);
+    expect(dots()).toHaveLength(0);
+    act(() => tree.update(screen(true)));
+    await act(async () => { jest.advanceTimersByTime(250); });
+    expect(dots().length).toBeGreaterThan(0);
+    expect(empty()).toHaveLength(0);
+    act(() => tree.update(screen(false)));
+    expect(dots()).toHaveLength(0);
+  } finally {
+    act(() => { tree?.unmount(); useGoogleCalendar.setState({ email: previousEmail }); });
+    jest.useRealTimers();
+  }
+});
 
 it('offers connection settings only when the selected empty calendar is disconnected', () => {
   const previousEmail = useGoogleCalendar.getState().email;

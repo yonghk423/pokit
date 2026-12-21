@@ -1,9 +1,21 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+
+/** Fast calendar reads should finish before any loading indicator appears. */
+export function CalendarLoadingHint({ ink, testID }: { ink: string; testID: string }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 250);
+    return () => clearTimeout(timer);
+  }, []);
+  return <View style={{ height: 32 }} accessibilityState={{ busy: true }}>
+    {visible && <HeroContentSkeleton ink={ink} testID={testID} />}
+  </View>;
+}
 
 /** Quiet loading dots; opacity changes never move the editor's layout. */
 export const HeroContentSkeleton = memo(function HeroContentSkeleton({ ink, testID = 'hero-content-skeleton' }: { ink: string; testID?: string }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(true);
 
   useEffect(() => {

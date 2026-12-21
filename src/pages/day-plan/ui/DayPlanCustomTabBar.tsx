@@ -1,3 +1,5 @@
+import { WinterCafeLight } from './WinterCafeLight';
+import { WINTER_CAFE, winterCafeColors } from '../model/winterCafe';
 import { VillageArtwork } from './VillageArtwork';
 import { freePhotoCalendar } from '../model/freePhotoCalendars';
 import { DiaryItemImage } from './DiaryItemImage';
@@ -119,7 +121,8 @@ export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
     && (FEATURE_FLAGS.archiveTab || tab.route !== 'history')
     && (FEATURE_FLAGS.pokitStory || tab.route !== 'pokit-story'));
   const slotCount = visibleTabs.length + (FEATURE_FLAGS.heroAiCameraTab ? 1 : 0);
-  const itemWidth = Math.min(88, (width - 48 - 12 - (slotCount - 1) * 2) / slotCount);
+  const winterCafe = calendarDesign === WINTER_CAFE && calendarBackdrop && focusedRoute === 'index' && !characterPicker?.photoActive;
+  const itemWidth = Math.min(winterCafe ? 112 : 88, (width - 48 - 12 - (slotCount - 1) * 2) / slotCount);
   const photoSelected = FEATURE_FLAGS.heroAiCameraTab && focusedRoute === 'index' && !!characterPicker?.photoActive;
   useEffect(() => {
     if (!FEATURE_FLAGS.heroAiCameraTab && focusedRoute === 'index' && characterPicker?.photoActive) characterPicker.open();
@@ -142,14 +145,15 @@ export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
       onLayout={handleBarLayout}
       style={[styles.outerWrap, overlay && { position: 'absolute', bottom: 0, left: 0, right: 0 }, { paddingBottom: safeBottom, backgroundColor: 'transparent', zIndex: 20, elevation: 20 }]}>
       {village && crateWidth >= 18 && <VillageArtwork part="crate" frame={{ left: 2, bottom: safeBottom + 8, width: crateWidth, height: crateWidth * 122 / 171 }} />}
-      <View style={styles.shell}>
+      <View style={[styles.shell, winterCafe && { elevation: 0, shadowOpacity: 0 }]}>
         <View
           style={[
             styles.container,
             { backgroundColor: colors.containerBg, borderWidth: 0.7, borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.65)' },
             village && { backgroundColor: '#F2EEE3', borderColor: '#514737' },
+            winterCafe && { backgroundColor: 'transparent', borderColor: 'transparent', overflow: 'visible' },
           ]}>
-          {selectedSlot >= 0 && <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 6.7, top: '50%', marginTop: -22, width: itemWidth, height: 44, borderRadius: 22, backgroundColor: theme ? 'transparent' : village ? '#F4D38E' : colors.activeBg }, indicatorStyle]}>{theme && <DiaryItemImage source={theme.source} contentFit={theme.id === 'classic-tab' ? 'fill' : 'contain'} style={{ width: '100%', height: '100%' }} />}</Animated.View>}
+          {selectedSlot >= 0 && <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 6.7, top: '50%', marginTop: -22, width: itemWidth, height: 44, borderRadius: 22, backgroundColor: winterCafe || theme ? 'transparent' : village ? '#F4D38E' : colors.activeBg }, indicatorStyle]}>{winterCafe ? <WinterCafeLight kind="tab" /> : theme && <DiaryItemImage source={theme.source} contentFit={theme.id === 'classic-tab' ? 'fill' : 'contain'} style={{ width: '100%', height: '100%' }} />}</Animated.View>}
           {visibleTabs.map((tab) => {
             const isFocused =
               focusedRoute === tab.route ||
@@ -176,7 +180,7 @@ export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
                   { width: itemWidth },
                   pressed && { opacity: 0.8 },
                 ]}>
-                {tab.route === 'library' || tab.route === 'calendar' || tab.route === 'history' || tab.route === 'index' ? <ThemedText numberOfLines={1} style={{ fontSize: tab.route === 'calendar' ? 14 : 16, lineHeight: 23, color: village ? '#373127' : isFocused && !photoSelected ? (theme ? '#412D27' : colors.selectedText) : colors.text, textAlign: 'center' }}>{tab.route === 'library' ? 'Library' : tab.route === 'history' ? 'Archive' : tab.route === 'calendar' ? 'Store' : 'Diary'}</ThemedText> : <Image source={tab.icon!} style={[styles.icon, { tintColor: isFocused ? colors.selectedIcon : colors.icon }]} resizeMode="contain" />}
+                {tab.route === 'library' || tab.route === 'calendar' || tab.route === 'history' || tab.route === 'index' ? <ThemedText numberOfLines={1} style={{ fontSize: winterCafe ? 17 : tab.route === 'calendar' ? 14 : 16, lineHeight: 23, color: winterCafe ? (isFocused ? winterCafeColors.lit : winterCafeColors.ink) : village ? '#373127' : isFocused && !photoSelected ? (theme ? '#412D27' : colors.selectedText) : colors.text, textAlign: 'center' }}>{tab.route === 'library' ? 'Library' : tab.route === 'history' ? 'Archive' : tab.route === 'calendar' ? 'Store' : 'Diary'}</ThemedText> : <Image source={tab.icon!} style={[styles.icon, { tintColor: isFocused ? colors.selectedIcon : colors.icon }]} resizeMode="contain" />}
               </TabButton>{tab.route === 'index' && FEATURE_FLAGS.heroAiCameraTab ? <>
                 <TabButton
                   testID="hero-ai-mode-tab"

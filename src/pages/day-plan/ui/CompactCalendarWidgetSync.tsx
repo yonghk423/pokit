@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { useEffect, useMemo } from 'react';
-import { AppState, NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
 import { useAppLocaleStore } from '@shared/lib/i18n';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
@@ -22,7 +22,7 @@ function WidgetData({ design, today, sync }: Props & { sync: Sync }) {
   const year = today.getFullYear(), month = today.getMonth();
   const dateKey = getLocalDateKey(today);
   const days = useMemo(() => compactCalendarWidgetDays(new Date(dateKey + 'T12:00:00')), [dateKey]);
-  const { events, refresh } = useDeviceEvents(year, month, locale === 'ko', true, true);
+  const { events, loading } = useDeviceEvents(year, month, locale === 'ko', true, true);
   const { agenda } = usePlannerEvents(days, events, true);
   const { asset, ...theme } = compactCalendarWidgetTheme(design);
   const cover = useHeroCalendarCover(dateKey.slice(0, 7));
@@ -35,13 +35,8 @@ function WidgetData({ design, today, sync }: Props & { sync: Sync }) {
   });
 
   useEffect(() => {
-    const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-    });
-    return () => listener.remove();
-  }, [refresh]);
-
-  useEffect(() => {
+    // Keep the last widget snapshot until linked and local events are both available.
+    if (loading) return;
     let active = true;
     async function publish() {
       let uri = '';
@@ -60,7 +55,7 @@ function WidgetData({ design, today, sync }: Props & { sync: Sync }) {
     }
     void publish();
     return () => { active = false; };
-  }, [payload, asset, photoCover, sync]);
+  }, [loading, payload, asset, photoCover, sync]);
 
   return null;
 }

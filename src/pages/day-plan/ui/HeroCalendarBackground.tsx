@@ -1,3 +1,4 @@
+import { WINTER_CAFE } from '../model/winterCafe';
 import { AgendaGuideEnabled } from './CalendarAgendaToggle';
 import { colorCalendar, isPlainCalendar } from '../model/colorCalendars';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -11,9 +12,8 @@ import { updateCalendarWidget } from '../model/calendarWidgetSnapshot';
 import { CompactCalendarWidgetSync } from './CompactCalendarWidgetSync';
 import { useCanvasEventDates } from '../model/heroCanvasEvents';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
-import { eventsOnDay } from '@features/apple-calendar/calendarDates';
+import { calendarDaySections } from '@features/apple-calendar/calendarDates';
 import { useTranslation } from '@shared/lib/i18n';
-import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeroIllustrationCalendar } from './HeroIllustrationCalendar';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -39,18 +39,23 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const displayDiaries = useMemo(() => hidePhotos
     ? diaries.map(diary => ({ ...diary, scenes: diary.scenes.map(scene => ({ ...scene, artworkUri: undefined })) }))
     : diaries, [diaries, hidePhotos]);
-  const linked = useDeviceEvents(month.getFullYear(), month.getMonth(), locale === 'ko', true, true);
+  const year = month.getFullYear(), monthIndex = month.getMonth();
+  const linked = useDeviceEvents(year, monthIndex, locale === 'ko', true, true);
   const separateAgendaMonth = !!planner &&
     (month.getFullYear() !== date.getFullYear() || month.getMonth() !== date.getMonth());
   const agendaLinked = useDeviceEvents(date.getFullYear(), date.getMonth(), locale === 'ko', separateAgendaMonth, true);
-  const agendaLinkedEvents = separateAgendaMonth ? agendaLinked.events : linked.events;
-  const localEventDates = useCanvasEventDates(month.getFullYear(), month.getMonth());
-  const eventDates = [...new Set([...localEventDates, ...Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1)).filter(day => eventsOnDay(linked.events, day).length).map(getLocalDateKey)])];
+  const agendaSource = separateAgendaMonth ? agendaLinked : linked;
+  const agendaLinkedEvents = agendaSource.events;
+  const localEventDates = useCanvasEventDates(year, monthIndex);
+  const eventDates = useMemo(() => {
+    const sections = calendarDaySections(linked.events, new Date(year, monthIndex, 1), new Date(year, monthIndex + 1, 1));
+    return [...new Set([...localEventDates, ...sections.map(section => section.key)])];
+  }, [localEventDates, linked.events, year, monthIndex]);
   const insets = useSafeAreaInsets();
   const design = useHeroCalendarDesign();
   useEffect(() => {
-    if (visible && focused) updateCalendarWidget({ design, month, today: date, diaries, eventDates });
-  }, [visible, focused, design, month, date, diaries, eventDates]);
+    if (visible && focused && !linked.loading) updateCalendarWidget({ design, month, today: date, diaries, eventDates });
+  }, [visible, focused, design, month, date, diaries, eventDates, linked.loading]);
   const freePhoto = freePhotoCalendar(design);
   const illustrated = isIllustrationCalendarDesign(design);
   const themeId = CITY_CALENDAR_THEMES.find(theme => theme.design === design)?.themeId ?? '01-rush-hour-commute';
@@ -199,6 +204,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const toggleAgenda = useCallback(() => setAgendaCollapsed(value => !value), []);
   const agendaControl = planner ? { collapsed: agendaCollapsed, onToggle: toggleAgenda } : undefined;
   const photoSummaryThemes: Partial<Record<string, PlannerControls['agendaSummaryTheme']>> = {
+    [WINTER_CAFE]: { ink, rule: 'transparent', accent },
     'jet-black-still-life': { paper, ink, rule: '#777777', accent },
     'mono-cafe': { ink: '#FAF3E7', rule: '#AAA49B', accent: '#DDD5C9' },
     'pink-vinyl': { ink: '#FFF7F0', rule: '#FFD5E3', accent: '#FFE1EB' },
@@ -207,7 +213,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   };
   const agendaSummaryTheme = photoSummaryThemes[design] ?? colorCalendar(design);
   const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive,
-    calendarIntro: agendaVisible ? calendarIntro : undefined };
+    linkedAgendaLoading: agendaSource.loading, calendarIntro: agendaVisible ? calendarIntro : undefined };
   // Non-illustrated papers extend 24pt below the shell. Measure tab clearance
   // from the shell edge even when the opening hint is dismissed.
   const paperBleed = illustrated || basicCream ? 0 : 24;
@@ -257,7 +263,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
           : illustrated ? <HeroIllustrationCalendar selectedDate={selectedDate} tabAccent={tabAccent} planner={rangeControls}
             linkedEvents={linked.events} agendaLinkedEvents={agendaLinkedEvents} bottomInset={bottomInset + hintSpace + tabClearance}
             themeId={themeId} onMoveMonth={delta => { if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); }}
-            topInset={Math.max(insets.top, headingClearance, plansClearance)} width={paperWidth} height={paperSize.height}
+            topInset={Math.max(insets.top, headingClearance - (design === WINTER_CAFE ? 14 : 0), plansClearance)} width={paperWidth} height={paperSize.height}
             month={month} today={date} diaries={displayDiaries} eventDates={eventDates} onSelectDate={onSelectDate} />
           : <CalendarPaper agendaControl={agendaControl} renderRange={renderRange} viewportHeight={calendarHeight}
             paperCenterProgress={paperCenterProgress} design={paperDesign} month={month} today={date} diaries={displayDiaries}

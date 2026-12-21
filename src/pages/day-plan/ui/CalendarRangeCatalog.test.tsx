@@ -79,7 +79,11 @@ it.each(themes)('switches all periods in $paper $themeId', async ({ paper, theme
         expect(summaryVisible()).toBe(compact);
       }
       act(() => measure('planner-grid-measure', period === 28 ? 270 : 155));
-      compact = period === 28;
+      compact = period === 28 || (themeId === 'daylight-cafe-winter' && period === 21);
+      if (themeId === 'daylight-cafe-winter' && compact) {
+        const scroll = planner.findByProps({ testID: 'planner-scroll' });
+        expect(scroll.findByProps({ testID: 'calendar-agenda-summary' })).toBeTruthy();
+      }
       expect(summaryVisible()).toBe(compact);
       expect(planner.findByProps({ testID: 'planner-agenda-container' }).props.accessibilityElementsHidden).toBe(compact);
       if (themeId.startsWith('season-')) {

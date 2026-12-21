@@ -89,5 +89,5 @@ export function useCanvasEventDates(year: number, month: number) {
     return value;
   };
   const dates = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
-  return dates ? dates.split(',') : [];
+  return useMemo(() => dates ? dates.split(',') : [], [dates]);
 }

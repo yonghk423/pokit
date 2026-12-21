@@ -1,3 +1,4 @@
+import { WINTER_CAFE, winterCafeColors } from './winterCafe';
 import { colorCalendars } from './colorCalendars';
 import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
 
@@ -30,6 +31,7 @@ const posterNoteStyles = Object.fromEntries(POSTER_COLLECTION_THEMES.map(({ desi
 
 const themes: Record<string, CalendarNoteStyle> = {
   ...posterNoteStyles,
+  [WINTER_CAFE]: style(winterCafeColors.paper, winterCafeColors.ink, winterCafeColors.rule, winterCafeColors.accent, 'plain'),
   ...Object.fromEntries(colorCalendars.map(({ id, paper, ink, rule, accent }) => [id, style(paper, ink, rule, accent, 'plain')])),
   city: style('#FFF0D8', '#624428', '#DCC6A5', '#BD8A48', 'linen'),
   everyday: style('#F7F2E8', '#33312E', '#D3CCC0', '#AC5636', 'stripe'),

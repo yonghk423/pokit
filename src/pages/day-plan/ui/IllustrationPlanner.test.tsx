@@ -495,3 +495,26 @@ it.each([7, 28] as const)('pins overflowing café agendas below the artwork at %
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-summary' })).not.toHaveLength(0);
   } finally { act(() => tree.unmount()); }
 });
+
+it('moves the winter light with the selected period and keeps the café cup off the weekly agenda', () => {
+  const anchor = new Date(2026, 11, 21);
+  const onPeriodChange = jest.fn();
+  const render = (period: 1 | 7 | 14 | 21 | 28) => <IllustrationPlanner winterCafe
+    controls={{ period, selectedDate: '2026-12-21', onOpenEvents: jest.fn(), onPeriodChange }}
+    anchor={anchor} today={anchor} width={361} ink="#FFF8E8" diaries={[]} linkedEvents={[]} onSelectDate={jest.fn()} />;
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(render(14)); });
+  try {
+    for (const days of [1, 7, 14, 21, 28] as const) {
+      const label = days === 1 ? '1D' : days / 7 + 'W';
+      const tab = () => tree.root.findByProps({ testID: 'illustration-planner-period-' + label });
+      act(() => tab().props.onPress());
+      expect(onPeriodChange).toHaveBeenLastCalledWith(days, '2026-12-21');
+      act(() => tree.update(render(days)));
+      expect(tab().props.accessibilityState.selected).toBe(true);
+      expect(tree.root.findByProps({ testID: 'winter-cafe-light-period' })).toBeTruthy();
+      expect(tree.root.findByProps({ testID: 'winter-cafe-light-agenda' })).toBeTruthy();
+      expect(tree.root.findAllByProps({ testID: 'cafe-period-cup' })).toHaveLength(0);
+    }
+  } finally { act(() => tree.unmount()); }
+});

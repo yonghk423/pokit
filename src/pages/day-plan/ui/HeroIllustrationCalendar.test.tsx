@@ -228,3 +228,32 @@ it.each([1, 7, 14, 21, 28] as const)('uses the full safe area for the café agen
     expect(tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style.bottom).toBe(100);
   } finally { act(() => tree.unmount()); }
 });
+
+it.each([[320, 568], [375, 667], [375, 812], [390, 844], [393, 852], [430, 932], [440, 956]])(
+  'keeps the winter café scene and shoes above navigation on %i × %i', async (width, height) => {
+    const month = new Date(2026, 11, 21);
+    const bottomInset = height < 700 ? 68 : 94;
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<HeroIllustrationCalendar themeId="daylight-cafe-winter" width={width} height={height}
+        topInset={106} bottomInset={bottomInset} month={month} today={month} diaries={[]}
+        planner={{ period: 14, selectedDate: '2026-12-21', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }}
+        onSelectDate={jest.fn()} onMoveMonth={jest.fn()} />);
+    });
+    try {
+      const artwork = tree.root.findByProps({ testID: 'winter-cafe-artwork' });
+      const slices = artwork.findAll(node => node.props.style?.overflow === 'hidden' && node.props.style?.position === 'absolute' && typeof node.type === 'string');
+      let y = 0;
+      expect(slices).toHaveLength(4);
+      for (const slice of slices) {
+        expect(slice.props.style.width).toBe(width);
+        expect(slice.props.style.top).toBeCloseTo(y);
+        expect(slice.props.style.height).toBeGreaterThan(0);
+        y += slice.props.style.height;
+      }
+      expect(y).toBeCloseTo(height);
+      expect(slices[3].props.style.height).toBeGreaterThan(bottomInset);
+      expect(tree.root.findByProps({ winterCafe: true }).props.cafe).toBe(false);
+      expect(tree.root.findByProps({ testID: 'illustration-planner-viewport' }).props.style.top).toBe(106);
+    } finally { act(() => tree.unmount()); }
+  });

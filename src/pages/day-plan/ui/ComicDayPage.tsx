@@ -196,9 +196,14 @@ export function ComicDayPage() {
     setOverviewOpen(true);
   }, [moveMonth, setOverviewOpen]);
 
-  const todayButton = useMemo(() => calendarVisible || photoActive ? null : <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+  const todayButton = useMemo(() => calendarVisible || photoActive ? null : <View style={styles.monthNavigation}>
     <Pressable testID="comic-previous-day" accessibilityRole="button" accessibilityLabel={t('comicCalendar.previous')} onPress={() => moveDiaryMonth(-1)} style={styles.monthArrow}><ThemedText style={{ color: ink, fontSize: 28 }}>‹</ThemedText></Pressable>
-    <View testID="comic-date-navigation" style={{ minWidth: 156, paddingHorizontal: 20, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>{diaryFocused && !photoActive && !calendarVisible ? <ProDiaryDecoration slot="date" style={{ left: 0, top: 0, width: '100%', height: 44 }} /> : null}<ThemedText style={{ color: ink, fontSize: DIARY_DATE_FONT_SIZE, lineHeight: 36 }}>{selectedDate.slice(0, 7).replace(/-/g, '.')}</ThemedText></View>
+    <View testID="comic-date-navigation" style={styles.monthTitle}>
+      {diaryFocused && <ProDiaryDecoration slot="date" style={{ left: 0, top: 0, width: '100%', height: 44 }} />}
+      <ThemedText numberOfLines={1} adjustsFontSizeToFit style={{ color: ink, fontSize: DIARY_DATE_FONT_SIZE, lineHeight: 36, textAlign: 'center' }}>
+        {selectedDate.slice(0, 7).replace(/-/g, '.')}
+      </ThemedText>
+    </View>
     <Pressable testID="comic-next-day" accessibilityRole="button" accessibilityLabel={t('comicCalendar.next')} onPress={() => moveDiaryMonth(1)} style={styles.monthArrow}><ThemedText style={{ color: ink, fontSize: 28 }}>›</ThemedText></Pressable>
   </View>, [ink, selectedDate, calendarVisible, photoActive, moveDiaryMonth, diaryFocused, t]);
   useLayoutEffect(() => { registerCenterActions?.(todayButton); return () => registerCenterActions?.(null); }, [registerCenterActions, todayButton, calendarVisible]);
@@ -292,6 +297,8 @@ export function ComicDayPage() {
 
 const styles = StyleSheet.create({
   assistantButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
+  monthNavigation: { width: '100%', maxWidth: 236, flexDirection: 'row', alignItems: 'center' },
+  monthTitle: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   monthArrow: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1, minHeight: 0 },
   header: { minHeight: 44 },

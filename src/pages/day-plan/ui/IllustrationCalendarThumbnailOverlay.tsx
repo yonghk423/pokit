@@ -1,3 +1,4 @@
+import { isCafeCalendar } from '../model/winterCafe';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Text as SvgText } from 'react-native-svg';
@@ -23,7 +24,7 @@ export const IllustrationCalendarThumbnailOverlay = memo(function IllustrationCa
   const offset = (new Date(year, m, 1, 12).getDay() + 6) % 7;
   const count = new Date(year, m + 1, 0, 12).getDate();
   return <View testID="illustration-thumbnail-calendar" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { borderRadius: 14, overflow: 'hidden' }]}>
-    <Svg width={width} height={height} viewBox={themeId === 'daylight-cafe' ? `0 ${my - 20} ${sw} ${gy + gh - my + 40}` : `0 0 ${sw} ${sh}`} preserveAspectRatio={themeId === 'daylight-cafe' ? 'none' : 'xMidYMid slice'}>
+    <Svg width={width} height={height} viewBox={isCafeCalendar(themeId) ? `0 ${my - 20} ${sw} ${gy + gh - my + 40}` : `0 0 ${sw} ${sh}`} preserveAspectRatio={isCafeCalendar(themeId) ? 'none' : 'xMidYMid slice'}>
       <SvgText testID="illustration-thumbnail-month" x={mx + mw / 2} y={my + mh * .66} textAnchor="middle" fontFamily="serif" fontSize={mh * .46} fill={ink}>{year}.{String(m + 1).padStart(2, '0')}</SvgText>
       {['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((day, col) =>
         <SvgText key={day} x={wx + (col + .5) * ww / 7} y={wy + wh * .66} textAnchor="middle" fontFamily="serif" fontSize={wh * .41} fill={contrast?.weekdays[col] ?? ink}>{day}</SvgText>)}

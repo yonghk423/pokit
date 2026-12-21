@@ -1,3 +1,4 @@
+import { isCafeCalendar, WINTER_CAFE, WINTER_CAFE_TITLE } from './winterCafe';
 import { type ColorCalendar, colorCalendar, isPlainCalendar } from './colorCalendars';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { RETIRED_CALENDAR_DESIGNS } from './retiredCalendarDesigns';
@@ -82,6 +83,7 @@ export const CITY_CALENDAR_THEMES = [
   ...CITY_ANIMATION_THEMES,
   ...POSTER_COLLECTION_THEMES,
   { design: 'daylight-cafe', themeId: 'daylight-cafe', title: 'Daylight Café', concept: '카페에서 기록하는 하루' },
+  { design: WINTER_CAFE, themeId: WINTER_CAFE, title: WINTER_CAFE_TITLE, concept: '눈 내리는 밤, 너와 마주 앉은 카페' },
 ] as const;
 export type HeroCalendarDesign = ColorCalendar | FreePhotoCalendar | PremiumPaper | 'basic-cream' | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
 export const DEFAULT_HERO_CALENDAR_DESIGN = 'basic-cream';
@@ -101,7 +103,7 @@ export function readHeroCalendarDesign(): HeroCalendarDesign {
 }
 export const isProCalendarDesign = (design: HeroCalendarDesign) => {
   const theme = freePhotoCalendar(design);
-  return design === 'daylight-cafe' || !!colorCalendar(design) || !!theme && 'pro' in theme && theme.pro;
+  return isCafeCalendar(design) || !!colorCalendar(design) || !!theme && 'pro' in theme && theme.pro;
 };
 export function applyHeroCalendarDesign(design: HeroCalendarDesign) {
   if (isProCalendarDesign(design) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;

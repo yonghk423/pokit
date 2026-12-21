@@ -34,16 +34,15 @@ it.each(['subscription_required', 'subscription_verification_unavailable'])('pre
   await expect(downloadIllustrationCalendarAssets('daylight-cafe')).rejects.toThrow(code);
   expect(fs.downloadAsync).not.toHaveBeenCalled();
 });
-it('opens the installed café offline without touching legacy files', async () => {
-  const id = 'daylight-cafe';
+it.each(['daylight-cafe', 'daylight-cafe-winter'])('opens %s offline without touching legacy files', async id => {
   (fs.getInfoAsync as jest.Mock).mockImplementation(async (uri: string) => ({
-    exists: uri.endsWith('/daylight-cafe-v1/daylight-cafe/background.webp'),
+    exists: uri.endsWith(`/${id}-v1/${id}/background.webp`),
     isDirectory: false, size: 132166, md5: CALENDAR_ARTWORK_LAYOUTS[id].md5,
   }));
   const onDownload = jest.fn();
   const assets = await downloadIllustrationCalendarAssets(id, onDownload);
   expect(onDownload).not.toHaveBeenCalled();
-  expect(assets.background).toContain('/daylight-cafe-v1/daylight-cafe/background.webp');
+  expect(assets.background).toContain(`/${id}-v1/${id}/background.webp`);
   expect(fs.makeDirectoryAsync).not.toHaveBeenCalled();
   expect(fs.deleteAsync).not.toHaveBeenCalled();
   expect(mockInvoke).not.toHaveBeenCalled();
@@ -185,16 +184,15 @@ it('lists legacy downloads without repairing them and only removes the chosen th
   expect(mockInvoke).not.toHaveBeenCalled();
 });
 
-it('installs the Pro Daylight Café artwork with its own revision and checksum', async () => {
-  const id = 'daylight-cafe';
-  const url = 'https://example.com/calendar-themes/daylight-cafe/v1/background.webp?token=signed';
-  mockInvoke.mockResolvedValue({ data: { themeId: id, revision: 'daylight-cafe-v1', files: [{ name: 'background.webp', url }] } });
+it.each(['daylight-cafe', 'daylight-cafe-winter'])('installs %s with its own revision and checksum', async id => {
+  const url = `https://example.com/calendar-themes/${id}/v1/background.webp?token=signed`;
+  mockInvoke.mockResolvedValue({ data: { themeId: id, revision: id + '-v1', files: [{ name: 'background.webp', url }] } });
   (fs.getInfoAsync as jest.Mock).mockImplementation(async (uri: string) =>
     ({ exists: uri.endsWith('.part'), md5: CALENDAR_ARTWORK_LAYOUTS[id].md5 }));
   const onDownload = jest.fn();
   const result = await downloadIllustrationCalendarAssets(id, onDownload);
   expect(onDownload).toHaveBeenCalledTimes(1);
-  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: 'daylight-cafe-v1' } });
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: id + '-v1' } });
   expect(fs.downloadAsync).toHaveBeenCalledWith(url, result.background + '.part', expect.anything());
-  expect(result.background).toContain('/daylight-cafe-v1/daylight-cafe/background.webp');
+  expect(result.background).toContain(`/${id}-v1/${id}/background.webp`);
 });

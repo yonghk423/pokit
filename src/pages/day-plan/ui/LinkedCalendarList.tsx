@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { getLocalDateKey, parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
@@ -10,7 +10,7 @@ import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { ThemedText } from '@shared/ui/themed-text';
 import { linkedEventKey, toggleLinkedEventStar, useLinkedEventStars } from '../model/linkedEventStars';
 import { ImportantEventStar } from './EventStar';
-import { HeroContentSkeleton } from './HeroContentSkeleton';
+import { CalendarLoadingHint } from './HeroContentSkeleton';
 
 export type CalendarFilter = 'all' | 'Google' | 'Apple';
 
@@ -29,6 +29,11 @@ export function LinkedCalendarList({ date, showMonth, filter, onFilterChange, in
   const day = parseLocalDateKeyToDate(date)!;
   const year = day.getFullYear(), month = day.getMonth(), dayOfMonth = day.getDate();
   const linked = useDeviceEvents(year, month, locale === 'ko');
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await linked.refresh(); } finally { setRefreshing(false); }
+  };
   const linkedStars = useLinkedEventStars();
   const sections = useMemo(() => {
     const events = filter === 'all' ? linked.events : linked.events.filter(event => providerName(event) === filter);
@@ -44,7 +49,11 @@ export function LinkedCalendarList({ date, showMonth, filter, onFilterChange, in
     nestedScrollEnabled keyboardShouldPersistTaps="handled"
     style={{ position: 'absolute', left: 28, right: 28, top: 8, bottom: 0 }} contentContainerStyle={{ paddingBottom: 24 }}
     ListHeaderComponent={<>
-      {linked.connected ? <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("캘린더 일정 새로고침")} disabled={linked.loading} onPress={linked.refresh} style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', paddingRight: 12 }}><ThemedText style={{ color: ink, fontSize: 13 }}>{linked.loading ? (translateUiText("일정 확인 중…")) : (translateUiText("일정 새로고침"))}</ThemedText></Pressable> : null}
+      {linked.connected ? <Pressable accessibilityRole="button" accessibilityLabel={translateUiText("캘린더 일정 새로고침")}
+        accessibilityState={{ busy: linked.loading || refreshing }} disabled={linked.loading || refreshing} onPress={refresh}
+        style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', paddingRight: 12 }}>
+        <ThemedText style={{ color: ink, fontSize: 13 }}>{refreshing ? translateUiText("일정 확인 중…") : translateUiText("일정 새로고침")}</ThemedText>
+      </Pressable> : null}
       {linked.error ? <ThemedText style={{ color: ink, fontSize: 14 }}>{linked.error}</ThemedText> : !linked.connected ? <ThemedText style={{ color: ink, fontSize: 14 }}>{translateUiText("설정에서 캘린더를 연결해주세요.")}</ThemedText> : null}
       <View style={{ alignSelf: 'flex-start', flexDirection: 'row', borderRadius: 10, borderWidth: 1, borderColor: `${ink}66`, marginVertical: 4 }}>
         {(['all', 'Google', 'Apple'] as const).map(value => {
@@ -62,7 +71,7 @@ export function LinkedCalendarList({ date, showMonth, filter, onFilterChange, in
         })}
       </View>
     </>}
-    ListEmptyComponent={linked.loading ? <HeroContentSkeleton ink={ink} testID="hero-calendar-skeleton" />
+    ListEmptyComponent={linked.loading ? <CalendarLoadingHint ink={ink} testID="hero-calendar-skeleton" />
       : linked.connected && !linked.error ? <ThemedText style={{ color: ink, opacity: 0.65, fontSize: 13 }}>
         {showMonth ? t('diary.calendar.emptyMonth') : translateUiText("이날의 일정이 없어요.")}
       </ThemedText> : null}
