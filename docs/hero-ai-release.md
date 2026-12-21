@@ -1,6 +1,6 @@
 # Hero AI release connection
 
-> Historical AI implementation and operations notes. The current product is Daylight; `yourday` remains in legacy database, storage, and credential identifiers. The Edge Function endpoint is `daylight-ai`. AI camera entry is currently disabled by `heroAiCameraTab`; this document does not describe the main public app experience.
+> Photo AI was retired on 2026-12-21. The `heroAiCameraTab` flag disables camera entry, job recovery, photo push registration and photo API calls. Ordinary photo imports and recommendation authentication remain available. Both `daylight-ai` and `yourday-ai` use the static `disabled.ts` handler in `supabase/config.toml`. The `yourday-ai-result-cleanup` schedule is paused by migration `20261221100000`. The implementation and deployment notes below are historical.
 
 Project: `yourday` (`wvvtyaxsedpqiscogrwk`, Seoul). The app uses the existing public Supabase URL and publishable key. Release builds use no Mac relay, developer credential, or OpenAI key. Local development builds can send a narrowly scoped developer credential as described below.
 

@@ -1,4 +1,4 @@
-import type { Announcement } from '@entities/announcement';
+import type { AnnouncementSummary } from '@entities/announcement';
 import { compareAppVersions } from '@shared/lib/app-version/compareAppVersions';
 
 const VERSION_IN_TEXT_RE = /(\d+\.\d+\.\d+(?:[.-]\w+)?)/;
@@ -9,12 +9,12 @@ export function extractAnnouncementVersion(text: string): string | null {
   return match?.[1] ?? null;
 }
 
-function isHomeNudgePriority(priority: Announcement['priority']): boolean {
+function isHomeNudgePriority(priority: AnnouncementSummary['priority']): boolean {
   return priority === 'important' || priority === 'force';
 }
 
 type VersionedAnnouncement = {
-  item: Announcement;
+  item: AnnouncementSummary;
   version: string;
 };
 
@@ -27,10 +27,10 @@ type VersionedAnnouncement = {
  * - 설정 → 새소식 목록은 전체 누적(이 함수와 무관)
  */
 export function pickHomeNudgeAnnouncement(
-  items: Announcement[],
+  items: AnnouncementSummary[],
   readIds: ReadonlySet<string>,
   installedVersion: string | null = null,
-): Announcement | null {
+): AnnouncementSummary | null {
   let best: VersionedAnnouncement | null = null;
   for (const item of items) {
     if (!isHomeNudgePriority(item.priority)) continue;

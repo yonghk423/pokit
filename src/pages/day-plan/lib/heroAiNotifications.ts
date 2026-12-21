@@ -1,12 +1,13 @@
 import Constants from 'expo-constants';
 import { isDevice } from 'expo-device';
 import { Platform } from 'react-native';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { getAppLocale } from '@shared/lib/i18n';
 
 export type HeroAiNotification = { token: string; locale: string };
 /** Permission/token failure must never prevent image generation. */
 export async function prepareHeroAiNotification(): Promise<HeroAiNotification | undefined> {
-  if (Platform.OS === 'web' || !isDevice) return;
+  if (!FEATURE_FLAGS.heroAiCameraTab || Platform.OS === 'web' || !isDevice) return;
   try {
     // Load only when generation is requested, including on older native builds.
     // eslint-disable-next-line @typescript-eslint/no-require-imports

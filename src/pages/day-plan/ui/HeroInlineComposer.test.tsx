@@ -5,7 +5,7 @@ jest.mock('../model/heroCameraStyle', () => ({ useHeroCameraStyle: () => 'mini-e
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 import { AppAlert } from '@shared/lib/app-alert';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
-import { Keyboard, StyleSheet } from 'react-native';
+import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { HeroInlineComposer, HERO_SELECTED_STYLE_KEY, HERO_SELECTED_PAPER_KEY, HERO_SELECTED_FACE_KEY } from './HeroInlineComposer';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -17,6 +17,7 @@ import { saveHeroOriginalPhoto } from '../lib/heroOriginalPhoto';
 import { loadHeroSavedFaces, deleteHeroFace } from '../lib/heroSavedFaces';
 import { getHeroAiRemaining, generateHeroImages, resumeHeroAiJob, cancelHeroAiJob, dismissHeroAiJob } from '../lib/heroAiClient';
 let mockIsPro = false;
+jest.mock('react-native-purchases', () => ({}));
 jest.mock('@features/subscriptions', () => {
   const store = jest.requireMock('@features/subscriptions/model/subscriptionStore');
   return { ...store, selectCanTestProStoreItems: store.selectIsPro };
@@ -557,8 +558,22 @@ it('restores the selected person after remount and falls back when that person n
   act(() => tree.unmount());
 });
 
+it('skips AI quota checks when opening an album photo and returning to the app', async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<HeroInlineComposer photoOnly initialMode="original" initialOriginalPhoto={{ uri: 'file:///album/selected.jpg' }} sceneId="05-work" ink="#222" onApply={jest.fn()} onClose={jest.fn()} />);
+  });
+  try {
+    await act(async () => {
+      for (const [event, listener] of jest.mocked(AppState.addEventListener).mock.calls) {
+        if (event === 'change') { listener('background'); listener('active'); }
+      }
+    });
+    expect(getHeroAiRemaining).not.toHaveBeenCalled();
+  } finally { act(() => tree.unmount()); }
+});
+
 it.each([{ title: '사진 기록', memo: '내 사진' }, { title: '', memo: '' }])('adds an original photo without AI quota or required text: %p', async ({ title, memo }) => {
-  jest.mocked(getHeroAiRemaining).mockResolvedValue(0);
   jest.mocked(launchImageLibraryAsync).mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/photo.jpg', fileName: 'photo.jpg', width: 1000, height: 1500 }] });
   jest.mocked(saveHeroOriginalPhoto).mockResolvedValue('file:///Documents/hero-photos/photo-saved.jpg');
   const onApply = jest.fn(async () => undefined);
@@ -585,6 +600,7 @@ it.each([{ title: '사진 기록', memo: '내 사진' }, { title: '', memo: '' }
     await act(async () => { jest.advanceTimersByTime(1); });
     expect(saveHeroOriginalPhoto).toHaveBeenCalledWith('file:///cache/photo.jpg', 'photo.jpg');
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ title, memo, pen: '#222' }), 'file:///Documents/hero-photos/photo-saved.jpg', '');
+    expect(getHeroAiRemaining).not.toHaveBeenCalled();
     expect(generateHeroImages).not.toHaveBeenCalled();
     expect(dismissHeroAiJob).not.toHaveBeenCalled();
   } finally { act(() => tree.unmount()); jest.useRealTimers(); }

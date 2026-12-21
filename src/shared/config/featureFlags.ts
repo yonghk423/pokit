@@ -10,7 +10,7 @@ export const FEATURE_FLAGS = {
   proPolaroidExport: true,
   proIllustrationPacks: true,
   proAiUpgrade: false,
-  /** AI 생성 기능을 보류하며 하단 카메라 탭을 임시로 숨긴다. */
+  /** AI 사진 탭과 생성·복구·알림·서버 요청을 함께 제어한다. 일반 사진과 추천은 별도다. */
   heroAiCameraTab: false,
   archiveTab: false,
   /** 기존 스토리 탭은 사용하지 않는다. */

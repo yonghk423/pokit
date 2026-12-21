@@ -3,14 +3,14 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Announcement } from '@entities/announcement';
+import type { AnnouncementSummary } from '@entities/announcement';
 import { RetroFlatColors, cityPopFont } from '@shared/config/retroFlat';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 
 type Props = {
-  announcement: Announcement;
+  announcement: AnnouncementSummary;
   onUpdatePress: () => void;
   onDismiss: () => void;
 };

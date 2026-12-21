@@ -238,8 +238,9 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
   const operation = useRef<AbortController | null>(null);
   const [resultReady, setResultReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const aiQuotaVisible = visible && mode !== 'original';
   useEffect(() => {
-    if (!visible) { setQuotaLoading(true); return; }
+    if (!aiQuotaVisible) { setQuotaLoading(true); return; }
     if (busy) return;
     let current = true;
     const refresh = () => {
@@ -253,7 +254,7 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
     refresh();
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
     return () => { current = false; subscription.remove(); };
-  }, [visible, busy, quotaRevision]);
+  }, [aiQuotaVisible, busy, quotaRevision]);
   const [elapsed, setElapsed] = useState(0);
   const [workspaceBottom, setWorkspaceBottom] = useState(0);
   const root = useRef<View>(null);

@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Announcement } from '@entities/announcement';
+import type { AnnouncementSummary } from '@entities/announcement';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { useAppPresentationReady } from '@shared/lib/app-presentation';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -13,7 +13,7 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { AnnouncementHomeNudge } from './AnnouncementHomeNudge';
 
 type Props = {
-  announcement: Announcement | null;
+  announcement: AnnouncementSummary | null;
   onDismiss: () => void;
   onUpdatePress: () => void;
 };

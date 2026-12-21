@@ -1,6 +1,7 @@
 import { notifyHeroAiLibraryChanged, saveHeroAiLibraryMetadata } from './heroAiLibrary';
 import * as fs from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { getSupabasePublishableKey, getSupabaseUrl } from '@shared/config/supabase';
 import { getYourdayAiDevelopmentHeaders } from '@shared/config/yourdayAi';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
@@ -9,12 +10,16 @@ import type { ComicSceneId } from './heroSceneImages';
 export type HeroStory = { cardAspectRatio?: number; title?: string; text: string; source: 'character' | 'photo'; styleId?: 'protagonist-1' | 'protagonist-2' | 'protagonist-3' | 'protagonist-5' | 'protagonist-6' };
 export type HeroAiResult = { uri: string; sceneId?: ComicSceneId };
 export class HeroAiError extends Error { constructor(public code: string) { super(code); } }
+function requirePhotoAi() {
+  if (!FEATURE_FLAGS.heroAiCameraTab) throw new HeroAiError('unavailable');
+}
 function config() {
   const url = getSupabaseUrl(), key = getSupabasePublishableKey();
   if (!url || !key) throw new HeroAiError('unavailable');
   return { url: `${url}/functions/v1/daylight-ai`, key };
 }
 async function request(path: string, body?: unknown, retry = true) {
+  requirePhotoAi();
   const { url, key } = config();
   let token: string;
   try { token = await getHeroAiAccessToken(); } catch { throw new HeroAiError('auth_unavailable'); }
@@ -34,6 +39,7 @@ function checkCancellation(signal?: AbortSignal) {
   if (signal?.aborted) throw new HeroAiError('cancelled');
 }
 export async function cancelHeroAiJob(id: string) {
+  requirePhotoAi();
   const pending = await getPendingHeroAiJob();
   if (pending?.id === id) await AsyncStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, cancelRequested: true }));
   try { await request(`/jobs/${id}/cancel`, {}); }
@@ -74,6 +80,7 @@ export async function dismissHeroAiJob(id: string) {
   await fs.deleteAsync(job.inputsPath, { idempotent: true }).catch(() => undefined);
 }
 export async function resumeHeroAiJob(job: PendingHeroAiJob, onProgress: (completed: number) => void, signal?: AbortSignal, onSubmitted?: () => void) {
+  requirePhotoAi();
   // Connection loss or app suspension must leave the server task recoverable.
   return resumeDeviceJob(job, onProgress, signal, onSubmitted);
 }
@@ -196,7 +203,9 @@ async function finishHeroAiJob(pending: PendingHeroAiJob, job: JobSnapshot, onPr
 
 /** Normalize new AI files to width:height 1:1.2, matching top-anchored card framing. */
 async function normalizeAiImage(uri: string) {
-  const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
+  // Only load the native module when an enabled job actually needs a device save.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { manipulateAsync, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
   const decoded = await manipulateAsync(uri, [], { format: SaveFormat.PNG });
   let cropped: { uri: string } | undefined;
   try {
@@ -234,6 +243,7 @@ async function saveDirectResult(id: string, index: number, result: { index?: num
 
 /** Download privately signed results atomically before acknowledging device save. */
 async function downloadResult(url: string, target: string) {
+  requirePhotoAi();
   const origin = getSupabaseUrl();
   if (!origin || !url.startsWith(`${origin}/storage/v1/object/sign/yourday-ai-results/`)) throw new HeroAiError('invalid_result');
   const temporary = `${target}.download`;

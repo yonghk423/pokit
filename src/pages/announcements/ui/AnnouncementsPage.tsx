@@ -1,10 +1,8 @@
-import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -29,11 +27,11 @@ import {
   markAnnouncementsRead,
 } from '@shared/lib/storage';
 import { BrutalConfirmButton } from '@shared/ui/brutal-confirm-button';
-import { CityPopCardShell } from '@shared/ui/city-pop-card-shell';
 import { SettingsInkFrame } from '../../settings/lib/settingsChrome';
 import { IconSymbol } from '@shared/ui/icon-symbol';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedView } from '@shared/ui/themed-view';
+import { AnnouncementDetailModal } from './AnnouncementDetailModal';
 
 const ICON = 34;
 const ICON_SHADOW = 2;
@@ -130,13 +128,11 @@ export function AnnouncementsPage() {
   const cardFace = rf.bg;
   const listFrame = isDark ? '#E8DEC9' : '#171510';
   const listShadow = isDark ? 'rgba(0, 0, 0, 0.30)' : 'rgba(62, 57, 47, 0.14)';
-  const rowBorder = isDark ? 'rgba(241, 239, 255, 0.16)' : 'rgba(24, 26, 46, 0.12)';
   /** 설정 탭 SettingsRowIcon과 동일 — 흰 면 · 검정 테두리 · 솔리드 음영 */
   const iconColor = isDark ? '#FAFAFA' : '#000000';
   const iconBoxBg = isDark ? rf.surfaceAlt : '#FFFFFF';
   const iconBorder = isDark ? 'rgba(255,255,255,0.55)' : '#000000';
   const iconShadow = isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(24, 26, 46, 0.22)';
-  const cardShadow = isDark ? '#5A5C72' : '#707979';
 
   const topInset =
     insets.top >= 1
@@ -295,63 +291,13 @@ export function AnnouncementsPage() {
         </ScrollView>
       </View>
 
-      <Modal
-        visible={selected != null}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSelected(null)}>
-        {selected ? (
-          <ThemedView style={[styles.modalRoot, { backgroundColor: pageBg }]} darkColor={pageBg} lightColor={pageBg}>
-            <View style={[styles.modalSafe, { paddingTop: topInset, paddingBottom: Math.max(insets.bottom, 20) }]}>
-              <View style={styles.topBar}>
-                <Pressable
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelected(null);
-                  }}
-                  style={styles.headerBtn}
-                  hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.close')}>
-                  <IconSymbol name="xmark" size={18} color={rf.text} />
-                </Pressable>
-                <View style={styles.topTitles}>
-                  <ThemedText style={[styles.topPage, { color: rf.text }]}>{t('announcements.title')}</ThemedText>
-                </View>
-                <View style={styles.headerBtn} pointerEvents="none" />
-              </View>
-
-              <ScrollView
-                contentContainerStyle={styles.modalContent}
-                showsVerticalScrollIndicator={false}>
-                <CityPopCardShell
-                  isDark={isDark}
-                  faceColor={isDark ? rf.surfaceAlt : '#FFFFFF'}
-                  shadowColor={cardShadow}
-                  shadowOffset={2}
-                  contentStyle={styles.detailInner}>
-                  <ThemedText style={[styles.detailTitle, { color: rf.text }]}>{selected.title}</ThemedText>
-                  <ThemedText style={[styles.detailMeta, { color: rf.textMuted }]}>
-                    {`${priorityLabel(selected.priority)} · ${formatPublishedAt(selected.publishedAt, locale)}`}
-                  </ThemedText>
-                  <View style={[styles.detailRule, { backgroundColor: rowBorder }]} />
-                  <ThemedText style={[styles.detailBody, { color: rf.text }]}>{selected.body}</ThemedText>
-                </CityPopCardShell>
-
-                {selected.linkUrl ? (
-                  <BrutalConfirmButton
-                    label={t('announcements.openLink')}
-                    align="stretch"
-                    onPress={() => {
-                      void Linking.openURL(selected.linkUrl!);
-                    }}
-                  />
-                ) : null}
-              </ScrollView>
-            </View>
-          </ThemedView>
-        ) : null}
-      </Modal>
+      {selected && (
+        <AnnouncementDetailModal
+          announcement={selected}
+          publishedAt={formatPublishedAt(selected.publishedAt, locale)}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </ThemedView>
   );
 }
@@ -465,21 +411,4 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     zIndex: 3,
   },
-  modalRoot: { flex: 1 },
-  modalSafe: { flex: 1 },
-  modalContent: {
-    paddingHorizontal: CityPopSpacing.marginMobile,
-    paddingTop: 8,
-    gap: 16,
-    paddingBottom: 32,
-  },
-  detailInner: {
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    gap: 10,
-  },
-  detailTitle: { fontSize: 20, fontWeight: '800', lineHeight: 28, letterSpacing: -0.3 },
-  detailMeta: { fontSize: 12, fontWeight: '600' },
-  detailRule: { height: StyleSheet.hairlineWidth * 2, width: '100%', marginTop: 2 },
-  detailBody: { fontSize: 15, lineHeight: 24, fontWeight: '500' },
 });

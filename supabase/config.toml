@@ -1,7 +1,12 @@
 project_id = "pokit"
 
 [functions.daylight-ai]
-# User JWTs are validated by auth.getUser inside the function, supporting current signing keys.
+# Retired photo endpoints return static responses to older installations.
+entrypoint = "./functions/daylight-ai/disabled.ts"
+verify_jwt = false
+
+[functions.yourday-ai]
+entrypoint = "./functions/daylight-ai/disabled.ts"
 verify_jwt = false
 
 [auth]
@@ -48,4 +53,8 @@ verify_jwt = false
 
 [functions.music-recommendations]
 # Validates the caller's JWT with auth.getUser.
+verify_jwt = false
+
+[functions.pokit-workspace]
+# Only the dedicated web token, chat relay key or signed Slack events are accepted.
 verify_jwt = false

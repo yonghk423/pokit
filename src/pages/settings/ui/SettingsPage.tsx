@@ -32,7 +32,7 @@ import {
   useFixedFlowSetsStore,
 } from '@entities/day-plan';
 import {
-  fetchAnnouncements,
+  getDailyAnnouncements,
   toAnnouncementLocale,
 } from '@entities/announcement';
 import { useHistoryStore } from '@entities/history';
@@ -152,14 +152,10 @@ export function SettingsPage() {
 
       let cancelled = false;
       void (async () => {
-        const result = await fetchAnnouncements(toAnnouncementLocale(locale));
+        const items = await getDailyAnnouncements(toAnnouncementLocale(locale));
         if (cancelled) return;
-        if (!result.ok) {
-          setHasUnreadAnnouncements(false);
-          return;
-        }
         const readIds = new Set(loadAnnouncementReadIds());
-        setHasUnreadAnnouncements(result.items.some((item) => !readIds.has(item.id)));
+        setHasUnreadAnnouncements(items.some((item) => !readIds.has(item.id)));
       })();
 
       return () => {

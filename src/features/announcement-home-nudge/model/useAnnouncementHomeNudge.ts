@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import {
-  fetchAnnouncements,
+  getDailyAnnouncements,
   toAnnouncementLocale,
-  type Announcement,
+  type AnnouncementSummary,
 } from '@entities/announcement';
 import { getNativeAppVersion } from '@shared/lib/app-version/nativeAppVersion';
 import { useAppLocaleStore } from '@shared/lib/i18n';
@@ -19,20 +19,16 @@ import { useAnnouncementRefreshWhileVisible } from './useAnnouncementRefreshWhil
 
 export function useAnnouncementHomeNudge() {
   const locale = toAnnouncementLocale(useAppLocaleStore((s) => s.locale));
-  const [notice, setNotice] = useState<Announcement | null>(null);
+  const [notice, setNotice] = useState<AnnouncementSummary | null>(null);
   /** in-flight fetch가 dismiss 이후 notice를 다시 덮어쓰지 않게 */
   const fetchGenRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const gen = ++fetchGenRef.current;
-    const result = await fetchAnnouncements(locale);
+    const items = await getDailyAnnouncements(locale);
     if (gen !== fetchGenRef.current) return;
-    if (!result.ok) {
-      setNotice(null);
-      return;
-    }
     const readIds = new Set(loadAnnouncementReadIds());
-    setNotice(pickHomeNudgeAnnouncement(result.items, readIds, getNativeAppVersion()));
+    setNotice(pickHomeNudgeAnnouncement(items, readIds, getNativeAppVersion()));
   }, [locale]);
 
   useAnnouncementRefreshWhileVisible(refresh);

@@ -1,4 +1,5 @@
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import * as heroAiClient from '../lib/heroAiClient';
 import * as originalPhotoLibrary from '../lib/heroOriginalPhoto';
 import { ComicSceneDeck } from './HeroSceneDeck';
@@ -342,6 +343,7 @@ it.each(['hero-duvet-camera', 'hero-empty-photo-print'])('creates only one diary
 });
 
 it('keeps source cards unchanged and saves generated writing only on a new focused card', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const first = { ...newComicScene(''), memo: '', todos: [{ id: 'keep-task', text: 'Existing task', completed: false }] };
   const second = newComicScene('Second');
@@ -369,6 +371,7 @@ it('keeps source cards unchanged and saves generated writing only on a new focus
 });
 
 it('keeps generated variations with identical writing as separate cards and applies retries only once', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const original = { ...newComicScene('Same title'), memo: 'Same story', artworkUri: 'file:///hero-original-0.png', todos: [{ id: 'original-task', text: 'Keep task', completed: false }] };
   const diary = { id: 'variations-diary', title: 'Diary', characterId: COMIC_CHARACTERS[0].id, scenes: [original], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 1 };
@@ -444,6 +447,7 @@ it('saves the edited print separately without overwriting the source writing, ta
 });
 
 it('starts new AI entries empty instead of copying the viewed card or a previously closed entry', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const card = { ...newComicScene('Previous Halloween title'), memo: 'Previous card story', artworkUri: 'file:///old-card.png' };
   const diary = { id: 'empty-composer-diary', title: 'Diary', characterId: COMIC_CHARACTERS[0].id, scenes: [card], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 1 };
@@ -468,6 +472,7 @@ it('starts new AI entries empty instead of copying the viewed card or a previous
 });
 
 it('starts AI generation empty after leaving a photo draft without saving', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   const ref = createRef<ComicDiaryHandle>();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
@@ -482,6 +487,7 @@ it('starts AI generation empty after leaving a photo draft without saving', asyn
 });
 
 it('retains the AI mode, title and writing when switching header entries', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   const ref = createRef<ComicDiaryHandle>();
   const onPhotoEntryChange = jest.fn();
   let tree!: ReactTestRenderer;
@@ -649,6 +655,7 @@ it.each([1, 2])('keeps all %s existing photos when cancelling or adding a select
 });
 
 it('returns from the camera to the diary without opening the photo upload form', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   const ref = createRef<ComicDiaryHandle>();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
@@ -661,7 +668,20 @@ it('returns from the camera to the diary without opening the photo upload form',
   act(() => tree.unmount());
 });
 
+it('does not check for pending photo AI jobs or reopen the old camera when disabled', async () => {
+  const pending = jest.spyOn(heroAiClient, 'getPendingHeroAiJob').mockResolvedValue(null);
+  const ref = createRef<ComicDiaryHandle>();
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
+  try {
+    await act(async () => ref.current!.openPhotoEntry());
+    expect(pending).not.toHaveBeenCalled();
+    expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
+});
+
 it('lets the diary tab hide a recoverable AI workspace without discarding its job', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   const pending = { id: 'recoverable-tab-job', story: { source: 'character', text: 'Draft', title: 'Title' }, scenes: ['01-wakeup'], createdAt: Date.now() };
   const getPending = jest.spyOn(heroAiClient, 'getPendingHeroAiJob').mockResolvedValue(pending as never);
   const resume = jest.spyOn(heroAiClient, 'resumeHeroAiJob').mockImplementation(() => new Promise(() => {}));
@@ -820,6 +840,7 @@ it('renders the interactive home calendar instead of a photo board when supplied
 });
 
 it('saves camera writing to the selected calendar day without mixing another day’s photos', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const old = { id: 'older-photo-diary', date: '2026-11-01', title: 'Older', artworkCollection: 'original', characterId: COMIC_CHARACTERS[0].id, scenes: [{ ...newComicScene('Older photo'), artworkUri: 'file:///Documents/hero-photos/photo-old.jpg' }], createdAt: 1, updatedAt: 1 };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [old], activeId: null, migratedLegacyKeys: [] });
@@ -896,6 +917,7 @@ it('passes deletion to the main card editor and waits for confirmation', () => {
 });
 
 it('appends an imported photo to the current mixed diary without hiding existing cards', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const existing = { id: 'mock-diary', date: '2026-11-17', title: 'Memories', characterId: COMIC_CHARACTERS[0].id, scenes: [newComicScene('Keep original')], createdAt: 1, updatedAt: 1 };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [existing], activeId: existing.id, migratedLegacyKeys: [] });

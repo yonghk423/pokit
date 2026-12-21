@@ -2,6 +2,7 @@ import type { PolaroidDraft } from './HeroPolaroidEditor';
 import { applyPolaroidDraft } from '../lib/applyPolaroidDraft';
 import { HeroPhotoImportPending, type ImportedHeroPhoto } from './HeroPhotoImportPreview';
 import { launchImageLibraryAsync, UIImagePickerPresentationStyle } from 'expo-image-picker';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { HeroGeneratedArtworkPicker } from './HeroGeneratedArtworkPicker';
 import { saveHeroOriginalPhoto } from '../lib/heroOriginalPhoto';
@@ -83,7 +84,16 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     return target && targetDate && targetDate < props.date ? target.id : null;
   });
   const [recoveryJob, setRecoveryJob] = useState<PendingHeroAiJob | null>(null);
-  useEffect(() => { let active = true; void getPendingHeroAiJob().then(job => { if (active) { setRecoveryJob(job); if (job?.story && !explicitEntry.current) setPhotoEntryOpen(true); } }).catch(() => undefined); return () => { active = false; }; }, []);
+  useEffect(() => {
+    if (!FEATURE_FLAGS.heroAiCameraTab) return;
+    let active = true;
+    void getPendingHeroAiJob().then(job => {
+      if (!active) return;
+      setRecoveryJob(job);
+      if (job?.story && !explicitEntry.current) setPhotoEntryOpen(true);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
@@ -133,6 +143,7 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     Keyboard.dismiss();
   }, [props.date, t]);
   const openPhotoEntry = useCallback(() => {
+    if (!FEATURE_FLAGS.heroAiCameraTab) return;
     explicitEntry.current = true;
     const scene = diary?.scenes.find(value => value.id === activeSceneRef.current) ?? diary?.scenes[0];
     {

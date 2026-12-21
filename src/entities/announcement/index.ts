@@ -1,7 +1,8 @@
-export { fetchAnnouncements, type FetchAnnouncementsResult } from './api/fetchAnnouncements';
+export { fetchAnnouncements, getDailyAnnouncements, type FetchAnnouncementsResult } from './api/fetchAnnouncements';
 export { resolveAnnouncementLocales, toAnnouncementLocale } from './lib/resolveAnnouncementLocales';
 export type {
   Announcement,
+  AnnouncementSummary,
   AnnouncementLocale,
   AnnouncementPriority,
 } from './model/types';

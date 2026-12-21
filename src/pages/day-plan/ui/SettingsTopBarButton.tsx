@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { fetchAnnouncements, toAnnouncementLocale } from '@entities/announcement';
+import { getDailyAnnouncements, toAnnouncementLocale } from '@entities/announcement';
 import { useAnnouncementRefreshWhileVisible } from '@features/announcement-home-nudge';
 import { useDayPlanChromeSettingsStore } from '@entities/day-plan';
 import { RetroFlatColors } from '@shared/config/retroFlat';
@@ -97,13 +97,9 @@ export function SettingsTopBarButton({ c: _c, compact, backdropInk }: Props & Se
       setHasUnreadAnnouncements(false);
       return;
     }
-    const result = await fetchAnnouncements(toAnnouncementLocale(locale));
-    if (!result.ok) {
-      setHasUnreadAnnouncements(false);
-      return;
-    }
+    const items = await getDailyAnnouncements(toAnnouncementLocale(locale));
     const readIds = new Set(loadAnnouncementReadIds());
-    setHasUnreadAnnouncements(result.items.some((item) => !readIds.has(item.id)));
+    setHasUnreadAnnouncements(items.some((item) => !readIds.has(item.id)));
   }, [locale, showTopAnnouncementsButton]);
 
   useAnnouncementRefreshWhileVisible(refreshUnread);

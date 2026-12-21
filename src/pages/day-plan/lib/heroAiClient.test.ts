@@ -1,17 +1,39 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as fs from 'expo-file-system/legacy';
-import { cancelHeroAiJob, dismissHeroAiJob, getPendingHeroAiJob, resumeHeroAiJob, type PendingHeroAiJob } from './heroAiClient';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
+import { getHeroAiAccessToken } from '@shared/lib/supabase/heroAiAuth';
+import { cancelHeroAiJob, dismissHeroAiJob, generateHeroImages, getHeroAiRemaining, getPendingHeroAiJob, resumeHeroAiJob, type PendingHeroAiJob } from './heroAiClient';
 
 jest.mock('@shared/config/supabase', () => ({ getSupabaseUrl: () => 'https://example.supabase.co', getSupabasePublishableKey: () => 'public' }));
-jest.mock('@shared/lib/supabase/heroAiAuth', () => ({ getHeroAiAccessToken: async () => 'session' }));
+jest.mock('@shared/lib/supabase/heroAiAuth', () => ({ getHeroAiAccessToken: jest.fn(async () => 'session') }));
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { PNG: 'png' },
+  manipulateAsync: async (uri: string) => ({ uri: uri + '.decoded', width: 1000, height: 1200 }),
+}));
 jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///documents/', getInfoAsync: jest.fn(async () => ({ exists: false })), makeDirectoryAsync: jest.fn(), readAsStringAsync: jest.fn(), writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' }, downloadAsync: jest.fn(async () => ({ status: 200 })), moveAsync: jest.fn(), deleteAsync: jest.fn(async () => undefined) }));
 const key = 'pokit:hero-ai-pending-v1';
 const job: PendingHeroAiJob = { id: 'hero-restarted-123', mode: 'face', scenes: ['05-work'], count: 1, inputsPath: 'file:///documents/inputs.json', createdAt: Date.now() };
 const result = { index: 0, url: 'https://example.supabase.co/storage/v1/object/sign/yourday-ai-results/one.png' };
 const originalFetch = global.fetch;
+beforeEach(() => { jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true); });
+afterEach(() => { jest.restoreAllMocks(); });
 beforeEach(async () => { jest.clearAllMocks(); jest.mocked(fs.readAsStringAsync).mockResolvedValue('iVBORw0KGgo='); await AsyncStorage.clear(); global.fetch = jest.fn(); });
 afterAll(() => { global.fetch = originalFetch; });
 function reply(value: unknown, status = 200) { return { ok: status < 400, status, json: async () => value } as Response; }
+
+it('blocks all photo AI requests before authentication and preserves the pending job when disabled', async () => {
+  FEATURE_FLAGS.heroAiCameraTab = false;
+  await AsyncStorage.setItem(key, JSON.stringify(job));
+  const blocked = { code: 'unavailable' };
+  await expect(getHeroAiRemaining()).rejects.toMatchObject(blocked);
+  await expect(generateHeroImages({ ...job, photo: 'file:///face.jpg', photos: [], onProgress: jest.fn() })).rejects.toMatchObject(blocked);
+  await expect(resumeHeroAiJob(job, jest.fn())).rejects.toMatchObject(blocked);
+  await expect(cancelHeroAiJob(job.id)).rejects.toMatchObject(blocked);
+  expect(getHeroAiAccessToken).not.toHaveBeenCalled();
+  expect(global.fetch).not.toHaveBeenCalled();
+  expect(fs.downloadAsync).not.toHaveBeenCalled();
+  expect(await getPendingHeroAiJob()).toEqual(job);
+});
 
 it('uses a completed device file without downloading or regenerating the image', async () => {
   await AsyncStorage.setItem(key, JSON.stringify(job));

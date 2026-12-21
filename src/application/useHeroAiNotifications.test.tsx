@@ -1,12 +1,27 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Notifications from 'expo-notifications';
 import { useHeroAiNotifications } from './useHeroAiNotifications';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 const mockPush = jest.fn();
 const mockRouter = { push: mockPush, navigate: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('expo-notifications', () => ({ setNotificationHandler: jest.fn(), addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })), getLastNotificationResponseAsync: jest.fn().mockResolvedValue(null), clearLastNotificationResponseAsync: jest.fn().mockResolvedValue(undefined) }));
 function Listener() { useHeroAiNotifications(true); return null; }
+beforeEach(() => { jest.clearAllMocks(); });
+afterEach(() => { jest.restoreAllMocks(); });
+it('ignores old photo notifications without reopening the camera', async () => {
+  const response = { notification: { request: { identifier: 'legacy', content: { data: { type: 'hero-ai-complete', jobId: 'hero-test-123' } } } } };
+  jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response as never);
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(<Listener />); });
+  try {
+    act(() => jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls[0][0](response as never));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  } finally { act(() => tree.unmount()); }
+});
 it('opens the completed job on cold start and ignores duplicate responses', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   const response = { notification: { request: { identifier: 'notice-one', content: { data: { type: 'hero-ai-complete', jobId: 'hero-test-123' } } } } };
   jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response as never);
   let tree!: ReactTestRenderer;
