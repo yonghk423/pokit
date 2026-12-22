@@ -1,11 +1,24 @@
+import { noteColorStyles, noteIllustrationInsets } from './noteIllustrationStyle';
+
 export type InlineNoteDocument = { text: string; icons: string[] };
 
 export const writingPromptUnderlineViewBox = '0 0 100 8';
 export const writingPromptUnderlinePath =
   'M0 3.8 C10 2.8 26 4.6 43 4.9 C64 5.3 85 4.7 100 0.8 C94 3.9 81 6.1 65 6.7 C39 7.7 14 5.4 0 3.8 Z';
 
+const illustrationStyles = Array.from(noteIllustrationInsets, ([id, [top, bottom]]) =>
+  `img[data-id="${id}"],img[data-id="color:${id}"]{clip-path:inset(${top}% 0 ${bottom}%);}`
+).join('');
+const colorStyles = Array.from(noteColorStyles, ([id, { scale, saturation }]) => {
+  const size = scale ? `transform:scale(${scale});` : '';
+  const tone = saturation ? `filter:saturate(${saturation});` : '';
+  return `img[data-id="${id}"]{${size}${tone}}`;
+}).join('');
+
 /** Local-only editor. Documents contain plain text and ordered image IDs, never stored HTML. */
 export const inlineNoteHtml = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>
+${illustrationStyles}
+${colorStyles}
 html,body{margin:0;padding:0;background:transparent;height:100%;}body{font:17px/25px diary,sans-serif;}#editor{outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:100%;box-sizing:border-box;padding:0 0 24px;}img{width:1em;height:1em;object-fit:contain;vertical-align:-.12em;}*{-webkit-tap-highlight-color:transparent;}
 #editor[data-empty="true"]:not(:focus)::before{content:attr(data-placeholder);opacity:.55;pointer-events:none;display:block;transition:opacity 220ms ease-out;}
 #editor[data-dice="true"][data-empty="true"]:not(:focus)::before{padding-right:56px;min-height:44px;}

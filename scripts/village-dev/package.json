@@ -1,0 +1,1 @@
+{"name":"daylight-village-local","private":true,"type":"module","dependencies":{"@electric-sql/pglite":"0.3.14"},"scripts":{"start":"node server.mjs"}}

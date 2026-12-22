@@ -3,7 +3,7 @@
     "CFBundleDisplayName": "Daylight",
     "NSPhotoLibraryUsageDescription": "ノートに添付する写真をアルバムから選ぶには、写真へのアクセス許可が必要です。",
     "NSPhotoLibraryAddUsageDescription": "完成したシーンを写真に保存するため、写真の追加を許可してください。",
-    "NSLocationWhenInUseUsageDescription": "現在地を使って地域の天気を表示し、ダイアリーアシスタントで近くのお出かけスポットやレストラン、カフェを紹介します。",
+    "NSLocationWhenInUseUsageDescription": "位置情報を使って、現在地周辺の天気と気温を表示します。",
     "NSCameraUsageDescription": "主人公やシーンに使う写真を撮影するには、カメラへのアクセス許可が必要です。",
     "NSCalendarsUsageDescription": "選択したカレンダーの予定を日記と一緒に表示します。",
     "NSCalendarsFullAccessUsageDescription": "選択したカレンダーの予定を日記と一緒に表示します。",

@@ -24,7 +24,16 @@ if (!fs.existsSync(target)) {
   process.exit(0);
 }
 
-const source = fs.readFileSync(target, 'utf8');
+let source = fs.readFileSync(target, 'utf8');
+// WKScriptMessage.frameInfo.request.URL alone cannot distinguish a same-URL subframe.
+const villageGuard = 'if (!message.frameInfo.isMainFrame && [message.frameInfo.request.URL.path hasSuffix:@"/app/village"]) return;';
+if (!source.includes(villageGuard)) {
+  source = source.replace(villageGuard.replace('/app/village', '/app/library/notes') + '\n      ', '');
+  const call = '_onMessage(event);';
+  if (!source.includes(call)) throw new Error('Review Village WKWebView frame guard');
+  source = source.replace(call, villageGuard + '\n      ' + call);
+  fs.writeFileSync(target, source);
+}
 if (source.includes(marker)) {
   process.exit(0);
 }

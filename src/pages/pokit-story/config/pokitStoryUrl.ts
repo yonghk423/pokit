@@ -16,3 +16,9 @@ export function resolvePokitStoryUrl(locale: AppLocale): string {
 export function resolveDaylightLibraryUrl(locale: AppLocale): string {
   return `${POKIT_STORY_URL}/${locale}/app/library?pokit_app=1`;
 }
+
+export function resolveVillageUrl() {
+  const origin = process.env.EXPO_PUBLIC_VILLAGE_ORIGIN || 'http://localhost:3107';
+  if (origin !== 'http://localhost:3107' && origin !== POKIT_STORY_URL) throw new Error('Invalid Village origin');
+  return origin + '/app/village';
+}

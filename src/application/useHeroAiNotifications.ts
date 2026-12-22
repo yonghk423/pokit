@@ -21,7 +21,7 @@ export function useHeroAiNotifications(enabled: boolean) {
         const delivery = response.notification.request.identifier + ':' + response.notification.date;
         if (handled === delivery) return;
         if (data?.type === reminderId) {
-          router.navigate({ pathname: '/(tabs)', params: { assistantReminder: delivery } });
+          router.navigate({ pathname: '/(tabs)', params: { dailyReminder: delivery } });
         } else if (FEATURE_FLAGS.heroAiCameraTab && data?.type === 'hero-ai-complete' && typeof data.jobId === 'string' && /^hero-[a-zA-Z0-9-]+$/.test(data.jobId)) {
           router.push({ pathname: '/(tabs)', params: { generationJob: data.jobId } });
         } else return;

@@ -1,0 +1,5 @@
+{
+ "ready":{"type":"daylight.notes.ready.v1","requestId":"start","payload":{}},
+ "pick":{"type":"daylight.notes.pick.v1","requestId":"choose","viewId":"visit","payload":{}},
+ "save":{"type":"daylight.notes.save.v1","requestId":"save-1","viewId":"visit","payload":{"source":"yes24","book":{"itemId":252513,"title":"설국","author":"가와바타 야스나리","link":"https://www.yes24.com/product/goods/252513"}}}
+}

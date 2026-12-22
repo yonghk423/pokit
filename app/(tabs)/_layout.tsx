@@ -77,6 +77,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" options={{ title: t('tabs.comicDay') }} />
         <Tabs.Screen name="calendar" options={{ title: t('tabs.calendar'), lazy: false, animation: 'none' }} />
         <Tabs.Screen name="library" options={{ title: 'Library', sceneStyle: { backgroundColor: tabBackground } }} />
+        <Tabs.Screen name="village" options={{ title: 'Village', lazy: true, href: __DEV__ ? undefined : null }} />
         <Tabs.Screen name="history" options={{ title: 'Archive', href: FEATURE_FLAGS.archiveTab ? undefined : null }} />
         <Tabs.Screen
           name="fixed-routines"

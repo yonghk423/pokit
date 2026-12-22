@@ -203,6 +203,25 @@ export const localStorageClient = {
     }
   },
 
+  // A bridge acknowledgement must reflect the native write, not just the memory cache.
+  async setItemConfirmed(key: string, value: string): Promise<void> {
+    const physical = physicalStorageKey(key);
+    if (storage) {
+      storage.setItem(physical, value);
+      return;
+    }
+    if (isWeb || !nativeCacheReady || nativeReadFailed) throw new Error('storage_unavailable');
+    const previous = memoryStorage.get(physical);
+    const generation = storageResetGeneration;
+    const task = AsyncStorage.setItem(physical, value);
+    trackNativeWrite(task.catch(() => undefined));
+    await task;
+    if (generation !== storageResetGeneration || previous !== memoryStorage.get(physical)) {
+      throw new Error('storage_changed');
+    }
+    memoryStorage.set(physical, value);
+  },
+
   setItemRaw(key: string, value: string): void {
     key = physicalStorageKey(key);
     try {

@@ -6,7 +6,7 @@
 
 "NSCameraUsageDescription" = "Camera access is needed to take photos for your characters and scenes.";
 
-"NSLocationWhenInUseUsageDescription" = "Daylight uses your location to show local weather and suggest places to visit, restaurants, and cafés nearby.";
+"NSLocationWhenInUseUsageDescription" = "Daylight uses your location to show the weather and temperature in your area.";
 
 "NSCalendarsUsageDescription" = "Show events from your selected calendars alongside your diary.";
 

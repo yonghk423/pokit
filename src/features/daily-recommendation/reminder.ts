@@ -1,5 +1,7 @@
 import type { CalendarNotificationTrigger, NotificationRequest } from 'expo-notifications';
+import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { runStartupPrompt } from '@shared/lib/app-presentation';
 import { t } from '@shared/lib/i18n';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
@@ -72,7 +74,27 @@ async function readReminderState() {
 }
 
 export async function readReminder() {
-  return (await readReminderState()).reminder;
+  const { reminder, granted } = await readReminderState();
+  // Let a new user opt in with one tap without changing the stored preference.
+  return !granted && !reminder.blocked ? { ...reminder, enabled: false } : reminder;
+}
+
+/** Ask once on the first active launch. Settings reads remain silent. */
+export function useDailyReminder(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || Platform.OS === 'web') return;
+    let live = true;
+    const sync = () => {
+      void runStartupPrompt(async () => {
+        if (live) await ensureDefaultReminder({ requestIfUndecided: true });
+      }).catch(() => undefined);
+    };
+    if (AppState.currentState === 'active') sync();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') sync();
+    });
+    return () => { live = false; subscription.remove(); };
+  }, [enabled]);
 }
 
 let pendingUpdate: Promise<unknown> = Promise.resolve();

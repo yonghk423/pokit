@@ -9,7 +9,7 @@ import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
 import { getYes24DisplayTitle } from '@features/yes24-book-search/displayTitle';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Image } from 'expo-image';
@@ -314,6 +314,14 @@ export default function Library() {
   }));
   const [scroll] = useState(() => Gesture.Native());
   const booksRef = useRef(books);
+  useFocusEffect(useCallback(() => {
+    if (!__DEV__) return;
+    const latest = localStorageClient.getJson<Book[]>(key);
+    if (Array.isArray(latest) && JSON.stringify(latest) !== JSON.stringify(booksRef.current)) {
+      booksRef.current = latest;
+      setBooks(latest);
+    }
+  }, []));
   const [arrangeVersion, setArrangeVersion] = useState(0);
   const [addedBookId, setAddedBookId] = useState<string | null>(null);
   useEffect(() => {

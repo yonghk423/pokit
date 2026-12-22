@@ -1,6 +1,7 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { DayPlanTabFocusContext } from '../model/dayPlanTabFocus';
 import { useTodayDate } from '@shared/lib/time/useTodayDate';
+import { runStartupPrompt } from '@shared/lib/app-presentation';
 import { t, useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PenFrame } from '@shared/ui/pen-frame';
@@ -206,12 +207,13 @@ function canUseWeatherLocation(): boolean {
 async function requestWeatherLocationChoice() {
   if (pendingWeatherLocationChoice) return pendingWeatherLocationChoice;
   if (localStorageClient.getJson<boolean>(weatherLocationChoiceKey) !== null) return;
-  pendingWeatherLocationChoice = new Promise<boolean>(resolve => {
-    Alert.alert(t('weather.locationTitle'), t('weather.locationPrompt'), [
-      { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
-      { text: t('weather.allowLocation'), onPress: () => resolve(true) },
-    ]);
-  }).then(async allowed => {
+  pendingWeatherLocationChoice = runStartupPrompt(async () => {
+    const allowed = await new Promise<boolean>(resolve => {
+      Alert.alert(t('weather.locationTitle'), t('weather.locationPrompt'), [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('weather.allowLocation'), onPress: () => resolve(true) },
+      ]);
+    });
     localStorageClient.setJson(weatherLocationChoiceKey, allowed);
     if (!allowed) return;
     const permission = await Location.getForegroundPermissionsAsync();

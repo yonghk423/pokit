@@ -5,7 +5,14 @@ import { ComicDayPage } from './ComicDayPage';
 import { HeroCalendarBackground } from './HeroCalendarBackground';
 import { AssistantRecommendationSheet } from '@features/daily-recommendation/AssistantRecommendationSheet';
 
-jest.mock('expo-router', () => ({ useFocusEffect: () => {}, useIsFocused: () => true, useRouter: () => ({}), useLocalSearchParams: () => ({}) }));
+const mockParams: Record<string, string | undefined> = {};
+const mockRouter = { setParams: jest.fn(params => Object.assign(mockParams, params)) };
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  useIsFocused: () => true,
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+}));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 jest.mock('@entities/day-plan', () => jest.requireActual('@entities/day-plan/lib/localDateKey'));
 jest.mock('@features/announcement-home-nudge', () => ({ AnnouncementHomeOverlay: () => null, useAnnouncementHomeNudge: () => ({}) }));
@@ -27,18 +34,25 @@ jest.mock('./IndependentHeroPlanner', () => ({
   IndependentComicPlanner: ({ homeCalendar }: { homeCalendar: (diaries: never[]) => React.ReactNode }) => homeCalendar([]),
 }));
 
-it('opens the recommendation guide from the calendar bulb and returns to the same calendar', () => {
+it.each(['dailyReminder', 'assistantReminder'])('returns from a diary to today without a bulb or recommendation sheet for %s', param => {
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<ComicDayPage />); });
   try {
-    const calendar = tree.root.findByType(HeroCalendarBackground);
-    act(() => tree.root.findByProps({ testID: 'open-diary-assistant' }).props.onPress());
-    const sheet = tree.root.findByType(AssistantRecommendationSheet);
-    expect(sheet.props.entry).toBe('calendar');
-    act(() => sheet.props.onClose());
+    const calendar = () => tree.root.findByType(HeroCalendarBackground).props;
+    expect(tree.root.findAllByProps({ testID: 'open-diary-assistant' })).toHaveLength(0);
+    act(() => calendar().onSelectDate('2026-12-31'));
+    expect(tree.root.findByType(HeroCanvasNote).props.date).toBe('2026-12-31');
+    mockParams[param] = 'diary-assistant-daily:1';
+    act(() => tree.update(<ComicDayPage />));
+    expect(mockParams[param]).toBeUndefined();
+    expect(tree.root.findAllByType(HeroCanvasNote)).toHaveLength(0);
+    expect(calendar()).toMatchObject({ visible: true, focused: true, selectedDate: '2026-12-03' });
+    expect(tree.root.findAllByProps({ testID: 'open-diary-assistant' })).toHaveLength(0);
     expect(tree.root.findAllByType(AssistantRecommendationSheet)).toHaveLength(0);
-    expect(tree.root.findByType(HeroCalendarBackground)).toBe(calendar);
-  } finally { act(() => tree.unmount()); }
+  } finally {
+    delete mockParams[param];
+    act(() => tree.unmount());
+  }
 });
 
 it('starts on a single two-week home calendar and respects later choices', () => {

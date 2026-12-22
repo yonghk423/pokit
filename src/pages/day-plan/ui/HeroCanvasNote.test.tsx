@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Path } from 'react-native-svg';
 import { AppAlert } from '@shared/lib/app-alert';
 import * as webLinks from '@shared/lib/url/openWebLink';
-import { Animated, PanResponder, Pressable, View, type PanResponderCallbacks } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View, type PanResponderCallbacks } from 'react-native';
 import { PostItColorGrid } from '@shared/ui/post-it-color-palette';
 import { router } from 'expo-router';
 import { EventTitleField } from './EventTitleField';
@@ -49,7 +49,7 @@ beforeEach(() => {
   const values = new Map<string, string>();
   jest.mocked(localStorageClient.getJson).mockImplementation(key => JSON.parse(values.get(key) ?? 'null'));
   jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { values.set(key, JSON.stringify(value)); });
-  jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key.startsWith('pokit:canvas-events:') ? values.get(key) ?? null
+  jest.mocked(localStorageClient.getItemRaw).mockImplementation(key => key.startsWith('pokit:canvas-events:') || key.endsWith(':colors') ? values.get(key) ?? null
     : key === 'pokit:linked-calendar-stars-v1' ? null : 'Saved story');
   mockPro = false;
   mockClipTheme = undefined;
@@ -383,6 +383,72 @@ it('shows a previous day’s full story alongside the selected day editor withou
   } finally {
     act(() => tree.unmount());
   }
+});
+
+it('shows each date’s own paper and ink in the month feed, including unstyled days', () => {
+  const days = ['23', '22', '21'].map(day => ({ date: '2026-12-' + day, text: day, icons: [] }));
+  localStorageClient.setJson('pokit:canvas-note:2026-12-31:colors', { pen: '#365444', paper: '#FFF8E8' });
+  localStorageClient.setJson('pokit:canvas-note:2026-12-23:colors', { paper: '#BBE4DB', pen: '#234C67' });
+  localStorageClient.setJson('pokit:canvas-note:2026-12-21:colors', { paper: '#222222' });
+  let tree!: ReactTestRenderer;
+  const render = (start: number) => <HeroCanvasNote date="2026-12-31" ink="#333333"
+    storyDays={days.slice(start)} onStoryDatePress={() => {}} />;
+  const find = (testID: string) => tree.root.findByProps({ testID });
+  const colors = (day: typeof days[number]) => {
+    const row = find('hero-story-day-' + day.date);
+    return [StyleSheet.flatten(row.props.style).backgroundColor, row.findByProps({ document: day }).props.ink];
+  };
+  try {
+    act(() => { tree = create(render(0)); });
+    expect(StyleSheet.flatten(find('hero-story-selected-day').props.style).backgroundColor).toBe('#FFF8E8');
+    expect(tree.root.findByProps({ storageKey: 'pokit:canvas-note:2026-12-31' }).props.ink).toBe('#365444');
+    expect(tree.root.findAllByProps({ testID: 'hero-canvas-colored-paper' })).toHaveLength(0);
+    expect(colors(days[0])).toEqual(['#BBE4DB', '#234C67']);
+    expect(colors(days[1])).toEqual([undefined, '#333333']);
+    act(() => tree.update(render(1)));
+    expect(colors(days[2])).toEqual(['#222222', '#FFFFFF']);
+  } finally { act(() => tree.unmount()); }
+});
+
+it('keeps both colors through date changes and reopening, and clears only the chosen field', () => {
+  mockPro = true;
+  const first = '2026-12-23', second = '2026-12-31';
+  const render = (date: string) => <HeroCanvasNote date={date} ink="#333333" onStoryDatePress={() => {}}
+    storyDays={[{ date: date === first ? second : first, text: 'Another date', icons: [] }]} />;
+  let tree!: ReactTestRenderer;
+  const editor = (date: string) => tree.root.findByProps({ storageKey: 'pokit:canvas-note:' + date });
+  const find = (testID: string) => tree.root.findByProps({ testID });
+  const choose = (field: 'pen' | 'paper', color?: string) => {
+    act(() => find('hero-canvas-color-' + field).props.onPress());
+    const grid = tree.root.findByType(PostItColorGrid);
+    act(() => {
+      if (color) grid.props.choices.find((item: { color: string }) => item.color === color).onSelect();
+      else grid.props.onClear();
+    });
+  };
+  try {
+    act(() => { tree = create(render(first)); });
+    act(() => editor(first).props.onFocusChange(true));
+    choose('paper', '#BBE4DB');
+    choose('pen', '#234C67');
+    act(() => editor(first).props.onFocusChange(false));
+    act(() => tree.update(render(second)));
+    expect(editor(second).props.ink).toBe('#333333');
+    expect(StyleSheet.flatten(find('hero-story-selected-day').props.style).backgroundColor).toBeUndefined();
+    act(() => editor(second).props.onFocusChange(true));
+    choose('pen', '#365444');
+    choose('paper', '#FFF8E8');
+    act(() => tree.unmount());
+    act(() => { tree = create(render(first)); });
+    expect(editor(first).props.ink).toBe('#234C67');
+    expect(StyleSheet.flatten(find('hero-story-selected-day').props.style).backgroundColor).toBe('#BBE4DB');
+    expect(StyleSheet.flatten(find('hero-story-day-' + second).props.style).backgroundColor).toBe('#FFF8E8');
+    act(() => editor(first).props.onFocusChange(true));
+    choose('paper');
+    expect(editor(first).props.ink).toBe('#234C67');
+    expect(localStorageClient.getJson('pokit:canvas-note:' + first + ':colors')).toEqual({ pen: '#234C67' });
+    expect(localStorageClient.getJson('pokit:canvas-note:' + second + ':colors')).toEqual({ pen: '#365444', paper: '#FFF8E8' });
+  } finally { act(() => tree.unmount()); }
 });
 
 it('lays out only the first two long entries on opening a full month', () => {

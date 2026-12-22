@@ -6,7 +6,7 @@
 
 "NSCameraUsageDescription" = "主人公やシーンに使う写真を撮影するには、カメラへのアクセス許可が必要です。";
 
-"NSLocationWhenInUseUsageDescription" = "現在地を使って地域の天気を表示し、ダイアリーアシスタントで近くのお出かけスポットやレストラン、カフェを紹介します。";
+"NSLocationWhenInUseUsageDescription" = "位置情報を使って、現在地周辺の天気と気温を表示します。";
 
 "NSCalendarsUsageDescription" = "選択したカレンダーの予定を日記と一緒に表示します。";
 

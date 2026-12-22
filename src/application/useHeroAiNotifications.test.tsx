@@ -36,7 +36,7 @@ it('opens the completed job on cold start and ignores duplicate responses', asyn
   expect(jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.results[0].value.remove).toHaveBeenCalled();
 });
 
-it('opens today’s assistant once per delivery, including another day with the same repeating identifier', async () => {
+it('routes a cold start and each later daily reminder to home once without a recommendation request', async () => {
   const response = (date: number) => ({ notification: { date, request: { identifier: 'diary-assistant-daily', content: { data: { type: 'diary-assistant-daily' } } } } }) as never;
   jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response(1));
   let tree!: ReactTestRenderer;
@@ -44,8 +44,10 @@ it('opens today’s assistant once per delivery, including another day with the 
   const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
   act(() => { listener(response(1)); listener(response(86401)); });
   expect(mockRouter.navigate.mock.calls).toEqual([
-    [{ pathname: '/(tabs)', params: { assistantReminder: 'diary-assistant-daily:1' } }],
-    [{ pathname: '/(tabs)', params: { assistantReminder: 'diary-assistant-daily:86401' } }],
+    [{ pathname: '/(tabs)', params: { dailyReminder: 'diary-assistant-daily:1' } }],
+    [{ pathname: '/(tabs)', params: { dailyReminder: 'diary-assistant-daily:86401' } }],
   ]);
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalledTimes(2);
   act(() => tree.unmount());
 });

@@ -16,8 +16,9 @@ import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import { DiaryNoteColorPalette } from './DiaryNoteColorPalette';
 import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
-import { NoteIllustrationPicker, noteSources } from './NoteIllustrationPicker';
-import { Image } from 'expo-image';
+import { noteSources, rememberIllustration } from '../model/noteIllustrations';
+import { NoteIllustrationPicker } from './NoteIllustrationPicker';
+import { RecentNoteIllustration } from './NoteIllustration';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 import { NoteLinks } from './NoteLinks';
 import { CalendarPanelGuide, useCalendarPanelGuide } from './CalendarPanelGuide';
@@ -300,7 +301,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
                   setActiveTodoId(todo.id);
                   onFocus();
                   revealTodo(todo.id);
-                }} onIllustrationInserted={() => {}} />
+                }} onIllustrationInserted={rememberIllustration} />
             </View>
             {todo.id !== draftTodoId ? <Pressable testID={`todo-delete-${todo.id}`} accessibilityRole="button" accessibilityLabel={`Delete ${todo.text || 'task'}`} onPress={() => {
               if (activeTodoId === todo.id) {
@@ -320,14 +321,14 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
               const entry = { ...note, id: selected, text: document.text.replace(/\uFFFC/g, ''), inlineDocument: document, updatedAt: eventTimestamp() };
               commit(note ? notes.map(item => item.id === selected ? entry : item) : [entry, ...notes]);
             }}
-            onFocusChange={focused => { if (focused) onFocus(); }} onIllustrationInserted={() => {}} />
+            onFocusChange={focused => { if (focused) onFocus(); }} onIllustrationInserted={rememberIllustration} />
         </View>
       </>}
     </View>
     </View>
     {!listing && mode !== 'link' && keyboardVisible && <View testID="note-writing-toolbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: theme.paper }}>
-      {(picker || iconsOpen) && <View style={{ position: 'absolute', bottom: 44, left: 0, right: 0, height: 188, backgroundColor: theme.paper }}>
-        {iconsOpen ? <NoteIllustrationPicker onSelect={insertIcon} ink={theme.ink} /> :
+      {(picker || iconsOpen) && <View style={{ position: 'absolute', bottom: 44, left: 0, right: 0, height: iconsOpen ? undefined : 188, backgroundColor: theme.paper }}>
+        {iconsOpen ? <NoteIllustrationPicker onSelect={insertIcon} ink={theme.ink} rows={height >= 420 ? 4 : height >= 320 ? 3 : 2} /> :
           <ScrollView style={{ flex: 1 }} bounces={false} keyboardShouldPersistTaps="always">
             <DiaryNoteColorPalette value={pickerValue} onChange={updateColor} isDark={false}
               label={picker === 'backgroundHex' ? backgroundLabel : colorLabel} />
@@ -345,7 +346,10 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
               textDecorationLine: picker === field ? 'underline' : 'none' }}>{label}</ThemedText>
           </Pressable>;
         })}
-        <Pressable testID="note-illustrations" accessibilityRole="button" accessibilityLabel={t('notes.insertIcon')} onPress={() => { setPicker(null); setIconsOpen(value => !value); }} style={{ width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><Image source={noteSources.checklist} contentFit="contain" style={{ width: 28, height: 30 }} /></Pressable>
+        <Pressable testID="note-illustrations" accessibilityRole="button" accessibilityLabel={t('notes.insertIcon')} accessibilityState={{ expanded: iconsOpen }}
+          onPress={() => { setPicker(null); setIconsOpen(value => !value); }} style={{ width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}>
+          <RecentNoteIllustration />
+        </Pressable>
         <Pressable testID="note-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={t('notes.hideKeyboard')} onPress={() => { todoInputs.current[activeTodoId ?? '']?.blur(); richInput.current?.blur(); setPicker(null); setIconsOpen(false); Keyboard.dismiss(); }} style={{ position: 'absolute', right: 0, width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={theme.ink} /></Pressable>
       </View>
     </View>}

@@ -13,10 +13,9 @@ import { InlineStoryText } from './InlineStoryText';
 import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
 import { DiaryWritingGuide } from './DiaryWritingGuide';
 import { finishDiaryWritingGuideStep, readDiaryWritingGuide, subscribeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
-import { noteColorIllustrationSources } from '@shared/ui/icon-symbol/noteColorIllustrationSources';
-import { routineIllustrationSources } from '@shared/ui/icon-symbol/routineIllustrationSources';
+import { noteIllustrations, noteSources as noteIllustrationSources, rememberIllustration } from '../model/noteIllustrations';
+import { NoteIllustration, RecentNoteIllustration } from './NoteIllustration';
 import { ROUTINE_ILLUSTRATIONS, routineIllustrationLabel } from '@shared/lib/routineIllustrationCatalog';
-import { controlIllustrationArtwork } from '@shared/ui/icon-symbol/controlIllustrationSources';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { DiaryNoteColorPalette } from './DiaryNoteColorPalette';
 import * as Haptics from 'expo-haptics';
@@ -37,7 +36,7 @@ import { parseLocalDateKeyToDate } from '@entities/day-plan/lib/localDateKey';
 import { t as translate, useTranslation } from '@shared/lib/i18n';
 import { EventTitleField } from './EventTitleField';
 import type { WebView } from 'react-native-webview';
-import { Image as NativeImage, Text, Animated, PanResponder, FlatList, SectionList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, Animated, PanResponder, FlatList, SectionList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,36 +46,42 @@ import { NativeHhmmWheelPicker } from '@shared/ui/native-hhmm-wheel-picker/Nativ
 import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import type { StoryDay } from '../lib/heroNoteArchive';
 import { setMonthlyCanvasExpanded } from '../model/monthlyCanvasExpansion';
+import { setCanvasColor, useCanvasColors, type CanvasColors, type NoteColor } from '../model/canvasColors';
 
 
 const promptPastels = ['#DC9EA9', '#E6AB91', '#DBBB79', '#B7C98C', '#94C4A7',
   '#89C3BE', '#97B9D7', '#A9ABDA', '#C1A6D5', '#DDAAC8'];
 
-type NoteColor = 'pen' | 'paper';
-const graphiteSources = { ...controlIllustrationArtwork, ...routineIllustrationSources };
-const noteIllustrations = Object.keys(graphiteSources);
-const noteIllustrationSources: Record<string, number> = { ...graphiteSources, ...noteColorIllustrationSources };
 const noteIllustrationLabels = new Map(ROUTINE_ILLUSTRATIONS.map(item => [item.id as string, item.labels]));
 
 
-function paperInk(paper: string) {
+function canvasInk({ pen, paper }: CanvasColors, defaultInk: string) {
+  if (pen) return pen;
+  if (!paper) return defaultInk;
   const [red, green, blue] = [1, 3, 5].map(start => parseInt(paper.slice(start, start + 2), 16) / 255);
   return 0.299 * red + 0.587 * green + 0.114 * blue < 0.52 ? '#FFFFFF' : '#302D2A';
 }
 
 const storyDayKey = (entry: StoryDay) => entry.date;
+const storyStorageKey = (date: string) => `pokit:canvas-note:${date}`;
+const storyInsets = { paddingLeft: 20, paddingRight: 28 };
 
-const StoryDayRow = memo(function StoryDayRow({ entry, dateFormat, ink, onSelect }: {
-  entry: StoryDay; dateFormat: Intl.DateTimeFormat; ink: string; onSelect: (date: string) => void;
+const StoryDayRow = memo(function StoryDayRow({ entry, dateFormat, defaultInk, onSelect }: {
+  entry: StoryDay; dateFormat: Intl.DateTimeFormat; defaultInk: string; onSelect: (date: string) => void;
 }) {
-  return <Pressable accessibilityRole="button" onPress={() => onSelect(entry.date)}
-    style={{ paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: ink + '44' }}>
-    <ThemedText style={{ color: ink, opacity: 0.72, fontSize: 13 }}>{dateFormat.format(parseLocalDateKeyToDate(entry.date)!)}</ThemedText>
-    <InlineStoryText document={entry} ink={ink} sources={noteIllustrationSources} />
+  const colors = useCanvasColors(storyStorageKey(entry.date));
+  const { paper } = colors;
+  const ink = canvasInk(colors, defaultInk);
+  return <Pressable testID={`hero-story-day-${entry.date}`} accessibilityRole="button" onPress={() => onSelect(entry.date)}
+    style={[storyInsets, { backgroundColor: paper }]}>
+    {paper && <PaperGrain opacity={0.68} />}
+    <View style={{ paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: ink + '44' }}>
+      <ThemedText style={{ color: ink, opacity: 0.72, fontSize: 13 }}>{dateFormat.format(parseLocalDateKeyToDate(entry.date)!)}</ThemedText>
+      <InlineStoryText document={entry} ink={ink} sources={noteIllustrationSources} />
+    </View>
   </Pressable>;
 });
 
-type CanvasColors = Partial<Record<NoteColor, string>>;
 const CanvasEventRow = memo(function CanvasEventRow({ date, event, ink, onDelete, onEdit, onToggleImportant }: {
   date: string; event: OwnCanvasEvent; ink: string; onDelete: (date: string, id: string) => void; onEdit: (date: string, event: OwnCanvasEvent) => void; onToggleImportant?: (date: string, id: string) => void;
 }) {
@@ -97,7 +102,7 @@ const CanvasEventRow = memo(function CanvasEventRow({ date, event, ink, onDelete
       {event.time ? event.time + '  ' : ''}
       {(event.inlineTitle ?? ('\uFFFC'.repeat(event.illustrations?.length ?? (event.illustration ? 1 : 0)) + event.title)).split('\uFFFC').map((part,index)=>{
         const id = index ? (event.illustrations ?? [event.illustration])[index-1] : undefined;
-        return <Text key={index}>{id && noteIllustrationSources[id] ? <NativeImage source={noteIllustrationSources[id]} style={{width:28,height:28}} /> : null}{part}</Text>;
+        return <Text key={index}>{id && noteIllustrationSources[id] ? <NoteIllustration id={id} inlineSource={noteIllustrationSources[id]} /> : null}{part}</Text>;
       })}
     </ThemedText>}
     {onToggleImportant && <ImportantEventStar eventId={event.id} active={event.important === true} ink={ink} onPress={() => onToggleImportant(date, event.id)} />}
@@ -314,7 +319,7 @@ export function HeroCanvasNote({
     const hide = Keyboard.addListener('keyboardDidHide', syncFocus);
     return () => { show.remove(); hide.remove(); };
   }, [tab]);
-  const storageKey = monthly ? `pokit:monthly-album-note:${date.slice(0, 7)}` : `pokit:canvas-note:${date}`;
+  const storageKey = monthly ? `pokit:monthly-album-note:${date.slice(0, 7)}` : storyStorageKey(date);
   const [picker, setPicker] = useState<NoteColor | null>(null);
   const [paletteProgress] = useState(() => new Animated.Value(0));
   useLayoutEffect(() => {
@@ -324,24 +329,21 @@ export function HeroCanvasNote({
     animation.start();
     return () => animation.stop();
   }, [picker, paletteProgress]);
-  const colorKey = storageKey + ':colors';
-  const [colors, setColors] = useState(() => localStorageClient.getJson<Partial<Record<NoteColor, string>>>(colorKey) ?? {});
-  const eventColorKey = eventKey + ':colors';
-  const [eventColors, setEventColors] = useState(() => localStorageClient.getJson<CanvasColors>(eventColorKey) ?? {});
+  const colors = useCanvasColors(storageKey);
+  const eventColors = useCanvasColors(eventKey);
   const palette = tab === 'event' ? eventColors : colors;
   function chooseColor(color?: string) {
     if (!picker) return;
     if (!selectIsPro(useSubscriptionStore.getState())) { router.push('/pro-preview'); return; }
-    const next = { ...palette, [picker]: color };
-    localStorageClient.setJson(tab === 'event' ? eventColorKey : colorKey, next);
-    if (tab === 'event') setEventColors(next);
-    else setColors(next);
+    setCanvasColor(tab === 'event' ? eventKey : storageKey, picker, color);
     setPicker(null);
   }
   const notePaper = colors.paper;
-  const panelPaper = tab === 'event' ? eventColors.paper : notePaper;
-  const noteInk = colors.pen ?? (notePaper ? paperInk(notePaper) : ink);
-  const eventInk = eventColors.pen ?? (eventColors.paper ? paperInk(eventColors.paper) : ink);
+  const showOtherDays = monthStory && !editing && !lowered && storyDays.length > 0;
+  // In the month feed each date paints its own paper over a neutral canvas.
+  const panelPaper = tab === 'event' ? eventColors.paper : showOtherDays ? undefined : notePaper;
+  const noteInk = canvasInk(colors, ink);
+  const eventInk = canvasInk(eventColors, ink);
   const [illustrationMode, setIllustrationMode] = useState<'mono' | 'color'>('mono');
   const [illustrationsOpen, setIllustrationsOpen] = useState(false);
   if (!editing && (picker || illustrationsOpen)) {
@@ -349,17 +351,9 @@ export function HeroCanvasNote({
     setIllustrationsOpen(false);
   }
   const renderStoryDay = useCallback(({ item }: { item: StoryDay }) =>
-    onStoryDatePress ? <StoryDayRow entry={item} dateFormat={dateFormat} ink={noteInk} onSelect={onStoryDatePress} /> : null,
-  [dateFormat, noteInk, onStoryDatePress]);
+    onStoryDatePress ? <StoryDayRow entry={item} dateFormat={dateFormat} defaultInk={ink} onSelect={onStoryDatePress} /> : null,
+  [dateFormat, ink, onStoryDatePress]);
   const inlineNote = useRef<HeroInlineNoteHandle>(null);
-  const [recentIllustration, setRecentIllustration] = useState(() => {
-    const saved = localStorageClient.getItemRaw('pokit:note-recent-illustration');
-    return saved && noteIllustrationSources[saved] ? saved : 'checklist';
-  });
-  const rememberIllustration = useCallback((id: string) => {
-    localStorageClient.setItemRaw('pokit:note-recent-illustration', id);
-    setRecentIllustration(id);
-  }, []);
   return <KeyboardAvoidingView enabled={editing} keyboardVerticalOffset={Platform.OS === 'ios' ? keyboardVerticalOffset : 0} pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[StyleSheet.absoluteFill, { zIndex: editing ? 20 : 2 }]}>
     <View pointerEvents={editing ? 'auto' : 'box-none'} onLayout={({ nativeEvent: { layout } }) => setCanvasHeight(previous => previous === layout.height ? previous : layout.height)} style={{ flex: 1, backgroundColor: editing ? canvasPaper : 'transparent' }}>
       {monthly && !editing && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canvasPaper, opacity: visibleExpansion }]}><AppWallpaperBackground /></Animated.View>}
@@ -385,17 +379,21 @@ export function HeroCanvasNote({
         </Animated.View> : null}
         {!editing && !monthly && !panelPaper && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canvasPaper, opacity: paperOpacity, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' }]}><AppWallpaperBackground /></Animated.View>}
 
-      <View style={{ display: tab === 'story' && (!lowered || editing) ? 'flex' : 'none', position: 'absolute', left: 20, right: 28, top: editing ? 0 : 28, bottom: 0 }}>
-        {monthStory && <ThemedText style={{ color: noteInk, opacity: 0.72, fontSize: 13, marginBottom: 3 }}>{dateFormat.format(day)}</ThemedText>}
-        <View style={monthStory && storyDays.length > 0 && !editing ? { height: expanded ? 90 : 48 } : { flex: 1 }}>
-          {(!onStoryDatePress || monthStory) && <HeroInlineNote previewBeforeEdit={monthStory} key={storageKey} ref={inlineNote} storageKey={storageKey} sources={noteIllustrationSources} ink={noteInk} onIllustrationInserted={rememberIllustration}
-            promptColor={promptPastels[promptColorIndex]} randomPrompts={!monthly && writingPromptsEnabled}
-            onPromptRolled={onPromptRolled}
-            showDiceGuide={dailyWritingGuide && expanded && !editing && guideStep === 'dice'}
-            placeholder={monthly ? (translateUiText("이달의 이야기를 적어보세요.")) : t('comicDay.memoHint')}
-            onFocusChange={setEditing} />}
+      <View style={[StyleSheet.absoluteFill, { display: tab === 'story' && (!lowered || editing) ? 'flex' : 'none' }]}>
+        <View testID="hero-story-selected-day" style={[storyInsets, { paddingTop: editing ? 0 : 28 },
+          showOtherDays ? { backgroundColor: notePaper, paddingBottom: 8 } : { flex: 1 }]}>
+          {showOtherDays && notePaper && <PaperGrain opacity={0.68} />}
+          {monthStory && <ThemedText style={{ color: noteInk, opacity: 0.72, fontSize: 13, marginBottom: 3 }}>{dateFormat.format(day)}</ThemedText>}
+          <View style={showOtherDays ? { height: expanded ? 90 : 48 } : { flex: 1 }}>
+            {(!onStoryDatePress || monthStory) && <HeroInlineNote previewBeforeEdit={monthStory} key={storageKey} ref={inlineNote} storageKey={storageKey} sources={noteIllustrationSources} ink={noteInk} onIllustrationInserted={rememberIllustration}
+              promptColor={promptPastels[promptColorIndex]} randomPrompts={!monthly && writingPromptsEnabled}
+              onPromptRolled={onPromptRolled}
+              showDiceGuide={dailyWritingGuide && expanded && !editing && guideStep === 'dice'}
+              placeholder={monthly ? (translateUiText("이달의 이야기를 적어보세요.")) : t('comicDay.memoHint')}
+              onFocusChange={setEditing} />}
+          </View>
         </View>
-        {onStoryDatePress && !editing && !lowered && storyDays.length > 0 && <FlatList
+        {showOtherDays && <FlatList
           showsVerticalScrollIndicator={false}
           testID="hero-month-story-entries" data={storyDays} keyExtractor={storyDayKey} renderItem={renderStoryDay}
           initialNumToRender={2} maxToRenderPerBatch={3} windowSize={5}
@@ -476,7 +474,7 @@ export function HeroCanvasNote({
             } else {
               inlineNote.current?.insertIllustration(id);
             } }} style={{ width: '12.5%', height: 40, alignItems: 'center', justifyContent: 'center' }}>
-          <Image source={noteIllustrationSources[id]} contentFit="contain" style={{ width: 28, height: 28 }} />
+          <NoteIllustration id={id} />
         </Pressable>;
         }}
       /></View> : null}
@@ -488,14 +486,14 @@ export function HeroCanvasNote({
         <Pressable testID="hero-canvas-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={translateUiText("키보드 내리기")} onPress={() => { inlineNote.current?.blur(); eventInput.current?.injectJavaScript("window.note.blur();true;"); Keyboard.dismiss(); setEditing(false); }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={ink} />
         </Pressable>
-        {(['pen', 'paper'] as const).map(kind => <Pressable key={kind} accessibilityRole="button" onPress={() => {
+        {(['pen', 'paper'] as const).map(kind => <Pressable key={kind} testID={`hero-canvas-color-${kind}`} accessibilityRole="button" onPress={() => {
           setIllustrationsOpen(false);
           setPicker(current => current === kind ? null : kind);
         }} style={{ minHeight: 44, justifyContent: 'center' }}>
           <ThemedText style={{ color: ink, fontSize: 15 }}>{kind === 'pen' ? (translateUiText("글자색")) : (translateUiText("배경색"))}</ThemedText>
         </Pressable>)}
         <Pressable testID="hero-canvas-illustrations" accessibilityRole="button" accessibilityLabel={translateUiText("이모티콘 모음")} accessibilityState={{ expanded: illustrationsOpen }} onPress={() => { setPicker(null); setIllustrationsOpen(value => !value); }} style={{ width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <Image source={noteIllustrationSources[recentIllustration]} contentFit="contain" style={{ width: 28, height: 30 }} />
+          <RecentNoteIllustration />
         </Pressable>
         <Pressable accessibilityRole="button" testID="hero-canvas-edit-done" accessibilityLabel={tab === 'event' ? translateUiText("이벤트 저장") : translateUiText("글쓰기 완료")} disabled={tab === 'event' && !showTime && !eventTitle.replace(/\uFFFC/g, '').trim()} onPress={() => { if (tab === 'event' && showTime) { localStorageClient.setJson(`${eventKey}:draft-time`, eventTime ?? '09:00'); setShowTime(false); eventInput.current?.injectJavaScript("window.note.focus();true;"); } else if (tab === 'event') { addEvent(); } else { inlineNote.current?.blur(); Keyboard.dismiss(); setEditing(false); } }} style={{ minWidth: 60, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <ThemedText style={{ color: ink, fontSize: 17, opacity: tab === 'event' && !showTime && !eventTitle.replace(/\uFFFC/g, '').trim() ? 0.35 : 1 }}>{tab === 'event' ? (showTime ? (translateUiText("시간 저장")) : (translateUiText("저장"))) : (translateUiText("완료"))}</ThemedText>

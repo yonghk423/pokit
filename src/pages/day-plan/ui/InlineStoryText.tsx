@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Image, Text } from 'react-native';
+import { Text } from 'react-native';
+import { NoteIllustration } from './NoteIllustration';
 import { ThemedText } from '@shared/ui/themed-text';
 import type { InlineNoteDocument } from '../lib/inlineNoteHtml';
 
@@ -8,8 +9,9 @@ export const InlineStoryText = memo(function InlineStoryText({ document, ink, so
 }) {
   return <ThemedText style={{ color: ink, fontSize: 17, lineHeight: 25 }}>
     {document.text.includes('\uFFFC') ? document.text.split('\uFFFC').map((part, index) => {
-      const source = sources[document.icons[index - 1]];
-      return <Text key={index}>{source && <Image source={source} style={{ width: 24, height: 24 }} />}{part}</Text>;
+      const id = document.icons[index - 1];
+      const source = sources[id];
+      return <Text key={index}>{source && <NoteIllustration id={id} inlineSource={source} size={24} />}{part}</Text>;
     }) : document.text}
   </ThemedText>;
 });

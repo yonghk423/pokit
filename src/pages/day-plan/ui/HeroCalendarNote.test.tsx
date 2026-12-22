@@ -4,6 +4,8 @@ import { Path } from 'react-native-svg';
 import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import * as Clipboard from 'expo-clipboard';
 import { HeroCalendarNote } from './HeroCalendarNote';
+import { HeroInlineNote } from './HeroInlineNote';
+import { NoteIllustration } from './NoteIllustration';
 import { clearPokitLocalStorage, localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { initializeDiaryWritingGuide, markCalendarPanelOpened } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { readIndependentNotes, saveIndependentNotes, readCalendarNotes } from '../model/calendarNotes';
@@ -169,7 +171,39 @@ jest.mock('./HeroInlineNote', () => ({ HeroInlineNote: (props: any) => {
   React.useImperativeHandle(props.ref, () => ({ focus: jest.fn(), blur: jest.fn(), insertIllustration: mockInsertIcon }));
   return React.createElement(jest.requireActual('react-native').TextInput, { testID: props.testID ?? 'calendar-note-input', value: props.initialDocument.text, style: { color: props.ink }, onChangeText: (text: string) => props.onDocumentChange({ text, icons: [] }), onDocumentChange: props.onDocumentChange, onFocus: () => props.onFocusChange(true) });
 } }));
-jest.mock('./NoteIllustrationPicker', () => ({ noteSources: { checklist: 1 }, NoteIllustrationPicker: (props: object) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, { ...props, testID: 'icon-picker' }) }));
+jest.mock('./NoteIllustrationPicker', () => ({ NoteIllustrationPicker: (props: object) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, { ...props, testID: 'icon-picker' }) }));
+
+it('shows the last inserted note or task icon, including its color, after reopening', async () => {
+  saveIndependentNotes([]);
+  localStorageClient.setItemRaw('pokit:note-recent-illustration', 'retired-icon');
+  const props = { design: 'bold', height: 450, keyboardVisible: true, onFocus: jest.fn() };
+  let tree!: ReactTestRenderer;
+  const find = (testID: string) => tree.root.findByProps({ testID });
+  const icon = () => find('note-illustrations').findByType(NoteIllustration).props.id;
+  try {
+    act(() => { tree = create(<HeroCalendarNote {...props} />); });
+    expect(icon()).toBe('checklist');
+    act(() => find('note-illustrations').props.onPress());
+    mockEntitlement.pro = false;
+    await act(async () => { await find('icon-picker').props.onSelect('left'); });
+    expect(icon()).toBe('checklist');
+    mockEntitlement.pro = true;
+    await act(async () => { await find('icon-picker').props.onSelect('left'); });
+    expect(icon()).toBe('checklist');
+    act(() => tree.root.findByType(HeroInlineNote).props.onIllustrationInserted('left'));
+    expect(icon()).toBe('left');
+    act(() => find('calendar-mode-todo').props.onPress());
+    expect(icon()).toBe('left');
+    act(() => find('todo-draft-input').props.onIllustrationInserted('color:down'));
+    expect(icon()).toBe('color:down');
+    act(() => tree.update(<HeroCalendarNote {...props} key="reopened" />));
+    expect(icon()).toBe('color:down');
+  } finally {
+    mockEntitlement.pro = true;
+    act(() => tree?.unmount());
+  }
+});
+
 it('uses the diary icon picker, gates insertion, and retains inline documents across remount', async () => {
   saveIndependentNotes([{ id: 'old', text: 'Existing note', updatedAt: 1 }]);
   mockEntitlement.pro = false;

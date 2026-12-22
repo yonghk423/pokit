@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, View } from 'react-native';
-import { AssistantMark } from '@features/daily-recommendation/AssistantMark';
+import { SettingsPenIcon } from '../lib/settingsPen';
 import { cancelReminder, defaultReminderTime, ensureDefaultReminder, readReminder, scheduleReminder } from '@features/daily-recommendation/reminder';
-import { prefetchDailyRecommendation } from '@features/daily-recommendation/prefetch';
+// import { prefetchDailyRecommendation } from '@features/daily-recommendation/prefetch';
 import { AppAlert } from '@shared/lib/app-alert';
 import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -14,7 +14,7 @@ import { buildSettingsPalette, SettingsSection, settingsChromeStyles as chrome }
 export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
   const { t } = useTranslation();
   const p = buildSettingsPalette(isDark);
-  const [setting, setSetting] = useState({ enabled: true, blocked: false, time: defaultReminderTime });
+  const [setting, setSetting] = useState({ enabled: false, blocked: false, time: defaultReminderTime });
   const [draft, setDraft] = useState(defaultReminderTime);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,8 @@ export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
           ]);
           return;
         }
-        void prefetchDailyRecommendation();
+        // AI 추천 일시 중지. 알림을 켜거나 시간을 바꿔도 추천을 요청하지 않는다.
+        // void prefetchDailyRecommendation();
       } else await cancelReminder();
       setSetting({ enabled, time, blocked: false });
       setExpanded(false);
@@ -77,7 +78,7 @@ export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
       <View style={[chrome.item, { flexDirection: 'column', alignItems: 'stretch', gap: 2 }]}>
         <View style={[chrome.itemLeft, { flex: 0, alignItems: 'flex-start' }]}>
           <View style={{ height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <AssistantMark color={p.icon} />
+            <SettingsPenIcon name="bell.fill" size={26} color={p.icon} />
           </View>
           <View style={chrome.itemTextWrap}>
             <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{t('assistant.notifications')}</ThemedText>

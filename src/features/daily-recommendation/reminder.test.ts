@@ -1,7 +1,10 @@
 import * as notifications from 'expo-notifications';
+import { createElement } from 'react';
 import { AppState, Platform } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { runStartupPrompt } from '@shared/lib/app-presentation';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { cancelReminder, ensureDefaultReminder, readReminder, reminderId, scheduleReminder } from './reminder';
+import { cancelReminder, ensureDefaultReminder, readReminder, reminderId, scheduleReminder, useDailyReminder } from './reminder';
 
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
@@ -104,6 +107,47 @@ const undecided = { granted: false, status: 'undetermined', canAskAgain: true, i
 const denied = { granted: false, status: 'denied', canAskAgain: false, ios: { status: 1 } } as const;
 const onEntry = () => ensureDefaultReminder({ requestIfUndecided: true });
 
+it('asks at first launch after the weather dialog and keeps the daily reminder on resume', async () => {
+  const subscribe = jest.spyOn(AppState, 'addEventListener');
+  const previousState = AppState.currentState;
+  function Root({ ready }: { ready: boolean }) {
+    useDailyReminder(ready);
+    return null;
+  }
+  let tree!: ReactTestRenderer;
+  let dismissWeather!: () => void;
+  const weather = new Promise<void>(resolve => { dismissWeather = resolve; });
+  try {
+    AppState.currentState = 'active';
+    jest.mocked(notifications.getPermissionsAsync).mockResolvedValue(undecided as never);
+    jest.mocked(notifications.requestPermissionsAsync).mockImplementationOnce(async () => {
+      jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
+      return { granted: true } as never;
+    });
+    jest.mocked(notifications.getAllScheduledNotificationsAsync).mockImplementation(async () => scheduled() as never);
+    await act(async () => { tree = create(createElement(Root, { ready: false })); });
+    expect(notifications.getPermissionsAsync).not.toHaveBeenCalled();
+    void runStartupPrompt(() => weather);
+    await act(async () => { tree.update(createElement(Root, { ready: true })); });
+    expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    await act(async () => { dismissWeather(); });
+    expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(scheduled()[0]).toMatchObject({ identifier: reminderId, trigger: { hour: 8, minute: 0 } });
+    const resume = subscribe.mock.calls.find(([type]) => type === 'change')![1];
+    await act(async () => { resume('active'); });
+    expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  } finally {
+    dismissWeather();
+    act(() => tree?.unmount());
+    subscribe.mockRestore();
+    AppState.currentState = previousState;
+  }
+});
+
 it('uses 08:00 with existing permission and keeps passive reads silent before the first decision', async () => {
   await ensureDefaultReminder();
   expect(scheduled()[0]).toMatchObject({ content: { data: { time: '08:00' } }, trigger: { type: 'daily', hour: 8, minute: 0 } });
@@ -117,7 +161,7 @@ it('uses 08:00 with existing permission and keeps passive reads silent before th
   jest.mocked(notifications.getAllScheduledNotificationsAsync).mockResolvedValue([]);
   jest.mocked(notifications.getPermissionsAsync).mockResolvedValue(undecided as never);
   await ensureDefaultReminder();
-  expect(await readReminder()).toEqual({ enabled: true, blocked: false, time: '08:00' });
+  expect(await readReminder()).toEqual({ enabled: false, blocked: false, time: '08:00' });
   expect(notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   jest.mocked(notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
