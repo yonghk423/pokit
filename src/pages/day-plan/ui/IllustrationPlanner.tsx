@@ -14,7 +14,7 @@ import { finishCalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideSt
 import { CalendarPeriodGuide, DiaryWritingGuide } from './DiaryWritingGuide';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { agendaToggleWidth, CalendarAgendaToggleButton } from './CalendarAgendaToggle';
 import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
@@ -133,8 +133,9 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   }
   const photos = useMemo(() => groupCalendarDiaries(diaries), [diaries]);
   const scroll = useRef<ScrollView>(null);
+  const viewportHeight = useRef(0);
   const editorScrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const editorMeasured = useRef(false);
+  const editorTop = useRef(0);
   const [adding, setAdding] = useState(false);
   const periodIndex = plannerPeriods.findIndex(option => option.days === period);
   const tabPosition = useSharedValue(periodIndex);
@@ -157,10 +158,12 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
       return () => cancelAnimationFrame(frame);
     }
     onQuickEditorActive?.(true);
-    const keyboard = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: true }));
+    const keyboard = Keyboard.addListener('keyboardDidShow', () => {
+      clearTimeout(editorScrollTimer.current);
+      scroll.current?.scrollTo({ y: editorTop.current, animated: true });
+    });
     return () => {
       clearTimeout(editorScrollTimer.current);
-      editorMeasured.current = false;
       keyboard.remove();
       onQuickEditorActive?.(false);
     };
@@ -170,11 +173,17 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
     tapHaptic();
     setAdding(value => !value);
   };
-  const scrollToEditor = () => {
+  const positionEditor = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    editorTop.current = layout.y;
+    if (!adding || !layout.height) return;
+    // Let the reveal or time picker settle, then expose only the missing
+    // part of the form. Rows below it never affect the scroll target.
     clearTimeout(editorScrollTimer.current);
-    const delay = editorMeasured.current ? 60 : 260;
-    editorMeasured.current = true;
-    editorScrollTimer.current = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), delay);
+    editorScrollTimer.current = setTimeout(() => {
+      const bottom = layout.y + layout.height + styles.scrollContent.paddingBottom;
+      const y = Keyboard.isVisible() ? layout.y : Math.min(layout.y, Math.max(0, bottom - viewportHeight.current));
+      scroll.current?.scrollTo({ y, animated: true });
+    }, 60);
   };
   const dateInk = (day: Date) => day.getDay() === 0 || day.getDay() === 6 ? posterDateStyle?.accent ?? ink : ink;
   const single = period === 1;
@@ -211,16 +220,22 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
   const [gridLayout, setGridLayout] = useState<{
     key: string; period: typeof period; height: number; pinnedSummary?: boolean;
   }>();
-  const [agendaHeight, setAgendaHeight] = useState(0);
+  // Measure the header and entries separately. Opening the editor between
+  // them must never switch a visible list to the compact summary.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [entriesHeight, setEntriesHeight] = useState(0);
+  const agendaHeight = headerHeight + entriesHeight;
   // While the next grid measures, keep the previous grid's agenda and café
   // artwork together. A pending measurement is not evidence of overflow.
   const canMeasureGrid = bodyHeight > 0 && weekdayHeight > 0;
-  const measured = canMeasureGrid && !!gridLayout && agendaHeight > 0;
+  const measured = canMeasureGrid && !!gridLayout && entriesHeight > 0;
   const loadingAgenda = measured && gridLayout.key !== gridKey && !preview && !agendaCollapsed;
   const visiblePeriod = gridLayout?.period ?? period;
   const showSummary = preview || (winterCafe && visiblePeriod >= 21) || (!!gridRule && visiblePeriod === 28) ||
     (measured && (gridLayout.pinnedSummary ?? gridLayout.height + agendaHeight > bodyHeight + 1));
   const showInline = measured && !showSummary;
+  const headerVisible = showInline && !agendaCollapsed;
+  const agendaBackground = winterCafe && agenda.length > 0 ? 'rgba(6,12,24,.72)' : agendaSurface?.paper;
   const periodStep = controls.calendarIntro === 'period';
   const intro = useCalendarIntro((periodStep || (showInline && !agendaCollapsed)) && !adding ? controls.calendarIntro : undefined);
   const showPeriodGuide = intro === 'period';
@@ -281,6 +296,7 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
     </View>
     <View testID="planner-body" style={styles.body} onLayout={e => setBodyHeight(e.nativeEvent.layout.height)}>
       <ScrollView ref={scroll} testID="planner-scroll" scrollEnabled={adding || contentHeight > bodyHeight + 1}
+        onLayout={e => { viewportHeight.current = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_, height) => setContentHeight(height)} automaticallyAdjustKeyboardInsets nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={styles.body}
         contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Animated.View style={[styles.gridClip, gridStyle]}>
@@ -326,22 +342,40 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </View>)}
         </View>
         </Animated.View>
-        <View testID="planner-agenda-container" style={!showInline && styles.hiddenAgenda} pointerEvents={showInline ? 'auto' : 'none'}
-          accessibilityElementsHidden={!showInline} importantForAccessibility={showInline ? 'auto' : 'no-hide-descendants'}>
-        {loadingAgenda && showInline && <AgendaLayoutHint ink={agendaInk} />}
-        <CalendarAgendaReveal collapsed={agendaCollapsed}>
-        <View testID="planner-agenda" onLayout={e => {
-            const height = e.nativeEvent.layout.height;
-            if (height > 0) setAgendaHeight(height);
-          }}
-          style={[agendaColors && { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
-            agendaSurface && { backgroundColor: agendaSurface.paper, borderRadius: 16 },
-            winterCafe && agenda.length > 0 && { backgroundColor: 'rgba(6,12,24,.72)', borderRadius: 16 }]}>
+        {winterCafe && compactAgenda}
+        <View testID="planner-agenda-header" onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}
+          pointerEvents={headerVisible ? 'auto' : 'none'} accessibilityElementsHidden={!headerVisible}
+          importantForAccessibility={headerVisible ? 'auto' : 'no-hide-descendants'}
+          style={[!headerVisible && styles.hiddenAgenda, agendaColors && { paddingHorizontal: 16, paddingTop: 4 },
+            agendaBackground && { backgroundColor: agendaBackground, borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
+          {loadingAgenda && headerVisible && <AgendaLayoutHint ink={agendaInk} />}
           <View style={styles.agendaHeader}>
             <ThemedText testID="planner-agenda-title" accessibilityRole="header"
               style={[styles.agendaTitle, { color: agendaInk }, guide && { opacity: 0 }]}>{agendaRange}</ThemedText>
-            <CalendarQuickAddButton ink={agendaInk} onPress={openEditor} visible={showInline} guide={guide} />
+            <CalendarQuickAddButton ink={agendaInk} onPress={openEditor} visible={headerVisible} guide={guide} />
           </View>
+        </View>
+        <View testID="planner-quick-editor" onLayout={positionEditor}
+          style={headerVisible && { backgroundColor: agendaBackground }}>
+          <CalendarEventReveal open={adding} naturalHeightAfterOpen>
+            <CalendarEventEditor date={getLocalDateKey(today)} allowImportant
+              colors={{ paper: (controls.agendaActionsTheme?.paper ?? '#FCFAF6') + 'CC', ink: controls.agendaActionsTheme?.ink ?? ink, rule: controls.agendaActionsTheme?.rule ?? '#B8C4BA' }}
+              onCancel={() => setAdding(false)}
+              onSave={(date, event, eventId) => {
+                appendCanvasEvent(date, event, eventId);
+                setAdding(false);
+              }} />
+          </CalendarEventReveal>
+        </View>
+        <View testID="planner-agenda-container" style={!showInline && styles.hiddenAgenda} pointerEvents={showInline ? 'auto' : 'none'}
+          accessibilityElementsHidden={!showInline} importantForAccessibility={showInline ? 'auto' : 'no-hide-descendants'}>
+        <CalendarAgendaReveal collapsed={agendaCollapsed}>
+        <View testID="planner-agenda" onLayout={e => {
+            const height = e.nativeEvent.layout.height;
+            if (height > 0) setEntriesHeight(height);
+          }}
+          style={[agendaColors && { paddingHorizontal: 16, paddingBottom: 14 },
+            agendaBackground && { backgroundColor: agendaBackground, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 }]}>
           <WeeklyAgendaTabs winterCafe={winterCafe} village={village} entries={agenda} tab={agendaTab} onTabChange={selectAgendaTab} ink={agendaInk}
             linkedLoading={controls.linkedAgendaLoading} googleWeekStart={controls.googleWeekStart}
             guideConnections={guide === 'connect'}
@@ -361,16 +395,6 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
         </View>
         </CalendarAgendaReveal>
         </View>
-        {winterCafe && compactAgenda}
-        <CalendarEventReveal open={adding} onContentLayout={showSummary ? scrollToEditor : undefined} naturalHeightAfterOpen>
-          <CalendarEventEditor date={getLocalDateKey(today)} allowImportant
-          colors={{ paper: (controls.agendaActionsTheme?.paper ?? '#FCFAF6') + 'CC', ink: controls.agendaActionsTheme?.ink ?? ink, rule: controls.agendaActionsTheme?.rule ?? '#B8C4BA' }}
-          onCancel={() => setAdding(false)}
-          onSave={(date, event, eventId) => {
-            appendCanvasEvent(date, event, eventId);
-            setAdding(false);
-          }} />
-        </CalendarEventReveal>
       </ScrollView>
       {!winterCafe && compactAgenda}
     </View>

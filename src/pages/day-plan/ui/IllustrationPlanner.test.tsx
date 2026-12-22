@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { withTiming } from 'react-native-reanimated';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { AppPresentationReadyContext } from '@shared/lib/app-presentation';
@@ -421,6 +421,62 @@ it('only hints at slow switches and ignores late grid measurements after rapid t
   } finally {
     act(() => tree?.unmount());
     jest.useRealTimers();
+  }
+});
+
+it('opens quick add under the header and keeps the keyboard anchored above a long agenda', () => {
+  jest.useFakeTimers();
+  const date = new Date(2026, 11, 22, 12);
+  const key = getLocalDateKey(date);
+  const events = Array.from({ length: 33 }, (_, i) => ({ id: 'meeting-' + i, title: 'Meeting ' + i, important: true }));
+  let tree!: ReactTestRenderer;
+  const listen = jest.spyOn(Keyboard, 'addListener');
+  const visible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+  const node = (testID: string) => tree.root.findByProps({ testID });
+  const measure = (id: string, height: number, y = 0) => node(id).props.onLayout({ nativeEvent: { layout: { height, y } } });
+  try {
+    saveCanvasEvents(key, events);
+    act(() => {
+      tree = create(<IllustrationPlanner winterCafe anchor={date} today={date} width={350} ink="#FFF8E8"
+        controls={{ period: 14, selectedDate: key, onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }}
+        diaries={[]} linkedEvents={[]} onSelectDate={jest.fn()} />);
+    });
+    act(() => {
+      measure('planner-body', 420);
+      measure('planner-scroll', 420);
+      measure('planner-weekdays', 24);
+      measure('planner-agenda-header', 48);
+      measure('planner-agenda', 220);
+    });
+    act(() => measure('planner-grid-measure', 140));
+    // A longer list stays inline after a source tab is selected.
+    act(() => node('weekly-agenda-tab-main').props.onPress());
+    act(() => measure('planner-agenda', 1600));
+    act(() => node('calendar-quick-add').props.onPress());
+    const ids = tree.root.findAll(n => typeof n.type === 'string' && !!n.props.testID).map(n => n.props.testID);
+    const editor = ids.indexOf('calendar-event-editor');
+    expect(ids.indexOf('calendar-quick-add')).toBeGreaterThanOrEqual(0);
+    expect(editor).toBeGreaterThan(ids.indexOf('calendar-quick-add'));
+    expect(editor).toBeLessThan(ids.indexOf('weekly-agenda-tab-main'));
+    expect(editor).toBeLessThan(ids.indexOf('illustration-planner-event-' + key + '-meeting-0'));
+    const list = node('planner-scroll').instance;
+    act(() => { measure('planner-quick-editor', 190, 188); jest.advanceTimersByTime(80); });
+    expect(list.scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true });
+    act(() => { measure('planner-quick-editor', 350, 188); jest.advanceTimersByTime(80); });
+    expect(list.scrollTo).toHaveBeenLastCalledWith({ y: 130, animated: true });
+    const showKeyboard = listen.mock.calls.find(([name]) => name === 'keyboardDidShow')![1];
+    act(() => showKeyboard({} as never));
+    expect(list.scrollTo).toHaveBeenLastCalledWith({ y: 188, animated: true });
+    expect(node('planner-agenda-container').props.accessibilityElementsHidden).toBe(false);
+    act(() => node('calendar-event-title').props.onChangeText('Draft'));
+    act(() => node('calendar-event-cancel').props.onPress());
+    expect(readCanvasEvents(key)).toHaveLength(events.length);
+  } finally {
+    act(() => tree?.unmount());
+    listen.mockRestore();
+    visible.mockRestore();
+    jest.useRealTimers();
+    saveCanvasEvents(key, []);
   }
 });
 

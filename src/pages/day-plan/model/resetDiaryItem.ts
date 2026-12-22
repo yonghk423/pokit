@@ -1,3 +1,5 @@
+import { applyHeroCameraStyle } from './heroCameraStyle';
+import { applyHeroTrashBinStyle } from './heroTrashBinStyle';
 import { applyTheme, type ThemeSlot } from './diaryTheme';
 import { defaultDiaryItemIds } from './defaultDiaryItems';
 import { handdrawnDiaryItem } from './handdrawnDiaryCatalog';
@@ -7,8 +9,8 @@ export function resetDiaryItem(category: ThemeSlot) {
   switch (category) {
     case 'clip':
     case 'mark': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.mark) ?? null, 'mark');
-    case 'trash': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.trash) ?? null, 'trash');
-    case 'camera': return applyTheme(handdrawnDiaryItem(defaultDiaryItemIds.camera) ?? null, 'camera');
+    case 'trash': return applyHeroTrashBinStyle(defaultDiaryItemIds.trash);
+    case 'camera': return applyHeroCameraStyle(defaultDiaryItemIds.camera);
     case 'photoWall': return applyHeroPhotoWall(DEFAULT_PHOTO_WALL);
     default: return applyTheme(null, category);
   }

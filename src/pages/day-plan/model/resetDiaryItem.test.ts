@@ -10,11 +10,13 @@ import { defaultDiaryItemIds, legacyDiaryStyleKeys } from './defaultDiaryItems';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useDiaryTheme, type ThemeSlot } from './diaryTheme';
 import { useHeroPhotoWall } from './heroPhotoWall';
+import { useHeroCameraStyle } from './heroCameraStyle';
+import { useHeroTrashBinStyle } from './heroTrashBinStyle';
 
 const selectionKey = 'pokit:diary-theme-items';
 
 it.each([
-  ['clip', 'mark'], ['mark', 'mark'], ['camera', 'camera'], ['trash', 'trash'],
+  ['clip', 'mark'], ['mark', 'mark'],
 ] as const)('resets %s to the bundled hand-drawn default', (slot, defaultSlot) => {
   const previous = localStorageClient.getJson(selectionKey);
   try {
@@ -41,18 +43,31 @@ it('uses bundled defaults without replacing a saved legacy selection', () => {
   let tree: ReactTestRenderer | undefined;
   let items: (string | undefined)[] = [];
   function Preview() {
-    items = [useDiaryTheme('camera')?.id, useDiaryTheme('mark')?.id, useDiaryTheme('trash')?.id];
+    const camera = useHeroCameraStyle();
+    const trash = useHeroTrashBinStyle();
+    items = [useDiaryTheme('camera')?.id ?? camera, useDiaryTheme('mark')?.id, useDiaryTheme('trash')?.id ?? trash];
     return null;
   }
   try {
     keys.forEach(key => localStorageClient.removeItem(key));
     act(() => { tree = create(createElement(Preview)); });
-    expect(items).toEqual([defaultDiaryItemIds.camera, defaultDiaryItemIds.mark, defaultDiaryItemIds.trash]);
+    expect(items).toEqual(['mini-evo', defaultDiaryItemIds.mark, 'mesh']);
     act(() => {
       localStorageClient.setJson(legacyDiaryStyleKeys.clip, 'red');
+      localStorageClient.setJson(legacyDiaryStyleKeys.camera, 'polaroid-now');
+      localStorageClient.setJson(legacyDiaryStyleKeys.trash, 'ivory');
       tree?.update(createElement(Preview));
     });
-    expect(items).toEqual([defaultDiaryItemIds.camera, undefined, defaultDiaryItemIds.trash]);
+    expect(items).toEqual(['polaroid-now', undefined, 'ivory']);
+    act(() => {
+      localStorageClient.setJson(selectionKey, { camera: 'handdrawn-camera-mini-evo', trash: 'handdrawn-trash-mesh' });
+      tree?.update(createElement(Preview));
+    });
+    expect(items).toEqual(['handdrawn-camera-mini-evo', undefined, 'handdrawn-trash-mesh']);
+    act(() => resetDiaryItem('camera'));
+    expect(items).toEqual(['mini-evo', undefined, 'handdrawn-trash-mesh']);
+    act(() => resetDiaryItem('trash'));
+    expect(items).toEqual(['mini-evo', undefined, 'mesh']);
   } finally {
     act(() => tree?.unmount());
     keys.forEach((key, index) => localStorageClient.setJson(key, previous[index]));

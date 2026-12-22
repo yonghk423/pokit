@@ -5,15 +5,15 @@ export const legacyDiaryStyleKeys = {
 } as const;
 
 export const defaultDiaryItemIds = {
-  camera: 'handdrawn-camera-mini-evo',
+  camera: 'mini-evo',
   mark: 'handdrawn-clip-rose-pink-bookmark',
-  trash: 'handdrawn-trash-mesh',
+  trash: 'mesh',
 } as const;
 
 const bundledImages = new Map<string, { image: number; filled?: number }>([
-  [defaultDiaryItemIds.camera, { image: require('../../../../assets/default-diary-items/camera-mini-evo.webp') }],
+  ['handdrawn-camera-mini-evo', { image: require('../../../../assets/default-diary-items/camera-mini-evo.webp') }],
   [defaultDiaryItemIds.mark, { image: require('../../../../assets/default-diary-items/rose-pink-bookmark.webp') }],
-  [defaultDiaryItemIds.trash, {
+  ['handdrawn-trash-mesh', {
     image: require('../../../../assets/default-diary-items/trash-mesh.webp'),
     filled: require('../../../../assets/default-diary-items/trash-mesh-filled.webp'),
   }],

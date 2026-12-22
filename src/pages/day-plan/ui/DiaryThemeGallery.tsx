@@ -15,6 +15,13 @@ import { proDiaryCatalog } from '../model/proDiaryCatalog';
 import { handdrawnDiaryCatalog, handdrawnDiaryTitle } from '../model/handdrawnDiaryCatalog';
 import { classicDiaryCatalog } from '../model/classicDiaryCatalog';
 
+function TrashPreview({ empty, filled }: { empty: number; filled: number }) {
+  return <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+    {[empty, filled].map((source, index) => <StoreItemThumbnail key={index} source={source}
+      size={diaryItemSize.trash} style={{ flex: 1, maxWidth: diaryItemSize.trash.width }} />)}
+  </View>;
+}
+
 export function DiaryThemeGallery({ before, after, category, ink, choose, status, itemWidth, accessFilter = 'all' }: {
   before?: ReactNode; after?: ReactNode;
   accessFilter?: StoreAccessFilter; itemWidth?: number; category: ThemeSlot; ko: boolean; ink: string;
@@ -35,7 +42,9 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
       onPress={() => selected ? clearSelection() : void choose(item.id, item.pro, () => applyTheme(item, category))}
       style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6 }}>
       <StoreProductContent title={title} access={item.pro ? 'Pro' : free} status={status(item.id)} applied={selected} ink={ink}>
-        <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />
+        {item.filledPreview !== undefined
+          ? <TrashPreview empty={item.preview} filled={item.filledPreview} />
+          : <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />}
       </StoreProductContent>
     </Pressable>;
   };
@@ -66,9 +75,9 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
         : title;
       return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected }} onPress={() => selected ? clearSelection() : void choose(item.id, true, () => applyTheme(item, category))} style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6, marginBottom: 16 }}>
         <StoreProductContent title={label} access="Pro" status={status(item.id)} applied={selected} ink={ink}>
-        {item.category === 'trash' ? <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-          {[item.preview, item.filledPreview].map((source, index) => <StoreItemThumbnail key={index} source={source} size={diaryItemSize.trash} style={{ flex: 1, maxWidth: diaryItemSize.trash.width }} />)}
-        </View> : <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />}
+        {item.category === 'trash'
+          ? <TrashPreview empty={item.preview} filled={item.filledPreview} />
+          : <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />}
         </StoreProductContent>
       </Pressable>;
     })}

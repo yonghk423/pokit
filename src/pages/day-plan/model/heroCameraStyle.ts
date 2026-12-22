@@ -1,5 +1,5 @@
 import { applyTheme } from './diaryTheme';
-import { legacyDiaryStyleKeys } from './defaultDiaryItems';
+import { defaultDiaryItemIds, legacyDiaryStyleKeys } from './defaultDiaryItems';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -27,7 +27,7 @@ const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const read = (): HeroCameraStyle => {
   const saved = localStorageClient.getJson(KEY);
-  return HERO_CAMERA_STORE_ITEMS.some(camera => camera.id === saved) ? saved as HeroCameraStyle : 'mini-evo';
+  return HERO_CAMERA_STORE_ITEMS.some(camera => camera.id === saved) ? saved as HeroCameraStyle : defaultDiaryItemIds.camera;
 };
 
 export const isProCameraStyle = (style: HeroCameraStyle) =>
@@ -36,7 +36,7 @@ export const isProCameraStyle = (style: HeroCameraStyle) =>
 export function useHeroCameraStyle() {
   const style = useSyncExternalStore(subscribe, read, read);
   const isPro = useSubscriptionStore(selectCanTestProStoreItems);
-  return !isPro && isProCameraStyle(style) ? 'mini-evo' : style;
+  return !isPro && isProCameraStyle(style) ? defaultDiaryItemIds.camera : style;
 }
 
 export function applyHeroCameraStyle(style: HeroCameraStyle) {
@@ -48,6 +48,6 @@ export function applyHeroCameraStyle(style: HeroCameraStyle) {
 
 export function resetDownloadedCamera(id: string) {
   if (id !== 'camera-' + read()) return;
-  localStorageClient.setJson(KEY, 'mini-evo');
+  localStorageClient.setJson(KEY, defaultDiaryItemIds.camera);
   listeners.forEach(listener => listener());
 }

@@ -1,4 +1,4 @@
-import { WINTER_CAFE } from '../../src/pages/day-plan/model/winterCafe';
+import { WINTER_CAFE, winterCafeColors } from '../../src/pages/day-plan/model/winterCafe';
 import { colorCalendar } from '../../src/pages/day-plan/model/colorCalendars';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'react-native';
@@ -30,12 +30,21 @@ function TabWallpaper() {
   const showCalendar = home && calendarVisible && !photoActive;
   const colorTheme = colorCalendar(design);
   const isDark = useColorScheme() === 'dark';
-  const statusBarStyle = resolveStatusBarStyle(isDark || (showCalendar && (!!colorTheme || design === WINTER_CAFE)));
-  const screenOptions = useMemo(() => ({ statusBarStyle }), [statusBarStyle]);
+  const winterCafe = showCalendar && design === WINTER_CAFE;
+  const statusBarStyle = resolveStatusBarStyle(isDark || winterCafe || (showCalendar && !!colorTheme));
+  const screenOptions = useMemo(() => ({
+    statusBarStyle,
+    scrollEdgeEffects: { top: winterCafe ? 'hidden' : 'automatic' } as const,
+  }), [statusBarStyle, winterCafe]);
+  const backdrop = winterCafe ? winterCafeColors.paper : colorTheme?.paper ?? (
+    design === 'basic-cream' ? '#F2EEE3' :
+    photoCalendar?.id === 'pink-puppy' ? '#E9C6CD' :
+    photoCalendar?.id === 'cream-kitten' ? '#D8CDBB' : '#FAFAF6'
+  );
 
   return <>
     <Stack.Screen options={screenOptions} />
-    {showCalendar ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colorTheme?.paper ?? (design === 'basic-cream' ? '#F2EEE3' : photoCalendar?.id === 'pink-puppy' ? '#E9C6CD' : photoCalendar?.id === 'cream-kitten' ? '#D8CDBB' : '#FAFAF6') }}>{photoCalendar && <Image source={photoCalendar.background} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%', left: 0, right: 0, top: (photoCalendar.id === 'cream-kitten' || photoCalendar.id === 'pink-puppy') ? Math.max(0, insets.top - 28) : 0 }} />}</View> : null}
+    {showCalendar ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: backdrop }}>{photoCalendar && <Image source={photoCalendar.background} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%', left: 0, right: 0, top: (photoCalendar.id === 'cream-kitten' || photoCalendar.id === 'pink-puppy') ? Math.max(0, insets.top - 28) : 0 }} />}</View> : null}
   </>;
 }
 

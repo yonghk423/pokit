@@ -38,7 +38,7 @@ it.each(proDiaryCatalog)('gates and restores paid diary item $id in $category', 
   act(() => tree.update(<Probe />));
   expect(selected!.id).toBe(item.id);
   act(() => applyTheme(null, item.category as ThemeSlot));
-  const defaultId = item.category === 'mark' || item.category === 'camera' || item.category === 'trash'
+  const defaultId = item.category === 'mark'
     ? defaultDiaryItemIds[item.category] : undefined;
   expect(selected?.id).toBe(defaultId);
   act(() => tree.unmount());

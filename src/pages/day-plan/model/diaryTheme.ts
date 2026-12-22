@@ -49,7 +49,6 @@ function selectedThemeId(slot: ThemeSlot) {
   const saved = selection[slot];
   if (!saved) {
     if (slot === 'mark' && !selection.clip && !localStorageClient.getJson(legacyDiaryStyleKeys.clip)) return defaultDiaryItemIds.mark;
-    if ((slot === 'camera' || slot === 'trash') && !localStorageClient.getJson(legacyDiaryStyleKeys[slot])) return defaultDiaryItemIds[slot];
   }
   return saved ? (slot === 'tab' ? tabReplacements[saved] : slot === 'date' ? dateReplacements[saved] : slot === 'frame' ? frameReplacements[saved] : undefined) ?? saved : saved;
 }

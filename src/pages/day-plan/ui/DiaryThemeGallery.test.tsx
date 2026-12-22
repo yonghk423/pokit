@@ -6,12 +6,27 @@ jest.mock('@features/subscriptions', () => ({
 }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { DiaryThemeGallery } from './DiaryThemeGallery';
-import { defaultDiaryItemIds } from '../model/defaultDiaryItems';
+import { StoreItemThumbnail } from './DiaryItemImage';
 import { handdrawnDiaryCatalog } from '../model/handdrawnDiaryCatalog';
 import { proDiaryCatalog } from '../model/proDiaryCatalog';
 import { proDiaryIds } from '../../../../supabase/functions/calendar-store/proDiaryIds';
 import { applyTheme } from '../model/diaryTheme';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+
+it('shows the empty and filled previews together for each hand-drawn bin', () => {
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<DiaryThemeGallery category="trash" ko ink="#222" choose={jest.fn()} status={() => ''} />); });
+  try {
+    const bins = handdrawnDiaryCatalog.filter(item => item.category === 'trash');
+    expect(bins.length).toBeGreaterThan(0);
+    for (const bin of bins) {
+      const card = tree.root.findByProps({ testID: 'diary-item-' + bin.id });
+      expect(bin.filledPreview).toBeDefined();
+      expect(card.findAllByType(StoreItemThumbnail).map(node => node.props.source))
+        .toEqual([bin.preview, bin.filledPreview]);
+    }
+  } finally { act(() => tree.unmount()); }
+});
 
 it('keeps the private download allowlist aligned with the individual products', () => {
   expect(proDiaryCatalog.length).toBe(proDiaryIds.size);
@@ -89,7 +104,7 @@ it.each([false, true])('unapplies an active item directly without downloading ag
     expect(button().props.accessibilityState.selected).toBe(false);
     expect(choose).not.toHaveBeenCalled();
     expect(localStorageClient.getJson<Record<string, string>>('pokit:diary-theme-items')?.[item.category])
-      .toBe(pro ? defaultDiaryItemIds.camera : undefined);
+      .toBeUndefined();
   } finally {
     act(() => tree.unmount());
     mockPro = false;

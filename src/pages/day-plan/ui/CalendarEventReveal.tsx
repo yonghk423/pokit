@@ -4,10 +4,9 @@ import Animated from 'react-native-reanimated';
 
 import { useMeasuredAccordion } from '@shared/lib/hooks/useMeasuredAccordion';
 
-export function CalendarEventReveal({ open, children, onContentLayout, naturalHeightAfterOpen }: {
+export function CalendarEventReveal({ open, children, naturalHeightAfterOpen }: {
   open: boolean;
   children: ReactNode;
-  onContentLayout?: () => void;
   naturalHeightAfterOpen?: boolean;
 }) {
   const reveal = useMeasuredAccordion(open, 0, 260, naturalHeightAfterOpen, false);
@@ -15,7 +14,6 @@ export function CalendarEventReveal({ open, children, onContentLayout, naturalHe
 
   const measure = ({ nativeEvent }: LayoutChangeEvent) => {
     reveal.onContentLayout(nativeEvent.layout.height);
-    if (open) onContentLayout?.();
   };
   return <Animated.View style={reveal.panelStyle} pointerEvents={open ? 'auto' : 'none'}
     accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>

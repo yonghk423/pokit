@@ -23,7 +23,7 @@ import { CalendarNotesHint, calendarHintSpace } from './CalendarNotesHint';
 import { HeroCalendarNote } from './HeroCalendarNote';
 import { calendarNoteStyle } from '../model/calendarNoteStyle';
 import { useCalendarPhotosHidden } from '@shared/lib/calendarLayoutPreferences';
-import { Animated, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Animated, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { CalendarPaper } from './HeroCalendarDesigns';
 import { DayPlanCanvasContext } from '../model/dayPlanHeaderActions';
@@ -102,6 +102,15 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   // The entire original viewport precedes the note, so nothing peeks out before a drag.
   const calendarHeight = paperSize.height;
   const panelHeight = Math.round(calendarHeight * .52);
+  // Keep the nested iOS scroll edge below the status bar. The artwork can
+  // still draw above it. Subtract the same inset from the preceding panel
+  // so the calendar origin and both swipe distances stay unchanged.
+  const scrollTop = fullWindowCalendar && design === WINTER_CAFE && parseInt(String(Platform.Version), 10) >= 26
+    ? Math.max(0, insets.top - rootTop) : 0;
+  const scrollStyle: ViewStyle = lastVisibleSize
+    ? { position: 'absolute', top: scrollTop, left: 0, width: paperWidth, height: calendarHeight - scrollTop,
+        ...(scrollTop > 0 && { overflow: 'visible' }) }
+    : { flex: 1 };
   const calendarOffset = useMemo(() => ({ x: 0, y: panelHeight }), [panelHeight]);
   const [calendarCentered, setCalendarCentered] = useState(true);
   const [notesRevealed, setNotesRevealed] = useState(false);
@@ -238,7 +247,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
       onMove={basicCream ? delta => { tapHaptic('select'); if (delta < 0) onPreviousMonth?.(); else onNextMonth?.(); } : undefined} />
   ) : undefined;
   // Stay in the shell's normal flow: its measured header is the upper boundary.
-  return <View ref={root} collapsable={false} testID="hero-calendar-applied-design" style={{ flex: 1, backgroundColor: basicCream ? paper : undefined, marginTop: illustrated || freePhoto ? 0 : 8, marginBottom: -paperBleed, alignItems: 'stretch', overflow: 'hidden' }}>
+  return <View ref={root} collapsable={false} testID="hero-calendar-applied-design" style={{ flex: 1, backgroundColor: basicCream || design === WINTER_CAFE ? paper : undefined, marginTop: illustrated || freePhoto ? 0 : 8, marginBottom: -paperBleed, alignItems: 'stretch', overflow: 'hidden' }}>
     {visible && <View testID="calendar-viewport-measure" collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onLayout={({ nativeEvent: { layout } }) => {
       if (layout.width <= 0 || layout.height <= 0) return;
       const size = { width: layout.width, height: layout.height };
@@ -253,9 +262,9 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
         // A second drag can continue an unfinished swipe before the calendar snaps back.
         const y = event.nativeEvent.contentOffset.y;
         userDrag.current = y > 4 && y < panelHeight + expandedOffset - 4;
-      }} scrollEventThrottle={16} style={lastVisibleSize ? { position: 'absolute', top: 0, left: 0, width: paperWidth, height: calendarHeight } : { flex: 1 }} showsVerticalScrollIndicator={false} snapToOffsets={keyboardHeight > 0 ? undefined : [0, panelHeight, panelHeight + expandedOffset]} decelerationRate="fast" disableIntervalMomentum bounces={false} directionalLockEnabled keyboardShouldPersistTaps="handled" scrollEnabled={visible && keyboardHeight === 0} keyboardDismissMode="none" automaticallyAdjustKeyboardInsets={false} contentInsetAdjustmentBehavior="never">
+      }} scrollEventThrottle={16} style={scrollStyle} showsVerticalScrollIndicator={false} snapToOffsets={keyboardHeight > 0 ? undefined : [0, panelHeight, panelHeight + expandedOffset]} decelerationRate="fast" disableIntervalMomentum bounces={false} directionalLockEnabled keyboardShouldPersistTaps="handled" scrollEnabled={visible && keyboardHeight === 0} keyboardDismissMode="none" automaticallyAdjustKeyboardInsets={false} contentInsetAdjustmentBehavior="never">
     <CalendarPlansPanel theme={noteStyle} plans={plans} onSave={setPlans} month={month} open={plansOpen}
-      onTutorialComplete={returnFromPlans} topInset={Math.max(0, insets.top + 42 - rootTop)} maxHeight={panelHeight}/>
+      onTutorialComplete={returnFromPlans} topInset={Math.max(0, insets.top + 42 - rootTop - scrollTop)} maxHeight={panelHeight - scrollTop}/>
     <GestureDetector gesture={calendarSwipe}>
       <View collapsable={false} style={{ width: paperWidth, height: calendarHeight, overflow: 'hidden' }}>
         <View style={{ width: paperWidth, height: paperSize.height, paddingTop: illustrated || freePhoto ? 0 : plansClearance }}>
