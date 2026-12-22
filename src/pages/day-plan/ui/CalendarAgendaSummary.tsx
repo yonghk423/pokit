@@ -1,4 +1,4 @@
-import { WeeklyAgendaCount, WeeklyAgendaTabs, weeklyAgendaCounts } from './WeeklyAgendaTabs';
+import { WeeklyAgendaTabs } from './WeeklyAgendaTabs';
 import { calendarConnectionHint, CalendarIntroGuide } from './DiaryWritingGuide';
 import { useAppPresentationReady } from '@shared/lib/app-presentation';
 import { finishCalendarIntroStep, type CalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
@@ -98,9 +98,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
     Number(b.date === todayKey) - Number(a.date === todayKey) || b.date.localeCompare(a.date),
   ) : [];
   const range = formatPlannerAgendaRange(days);
-  const summaries = weeklyAgendaCounts(events, t);
   const summaryLabel = t('calendar.range.agendaTitle');
-  const title = summaries.length ? summaries.map(({ label }) => label).join(' · ') : summaryLabel;
   const openDay = (date: string, linked = false) => {
     setOpen(false);
     if (linked) controls.onOpenEvents(date, 'calendar');
@@ -112,7 +110,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
 
         <Pressable testID="calendar-agenda-summary" accessibilityRole="button" accessibilityState={{ expanded: open }}
           accessibilityHint={guide === 'connect' ? t(calendarConnectionHint) : undefined}
-          accessibilityLabel={range + ' · ' + title} style={styles.summaryContent} onPress={() => setOpen(true)}>
+          accessibilityLabel={range + ' · ' + summaryLabel} style={styles.summaryContent} onPress={() => setOpen(true)}>
           <AgendaListIcon color={buttonPalette.ink} />
           <View style={[styles.summaryLabels, guide && { opacity: 0 }]}>
             <View style={styles.range}>
@@ -121,10 +119,7 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
               </Svg>
               <ThemedText testID="calendar-agenda-range" numberOfLines={1} adjustsFontSizeToFit style={[styles.count, buttonText]}>{range}</ThemedText>
             </View>
-            {summaries.length ? summaries.map(item =>
-              <WeeklyAgendaCount key={item.source} item={item} ink={buttonPalette.ink} textStyle={[styles.count, buttonText]}
-                textTestID={`calendar-agenda-count-${item.source}`} />,
-            ) : !controls.linkedAgendaLoading && <ThemedText style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>}
+            <ThemedText style={[styles.count, buttonText]}>{summaryLabel}</ThemedText>
           </View>
         </Pressable>
         {onAdd && <CalendarQuickAddButton ink={buttonPalette.ink} ring={buttonPalette.accent} onPress={onAdd} guide={guide} compact />}
@@ -133,21 +128,17 @@ export function CalendarAgendaSummary({ controls, today, bottom, onAdd, accent, 
       <View style={styles.overlay}>
         <Pressable accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: palette.paper, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.heading}><View accessible accessibilityRole="header" accessibilityLabel={range + ' · ' + title} style={styles.headingLabel}>
-            <AgendaListIcon color={palette.ink} />
-            <View style={styles.summaryLabels}>
-              <ThemedText style={[styles.title, textColor]}>{range} ·</ThemedText>
-              {summaries.length ? summaries.map(item =>
-                <WeeklyAgendaCount key={item.source} item={item} ink={palette.ink} textStyle={[styles.title, textColor]} />,
-              ) : !controls.linkedAgendaLoading && <ThemedText style={[styles.title, textColor]}>{summaryLabel}</ThemedText>}
+          <View style={styles.heading}>
+            <View style={styles.headingLabel}>
+              <AgendaListIcon color={palette.ink} />
+              <ThemedText accessibilityRole="header" style={[styles.title, textColor]}>{range}</ThemedText>
             </View>
-          </View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setOpen(false)} style={styles.close}><ThemedText style={[styles.title, textColor]}>×</ThemedText></Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}>
             <WeeklyAgendaTabs entries={orderedEvents} tab={onTabChange ? tab : localTab} onTabChange={onTabChange ?? setLocalTab} beforeOpenSettings={() => setOpen(false)}
-              linkedLoading={controls.linkedAgendaLoading}
+              linkedLoading={controls.linkedAgendaLoading} googleWeekStart={controls.googleWeekStart}
               guideConnections={guide === 'connect'}
               ink={palette.ink} rule={palette.rule} renderEntry={({ date, event, linked }) => <View key={date + ':' + event.id} style={[styles.event, { borderColor: palette.rule }]}>
               <Pressable accessibilityRole="button" testID={`calendar-agenda-item-${event.id}`} onPress={() => openDay(date, linked)} style={styles.eventContent}>

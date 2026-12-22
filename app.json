@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daylight",
     "slug": "pokit",
-    "version": "2.5.48",
+    "version": "2.5.49",
     "orientation": "portrait",
     "icon": "./assets/daylight-reading-puppy.png",
     "scheme": "pokit",
@@ -18,7 +18,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.yonghee.pokit",
-      "buildNumber": "200",
+      "buildNumber": "201",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["instagram"],
@@ -49,8 +49,8 @@
       }
     },
     "android": {
-      "version": "2.5.48",
-      "versionCode": 200,
+      "version": "2.5.49",
+      "versionCode": 201,
       "adaptiveIcon": {
         "backgroundColor": "#F2B4C7"
       },

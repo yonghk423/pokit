@@ -10,7 +10,6 @@ import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { ThemedText } from '@shared/ui/themed-text';
 import { linkedEventKey, toggleLinkedEventStar, useLinkedEventStars } from '../model/linkedEventStars';
 import { ImportantEventStar } from './EventStar';
-import { CalendarLoadingHint } from './HeroContentSkeleton';
 
 export type CalendarFilter = 'all' | 'Google' | 'Apple';
 
@@ -71,8 +70,7 @@ export function LinkedCalendarList({ date, showMonth, filter, onFilterChange, in
         })}
       </View>
     </>}
-    ListEmptyComponent={linked.loading ? <CalendarLoadingHint ink={ink} testID="hero-calendar-skeleton" />
-      : linked.connected && !linked.error ? <ThemedText style={{ color: ink, opacity: 0.65, fontSize: 13 }}>
+    ListEmptyComponent={!linked.loading && linked.connected && !linked.error ? <ThemedText style={{ color: ink, opacity: 0.65, fontSize: 13 }}>
         {showMonth ? t('diary.calendar.emptyMonth') : translateUiText("이날의 일정이 없어요.")}
       </ThemedText> : null}
     renderSectionHeader={showMonth ? ({ section }) => <ThemedText accessibilityRole="header"

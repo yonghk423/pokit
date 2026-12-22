@@ -1,6 +1,7 @@
 import { linkedEventKey, toggleLinkedEventStar } from '../model/linkedEventStars';
 import type { DeviceEvent } from '@features/apple-calendar/calendarDates';
-import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
+import { selectGoogleCalendar, useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
+import { readGoogleWeekCount } from '@features/apple-calendar/googleWeekCount';
 import { router } from 'expo-router';
 import { t } from '@shared/lib/i18n/model/translate';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -14,7 +15,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
-it('does not flash an empty Google tab or show dots for a fast initial read', async () => {
+it('does not flash an empty Google tab or show loading dots even on a slow launch', async () => {
   jest.useFakeTimers();
   const previousEmail = useGoogleCalendar.getState().email;
   const today = new Date(2026, 11, 12, 12);
@@ -36,14 +37,54 @@ it('does not flash an empty Google tab or show dots for a fast initial read', as
     expect(empty().length).toBeGreaterThan(0);
     expect(dots()).toHaveLength(0);
     act(() => tree.update(screen(true)));
-    await act(async () => { jest.advanceTimersByTime(250); });
-    expect(dots().length).toBeGreaterThan(0);
+    await act(async () => { jest.advanceTimersByTime(5000); });
+    expect(dots()).toHaveLength(0);
+    expect(tree.root.findAll(node => node.props.accessibilityState?.busy === true).length).toBeGreaterThan(0);
     expect(empty()).toHaveLength(0);
     act(() => tree.update(screen(false)));
     expect(dots()).toHaveLength(0);
   } finally {
     act(() => { tree?.unmount(); useGoogleCalendar.setState({ email: previousEmail }); });
     jest.useRealTimers();
+  }
+});
+
+it('restores only the same week’s Google count on launch and replaces it with the settled count', () => {
+  const previous = useGoogleCalendar.getState();
+  const today = new Date(2026, 11, 22, 12);
+  const monday = +new Date(2026, 11, 21, 12);
+  const controls = { period: 14 as const, selectedDate: '2026-12-22', onPeriodChange: jest.fn(), onOpenEvents: jest.fn() };
+  const event = { id: 'google:a', calendarId: 'google:test', title: 'Private event', startDate: today, endDate: today };
+  const screen = (loading: boolean, linkedEvents: DeviceEvent[], googleWeekStart = monday) =>
+    <CalendarAgendaSummary controls={{ ...controls, linkedAgendaLoading: loading, googleWeekStart }}
+      today={today} linkedEvents={linkedEvents} accent="#777777" tab="gmail" onTabChange={jest.fn()} />;
+  let tree!: ReactTestRenderer;
+  const open = () => act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
+  const badge = () => tree.root.findAllByProps({ testID: 'calendar-agenda-count-gmail' })[0]?.props.children;
+  try {
+    selectGoogleCalendar('calendar@example.com');
+    act(() => { tree = create(screen(false, [event, { ...event, id: 'google:b' }])); });
+    open();
+    expect(badge()).toBe('2');
+    act(() => tree.unmount());
+    act(() => { tree = create(screen(true, [])); });
+    open();
+    expect(badge()).toBe('2');
+    expect(tree.root.findAllByProps({ children: event.title })).toHaveLength(0);
+    act(() => tree.update(screen(true, [], +new Date(2026, 11, 28, 12))));
+    expect(badge()).toBeUndefined();
+    act(() => tree.update(screen(true, [event])));
+    expect(badge()).toBe('2');
+    act(() => tree.update(screen(false, [event])));
+    expect(badge()).toBe('1');
+    act(() => tree.update(screen(false, [])));
+    expect(badge()).toBeUndefined();
+    expect(readGoogleWeekCount(monday)).toBe(0);
+    act(() => tree.update(screen(false, [event])));
+    act(() => selectGoogleCalendar(null));
+    expect(readGoogleWeekCount(monday)).toBeUndefined();
+  } finally {
+    act(() => { tree?.unmount(); useGoogleCalendar.setState(previous); });
   }
 });
 
@@ -84,6 +125,7 @@ it('opens events with or without stars in the current week and navigates to the 
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-a' })).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-a' })).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-count-main' }).props.children).toBe('3');
     const rowIds = tree.root.findAll(node => typeof node.props.onPress === 'function' &&
       node.props.testID?.startsWith('calendar-agenda-item-')).map(node => node.props.testID);
     expect([...new Set(rowIds)]).toEqual(['calendar-agenda-item-a', 'calendar-agenda-item-b', 'calendar-agenda-item-earlier']);
@@ -96,6 +138,7 @@ it('opens events with or without stars in the current week and navigates to the 
     expect(open).not.toHaveBeenCalled();
     act(() => saveCanvasEvents('2026-11-29', [{ id: 'a', title: 'Dinner' }, { id: 'b', title: 'Shopping' }, { id: 'new', title: 'New event' }]));
     expect(tree.root.findByProps({ testID: 'calendar-agenda-item-new' })).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-count-main' }).props.children).toBe('4');
     expect(tree.root.findAllByProps({ testID: 'calendar-agenda-item-d' })).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'calendar-agenda-item-a' }).props.onPress());
     expect(open).toHaveBeenCalledWith('2026-11-29');
@@ -175,14 +218,21 @@ it('shows only the selected weekly agenda tab and removes disconnected events', 
   let tree!: ReactTestRenderer;
   try {
     saveCanvasEvents('2026-11-29', [{ id: 'diary', title: 'Diary', important: true }]);
-    act(() => { tree = create(screen([google, apple, later])); });
+    act(() => { tree = create(screen([
+      google, { ...google, id: 'google:b' },
+      apple, { ...apple, id: 'meeting-b' }, { ...apple, id: 'meeting-c' }, later,
+    ])); });
     act(() => { toggleLinkedEventStar(google); toggleLinkedEventStar(apple); });
-    for (const source of ['main', 'gmail', 'ios']) {
-      const visible = tree.root.findByProps({ testID: `calendar-agenda-count-${source}` }).props.children;
-      expect(visible).toMatch(/1/);
-      expect(visible).not.toMatch(/Gmail|iOS/);
+    const summary = tree.root.findByProps({ testID: 'calendar-agenda-summary' });
+    expect(summary.props.accessibilityLabel).toBe('11/23–11/29 · ' + t('calendar.range.agendaTitle'));
+    expect(summary.findAll(node => node.props.testID?.startsWith('calendar-agenda-count-'))).toHaveLength(0);
+    act(() => summary.props.onPress());
+    expect(tree.root.findByProps({ accessibilityRole: 'header' }).props.children).toBe('11/23–11/29');
+    for (const [source, count] of Object.entries({ main: 1, gmail: 2, ios: 3 })) {
+      const tab = tree.root.findByProps({ testID: `weekly-agenda-tab-${source}` });
+      expect(tab.findByProps({ testID: `calendar-agenda-count-${source}` }).props.children).toBe(String(count));
+      expect(tab.props.accessibilityValue.text).toBe(t('calendar.range.compactCount', { count }));
     }
-    act(() => tree.root.findByProps({ testID: 'calendar-agenda-summary' }).props.onPress());
     const item = (event: DeviceEvent) => 'calendar-agenda-item-' + linkedEventKey(event);
     const select = (tab: string) => act(() =>
       tree.root.findByProps({ testID: `weekly-agenda-tab-${tab}`, accessibilityRole: 'tab' }).props.onPress());
@@ -194,6 +244,8 @@ it('shows only the selected weekly agenda tab and removes disconnected events', 
     expect(tree.root.findByProps({ testID: item(google) })).toBeDefined();
     expect(tree.root.findAllByProps({ testID: item(apple) })).toHaveLength(0);
     act(() => tree.update(screen([{ ...google, title: 'Updated trip' }, apple, later])));
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-count-gmail' }).props.children).toBe('1');
+    expect(tree.root.findByProps({ testID: 'calendar-agenda-count-ios' }).props.children).toBe('1');
     expect(tree.root.findByProps({ testID: item(google) }).findAllByProps({ children: 'Updated trip' }).length).toBeGreaterThan(0);
     select('ios');
     expect(tree.root.findAllByProps({ testID: item(google) })).toHaveLength(0);

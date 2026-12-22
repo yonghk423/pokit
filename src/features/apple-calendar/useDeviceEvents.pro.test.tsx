@@ -90,6 +90,19 @@ it('keeps nearby events on month changes and ignores old connections, even after
   expect(result).toMatchObject({ loading: false, events: [] });
 });
 
+it('does not settle a year-end week with an adjacent read missing January', async () => {
+  const finishes: ((events: DeviceEvent[]) => void)[] = [];
+  jest.mocked(deviceEvents).mockImplementation(() => new Promise(resolve => finishes.push(resolve)));
+  await act(async () => { tree = create(<><Host month={10} /><Host month={11} /></>); });
+  const december = { ...event, startDate: new Date(2026, 11, 29), endDate: new Date(2026, 11, 30) };
+  const january = { ...event, id: '2', startDate: new Date(2027, 0, 1), endDate: new Date(2027, 0, 2) };
+  await act(async () => { finishes[0]([december]); });
+  await act(async () => { tree.update(<><Host month={10} /><Host month={11} /></>); });
+  expect(result.loading).toBe(true);
+  await act(async () => { finishes[1]([december, january]); });
+  expect(result).toMatchObject({ loading: false, events: [december, january] });
+});
+
 it('refreshes once on foreground without rendering again for identical data', async () => {
   const change = (state: AppStateStatus) => changes.forEach(listener => listener(state));
   jest.mocked(deviceEvents).mockImplementation(async () => [{ ...event }]);

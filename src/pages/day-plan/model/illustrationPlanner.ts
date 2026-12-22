@@ -18,6 +18,7 @@ export type PlannerControls = {
   calendarIntro?: CalendarIntroStep;
   agendaCollapsed?: boolean;
   linkedAgendaLoading?: boolean;
+  googleWeekStart?: number;
   onToggleAgenda?: () => void;
   period: PlannerPeriod;
   selectedDate: string;

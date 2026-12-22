@@ -45,7 +45,7 @@ jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 54, bottom: 34, left: 0, right: 0 }) }));
 
 beforeEach(() => {
-  jest.mocked(useDeviceEvents).mockReturnValue({ events: [], connected: false, loading: false, error: '', refresh: jest.fn() });
+  jest.mocked(useDeviceEvents).mockReturnValue({ events: [], connected: false, googleConnected: false, loading: false, error: '', refresh: jest.fn() });
   const values = new Map<string, string>();
   jest.mocked(localStorageClient.getJson).mockImplementation(key => JSON.parse(values.get(key) ?? 'null'));
   jest.mocked(localStorageClient.setJson).mockImplementation((key, value) => { values.set(key, JSON.stringify(value)); });
@@ -123,7 +123,7 @@ it('shows linked events across the selected month and filters every date by prov
   const apple = { id: 'a1', calendarId: 'personal', sourceName: 'iCloud', title: 'Trip', allDay: true,
     startDate: '2026-12-08T00:00:00', endDate: '2026-12-10T00:00:00' };
   const nextMonth = { ...google, id: 'g2', startDate: '2027-01-01T00:00:00', endDate: '2027-01-01T01:00:00' };
-  jest.mocked(useDeviceEvents).mockReturnValue({ events: [google, apple, nextMonth], connected: true,
+  jest.mocked(useDeviceEvents).mockReturnValue({ events: [google, apple, nextMonth], connected: true, googleConnected: true,
     loading: false, error: '', refresh: jest.fn() });
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date="2026-12-18" ink="#222" initialHeight={800} openEvents="calendar" showMonthEvents />); });

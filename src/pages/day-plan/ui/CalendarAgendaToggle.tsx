@@ -7,6 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 // Store previews and offscreen calendars must never consume the first-use hint.
 export const AgendaGuideEnabled = createContext<boolean | null>(null);
+export const agendaToggleWidth = 44;
 
 export type CalendarAgendaControl = {
   collapsed: boolean;
@@ -53,5 +54,5 @@ function CalendarAgendaToggle({ expanded, color }: { expanded: boolean; color: s
 }
 
 const styles = StyleSheet.create({
-  button: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  button: { width: agendaToggleWidth, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 });

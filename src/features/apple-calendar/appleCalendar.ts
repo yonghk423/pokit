@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import type { DeviceEvent } from './calendarDates';
+import { clearGoogleWeekCount } from './googleWeekCount';
 const KEY = 'pokit:apple-calendar-selection:v1';
 const DISCONNECTED_KEY = 'yourday:calendar-disconnected';
 function readCalendarSelection() {
@@ -15,9 +16,9 @@ export function hydrateAppleCalendar() {
 }
 export const useAppleCalendar = create<{ ids: string[]; disconnected: boolean; disconnect: () => void; reconnect: () => void; select: (ids: string[]) => void }>(set => ({
   ...readCalendarSelection(),
-  disconnect: () => { localStorageClient.setJson(KEY, []); localStorageClient.setJson(DISCONNECTED_KEY, true); set({ ids: [], disconnected: true }); },
+  disconnect: () => { clearGoogleWeekCount(); localStorageClient.setJson(KEY, []); localStorageClient.setJson(DISCONNECTED_KEY, true); set({ ids: [], disconnected: true }); },
   reconnect: () => { localStorageClient.setJson(DISCONNECTED_KEY, false); set({ disconnected: false }); },
-  select: ids => { localStorageClient.setJson(KEY, ids); set({ ids }); },
+  select: ids => { clearGoogleWeekCount(); localStorageClient.setJson(KEY, ids); set({ ids }); },
 }));
 export type DeviceCalendar = { id: string; title: string; color: string; sourceName: string; sourceType?: string };
 async function api() {

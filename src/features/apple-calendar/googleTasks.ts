@@ -1,14 +1,14 @@
 import { hasGoogleCalendarAccess } from './calendarProAccess';
 import type { DeviceEvent } from './calendarDates';
-import { googleSdk } from '../googleSignin';
+import { googleAccessToken } from '../googleSession';
 
 const base = 'https://tasks.googleapis.com/tasks/v1';
 
-async function readPages<T>(path: string, token: string, params: URLSearchParams): Promise<T[]> {
+async function readPages<T>(path: string, token: string, params: URLSearchParams, signal?: AbortSignal): Promise<T[]> {
   const items: T[] = [];
   do {
     if (!hasGoogleCalendarAccess()) return [];
-    const response = await fetch(base + path + '?' + params, { headers: { Authorization: 'Bearer ' + token } });
+    const response = await fetch(base + path + '?' + params, { signal, headers: { Authorization: 'Bearer ' + token } });
     if (!response.ok) throw new Error('google_tasks_fetch');
     const page = await response.json() as { items?: T[]; nextPageToken?: string };
     items.push(...(page.items ?? []));
@@ -22,18 +22,15 @@ function localDate(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
-export async function googleTasks(email: string, start: Date, end: Date): Promise<DeviceEvent[]> {
+export async function googleTasks(email: string, start: Date, end: Date, signal?: AbortSignal): Promise<DeviceEvent[]> {
   if (!hasGoogleCalendarAccess()) return [];
-  const sdk = googleSdk();
-  const login = await sdk.signInSilently();
-  if (login.type !== 'success' || login.data.user.email !== email) throw new Error('google_reconnect');
-  const { accessToken } = await sdk.getTokens();
-  const lists = await readPages<{ id: string; title: string }>('/users/@me/lists', accessToken, new URLSearchParams({ maxResults: '100' }));
+  const accessToken = await googleAccessToken(email);
+  const lists = await readPages<{ id: string; title: string }>('/users/@me/lists', accessToken, new URLSearchParams({ maxResults: '100' }), signal);
   const events: DeviceEvent[] = [];
   const from = localDate(start), until = localDate(end);
   for (const list of lists) {
     const params = new URLSearchParams({ dueMin: from + 'T00:00:00Z', dueMax: until + 'T00:00:00Z', maxResults: '100', showHidden: 'true', showCompleted: 'true', showAssigned: 'true' });
-    const tasks = await readPages<{ id: string; title: string; due?: string; deleted?: boolean }>('/lists/' + encodeURIComponent(list.id) + '/tasks', accessToken, params);
+    const tasks = await readPages<{ id: string; title: string; due?: string; deleted?: boolean }>('/lists/' + encodeURIComponent(list.id) + '/tasks', accessToken, params, signal);
     for (const task of tasks) {
       const day = task.due?.slice(0, 10);
       if (!day || day < from || day >= until || task.deleted) continue;

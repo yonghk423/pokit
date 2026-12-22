@@ -7,7 +7,7 @@ import type { DeviceEvent } from './calendarDates';
 import { useGoogleCalendar } from './googleCalendar';
 import { readCalendarRange } from './readCalendarRange';
 
-type MonthResult = { events: DeviceEvent[]; error: string; nearby: boolean };
+type MonthResult = { events: DeviceEvent[]; error: string; nearby: boolean; partial: boolean };
 const emptyEvents: DeviceEvent[] = [];
 const emptyIds: string[] = [];
 const listeners = new Map<() => void, number>();
@@ -16,7 +16,7 @@ const listeners = new Map<() => void, number>();
 // Never persist event details or allow a previous connection's response to repopulate it.
 let selection = '';
 const months = new Map<number, MonthResult>();
-const pending = new Map<number, { nearby: boolean; done: Promise<void> }>();
+const pending = new Map<number, { nearby: boolean; done: Promise<void>; fallback?: MonthResult }>();
 function clearSelection() {
   selection = '';
   months.clear();
@@ -29,18 +29,22 @@ useGoogleCalendar.subscribe((next, prev) => {
   if (next.email !== prev.email || next.tasksEmail !== prev.tasksEmail) clearSelection();
 });
 
-function snapshot(month: number) {
+function snapshot(month: number): MonthResult | undefined {
   const exact = months.get(month);
   if (exact) return exact;
+  // An adjacent request finishing first can cover only part of a week spanning
+  // two months. Do not mistake it for this month's complete initial result.
+  const running = pending.get(month);
+  if (running) return running.fallback;
   for (const center of [month - 1, month + 1]) {
     const adjacent = months.get(center);
-    if (adjacent?.nearby && !adjacent.error) return adjacent;
+    if (adjacent?.nearby && !adjacent.partial && !adjacent.error) return adjacent;
   }
 }
 
 function publish(index: number, result: MonthResult) {
   const previous = months.get(index);
-  if (previous?.nearby === result.nearby && previous.error === result.error &&
+  if (previous?.nearby === result.nearby && previous.partial === result.partial && previous.error === result.error &&
     previous.events.length === result.events.length && JSON.stringify(previous.events) === JSON.stringify(result.events)) return;
   months.delete(index);
   months.set(index, result);
@@ -79,16 +83,22 @@ export function useDeviceEvents(year: number, month: number, ko: boolean, enable
     const nearby = nearbyMonths || !!months.get(index)?.nearby;
     const running = pending.get(index);
     if (running && (running.nearby || !nearby)) return running.done;
+    const fallback = snapshot(index);
     const start = new Date(year, month - Number(nearby), 1);
     const end = new Date(year, month + 1 + Number(nearby), 1);
-    const done = readCalendarRange(start, end, ids, email, tasks, ko)
+    const done = readCalendarRange(start, end, ids, email, tasks, ko, events => {
+      if (pending.get(index)?.done !== done) return;
+      // Keep complete snapshots intact during a background refresh.
+      const current = snapshot(index);
+      if (!current || current.partial) publish(index, { events, error: '', nearby, partial: true });
+    })
       .catch(error => ({ events: [], error: calendarError(error, ko) }))
       .then(next => {
         if (pending.get(index)?.done !== done) return;
         pending.delete(index);
-        publish(index, { ...next, nearby });
+        publish(index, { ...next, nearby, partial: false });
       });
-    pending.set(index, { nearby, done });
+    pending.set(index, { nearby, done, fallback });
     return done;
   }, [connected, source, index, year, month, nearbyMonths, ids, email, tasks, ko]);
 
@@ -114,6 +124,6 @@ export function useDeviceEvents(year: number, month: number, ko: boolean, enable
 
   // A cache miss is pending on the first render, before the read effect starts.
   // Revalidation (including a previously empty month) keeps the last settled UI.
-  return { connected, events: result?.events ?? emptyEvents, error: result?.error ?? '',
-    loading: connected && !result, refresh };
+  return { connected, googleConnected: connected && !!email, events: result?.events ?? emptyEvents, error: result?.error ?? '',
+    loading: connected && (!result || result.partial), refresh };
 }

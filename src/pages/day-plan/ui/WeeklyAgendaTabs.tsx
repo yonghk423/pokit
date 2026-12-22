@@ -1,8 +1,9 @@
 import { WinterCafeLight } from './WinterCafeLight';
 import { winterCafeColors } from '../model/winterCafe';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { readGoogleWeekCount, saveGoogleWeekCount } from '@features/apple-calendar/googleWeekCount';
 import { router } from 'expo-router';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { useGoogleCalendar } from '@features/apple-calendar/googleCalendar';
@@ -12,7 +13,6 @@ import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { finishCalendarIntroStep } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { calendarConnectionHint, DiaryWritingGuide } from './DiaryWritingGuide';
-import { CalendarLoadingHint } from './HeroContentSkeleton';
 import type { PlannerAgendaEntry, PlannerCalendarTab } from '../model/linkedEventStars';
 
 const logos = {
@@ -21,20 +21,6 @@ const logos = {
 };
 
 const sources = ['main', 'gmail', 'ios'] as const;
-
-function weeklyAgendaLabels(main: string) {
-  return { main, gmail: 'Gmail', ios: 'iOS' };
-}
-
-export function weeklyAgendaCounts(entries: PlannerAgendaEntry[], t: ReturnType<typeof useTranslation>['t']) {
-  const counts: Record<PlannerCalendarTab, number> = { main: 0, gmail: 0, ios: 0 };
-  for (const entry of entries) counts[entry.calendarTab ?? 'main']++;
-  const labels = weeklyAgendaLabels(t('calendar.range.mainEvents'));
-  return sources.filter(source => counts[source] > 0).map(source => {
-    const countLabel = t('calendar.range.compactCount', { count: counts[source] });
-    return { source, countLabel, label: labels[source] + ' ' + countLabel };
-  });
-}
 
 function AgendaSourceIcon({ source, ink }: { source: Exclude<PlannerCalendarTab, 'main'>; ink: string }) {
   const size = source === 'gmail' ? 12 : 15;
@@ -45,21 +31,9 @@ function AgendaSourceIcon({ source, ink }: { source: Exclude<PlannerCalendarTab,
   </Svg>;
 }
 
-export function WeeklyAgendaCount({ item, ink, textStyle, textTestID }: {
-  item: ReturnType<typeof weeklyAgendaCounts>[number];
-  ink: string;
-  textStyle: StyleProp<TextStyle>;
-  textTestID?: string;
-}) {
-  const { source, countLabel, label } = item;
-  return <View style={styles.sourceCount}>
-    {source !== 'main' && <AgendaSourceIcon source={source} ink={ink} />}
-    <ThemedText testID={textTestID} style={textStyle}>{source === 'main' ? label : countLabel}</ThemedText>
-  </View>;
-}
-
 type Props = {
   linkedLoading?: boolean;
+  googleWeekStart?: number;
   guideConnections?: boolean;
   entries: PlannerAgendaEntry[];
   village?: boolean;
@@ -72,14 +46,24 @@ type Props = {
   renderEntry: (entry: PlannerAgendaEntry) => ReactNode;
 };
 
-export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry, guideConnections, linkedLoading }: Props) {
+export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', onTabChange, beforeOpenSettings, ink, rule, renderEntry, guideConnections, linkedLoading, googleWeekStart }: Props) {
   const { t } = useTranslation();
   const appleConnected = useAppleCalendar(state => !state.disconnected && state.ids.length > 0);
   const googleConnected = useGoogleCalendar(state => !!state.email);
   const needsConnection = tab === 'ios' ? Platform.OS === 'ios' && !appleConnected
     : tab === 'gmail' && (Platform.OS === 'ios' || Platform.OS === 'android') && !googleConnected;
-  const visibleEntries = entries.filter(entry => (entry.calendarTab ?? 'main') === tab);
-  const labels = weeklyAgendaLabels(t('calendar.range.mainEvents'));
+  const byTab: Record<PlannerCalendarTab, PlannerAgendaEntry[]> = { main: [], gmail: [], ios: [] };
+  for (const entry of entries) byTab[entry.calendarTab ?? 'main'].push(entry);
+  const googleCount = byTab.gmail.length;
+  const pendingCount = googleConnected && linkedLoading && googleWeekStart !== undefined
+    ? readGoogleWeekCount(googleWeekStart) : undefined;
+  useEffect(() => {
+    if (googleConnected && !linkedLoading && googleWeekStart !== undefined) {
+      saveGoogleWeekCount(googleWeekStart, googleCount);
+    }
+  }, [googleConnected, linkedLoading, googleWeekStart, googleCount]);
+  const visibleEntries = byTab[tab];
+  const labels = { main: t('calendar.range.mainEvents'), gmail: 'Gmail', ios: 'iOS' };
 
   return <View>
     <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: rule }, winterCafe && { borderBottomWidth: 0 }]}>
@@ -87,9 +71,12 @@ export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', o
         const active = option === tab;
         const labelInk = winterCafe && active ? winterCafeColors.lit : ink;
         const label = labels[option];
+        const count = option === 'gmail' && pendingCount !== undefined
+          ? Math.max(pendingCount, googleCount) : byTab[option].length;
         const highlight = guideConnections && (option === 'gmail' || (option === 'ios' && Platform.OS === 'ios'));
         return <Pressable key={option} testID={`weekly-agenda-tab-${option}`} accessibilityRole="tab"
           accessibilityLabel={label} accessibilityState={{ selected: active }}
+          accessibilityValue={count > 0 ? { text: t('calendar.range.compactCount', { count }) } : undefined}
           accessibilityHint={highlight ? t(calendarConnectionHint) : undefined}
           onPress={() => {
             if (highlight) finishCalendarIntroStep('connect');
@@ -109,8 +96,10 @@ export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', o
               <Path d="M2 7h104v2H2z" fill="#DAAD73" stroke={ink} />
             </Svg>}
             {option === 'main'
-              ? <ThemedText numberOfLines={1} style={[styles.tabLabel, { color: labelInk }]}>{label}</ThemedText>
+              ? <ThemedText numberOfLines={1} adjustsFontSizeToFit style={[styles.tabLabel, { color: labelInk }]}>{label}</ThemedText>
               : <AgendaSourceIcon source={option} ink={labelInk} />}
+            {count > 0 && <ThemedText testID={`calendar-agenda-count-${option}`} numberOfLines={1}
+              style={[styles.tabCount, { color: labelInk }]}>{String(count)}</ThemedText>}
           </View>
           {highlight && <DiaryWritingGuide step="ring" />}
         </Pressable>;
@@ -129,18 +118,18 @@ export function WeeklyAgendaTabs({ winterCafe, village, entries, tab = 'main', o
         <ThemedText accessible={false} style={[styles.settingsArrow, { color: ink }]}>›</ThemedText>
       </Pressable>
       : tab !== 'main' && linkedLoading
-        ? <CalendarLoadingHint ink={ink} testID="linked-agenda-loading" />
+        ? <View style={{ height: 32 }} accessibilityState={{ busy: true }} />
         : <ThemedText style={[styles.empty, { color: ink }]}>{t('calendar.range.noEvents')}</ThemedText>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  sourceCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tabs: { flexDirection: 'row', alignItems: 'stretch', gap: 4, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
   tabFace: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 4, paddingHorizontal: 4 },
   tabLabel: { flexShrink: 1, fontSize: 13 },
+  tabCount: { fontSize: 13, fontVariant: ['tabular-nums'] },
   settings: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, marginTop: 8, paddingHorizontal: 12,
     paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 9, borderWidth: 1 },
   settingsLabel: { flexShrink: 1, fontSize: 14 },

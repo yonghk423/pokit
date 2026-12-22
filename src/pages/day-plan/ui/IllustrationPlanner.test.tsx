@@ -38,6 +38,35 @@ jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 const previousAppState = AppState.currentState;
 afterEach(clearPokitLocalStorage);
 
+it.each([
+  ['village', { village: true, gridRule: '#ccc' }],
+  ['café', { cafe: true }],
+  ['winter café', { winterCafe: true }],
+] as const)('centers the %s month between equal control widths even when the agenda is collapsed', (_, theme) => {
+  const anchor = new Date(2026, 8, 1, 12);
+  const render = (agendaCollapsed: boolean) => <IllustrationPlanner {...theme}
+    anchor={anchor} today={anchor} width={288} ink="#222" diaries={[]} linkedEvents={[]}
+    onMove={jest.fn()} onSelectDate={jest.fn()} controls={{
+      period: 14, selectedDate: '2026-09-01', onOpenEvents: jest.fn(), onPeriodChange: jest.fn(), agendaCollapsed,
+    }} />;
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(render(false)); });
+  try {
+    for (const collapsed of [false, true]) {
+      if (collapsed) act(() => tree.update(render(true)));
+      const month = tree.root.find(node => node.type === Text && [node.props.children].flat().join('') === 'September 2026');
+      const toggle = tree.root.findByProps({ testID: 'planner-agenda-toggle' });
+      expect(toggle.props.accessibilityState.expanded).toBe(!collapsed);
+      expect(StyleSheet.flatten(month.props.style)).toMatchObject({
+        textAlign: 'center', marginStart: StyleSheet.flatten(toggle.props.style).width,
+      });
+      expect(month.props.adjustsFontSizeToFit).toBe(true);
+    }
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
 function startCalendarIntro() {
   initializeDiaryWritingGuide();
   AppState.currentState = 'active';
@@ -267,9 +296,12 @@ it('shows only the current week in the agenda across all five layouts', () => {
         expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-11-29-previous-week' })).toHaveLength(0);
         expect(tree.root.findByProps({ testID: 'illustration-planner-event-2026-12-05-selected-week' })).toBeDefined();
         expect(tree.root.findAllByProps({ children: linked.title })).toHaveLength(0);
-        const title = tree.root.findByProps({ testID: 'planner-agenda-title' }).props.accessibilityLabel;
-        expect(title).toContain('iOS 1');
-        expect(title).not.toContain('Gmail');
+        expect(tree.root.findByProps({ testID: 'planner-agenda-title' }).props.children).toBe('11/30–12/6');
+        for (const source of ['main', 'ios']) {
+          const tab = tree.root.findByProps({ testID: `weekly-agenda-tab-${source}` });
+          expect(tab.findByProps({ testID: `calendar-agenda-count-${source}` }).props.children).toBe('1');
+        }
+        expect(tree.root.findAllByProps({ testID: 'calendar-agenda-count-gmail' })).toHaveLength(0);
         expect(tree.root.findAllByProps({ testID: 'illustration-planner-event-2026-12-10-next-week' })).toHaveLength(0);
         const select = (tab: string) => act(() =>
           tree.root.findByProps({ testID: `weekly-agenda-tab-${tab}`, accessibilityRole: 'tab' }).props.onPress());

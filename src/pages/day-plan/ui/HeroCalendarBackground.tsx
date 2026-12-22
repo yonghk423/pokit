@@ -12,6 +12,7 @@ import { updateCalendarWidget } from '../model/calendarWidgetSnapshot';
 import { CompactCalendarWidgetSync } from './CompactCalendarWidgetSync';
 import { useCanvasEventDates } from '../model/heroCanvasEvents';
 import { useDeviceEvents } from '@features/apple-calendar/useDeviceEvents';
+import { buildWeekCalendarRow } from '@entities/day-plan/lib/workStudySchedule';
 import { calendarDaySections } from '@features/apple-calendar/calendarDates';
 import { useTranslation } from '@shared/lib/i18n';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -213,7 +214,10 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   };
   const agendaSummaryTheme = photoSummaryThemes[design] ?? colorCalendar(design);
   const rangeControls = planner && { ...planner, agendaCollapsed, onToggleAgenda: toggleAgenda, agendaTheme, agendaSummaryTheme, agendaActionsTheme: { paper, ink, rule, accent }, layoutKey, onQuickEditorActive,
-    linkedAgendaLoading: agendaSource.loading, calendarIntro: agendaVisible ? calendarIntro : undefined };
+    linkedAgendaLoading: agendaSource.loading,
+    googleWeekStart: agendaSource.googleConnected && !agendaSource.error
+      ? buildWeekCalendarRow(date)[0].getTime() : undefined,
+    calendarIntro: agendaVisible ? calendarIntro : undefined };
   // Non-illustrated papers extend 24pt below the shell. Measure tab clearance
   // from the shell edge even when the opening hint is dismissed.
   const paperBleed = illustrated || basicCream ? 0 : 24;

@@ -1,5 +1,6 @@
 import { t } from '@shared/lib/i18n';
 import { googleSdk as sdk } from '../googleSignin';
+import { restoreGoogleSession } from '../googleSession';
 import { loadHeroOriginalPhotoLibrary } from '../../pages/day-plan/lib/heroOriginalPhoto';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -24,14 +25,14 @@ export async function connectDrive() {
 export async function restoreDriveConnection(): Promise<string | null> {
   const google = sdk();
   if (!google.hasPreviousSignIn()) return null;
-  const result = await google.signInSilently();
+  const result = await restoreGoogleSession();
   return result.type === 'success' && result.data.scopes.includes(SCOPE) ? result.data.user.email : null;
 }
 export async function disconnectDrive() { await sdk().signOut(); }
 export function driveEmail() { try { const user = sdk().getCurrentUser(); return user?.scopes.includes(SCOPE) ? user.user.email : null; } catch { return null; } }
 async function token() {
   const google = sdk();
-  if (!google.getCurrentUser()) { const result = await google.signInSilently(); if (result.type !== 'success') throw new Error(t('drive.backup.connectFirst')); }
+  if (!google.getCurrentUser()) { const result = await restoreGoogleSession(); if (result.type !== 'success') throw new Error(t('drive.backup.connectFirst')); }
   return (await google.getTokens()).accessToken;
 }
 async function request(url: string, init: RequestInit = {}, allowNotFound = false): Promise<Response> {
