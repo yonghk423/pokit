@@ -5,7 +5,7 @@ import { DateInk } from './CalendarRangePlans';
 import { CalendarEventDot } from './CalendarEventDot';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { installedPaper } from '../lib/calendarStoreDownload';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Animated, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Rect, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { type PremiumPaper, premiumPapers, isRaisedCalendar } from '../model/premiumCalendarPapers';
@@ -65,7 +65,7 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
   const soft = design === 'soft-mint' || design === 'mint-planner' || vivid;
   const spiral = design === 'spiral-plan';
   const ivory = design === 'ivory-paper';
-  const [rangeStart, setRangeStart] = useState<string | null>(null);
+  const todayKey = getLocalDateKey(today);
   const grouped = groupCalendarDiaries(diaries);
   const MonthText = miniature || widgetSize ? Text : ThemedText;
   const offset = (new Date(month.getFullYear(), month.getMonth(), 1, 12).getDay() + 6) % 7;
@@ -147,8 +147,8 @@ export function PremiumCalendarPaper({ agendaControl, renderRange, viewportHeigh
             const key = getLocalDateKey(day);
             const current = day.getMonth() === month.getMonth();
             const thumbnail = grouped.get(key)?.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri;
-            const active = key === getLocalDateKey(today) || key === rangeStart;
-            return <Pressable key={key} disabled={miniature} accessibilityLabel={key} onPress={() => { tapHaptic('select'); setRangeStart(key); onSelectDate?.(key); }} style={{ width: '14.2857%', padding: 2 * s }}>
+            const active = key === todayKey;
+            return <Pressable key={key} disabled={miniature} accessibilityLabel={key} onPress={() => { tapHaptic('select'); onSelectDate?.(key); }} style={{ width: '14.2857%', padding: 2 * s }}>
               <View style={{ flex: 1, alignItems: 'center', backgroundColor: glass ? 'rgba(255,255,255,0.21)' : 'transparent', borderRadius: glass ? 5 * s : 0 }}>
                 {topDot && !miniature && <CalendarEventDot date={key} visible={eventDates.includes(key)} color="#A64C37" size={Math.min(4, 3 * s)} />}
                 <View style={{ alignSelf:"stretch", alignItems:"center", borderRadius: soft ? 5 * s : 20 * s, backgroundColor: active && soft ? navy ? '#456D94' : vivid ? activeDayBackground : '#65B99C' : 'transparent', paddingHorizontal: 3 * s }}>

@@ -164,7 +164,7 @@ export function HeroIllustrationCalendar(props: Props) {
 }
 
 /** Artwork, headers, dates, photos and hit areas share the same calibrated source coordinates. */
-function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, selectedDate = getLocalDateKey(today), diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME, hideArtwork = false, widget }: Props & { assets: CalendarAssets; hideArtwork?: boolean }) {
+function ArtworkCalendar({ assets, eventDates = [], width, height, month, today, selectedDate, diaries, onSelectDate, onMoveMonth, hideMonthHeading = false, themeId = DEFAULT_THEME, hideArtwork = false, widget }: Props & { assets: CalendarAssets; hideArtwork?: boolean }) {
   const layout = CALENDAR_ARTWORK_LAYOUTS[themeId] ?? CALENDAR_ARTWORK_LAYOUTS[DEFAULT_THEME];
   const title = calendarRegionFrame(layout.month, width, height);
   const weekdays = calendarRegionFrame(layout.weekdays, width, height);
@@ -177,6 +177,7 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
   const weekdaySize = Math.min(13, weekdays.height * .74, weekdays.width / 7 * .28);
   const grouped = groupCalendarDiaries(diaries);
   const events = new Set(eventDates);
+  const todayKey = getLocalDateKey(today);
   const widgetImageReady = useCalendarWidgetImageReady();
   const background = { uri: assets.background };
 
@@ -198,11 +199,11 @@ function ArtworkCalendar({ assets, eventDates = [], width, height, month, today,
       const key = getLocalDateKey(day);
       const records = grouped.get(key) ?? [];
       const artwork = records.flatMap(record => record.scenes).find(scene => scene.artworkUri)?.artworkUri;
-      const selected = key === selectedDate;
-      return <Pressable key={slot} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={`${key}${records.length ? translateUiText(", 기록 있음") : ''}${events.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : ''}`} accessibilityState={{ selected }} onPress={() => { tapHaptic('select'); onSelectDate(key); }} style={({ pressed }) => ({ position: 'absolute', ...frame, opacity: pressed ? .7 : 1 })}>
+      const isToday = key === todayKey;
+      return <Pressable key={slot} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={`${key}${records.length ? translateUiText(", 기록 있음") : ''}${events.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : ''}`} accessibilityState={{ selected: key === (selectedDate ?? todayKey) }} onPress={() => { tapHaptic('select'); onSelectDate(key); }} style={({ pressed }) => ({ position: 'absolute', ...frame, opacity: pressed ? .7 : 1 })}>
         <DateInk date={key} top={content.numberTop} height={content.numberHeight}/>
-        {selected && poster && <PosterCalendarDateMark appearance={poster} size={content.numberSize} top={content.numberTop - content.numberSize * .22} />}
-        <Text testID={`illustration-calendar-number-${key}`} pointerEvents="none" allowFontScaling={false} style={{ ...textContrast(ink), ...(artwork ? { textShadowColor: ink === '#FFF8E8' ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)', textShadowRadius: 2 } : {}), zIndex: 2, position: 'absolute', left: 0, top: content.numberTop, width: '100%', height: content.numberHeight, fontFamily: SERIF, textAlign: 'center', fontSize: content.numberSize, lineHeight: content.numberHeight, includeFontPadding: false, fontWeight: selected ? '700' : '400' }}>{day.getDate()}</Text>
+        {isToday && poster && <PosterCalendarDateMark appearance={poster} size={content.numberSize} top={content.numberTop - content.numberSize * .22} />}
+        <Text testID={`illustration-calendar-number-${key}`} pointerEvents="none" allowFontScaling={false} style={{ ...textContrast(ink), ...(artwork ? { textShadowColor: ink === '#FFF8E8' ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)', textShadowRadius: 2 } : {}), zIndex: 2, position: 'absolute', left: 0, top: content.numberTop, width: '100%', height: content.numberHeight, fontFamily: SERIF, textAlign: 'center', fontSize: content.numberSize, lineHeight: content.numberHeight, includeFontPadding: false, fontWeight: isToday ? '700' : '400' }}>{day.getDate()}</Text>
         {events.has(key) && poster ? <View pointerEvents="none" testID={`illustration-event-dot-${key}`} style={{ position: 'absolute', zIndex: 3, top: content.numberTop + content.numberHeight + 3, left: (frame.width - 3) / 2, width: 3, height: 3, borderRadius: 1.5, backgroundColor: poster.accent }} />
           : events.has(key) ? <View pointerEvents="none" testID={`illustration-event-ring-${key}`} style={{ position: 'absolute', zIndex: 3, top: content.numberTop - content.numberSize * .06, left: (frame.width - content.numberSize * 1.6) / 2, width: content.numberSize * 1.6, height: content.numberHeight + content.numberSize * .12, borderRadius: 50, borderWidth: 1.3, borderColor: ink === '#FFF8E8' ? '#FFD294' : '#9B3E25', transform: [{ rotate: '-8deg' }] }} /> : null}
         {artwork ? <View pointerEvents="none" testID={`illustration-calendar-polaroid-${key}`} style={{ position: 'absolute', left: (frame.width - content.photoWidth) / 2, top: content.photoTop, width: content.photoWidth, height: content.photoHeight, zIndex: 0, ...calendarPhotoFrame, padding: 0.75 }}>

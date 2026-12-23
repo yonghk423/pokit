@@ -1,3 +1,5 @@
+import { StyleSheet, View } from 'react-native';
+
 jest.mock('../lib/illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn() }));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: Object.assign(jest.fn(() => false), { getState: () => ({}) }),
@@ -85,6 +87,23 @@ it.each(['bold', 'grid', 'photo'] as const)('opens a date with one press in %s',
   act(() => tree.root.findByProps({ testID: 'calendar-paper-day-2026-11-09' }).props.onPress());
   expect(onSelectDate).toHaveBeenCalledWith('2026-11-09');
   act(() => tree.unmount());
+});
+
+it('opens a diary without creating a second highlight on the monthly paper', () => {
+  const onSelectDate = jest.fn();
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<CalendarPaper design="soft-mint" month={new Date(2026, 10, 1)} today={new Date(2026, 10, 12)} diaries={[]} onSelectDate={onSelectDate} />); });
+  try {
+    const cell = (date: string) => tree.root.findByProps({ accessibilityLabel: date });
+    const hasRing = (date: string) => cell(date).findAllByType(View).some(view =>
+      StyleSheet.flatten(view.props.style)?.borderWidth === 1);
+    act(() => cell('2026-11-13').props.onPress());
+    expect(onSelectDate).toHaveBeenCalledWith('2026-11-13');
+    expect(hasRing('2026-11-12')).toBe(true);
+    expect(hasRing('2026-11-13')).toBe(false);
+  } finally {
+    act(() => tree.unmount());
+  }
 });
 
 it('applies and persists the selected free design', () => {

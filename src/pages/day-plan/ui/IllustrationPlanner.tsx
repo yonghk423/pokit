@@ -324,14 +324,14 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
             const key = getLocalDateKey(day);
             const records = photos.get(key) ?? [];
             const photo = photoByDate.get(key);
-            const selected = key === focusKey;
+            const isToday = key === todayKey;
             const showMonth = !single && (day.getDate() === 1 || (key === keys[0] && day.getMonth() !== anchor.getMonth()));
             const dateLabel = key + (records.length ? translateUiText(", 기록 있음") : '') + (marked.has(key) ? translateUiText(", 이벤트 또는 연동 일정 있음") : '');
-            return <Pressable key={key} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected }}
+            return <Pressable key={key} testID={`illustration-calendar-day-${key}`} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected: key === focusKey }}
               onPress={() => openDate(key)} style={[styles.day, spaciousFourWeeks && { minHeight: rowHeight }, gridRule && !single && column > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: gridRule }]}>
-              <View style={[styles.dateSurface, { height: numberHeight }, selected && !posterDateStyle && styles.selectedDate, selected && winterCafe && { borderColor: winterCafeColors.accent, minWidth: numberHeight }]}>
-                {selected && posterDateStyle && <PosterCalendarDateMark appearance={posterDateStyle} size={dateSize} top={(numberHeight - dateSize * 1.6) / 2} />}
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: winterCafe && selected ? winterCafeColors.accent : dateInk(day), fontFamily: gridRule || winterCafe ? undefined : serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
+              <View style={[styles.dateSurface, { height: numberHeight }, isToday && !posterDateStyle && styles.today, isToday && winterCafe && { borderColor: winterCafeColors.accent, minWidth: numberHeight }]}>
+                {isToday && posterDateStyle && <PosterCalendarDateMark appearance={posterDateStyle} size={dateSize} top={(numberHeight - dateSize * 1.6) / 2} />}
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: winterCafe && isToday ? winterCafeColors.accent : dateInk(day), fontFamily: gridRule || winterCafe ? undefined : serif, fontSize: dateSize, ...(posterDateStyle ? { zIndex: 2 } : {}) }}>
                   {showMonth && <Text style={styles.monthMarker}>{months[day.getMonth()].slice(0, 3).toUpperCase()} </Text>}{day.getDate()}
                 </Text>
               </View>
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   singleWeek: { alignSelf: 'center', width: '45%' },
   day: { flex: 1, minWidth: 0, minHeight: 42, alignItems: 'center', paddingBottom: 2 },
   dateSurface: { justifyContent: 'center', borderRadius: 20, paddingHorizontal: 3, alignItems: 'center' },
-  selectedDate: { borderWidth: 1, borderColor: '#A35E49' },
+  today: { borderWidth: 1, borderColor: '#A35E49' },
   monthMarker: { fontFamily: serif, fontSize: 9 },
   dotSpace: { height: 7, justifyContent: 'center' },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#A35E49' },

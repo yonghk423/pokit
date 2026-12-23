@@ -89,7 +89,9 @@ it('keeps month arrows, period swipes and returning from a diary on the same sel
     act(() => calendar().onPreviousMonth());
     expectDate('2026-12-17');
     act(() => calendar().onSelectDate('2026-12-31'));
+    expect(tree.root.findByType(HeroCanvasNote).props.date).toBe('2026-12-31');
     act(() => tree.root.findByProps({ testID: 'comic-return-calendar' }).props.onPress());
+    expect(getLocalDateKey(calendar().date)).toBe('2026-12-03');
     expect(calendar().planner.selectedDate).toBe('2026-12-31');
     expect(getLocalDateKey(calendar().month)).toBe('2026-12-17');
     expect(calendar().planner.period).toBe(28);

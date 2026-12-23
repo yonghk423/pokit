@@ -8,6 +8,7 @@ import { finishCalendarIntroStep, initializeDiaryWritingGuide, markCalendarPanel
 import { useSyncExternalStore } from 'react';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { readCanvasEvents, saveCanvasEvents } from '../model/heroCanvasEvents';
+import { POSTER_COLLECTION_THEMES } from '../model/posterCollectionThemes';
 import { IllustrationPlanner } from './IllustrationPlanner';
 
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: () => false }));
@@ -37,6 +38,38 @@ jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 
 const previousAppState = AppState.currentState;
 afterEach(clearPokitLocalStorage);
+
+it.each([
+  ['village', { village: true, gridRule: '#ccc' }],
+  ['winter café', { winterCafe: true }],
+  ['poster', { posterDateStyle: POSTER_COLLECTION_THEMES[0] }],
+] as const)('keeps the %s date mark on today when another diary is opened', (_, theme) => {
+  const onSelectDate = jest.fn();
+  const anchor = new Date(2026, 11, 23, 12);
+  const calendar = (selectedDate: string, today = anchor) => <IllustrationPlanner {...theme}
+    anchor={anchor} today={today} width={350} ink="#222" diaries={[]} linkedEvents={[]}
+    onSelectDate={onSelectDate} controls={{ period: 7, selectedDate, onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }} />;
+  let tree!: ReactTestRenderer;
+  const day = (date: string) => tree.root.findByProps({ testID: `illustration-calendar-day-${date}` });
+  const marked = (date: string) => day(date).findAllByType(View).some(view =>
+    StyleSheet.flatten(view.props.style)?.borderWidth === 1
+  ) || day(date).findAllByProps({ testID: 'poster-calendar-selected-date' }).length > 0;
+  act(() => { tree = create(calendar('2026-12-23')); });
+  try {
+    act(() => day('2026-12-22').props.onPress());
+    expect(onSelectDate).toHaveBeenCalledWith('2026-12-22');
+    act(() => tree.update(calendar('2026-12-22')));
+    expect(marked('2026-12-23')).toBe(true);
+    expect(marked('2026-12-22')).toBe(false);
+    act(() => tree.update(calendar('2026-12-22', new Date(2026, 11, 24))));
+    expect(marked('2026-12-23')).toBe(false);
+    expect(marked('2026-12-24')).toBe(true);
+    act(() => tree.update(calendar('2026-12-22', new Date(2027, 0, 22))));
+    expect(marked('2026-12-22')).toBe(false);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
 
 it.each([
   ['village', { village: true, gridRule: '#ccc' }],

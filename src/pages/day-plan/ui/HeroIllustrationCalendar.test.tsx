@@ -150,10 +150,12 @@ it('renders a poster date mark and an event dot on the same tappable date', () =
   act(() => {
     tree = create(<HeroIllustrationCalendar themeId="poster-collection-02-greenhouse" width={320} height={568}
       bottomInset={100} month={new Date(2026, 11, 1)} today={new Date(2026, 11, 3)} diaries={[]}
-      eventDates={['2026-12-03']} onSelectDate={select} />);
+      selectedDate="2026-12-04" eventDates={['2026-12-03']} onSelectDate={select} />);
   });
   try {
-    expect(tree.root.findAllByProps({ testID: 'poster-calendar-selected-date' }).length).toBeGreaterThan(0);
+    const day = (date: string) => tree.root.findByProps({ testID: `illustration-calendar-day-${date}` });
+    expect(day('2026-12-03').findAllByProps({ testID: 'poster-calendar-selected-date' }).length).toBeGreaterThan(0);
+    expect(day('2026-12-04').findAllByProps({ testID: 'poster-calendar-selected-date' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'illustration-event-dot-2026-12-03' }).length).toBeGreaterThan(0);
     act(() => tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-12-03' })[0].props.onPress());
     expect(select).toHaveBeenCalledWith('2026-12-03');
