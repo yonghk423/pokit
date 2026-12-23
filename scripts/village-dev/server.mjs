@@ -50,6 +50,9 @@ if (!(await db.query("select position('data->''create''' in pg_get_functiondef('
 if (!(await db.query("select to_regclass('village_private.village_profiles_nickname_key') as existing")).rows[0].existing) {
   await db.exec(sql("20261223140000_village_unique_nickname"));
 }
+if (!(await db.query("select to_regclass('village_private.bookmarks') as existing")).rows[0].existing) {
+  await db.exec(sql("20261223143000_village_bookmarks"));
+}
 const server = createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {
