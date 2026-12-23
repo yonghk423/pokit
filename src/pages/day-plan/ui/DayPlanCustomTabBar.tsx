@@ -1,3 +1,5 @@
+import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { VILLAGE_PAPER_COLOR } from '@pages/pokit-story/config/villageTheme';
 import { WinterCafeLight } from './WinterCafeLight';
 import { WINTER_CAFE, winterCafeColors } from '../model/winterCafe';
 import { VillageArtwork } from './VillageArtwork';
@@ -18,8 +20,7 @@ import { Fragment, useCallback, useContext, useEffect, useMemo } from 'react';
 import { HeroPhotoEntryIcon } from './HeroPhotoEntryIcon';
 import { Image, LayoutChangeEvent, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, ReduceMotion } from 'react-native-reanimated';
-import type { PressableProps } from 'react-native';
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageSourcePropType, PressableProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
@@ -48,7 +49,7 @@ const TABS: TabDef[] = [
   { route: 'fixed-routines', icon: require('../../../../assets/tab-icons/routine.webp'), labelKey: 'tabs.routines' },
   { route: 'pokit-story', icon: require('../../../../assets/tab-icons/story-pen.png'), labelKey: 'tabs.story' },
   { route: 'library', labelKey: 'goalDetail.reading.searchBook' },
-  ...(__DEV__ ? [{ route: 'village', labelKey: 'tabs.calendar' as const }] : []),
+  ...(VILLAGE_ENABLED ? [{ route: 'village', labelKey: 'tabs.calendar' as const }] : []),
   { route: 'calendar', labelKey: 'tabs.calendar' },
 ];
 
@@ -58,14 +59,14 @@ function TabButton({ children, ...props }: PressableProps & { children: React.Re
   const scale = useSharedValue(1);
   const motion = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return <Pressable {...props}
-    onPressIn={event => { scale.value = withSpring(0.94, TAB_SPRING); props.onPressIn?.(event); }}
-    onPressOut={event => { scale.value = withSpring(1, TAB_SPRING); props.onPressOut?.(event); }}
+    onPressIn={event => { scale.set(withSpring(0.94, TAB_SPRING)); props.onPressIn?.(event); }}
+    onPressOut={event => { scale.set(withSpring(1, TAB_SPRING)); props.onPressOut?.(event); }}
   >
     <Animated.View style={motion}>{children}</Animated.View>
   </Pressable>;
 }
 
-export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
+export function DayPlanCustomTabBar({ state, navigation, descriptors }: BottomTabBarProps) {
   const calendarDesign = useHeroCalendarDesign();
   const theme = useDiaryTheme('tab');
   const selectedIllustration = isIllustrationCalendarDesign(calendarDesign) || !!freePhotoCalendar(calendarDesign);
@@ -137,6 +138,8 @@ export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
   }, [selectedSlot, itemWidth, indicatorX]);
   const indicatorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: indicatorX.value }] }));
 
+  const tabStyle = StyleSheet.flatten(descriptors[state.routes[state.index].key]?.options.tabBarStyle);
+  if (focusedRoute === 'village' && tabStyle && 'display' in tabStyle && tabStyle.display === 'none') return null;
   const village = calendarDesign === 'basic-cream' && calendarBackdrop && focusedRoute === 'index' && !characterPicker?.photoActive;
   const crateWidth = Math.min(48, Math.max(0, (width - slotCount * (itemWidth + 2) - 18) / 2 - 4));
   const overlay = illustrationMode && focusedRoute === 'calendar' || selectedIllustration && calendarBackdrop && focusedRoute === 'index';
@@ -144,7 +147,12 @@ export function DayPlanCustomTabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View
       onLayout={handleBarLayout}
-      style={[styles.outerWrap, overlay && { position: 'absolute', bottom: 0, left: 0, right: 0 }, { paddingBottom: safeBottom, backgroundColor: 'transparent', zIndex: 20, elevation: 20 }]}>
+      style={[styles.outerWrap, overlay && { position: 'absolute', bottom: 0, left: 0, right: 0 }, {
+        paddingBottom: safeBottom,
+        backgroundColor: focusedRoute === 'village' ? VILLAGE_PAPER_COLOR : 'transparent',
+        zIndex: 20,
+        elevation: 20,
+      }]}>
       {village && crateWidth >= 18 && <VillageArtwork part="crate" frame={{ left: 2, bottom: safeBottom + 8, width: crateWidth, height: crateWidth * 122 / 171 }} />}
       <View style={[styles.shell, winterCafe && { elevation: 0, shadowOpacity: 0 }]}>
         <View

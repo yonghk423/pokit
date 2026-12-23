@@ -1,13 +1,22 @@
+import { villageDeploymentCheck } from '@pages/pokit-story/config/villageDeployment';
+import type { LibrarySelection } from '@pages/pokit-story/config/librarySelection';
+import {
+  useVillageAccount,
+  hasPendingCleanup,
+  accountCopy,
+  deviceDrafts,
+} from '@pages/pokit-story/config/villageAccount';
+import { VillageBookPicker } from '@pages/pokit-story/ui/VillageBookPicker';
+import { draftStore } from '@pages/pokit-story/config/villageDrafts';
+import { SUPPORTED_APP_LOCALES, type AppLocale } from '@shared/lib/i18n/model/locale';
 import { Redirect, useIsFocused, useNavigation, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { uuid } from 'expo-modules-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
+  Linking,
   StyleSheet,
   Button,
-  FlatList,
-  Modal,
-  Pressable,
   Text,
   View,
 } from 'react-native';
@@ -23,71 +32,188 @@ import {
 } from '@entities/day-plan/lib/libraryBooks';
 import { localStorageClient as store } from '@shared/lib/storage/localStorageClient';
 import { useTranslation } from '@shared/lib/i18n';
-import { resolveVillageUrl } from '@pages/pokit-story/config/pokitStoryUrl';
+import { resolveVillageUrl, VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { VILLAGE_PAPER_COLOR } from '@pages/pokit-story/config/villageTheme';
 import {
+  isVillageBookUrl,
   publicBook,
   request,
   saveBook,
+  villageTransfer,
 } from '@pages/pokit-story/config/village';
 import {
   getHeroAiAuthClient,
   getHeroAiAccessToken,
 } from '@shared/lib/supabase/heroAiAuth';
 
+const languageKey = 'pokit:village:locale';
+const supportedLocale = (value: unknown) =>
+  SUPPORTED_APP_LOCALES.find((locale) => locale === value);
+
 export default function Village() {
-  const { locale } = useTranslation();
-  const [attempt, retry] = useState(0);
-  if (!__DEV__) return <Redirect href="/library" />;
+  const { locale: appLocale } = useTranslation();
+  const [preference, setPreference] = useState(() =>
+    supportedLocale(store.getItemRaw(languageKey)),
+  );
+  const locale = preference ?? appLocale;
+  const [showProgress, setShowProgress] = useState(true);
+  const [visits, setVisits] = useState([0]);
+  const nextVisit = useRef(0);
+  const navigation = useNavigation();
+  useEffect(() => navigation.addListener('blur', () => {
+    setVisits(current => current.length > 1 ? [current[0]] : current);
+  }), [navigation]);
+  const state = useVillageAccount((s) => s.status);
+  if (!VILLAGE_ENABLED) return <Redirect href="/library" />;
+  if (state !== 'active')
+    return (
+      <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: VILLAGE_PAPER_COLOR }}>
+        <Text style={{ textAlign: 'center' }}>
+          {accountCopy[locale][state]}
+        </Text>
+        {state === 'deleted' && (
+          <Button
+            title={accountCopy[locale].start}
+            onPress={() => useVillageAccount.setState({ status: 'active' })}
+          />
+        )}
+      </SafeAreaView>
+    );
   return (
-    <Visit
-      key={locale + attempt}
-      uri={resolveVillageUrl()}
-      locale={locale}
-      retry={() => retry((a) => a + 1)}
-    />
+    <View style={{ flex: 1, backgroundColor: VILLAGE_PAPER_COLOR }}>
+      {visits.map((id, index) => {
+        const pending = index === 1;
+        const retained = !pending && visits.length > 1;
+        return (
+          <View
+            key={`village:${appLocale}:${id}`}
+            style={[StyleSheet.absoluteFill, { zIndex: pending ? 0 : 1 }]}
+            pointerEvents={pending || retained ? 'none' : 'auto'}
+            accessibilityElementsHidden={pending}
+          >
+            <Visit
+              uri={resolveVillageUrl()}
+              locale={locale}
+              onLanguageChange={(next) => {
+                setPreference(next);
+                store.setItemRaw(languageKey, next);
+              }}
+              pending={pending}
+              retained={retained}
+              showProgress={!pending && showProgress}
+              setShowProgress={setShowProgress}
+              onReplacement={(success) => {
+                setVisits(current => current[1] === id
+                  ? [success ? id : current[0]]
+                  : current);
+              }}
+              retry={(replaceVisible) => {
+                const next = ++nextVisit.current;
+                setShowProgress(false);
+                setVisits(current => {
+                  if (current[0] !== id || current.length > 1) return current;
+                  return replaceVisible ? [id, next] : [next];
+                });
+              }}
+            />
+          </View>
+        );
+      })}
+    </View>
   );
 }
 function Visit({
   uri,
   locale,
+  onLanguageChange,
+  showProgress,
+  setShowProgress,
+  pending,
+  retained,
+  onReplacement,
   retry,
 }: {
   uri: string;
-  locale: string;
-  retry: () => void;
+  locale: AppLocale;
+  onLanguageChange: (locale: AppLocale) => void;
+  showProgress: boolean;
+  setShowProgress: (visible: boolean) => void;
+  pending: boolean;
+  retained: boolean;
+  onReplacement: (success: boolean) => void;
+  retry: (replaceVisible: boolean) => void;
 }) {
   const focused = useIsFocused();
   const navigation = useNavigation();
   const router = useRouter(),
     inset = useSafeAreaInsets();
   const web = useRef<WebView>(null);
+  const paintRequest = useRef<string | undefined>(undefined);
   const [viewId] = useState(() => uuid.v4());
-  const [month] = useState(() => {
+  const month = () => {
+    if (villageTransfer.month) return villageTransfer.month;
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  });
+  };
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
   const [progress, setProgress] = useState(0);
-  const [picker, setPicker] = useState<{ id: string; books: Book[] }>();
+  const [picker, setPicker] = useState<{
+    id: string;
+    books: LibrarySelection[];
+    reason: 'empty' | 'samples' | 'other';
+  }>();
   const loaded = useRef(false),
     started = useRef(false),
     active = useRef(false);
   const saving = useRef(false);
   const cache = useRef(new Map<string, string>());
 
-  const ko = locale === 'ko';
+  const [unavailable, tryAgain] = {
+    ko: ['마을에 연결할 수 없어요', '다시 시도'],
+    en: ['Village is unavailable', 'Retry'],
+    ja: ['Villageに接続できません', '再試行'],
+    'zh-TW': ['無法連線至 Village', '重試'],
+  }[locale];
+  const [editing, setEditing] = useState(false);
+  const owner = useRef('');
+  const renewing = useRef(false);
+  const canPullToRefresh = !retained && !pending && focused && status === 'ready' && !editing && !picker;
+  const drafts = useRef<ReturnType<typeof draftStore> | null>(null);
+  const saved = useRef(new Map<string, string>());
+  const selected = useRef('');
+  const editAccess = useRef<Promise<string> | null>(null);
+  async function ownedEdition(postId: string): Promise<string> {
+    const client = getHeroAiAuthClient();
+    const session = (await client.auth.getSession()).data.session;
+    if (session?.user.id !== owner.current) return '';
+    const { data, error } = await client.rpc('village_edit_edition', {
+      post_id: postId,
+    });
+    return !error && typeof data === 'string' ? data : '';
+  }
+  const handled = useRef(new Set<string>());
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: { display: editing && status === 'ready' ? 'none' : 'flex' },
+    });
+  }, [editing, status, navigation]);
+  useEffect(() => {
+    if (pending && status === 'error') onReplacement(false);
+  }, [pending, status, onReplacement]);
   const complete = progress === 100;
   useEffect(() => {
     if (status !== 'loading') return;
-    // Keep the timeout fixed across progress updates. Let the final fill finish before revealing the page.
-    const timer = setTimeout(
-      () => setStatus(complete ? 'ready' : 'error'),
-      complete ? 240 : 18000,
-    );
+    // The WebView can show placeholders while the session is still connecting.
+    const timer = setTimeout(() => setStatus('error'), 18000);
     return () => clearTimeout(timer);
-  }, [status, complete]);
+  }, [status]);
+  useEffect(() => {
+    if (!showProgress || !complete) return;
+    const timer = setTimeout(() => setShowProgress(false), 240);
+    return () => clearTimeout(timer);
+  }, [complete, showProgress, setShowProgress]);
   const send = useCallback(
     (action: string, id: string, payload: object) => {
       if (!loaded.current) return;
@@ -97,6 +223,8 @@ function Visit({
         requestId: id,
         payload,
       });
+      if (cache.current.size >= 80)
+        cache.current.delete(cache.current.keys().next().value!);
       cache.current.set(id, msg);
       web.current?.postMessage(msg);
     },
@@ -119,8 +247,44 @@ function Visit({
       }),
     [navigation, picker, send],
   );
+  const resume = useCallback(() => {
+    if (!active.current) return;
+    const selection = villageTransfer.compose;
+    if (selection) {
+      selected.current = selection.source + ':' + selection.book.itemId;
+      villageTransfer.compose = undefined;
+    }
+    send('resume', uuid.v4(), { selection, month: month() });
+  }, [send]);
+  const checkId = useRef<string | undefined>(undefined);
+  function refreshVillage() {
+    checkId.current = undefined;
+    if (!canPullToRefresh || saving.current || renewing.current || villageTransfer.compose) return;
+    retry(true);
+  }
+  const checkDeployment = useCallback(() => {
+    if (!active.current || !loaded.current || saving.current || renewing.current) return;
+    const id = uuid.v4();
+    checkId.current = id;
+    web.current?.injectJavaScript(villageDeploymentCheck(viewId, id));
+  }, [viewId]);
+  useEffect(() => {
+    if (!focused) return;
+    // The initial document already came from the server. Only check a retained tab.
+    if (!villageTransfer.compose) checkDeployment();
+    resume();
+    return () => { checkId.current = undefined; };
+  }, [focused, resume, checkDeployment]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && active.current && focused)
+        send('pause', uuid.v4(), {});
+    });
+    return () => sub.remove();
+  }, [focused, send]);
   function leave() {
-    router.replace('/library');
+    villageTransfer.compose = undefined;
+    router.navigate('/library');
   }
   async function receive(raw: string) {
     if (!loaded.current) return;
@@ -132,42 +296,52 @@ function Visit({
       web.current?.postMessage(old);
       return;
     }
-    if (action === 'ready') {
-      if (started.current) return;
+    if (action === 'ready' || action === 'renew') {
+      if (
+        action === 'ready'
+          ? started.current
+          : !active.current || renewing.current || !focused
+      )
+        return;
+      renewing.current = true;
       started.current = true;
+      if (action === 'ready' && payload.skeleton === true) setProgress(100);
       try {
-        let code: string;
-        if (
-          uri.startsWith('https:') ||
-          (__DEV__ && process.env.EXPO_PUBLIC_VILLAGE_LOCAL_AUTH === 'supabase')
-        ) {
-          await getHeroAiAccessToken();
-          const result = await getHeroAiAuthClient().rpc(
-            'issue_village_ticket',
-            { document_id: viewId },
-          );
-          if (result.error || typeof result.data !== 'string') throw Error();
-          code = result.data;
-        } else {
-          const storageKey = 'daylight.village.local-reader';
-          let identity = await SecureStore.getItemAsync(storageKey);
-          if (!identity) {
-            identity = uuid.v4();
-            await SecureStore.setItemAsync(storageKey, identity);
-          }
-          const ticket = await fetch('http://127.0.0.1:3117/ticket', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ identity, doc: viewId }),
-          });
-          if (!ticket.ok) throw Error();
-          code = await ticket.json();
+        if (await hasPendingCleanup()) {
+          useVillageAccount.setState({ status: 'cleanup' });
+          return;
         }
+        await getHeroAiAccessToken();
+        const client = getHeroAiAuthClient();
+        const session = (await client.auth.getSession()).data.session;
+        if (!session) throw Error();
+        const account = session.user.id;
+        const result = await client.rpc('issue_village_ticket', {
+          document_id: viewId,
+        });
+        if (result.error || typeof result.data !== 'string') throw Error();
+        const code = result.data;
         if (!loaded.current) return;
-        setProgress(92);
-        send('init', id, { code, locale, month, mode: 'feed' });
+        if (owner.current && account !== owner.current) throw Error();
+        owner.current = account;
+        if (action === 'renew') {
+          send('ticket', id, { code });
+          return;
+        }
+        drafts.current = draftStore(deviceDrafts, account, locale);
+        setProgress((current) => Math.max(current, 92));
+        send('init', id, {
+          code,
+          locale,
+          month: month(),
+          mode: 'feed',
+          features: ['support', 'draft', 'renew', 'reveal', 'editing', 'language'],
+        });
       } catch {
+        active.current = false;
         setStatus('error');
+      } finally {
+        renewing.current = false;
       }
       return;
     }
@@ -176,39 +350,146 @@ function Visit({
       setStatus('error');
       return;
     }
-    if (action === 'connected') {
-      active.current = true;
-      setProgress(100);
+    if (pending && action === 'connected') {
+      // The session can connect before React has committed the new feed.
+      paintRequest.current = id;
+      const painted = JSON.stringify({
+        type: 'daylight.notes.painted.v1', viewId, requestId: id, payload: {},
+      });
+      web.current?.injectJavaScript(`
+        (function waitForFeed() {
+          if (!document.querySelector('main[aria-busy="false"]')) {
+            requestAnimationFrame(waitForFeed);
+            return;
+          }
+          document.fonts.ready.then(() => requestAnimationFrame(() =>
+            requestAnimationFrame(() => window.ReactNativeWebView.postMessage(${JSON.stringify(painted)}))
+          ));
+        })(); true;
+      `);
       return;
     }
-    if (!focused || !active.current || picker || saving.current) return;
+    if (action === 'connected' || (pending && action === 'painted' && paintRequest.current === id)) {
+      if (pending) onReplacement(true);
+      active.current = true;
+      setStatus('ready');
+      setProgress(100);
+      resume();
+      return;
+    }
+    if (!active.current) return;
+    if (action === 'draft') {
+      if (handled.current.has(id)) return;
+      handled.current.add(id);
+      try {
+        const access = editAccess.current;
+        const edition = selected.current || (access && (await access));
+        if (
+          !drafts.current ||
+          !edition ||
+          payload.edition !== edition ||
+          access !== editAccess.current ||
+          !active.current
+        )
+          throw Error();
+        const value = await drafts.current(
+          edition,
+          payload.operation,
+          payload.value,
+        );
+        send('draftResult', id, { result: 'ok', value });
+      } catch {
+        send('draftResult', id, { result: 'storage_error' });
+      } finally {
+        handled.current.delete(id);
+      }
+      return;
+    }
+    if (!focused || picker) return;
+    if (action === 'refresh') {
+      if (id !== checkId.current) return;
+      refreshVillage();
+      return;
+    }
+    if (action === 'language') {
+      const next = supportedLocale(payload.locale);
+      if (next && next !== locale) onLanguageChange(next);
+      return;
+    }
+    if (saving.current) return;
+    if (action === 'support') {
+      await Linking.openURL('mailto:pokit.app.help@gmail.com').catch(
+        () => undefined,
+      );
+      return;
+    }
+    if (action === 'editing') {
+      // Keep an open draft in its original language when only the UI changes.
+      if (payload.open === true)
+        drafts.current = draftStore(deviceDrafts, owner.current, locale);
+      if (
+        payload.open === true &&
+        /^[1-9]\d{0,18}$/.test(payload.postId) &&
+        typeof payload.edition === 'string'
+      ) {
+        if (selected.current !== payload.edition) {
+          selected.current = '';
+          editAccess.current = ownedEdition(payload.postId).catch(() => '');
+        }
+      }
+      if (!payload.open) {
+        selected.current = '';
+        editAccess.current = null;
+      }
+      setEditing(payload.open === true);
+      return;
+    }
+    if (action === 'reveal') {
+      const book = saved.current.get(payload.requestId);
+      if (book) {
+        villageTransfer.reveal = book;
+        leave();
+      }
+      return;
+    }
     if (action === 'pick') {
-      const books = store.getJson<Book[]>(key);
+      const stored = store.getJson<Book[]>(key);
+      const books = Array.isArray(stored) ? stored : [];
+      const selections = books.flatMap((book) => {
+        const selection = book && publicBook(book);
+        return selection ? [selection] : [];
+      });
       setPicker({
         id,
-        books: Array.isArray(books)
-          ? books.filter((b) => b && publicBook(b))
-          : [],
+        books: selections,
+        reason: !books.length
+          ? 'empty'
+          : books.every((book) => book?.id?.startsWith?.('mock-book:'))
+            ? 'samples'
+            : 'other',
       });
     } else if (action === 'save') {
       saving.current = true;
       const result = await saveBook(
         payload,
-        month,
+        month(),
         () => store.getItemRaw(key),
         (value) => store.setItemConfirmed(key, value),
       );
       saving.current = false;
+      if (result === 'added' || result === 'exists')
+        saved.current.set(id, payload.source + ':' + payload.book.itemId);
       send('saved', id, { result });
     } else if (action === 'close') leave();
   }
-  function finish(book?: Book) {
+  function finish(selection?: LibrarySelection) {
+    if (selection) selected.current = selection.source + ':' + selection.book.itemId;
     if (picker)
       send(
         'picked',
         picker.id,
-        book
-          ? { result: 'selected', selection: publicBook(book) }
+        selection
+          ? { result: 'selected', selection }
           : { result: 'cancelled' },
       );
     setPicker(undefined);
@@ -218,16 +499,15 @@ function Visit({
       style={{
         flex: 1,
         paddingTop: inset.top,
-        paddingBottom: inset.bottom + 76,
-        backgroundColor: '#faf7ef',
+        // The tab bar occupies its own row and already includes the safe area.
+        paddingBottom: editing && status === 'ready' ? inset.bottom : 0,
+        backgroundColor: VILLAGE_PAPER_COLOR,
       }}
     >
       {status === 'error' ? (
         <View style={{ marginTop: 100 }}>
-          <Text style={{ textAlign: 'center' }}>
-            {ko ? '마을에 연결할 수 없어요' : 'Village is unavailable'}
-          </Text>
-          <Button title={ko ? '다시 시도' : 'Retry'} onPress={retry} />
+          <Text style={{ textAlign: 'center' }}>{unavailable}</Text>
+          <Button title={tryAgain} onPress={() => retry(false)} />
         </View>
       ) : (
         <>
@@ -239,12 +519,27 @@ function Visit({
             thirdPartyCookiesEnabled={false}
             allowsLinkPreview={false}
             javaScriptCanOpenWindowsAutomatically={false}
-            style={{ backgroundColor: '#faf7ef' }}
+            containerStyle={{ backgroundColor: VILLAGE_PAPER_COLOR }}
+            style={{ backgroundColor: VILLAGE_PAPER_COLOR }}
             originWhitelist={['*']}
             onOpenWindow={() => {}}
-            onShouldStartLoadWithRequest={(r) =>
-              r.url === uri && r.isTopFrame && !started.current
-            }
+            pullToRefreshEnabled={canPullToRefresh}
+            onShouldStartLoadWithRequest={(request) => {
+              if (!request.isTopFrame) return false;
+              if (request.url !== uri) {
+                if (
+                  request.navigationType === 'click' && focused && active.current &&
+                  !picker && !pending && !retained && isVillageBookUrl(request.url)
+                ) {
+                  void Linking.openURL(request.url).catch(() => undefined);
+                }
+                return false;
+              }
+              if (!started.current) return true;
+              // A reload needs a new view ID and session ticket.
+              if (request.navigationType === 'reload') refreshVillage();
+              return false;
+            }}
             onLoadProgress={({ nativeEvent }) => {
               if (!loaded.current) {
                 const next = Math.round(nativeEvent.progress * 80);
@@ -273,43 +568,34 @@ function Visit({
               if (e.url === uri) void receive(e.data);
             }}
           />
-          {status === 'loading' && (
+          {showProgress && (
             <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-              <PokitStoryWebViewProgressLoader library pastel progress={progress} />
+              <PokitStoryWebViewProgressLoader
+                backgroundColor={VILLAGE_PAPER_COLOR}
+                colorScheme="light"
+                library
+                pastel
+                progress={progress}
+              />
             </View>
           )}
         </>
       )}
-      <Modal
-        visible={!!picker}
-        presentationStyle="pageSheet"
-        onRequestClose={() => finish()}
-      >
-        <SafeAreaView style={{ flex: 1, padding: 20 }}>
-          <Button title={ko ? '취소' : 'Cancel'} onPress={() => finish()} />
-          <FlatList
-            data={picker?.books ?? []}
-            keyExtractor={(b) => b.id}
-            ListEmptyComponent={
-              <Text>
-                {ko
-                  ? '서재에 YES24 또는 Apple Books 책을 먼저 담아 주세요.'
-                  : 'Add a YES24 or Apple Books title in Library first.'}
-              </Text>
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="button"
-                style={{ paddingVertical: 18 }}
-                onPress={() => finish(item)}
-              >
-                <Text style={{ fontSize: 18 }}>{item.title}</Text>
-                <Text>{item.author}</Text>
-              </Pressable>
-            )}
-          />
-        </SafeAreaView>
-      </Modal>
+      {picker && (
+        <VillageBookPicker
+          books={picker.books}
+          reason={picker.reason}
+          locale={locale}
+          onClose={() => finish()}
+          onSelect={finish}
+          onSearch={() => {
+            finish();
+            villageTransfer.search = true;
+            villageTransfer.searchLocale = locale;
+            leave();
+          }}
+        />
+      )}
     </View>
   );
 }

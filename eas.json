@@ -20,6 +20,7 @@
     "production": {
       "environment": "production",
       "env": {
+        "EXPO_PUBLIC_VILLAGE_ENABLED": "1",
         "EXPO_PUBLIC_REVENUECAT_ENABLED": "true",
         "EXPO_PUBLIC_DOWNLOAD_ENVIRONMENT": "Production"
       },

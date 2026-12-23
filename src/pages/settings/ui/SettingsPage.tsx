@@ -1,3 +1,5 @@
+import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { accountCopy, deleteMyDaylightAccount, useVillageAccount } from '@pages/pokit-story/config/villageAccount';
 import { Image } from 'expo-image';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { AssistantReminderSection } from './AssistantReminderSection';
@@ -129,6 +131,25 @@ export function SettingsPage() {
   const [hasUnreadAnnouncements, setHasUnreadAnnouncements] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const locale = useAppLocaleStore((s) => s.locale);
+  const account = accountCopy[locale];
+  const deletingAccount = useVillageAccount(state => state.status === 'deleting');
+  function confirmAccountDeletion() {
+    Alert.alert(account.confirm, account.body, [
+      { text: t('common.cancel', locale), style: 'cancel' },
+      {
+        text: account.label,
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const result = await deleteMyDaylightAccount();
+            Alert.alert(account[result]);
+          } catch {
+            Alert.alert(account.failed);
+          }
+        },
+      },
+    ]);
+  }
   const appearanceMode = useAppearanceStore((s) => s.mode);
   const appearanceLabel =
     appearanceMode === 'dark' ? t('settings.appearance.dark', locale) : t('settings.appearance.light', locale);
@@ -642,6 +663,15 @@ export function SettingsPage() {
               </View>
               <IconSymbol name="chevron.right" size={14} color={p.chevron} />
             </Pressable>
+            {VILLAGE_ENABLED && <Pressable accessibilityRole="button" disabled={deletingAccount}
+              style={[chrome.item, { borderTopColor: p.border }]} onPress={confirmAccountDeletion}>
+              <View style={chrome.itemTextWrap}>
+                <ThemedText style={[chrome.itemTitle, { color: isDark ? '#ffb7b1' : '#9c3b39' }]}>
+                  {deletingAccount ? account.deleting : account.label}
+                </ThemedText>
+                <ThemedText style={[chrome.itemDesc, { color: p.desc }]}>{account.desc}</ThemedText>
+              </View>
+            </Pressable>}
             <Pressable
               style={[chrome.item, styles.infoItem, { borderTopColor: p.border }]}
               onPress={tap(() => router.push('/release-notes'))}

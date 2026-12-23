@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { AppLocale } from '@shared/lib/i18n';
 
 /** POKIT 공식 웹사이트 (WebView 탭 기본 오리진) */
@@ -17,8 +18,13 @@ export function resolveDaylightLibraryUrl(locale: AppLocale): string {
   return `${POKIT_STORY_URL}/${locale}/app/library?pokit_app=1`;
 }
 
+export const VILLAGE_PROJECT_URL = 'https://wvvtyaxsedpqiscogrwk.supabase.co';
+export const VILLAGE_ENABLED = Platform.OS === 'ios' && (
+  process.env.EXPO_PUBLIC_VILLAGE_ENABLED !== '0' &&
+  process.env.EXPO_PUBLIC_SUPABASE_URL === VILLAGE_PROJECT_URL &&
+  !!process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+);
+
 export function resolveVillageUrl() {
-  const origin = process.env.EXPO_PUBLIC_VILLAGE_ORIGIN || 'http://localhost:3107';
-  if (origin !== 'http://localhost:3107' && origin !== POKIT_STORY_URL) throw new Error('Invalid Village origin');
-  return origin + '/app/village';
+  return POKIT_STORY_URL + '/app/village';
 }

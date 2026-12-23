@@ -58,3 +58,7 @@ verify_jwt = false
 [functions.pokit-workspace]
 # Only the dedicated web token, chat relay key or signed Slack events are accepted.
 verify_jwt = false
+
+[functions.village-gateway]
+# The function verifies the Vercel production workload JWT against the team's JWKS.
+verify_jwt = false

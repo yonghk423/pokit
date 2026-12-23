@@ -1,6 +1,6 @@
 # 한 줄 추천 · 앱과 pokit-web 연동 명세
 
-**설계 제안 1.2 · iOS 전용** · [화면·카피·운영 시나리오](../product/daylight-library-recommendations.md) · 구현 및 배포 전
+**설계 및 검증 1.4 · iOS 전용** · [화면·카피·운영 시나리오](../product/daylight-library-recommendations.md) · [4단계 운영 환경·실기기 검증과 인계](daylight-village-stage4.md)
 
 **하단 탭 확정** · Diary → Library → **Village** → Store. Library는 개인 서재, Village는 독자들의 한 줄 추천을 보여 준다. 탭 바는 앱이 그리고 웹뷰는 Village의 본문만 표시한다.
 
@@ -42,6 +42,7 @@
 | 동작 | 보내는 쪽 | 허용 필드와 결과 |
 | --- | --- | --- |
 | `ready` → `init` | 웹 → 앱 → 웹 | 버전과 지원 기능 확인. 앱은 입장 코드, 언어, 기준 월, `feed` 또는 `compose`, 필요 시 선택 도서 1권만 전달한다. |
+| `language` | 웹 → 앱 | `init.features`에 `language`가 있으면 지구본에서 선택한 `locale`을 전달한다. 앱은 `ko`, `en`, `ja`, `zh-TW` 중 한 값만 Village 전용으로 저장하고 책 선택과 검색에 적용한다. 열린 초안은 작성을 시작한 언어에 계속 저장한다. |
 | `renew` → `ticket` | 웹 → 앱 → 웹 | 세션 만료 시 일회용 코드 재발급. 동시에 한 건만 진행한다. |
 | `pick` → `picked` | 웹 → 앱 → 웹 | Village 위에 네이티브 선택 화면을 연다. 사용자가 직접 고른 한 권 또는 `cancelled`만 반환한다. |
 | `save` → `saved` | 웹 → 앱 → 웹 | 사용자가 누른 공개 카드의 검증된 도서 정보. 앱은 출처와 ID를 재검사해 `added`, `exists`, `invalid`, `storage_error` 중 하나를 돌려준다. |
@@ -137,8 +138,8 @@
 ### 1단계 연결 검증
 
 - 앱과 웹 공통 경로는 `/app/village`다. 앱은 짧은 입장권과 언어, 기준 월을 init으로 전달한다. 일반 브라우저는 공개 목록만 읽는다. 앱 탭은 처음 열 때 웹뷰를 만들고 Library 왕복 시 기존 문서를 유지한다.
-- 기본 개발 모드는 `scripts/village-dev`에서 `npm ci` 후 `npm start`를 실행한다. 이 서버는 127.0.0.1:3117의 테스트 전용 PostgreSQL 호환 환경이다. pokit-web은 `node_modules/.bin/next dev -H localhost -p 3107`으로 실행한다. 기본 iOS 주소는 시뮬레이터용이다.
-- 실제 Supabase 인증 테스트에는 운영과 격리한 로컬 프로젝트를 사용한다. 익명 로그인을 켜고 API 주소를 `http://127.0.0.1:56321`로 지정한다. 이 프로젝트에만 village_bridge와 village_posts SQL을 순서대로 적용한다. 앱은 EXPO_PUBLIC_VILLAGE_LOCAL_AUTH=supabase 및 해당 로컬 프로젝트의 EXPO_PUBLIC_SUPABASE_URL과 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY를 사용한다. 웹과 테스트 프로세스는 VILLAGE_LOCAL_AUTH=supabase, VILLAGE_SUPABASE_URL, VILLAGE_SUPABASE_PUBLISHABLE_KEY를 같은 프로젝트로 맞춘다. 실제 기기에서는 localhost가 기기 자체를 가리키므로 개발용 연결 경로가 필요하다.
+- iOS 앱은 개발 빌드와 출시 빌드에서 모두 `https://www.pokitstory.com/app/village`와 Daylight 운영 Supabase를 사용한다. 로컬 주소를 사용하는 환경변수로 앱의 Village 연결 경로를 바꿀 수 없다.
+- 웹 및 API의 격리 테스트는 `scripts/village-dev`에서 `npm ci` 후 `npm start`를 실행하고, pokit-web에서 `node_modules/.bin/next dev -H localhost -p 3107`을 실행한다. 실제 Supabase 인증 테스트는 격리한 프로젝트의 API 주소 `http://127.0.0.1:56321`을 웹과 테스트 프로세스의 VILLAGE_SUPABASE_URL에 설정하고, VILLAGE_LOCAL_AUTH=supabase 및 해당 VILLAGE_SUPABASE_PUBLISHABLE_KEY를 사용한다. 이 프로젝트에만 village_bridge, village_posts, village_read_write, village_safety, village_rollout 마이그레이션을 순서대로 적용한다.
 - 앱에서 `node_modules/.bin/jest --runInBand src/pages/pokit-story/config/village.test.ts`, 웹에서 `node tests/village-bridge.mjs`를 실행한다. 두 저장소의 village.contract.json은 동일하게 유지한다. 브라우저 테스트는 임시 추천 두 건을 넣고 테스트 종료 시 해당 계정의 테스트 글만 지운다. 실제 기기에서 담기는 활성 서재에 반영되므로 별도 테스트 데이터로 확인한다.
 - 운영 앱의 공개 전에는 비공개 배포 주소, 운영 설정, 만료·재진입, 신고와 운영자 대응, 공개 동의를 별도로 점검한다. 로컬 테스트 통과만으로 운영 서비스를 활성화하지 않는다.
 
@@ -156,3 +157,55 @@ iPhone 16 Pro에 기존 앱과 분리한 개발 서명 앱을 설치해 Village 
 | 회귀 검사 | 인증·저장소·메시지 25개, 기존 독서 기록·서재·공유·검색 관련 35개 통과. 양쪽 TypeScript 검사와 iOS Debug 빌드 통과. |
 
 USB IPv6 주소 형식에 맞추기 위해 검증용 Expo 개발 런처를 한시적으로 수정하고 빌드 후 원본을 복원했다. 임시 앱은 제거했고 로컬 Supabase와 USB 경로는 중지했다. 운영 Supabase 변경, 웹 배포, TestFlight 배포는 하지 않았다. 전체 출시 앱의 테마별 실제 터치·VoiceOver 및 운영 HTTPS 환경 검사는 이 결과에 포함되지 않는다.
+
+### 2026-12-22 · 2단계 게시와 읽기
+
+iOS 개발 앱과 기존 pokit-web의 `/app/village`를 연결했다. 개발 앱에서는 하단 탭이나 서재 책 상세에서 시작한다. 일반 브라우저는 공개 글과 공감 수를 읽고 App Store로 이동할 수 있다. 앱은 기존 익명 계정으로 참여한다. 4개 언어에 같은 원문 목록을 제공하며 번역본을 자동으로 연결하지 않는다.
+
+#### 실제 구현 계약
+
+- 위의 API별 경로는 설계안이다. 1단계의 `POST /api/library-notes/v1/session`과 `GET /api/library-notes/v1/posts`를 유지한다. 세션 응답에는 첫 목록과 프로필이 포함된다. 공개 GET은 개인화 필드를 제거한다. 앱은 같은 posts 주소에 POST로 `list`, `lookup`, `publish`, `edit`, `heart`, `remove`, `rename`, `status`를 요청한다. 화면 식별자, 전용 쿠키, CSRF 값과 요청 출처를 검사한다. 권한과 소유권은 Postgres 함수에서 검사한다.
+- 첫 게시 시 추천과 함께 프로필과 공개 동의 버전 1을 저장한다. 동의 전 테스트 글은 공개 대상에서 제외한다. 입력은 웹과 Next 서버에서 같은 문자 단위로 센다. 게시·수정·삭제·공감의 요청 키는 사용자와 작업별로 24시간 동안 재사용하며 다음 쓰기에서 만료 기록을 정리한다. 목록은 생성 시각과 ID로 최신 20개씩 반환한다. 직접 더 보거나 목록을 선택할 때 갱신한다.
+- YES24의 상세 조회와 Apple Books의 국가별 ebook 조회 결과로 도서 정보를 확정한다. 표지 공개 조건을 검토하기 전이라 공개 카드에는 제목을 표시한다. 개인 서재의 기존 책은 해당 판본을 다시 담아도 월과 감상문을 바꾸지 않는다. 담기에 성공한 요청으로만 상세를 열 수 있다.
+- 추천 초안은 계정·표시 언어·판본별로 iOS 기기 전용 키체인에 저장한다. 입력을 멈춘 뒤 1초, 화면 이탈, 전송 직전에 저장한다. 게시 확인이나 버리기 때 삭제한다. 7일이 지난 초안은 다음 초안 접근 때 정리한다. 내 글 카드에서 바로 수정하면 앱이 `village_edit_edition`으로 소유권과 판본을 확인한다.
+- 개발용 PGlite는 `scripts/village-dev/server.mjs`가 마이그레이션과 로컬 전용 설정을 준비한다. 실제 Supabase 테스트는 로컬 전용 난수를 생성해 Next 서버의 `VILLAGE_SERVICE_KEY` 환경변수로만 전달한다. 로컬 DB 관리 연결로 `village_private.backend.digest`에 이 값의 SHA-256 바이트를 한 행 넣는다. 클라이언트 번들, 앱, Git이나 로그에 원문을 두지 않는다. 이 값이 없으면 웹 요청은 거부된다. 운영 프로젝트에는 적용하지 않았다.
+
+#### 검증 기록
+
+| 환경 | 확인한 결과 |
+| --- | --- |
+| 격리한 Supabase와 PGlite | 두 환경 모두 pokit-web의 `node tests/village-bridge.mjs`, `node tests/village-stage2.mjs` 통과. 실제 YES24 설국 252513과 Apple Books 미국 Bad Feminist 731597025로 확인했다. |
+| 익명 독자 두 명 | 첫 게시 동의, 닉네임 변경, 미리보기, 중복 판본, 수정 버전 충돌, 타인 수정·삭제 거부, 자기 공감 거부, 공감 재전송과 취소, 삭제된 글의 공감 거부를 확인했다. |
+| 장애와 경계 | 웹뷰 브리지를 모의한 Chromium에서 문서 재생성 후 초안 복구, 게시 응답 유실 후 한 건만 등록, 쿠키 제거 후 세션 한 번 갱신, 공감 실패 복원과 저장 실패 재시도, 320px 작성 화면과 4개 언어를 확인했다. 앱 구성요소 테스트에서 기기 저장소를 모의해 초안 재진입과 만료, 허용한 판본만 복원, 담은 책 열기를 확인했다. |
+| PostgreSQL | 같은 시각 글 23건이 20개와 3개로 구분됐다. 서버 전용 값이 없는 직접 호출을 거부했다. 본인과 다른 계정의 수정용 판본 조회 결과가 분리됐다. |
+| iOS 시뮬레이터 | iPhone 18 Pro에서 재시작 후 두 원문 추천과 탭을 확인했다. 탭 위의 이중 여백을 제거했다. [검증 화면](../../output/village/ios-stage2.png). 로컬 테스트 글은 정리했다. |
+| 정적 검사와 회귀 | 양쪽 TypeScript 검사, Village 전용 ESLint와 웹 변경부 검사 통과. 앱 17개 묶음의 76개 테스트 통과. 기존 서재와 공통 탭 파일의 린트 오류는 HEAD 대비 13개에서 12개로 감소했고 신규 규칙 위반은 없다. |
+
+앱에서 검증에 사용한 명령은 다음과 같다. 기존 다이어리 테스트에서 불러오는 RevenueCat ESM도 변환하도록 실행 옵션을 줬다.
+
+```sh
+node_modules/.bin/jest --runInBand 'village|library|heroAiAuth|heroAiSecureStorage|localStorageClient|pokitStoryUrl' --transformIgnorePatterns='/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@revenuecat))'
+```
+
+이번 단계에 실물 iPhone의 강제 종료 후 복구·VoiceOver 재검증은 포함하지 않았다. 신고·차단·공개 활동 삭제·이용량 제한·점검과 운영자 도구는 3단계, 운영 배포와 TestFlight는 4단계로 남아 있다.
+
+### 2026-12-23 · 3단계 운영과 권리 보호
+
+> **현재 화면** · ‘전체’와 ‘내 추천’에서 본인 글의 더보기를 열면 수정하거나 확인 후 삭제할 수 있다. 서재의 책은 유지된다. 다른 독자의 글에는 숨기기와 작성자 차단만 표시한다. 글·닉네임 신고 메뉴는 제거했다. 가입 시 규칙 안내와 기존 차단 및 활동 기록은 유지된다. ‘내 추천’ 하단의 이용 규칙과 개인정보, 차단한 독자, 내 공개 활동 삭제 메뉴는 제거했으며 앱에서 차단 해제와 공개 활동 일괄 삭제는 제공하지 않는다. 아래 표와 화면은 변경 전 검증 기록이다.
+
+[운영 절차](daylight-village-operations.md) · [iOS 시뮬레이터](../../output/village/ios-stage3.png) · [신고·차단](../../output/village/safety-menu.png) · [차단 목록](../../output/village/blocks.png) · [공개 활동 삭제](../../output/village/activity.png)
+
+| 이용 위치 | 검증한 동작 |
+| --- | --- |
+| 다른 사람의 카드 → 더보기 | 글과 닉네임을 따로 신고한다. 사유는 개인정보·위협·괴롭힘·광고·기타 중 하나다. 신고와 숨김을 함께 처리한다. 같은 독자가 같은 글과 대상 유형을 다시 신고해도 중복되지 않는다. 숨기기만 선택하면 신고가 등록되지 않는다. |
+| 작성자 차단 → 내 추천 → 차단한 독자 | 닉네임이 같아도 작성자를 구분한다. 현재 목록과 다음 조회에서 차단한 작성자의 글을 제외한다. 해제 후 직접 숨겼거나 신고한 글은 계속 숨겨진다. |
+| 내 추천 | 글이 없는 독자도 차단 해제, 이용 규칙, 개인정보, 문의, 공개 활동 삭제를 사용할 수 있다. 공개 활동 삭제 시 닉네임, 게시글, 공감, 재전송 기록, Village 입장권과 세션을 제거한다. 익명 계정, 차단, 비공개 기록과 초안은 유지한다. 삭제 후에는 기존 세션을 사용할 수 없다. |
+| iOS 개발 앱 → 설정 → 익명 계정 삭제 | 앱이 현재 익명 계정의 JWT로 직접 요청한다. 웹 메시지에는 전체 삭제 권한이 없다. Supabase 사용자 삭제 시 같은 계정에 연결된 데이터가 외래 키 규칙에 따라 함께 제거된다. 기기 안에서는 해당 독자의 언어별 추천 초안과 세션을 정리한다. 개인 서재, 일기와 구독은 건드리지 않는다. 남은 기기 정리는 설정에서 재시도한다. 계정이 없으면 새로 만들지 않는다. |
+| 일반 브라우저 | 공개된 글과 공감 수만 읽는다. 내부 사용자 ID, 앱의 작성자 구분값, 신고·차단 정보와 운영자 권한을 제공하지 않는다. |
+| 운영 권한 | 전용 DB 역할로 신고 대기열, 비공개·복구, 닉네임 제한, 작성 제한, 이력과 서비스 상태 전환을 시험했다. 일반 독자와 운영자는 신고 테이블에 직접 접근할 수 없다. |
+
+**검증 환경** · 격리한 Supabase Auth와 PostgreSQL, Next 개발 서버, Playwright Chromium, React Native 테스트, iOS 시뮬레이터와 로컬 PGlite를 사용했다. 1~3단계 웹 테스트, 앱 18개 묶음 81개 테스트, 두 프로젝트 TypeScript 검사와 Village 전용 린트가 통과했다. 공통 서재·탭 파일의 기존 린트 오류는 별도다.
+
+- 3단계 웹 테스트는 서로 다른 익명 계정 3개와 독립적인 운영자 역할을 사용한다. 320px에서 네 언어의 안전 메뉴와 문의 안내를 확인했다. 활동 삭제 확인·취소, 익명 계정 삭제와 기존 세션 거부, 읽기 전용과 전면 점검의 전환, 중복 신고와 차단 해제까지 포함한다.
+- SQL 검증은 트랜잭션을 되돌린다. 같은 독자가 분당 2건, 24시간 10건까지 게시하고 분당 30번까지 새 공감을 추가할 수 있는지 검사한다. 취소와 같은 상태의 재전송, 24시간 창 만료, 네트워크 한도, 차단 필터를 페이지 제한 전에 적용하는지, 30일·90일 정리와 다른 계정 보존을 확인한다.
+- 이 단계에서 전체 계정 삭제는 로컬 개발 환경만 허용한다. 실물 iPhone의 삭제 확인창·VoiceOver, 실제 배포 프록시와 서비스 담당자 운영, 법적 고지와 보관 기한 승인, TestFlight 검증과 서비스 공개는 4단계 전 점검 사항이다. 운영 프로젝트와 출시 앱은 변경하지 않았다.

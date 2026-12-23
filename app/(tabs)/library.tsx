@@ -1,3 +1,5 @@
+import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { publicBook, villageTransfer } from '@pages/pokit-story/config/village';
 import { LibraryReadingSummary, ProLabel, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
 import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
 import { LibraryReviewPaper, ReviewPaperButton } from '@pages/day-plan/ui/LibraryReviewPaper';
@@ -24,7 +26,7 @@ import { AppleBookPicker, type RecommendedAppleBook } from '@pages/pokit-story/u
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { LibraryPicker, type LibrarySelection } from '@pages/pokit-story/ui/LibraryPicker';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { useTranslation } from '@shared/lib/i18n';
+import { useTranslation, type AppLocale } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { controlIllustrationArtwork } from '@shared/ui/icon-symbol/controlIllustrationSources';
@@ -237,8 +239,10 @@ export default function Library() {
   const [books, setBooks] = useState(() => localStorageClient.getJson<Book[]>(key) ?? []);
   const isPro = useSubscriptionStore(selectIsPro);
   const paywall = usePremiumPackPaywall();
+  const [addedBookId, setAddedBookId] = useState<string | null>(null);
   const [logBookId, setLogBookId] = useState<string | null>(null);
   const openAfterPick = useRef(false);
+  const [villageSearchLocale, setVillageSearchLocale] = useState<AppLocale>();
   const [sharing, setSharing] = useState(false);
   const [deleteIds, setDeleteIds] = useState<Set<string> | null>(null);
   const deleting = deleteIds !== null;
@@ -246,7 +250,10 @@ export default function Library() {
     tapHaptic('select');
     if (!deleteIds) { setDeleteIds(new Set()); return; }
     if (!deleteIds.size) { setDeleteIds(null); return; }
-    AppAlert.alert(t('common.delete'), t('library.confirmDelete', { count: deleteIds.size }), [
+    AppAlert.alert(t('common.delete'), t('library.confirmDelete', { count: deleteIds.size }) + (VILLAGE_ENABLED ? '\n'+{
+      ko:'서재에서 지워도 공개한 추천은 남아요.', en:'Removing a book from Library keeps its public recommendation.',
+      ja:'本棚から削除しても公開した投稿は残ります。', 'zh-TW':'移除書櫃中的書不會刪除已發佈的推薦。'
+    }[locale] : ''), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('common.delete'), style: 'destructive', onPress: () => {
         const current = booksRef.current;
@@ -262,6 +269,7 @@ export default function Library() {
     ]);
   }
   const month = monthKey(cursor);
+  useEffect(() => { if (VILLAGE_ENABLED) villageTransfer.month = month; }, [month]);
   function belongsToPeriod(book: Book) {
     const added = book.addedMonth ?? monthKey(new Date());
     return period !== 'Yearly' ? added === month : added.slice(0, 4) === month.slice(0, 4);
@@ -315,15 +323,37 @@ export default function Library() {
   const [scroll] = useState(() => Gesture.Native());
   const booksRef = useRef(books);
   useFocusEffect(useCallback(() => {
-    if (!__DEV__) return;
+    if (!VILLAGE_ENABLED) return;
     const latest = localStorageClient.getJson<Book[]>(key);
+    const reveal = villageTransfer.reveal;
+    const back = villageTransfer.returnToBook;
+    const target = Array.isArray(latest) && latest.find(book => book.id === (reveal ?? back));
+    villageTransfer.reveal = villageTransfer.returnToBook = undefined;
+    if (villageTransfer.search) {
+      setPickerQuery(undefined);
+      villageTransfer.search = false;
+      setVillageSearchLocale(villageTransfer.searchLocale ?? locale);
+      villageTransfer.searchLocale = undefined;
+      setPicker('search');
+    }
+    if (target) {
+      if (reveal) {
+        const [year, number] = (target.addedMonth ?? monthKey(new Date())).split('-').map(Number);
+        setCursor(new Date(year, number - 1, 1));
+        setPeriod('Monthly');
+        setDeleteIds(null);
+        setLogBookId(null);
+        setAddedBookId(target.id);
+        setDraft(target.review ?? '');
+      }
+      setSelectedId(target.id);
+    }
     if (Array.isArray(latest) && JSON.stringify(latest) !== JSON.stringify(booksRef.current)) {
       booksRef.current = latest;
       setBooks(latest);
     }
-  }, []));
+  }, [locale, setPicker, setPickerQuery, setDraft, setSelectedId]));
   const [arrangeVersion, setArrangeVersion] = useState(0);
-  const [addedBookId, setAddedBookId] = useState<string | null>(null);
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidShow', revealReview);
     return () => subscription.remove();
@@ -623,6 +653,14 @@ export default function Library() {
               )}
             </View>
           </View>
+          {VILLAGE_ENABLED && publicBook(selected) && <Pressable accessibilityRole="button" style={[styles.action, { minHeight: 44 }]} onPress={() => {
+            const entry = publicBook(selected);
+            if (!entry) return;
+            villageTransfer.compose = entry;
+            villageTransfer.returnToBook = selected.id;
+            setSelectedId(null);
+            router.navigate('/village');
+          }}><ThemedText style={styles.detailText}>✎ {{ ko: '마을에 이 책 추천하기', en: 'Recommend in Village', ja: 'Villageでおすすめする', 'zh-TW': '在 Village 推薦這本書' }[locale]}</ThemedText></Pressable>}
           <LibraryReviewPaper value={draft} onChangeText={setDraft}
             onLayout={event => { reviewPaperY.current = event.nativeEvent.layout.y; }}
             onFocus={() => {
@@ -651,7 +689,18 @@ export default function Library() {
     {appleBook && <AppleBookPicker key={appleBook.link} book={appleBook}
       alreadyAdded={books.some(book => book.id === 'apple-books:' + appleBook.itemId)}
       onClose={() => setAppleBook(null)} onAdd={selection => { add(selection); setAppleBook(null); }} />}
-    {picker && <LibraryPicker section={picker} initialQuery={pickerQuery} onClose={() => { openAfterPick.current = false; setPickerQuery(undefined); setPicker(null); }} onSelect={add} />}
+    {picker && <LibraryPicker section={picker} initialLocale={villageSearchLocale} initialQuery={pickerQuery} onClose={() => {
+      openAfterPick.current = false;
+      setVillageSearchLocale(undefined);
+      setPickerQuery(undefined);
+      setPicker(null);
+    }} onSelect={selection => {
+      add(selection);
+      if (villageSearchLocale) {
+        villageTransfer.compose = selection;
+        router.navigate('/village');
+      }
+    }} />}
   </View>;
 }
 const styles = StyleSheet.create({

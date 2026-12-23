@@ -1,5 +1,12 @@
 import { parseSelection } from './librarySelection';
 import type { Book } from '@entities/day-plan/lib/libraryBooks';
+import type { AppLocale } from '@shared/lib/i18n';
+
+// Only product pages can leave the Village WebView. No redirects or query parameters.
+export function isVillageBookUrl(url: string) {
+  return /^https:\/\/www\.yes24\.com\/product\/goods\/[1-9]\d*$/.test(url) ||
+    /^https:\/\/books\.apple\.com\/(us|jp|tw)\/book\/(?:[\w%~-]+\/)?id[1-9]\d*$/.test(url);
+}
 
 export function request(raw: string, viewId: string) {
   if (raw.length > 12000) return;
@@ -15,7 +22,7 @@ export function request(raw: string, viewId: string) {
     )
       return;
     const action =
-      /^daylight\.notes\.(ready|connected|failed|pick|save|backResult|close)\.v1$/.exec(
+      /^daylight\.notes\.(ready|refresh|connected|painted|failed|pick|support|save|draft|renew|editing|language|reveal|backResult|close)\.v1$/.exec(
         m.type,
       )?.[1];
     if (
@@ -98,3 +105,13 @@ export async function saveBook(
     return 'storage_error';
   }
 }
+
+// One-shot transfers within the tab navigator. Keep book details out of deep links.
+export const villageTransfer: {
+  month?: string;
+  compose?: NonNullable<ReturnType<typeof publicBook>>;
+  reveal?: string;
+  search?: boolean;
+  searchLocale?: AppLocale;
+  returnToBook?: string;
+} = {};

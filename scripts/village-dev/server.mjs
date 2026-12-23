@@ -20,6 +20,36 @@ ${sql("20261222190000_village_bridge")}
 ${sql("20261222200000_village_posts")}
 commit;`);
 }
+if (
+  !(await db.query("select to_regclass('village_private.backend') as existing"))
+    .rows[0].existing
+) {
+  await db.exec(`begin;
+    ${sql("20261222210000_village_read_write")}
+    insert into village_private.backend(digest) values(sha256(convert_to('development','UTF8')));
+  commit;`);
+}
+if (
+  !(await db.query("select to_regclass('village_private.policy') as existing"))
+    .rows[0].existing
+) {
+  await db.exec(`begin;
+ alter table auth.users add column if not exists is_anonymous boolean not null default true;
+ ${sql("20261222230000_village_safety")}
+ commit;`);
+}
+if (!(await db.query("select to_regclass('village_private.test_readers') as existing")).rows[0].existing) {
+  await db.exec(`begin;
+    ${sql("20261223001000_village_rollout")}
+    update village_private.backend set released=true;
+  commit;`);
+}
+if (!(await db.query("select position('data->''create''' in pg_get_functiondef('public.village_feed(text,jsonb,uuid,text,text)'::regprocedure)) as installed")).rows[0].installed) {
+  await db.exec(sql("20261223090000_village_profile"));
+}
+if (!(await db.query("select to_regclass('village_private.village_profiles_nickname_key') as existing")).rows[0].existing) {
+  await db.exec(sql("20261223140000_village_unique_nickname"));
+}
 const server = createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {
@@ -38,18 +68,34 @@ const server = createServer(async (req, res) => {
     }
     const p = JSON.parse(raw);
     const value = await db.transaction(async (tx) => {
-      if (req.url === "/ticket") {
+      if (["/ticket", "/edit", "/delete-account"].includes(req.url)) {
         if (!/^[a-f0-9-]{36}$/.test(p.identity)) throw Error();
         const uid = createHash("sha256")
           .update(p.identity)
           .digest("hex")
           .slice(0, 32);
-        await tx.query(
-          "insert into auth.users values ($1) on conflict do nothing",
-          [uid],
-        );
+        if (req.url === "/ticket")
+          await tx.query(
+            "insert into auth.users(id) values ($1) on conflict do nothing",
+            [uid],
+          );
         await tx.query("select set_config('test.actor',$1,true)", [uid]);
         await tx.exec("set local role authenticated");
+        if (req.url === "/delete-account") {
+          return (
+            await tx.query(
+              "select public.delete_my_daylight_account($1) as result",
+              [p.confirm],
+            )
+          ).rows[0].result;
+        }
+        if (req.url === "/edit") {
+          return (
+            await tx.query("select public.village_edit_edition($1) as result", [
+              p.postId,
+            ])
+          ).rows[0].result;
+        }
         return (
           await tx.query("select public.issue_village_ticket($1) as result", [
             p.doc,
@@ -57,6 +103,12 @@ const server = createServer(async (req, res) => {
         ).rows[0].result;
       }
       await tx.exec("set local role anon");
+      await tx.query("select set_config('request.headers',$1,true)", [
+        JSON.stringify({
+          "x-village-service": req.headers["x-village-service"],
+          "x-village-network": req.headers["x-village-network"],
+        }),
+      ]);
       if (req.url === "/rest/v1/rpc/exchange_village_ticket")
         return (
           await tx.query(

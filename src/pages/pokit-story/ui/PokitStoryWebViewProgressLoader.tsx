@@ -13,13 +13,16 @@ type Props = {
   progress: number;
   library?: boolean;
   pastel?: boolean;
+  backgroundColor?: string;
+  colorScheme?: 'light' | 'dark';
 };
 
 /** 스토리 WebView 첫 로딩 — 민트 진행률 바 + 퍼센트 */
-export function PokitStoryWebViewProgressLoader({ progress, library = false, pastel = false }: Props) {
+export function PokitStoryWebViewProgressLoader({ progress, library = false, pastel = false, backgroundColor, colorScheme }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const isDark = useColorScheme() === 'dark';
+  const systemScheme = useColorScheme();
+  const isDark = (colorScheme ?? systemScheme) === 'dark';
   const c = isDark ? RetroFlatColors.dark : RetroFlatColors.light;
   const clamped = Math.min(100, Math.max(0, progress));
   const displayPercent = clamped >= 100 ? 100 : clamped;
@@ -35,7 +38,7 @@ export function PokitStoryWebViewProgressLoader({ progress, library = false, pas
       style={[
         styles.shell,
         {
-          backgroundColor: isDark ? c.bg : '#F7F6F4',
+          backgroundColor: backgroundColor ?? (isDark ? c.bg : '#F7F6F4'),
           paddingTop: insets.top + 24,
           paddingBottom: Math.max(insets.bottom, 16) + 16,
         },
