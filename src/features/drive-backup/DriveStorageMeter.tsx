@@ -16,7 +16,7 @@ export function DriveStorageMeter({ quota, ink, muted, dark }: { quota: DriveSto
   const limited = quota.limit !== null && quota.limit > 0;
   const percent = limited ? Math.min(100, Math.max(0, quota.usage / quota.limit! * 100)) : 0;
   const displayPercent = String(Number(percent.toFixed(1))); 
-  const color = percent >= 90 ? '#BC5946' : dark ? '#B5C8A6' : '#718468';
+  const color = percent >= 90 ? '#BC5946' : dark ? '#80D4C9' : '#5CC7B2';
   return <View style={{ gap: 10 }}>
     <ThemedText style={{ color: ink, fontSize: 24, lineHeight: 34 }}>{limited ? t('drive.storage.remaining', { size: capacity(Math.max(0, quota.limit! - quota.usage)) }) : t('drive.storage.used', { size: capacity(quota.usage) })}</ThemedText>
     {limited ? <>
