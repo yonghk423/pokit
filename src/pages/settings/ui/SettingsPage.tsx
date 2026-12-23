@@ -33,10 +33,7 @@ import {
   useDayPlanStore,
   useFixedFlowSetsStore,
 } from '@entities/day-plan';
-import {
-  getDailyAnnouncements,
-  toAnnouncementLocale,
-} from '@entities/announcement';
+import { useHasUnreadAnnouncements } from '@features/announcement-home-nudge';
 import { useHistoryStore } from '@entities/history';
 import { useHorizonCompletionStore } from '@entities/horizon-completion';
 import { registerOtherCategoryResolverFromStorage } from '@features/other-category-resolve';
@@ -52,7 +49,6 @@ import {
   DEFAULT_DAY_PLAN_CHROME_SETTINGS,
   DEFAULT_DAY_PLAN_LAYOUT_MODE_VISIBILITY,
   ensureDefaultPriorityCatalog,
-  loadAnnouncementReadIds,
   loadFixedFlowSetsState,
   resetAppLocalData,
   saveDayPlan,
@@ -128,9 +124,9 @@ export function SettingsPage() {
   const [isResettingData, setIsResettingData] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [isSubscriptionBusy, setIsSubscriptionBusy] = useState(false);
-  const [hasUnreadAnnouncements, setHasUnreadAnnouncements] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const locale = useAppLocaleStore((s) => s.locale);
+  const hasUnreadAnnouncements = useHasUnreadAnnouncements(locale);
   const account = accountCopy[locale];
   const deletingAccount = useVillageAccount(state => state.status === 'deleting');
   function confirmAccountDeletion() {
@@ -170,19 +166,7 @@ export function SettingsPage() {
       if (SHOW_POKIT_PRO_SETTINGS && !POKIT_PRO_PREVIEW) {
         void useSubscriptionStore.getState().refreshCustomerInfo();
       }
-
-      let cancelled = false;
-      void (async () => {
-        const items = await getDailyAnnouncements(toAnnouncementLocale(locale));
-        if (cancelled) return;
-        const readIds = new Set(loadAnnouncementReadIds());
-        setHasUnreadAnnouncements(items.some((item) => !readIds.has(item.id)));
-      })();
-
-      return () => {
-        cancelled = true;
-      };
-    }, [locale]),
+    }, []),
   );
 
   const runPresentPaywall = async () => {

@@ -2,16 +2,13 @@ import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { getDailyAnnouncements, toAnnouncementLocale } from '@entities/announcement';
-import { useAnnouncementRefreshWhileVisible } from '@features/announcement-home-nudge';
+import { useHasUnreadAnnouncements } from '@features/announcement-home-nudge';
 import { useDayPlanChromeSettingsStore } from '@entities/day-plan';
 import { RetroFlatColors } from '@shared/config/retroFlat';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { t, useAppLocaleStore } from '@shared/lib/i18n';
-import { loadAnnouncementReadIds } from '@shared/lib/storage';
 import { openSupportMailComposer } from '@shared/lib/support';
 import { IconSymbol } from '@shared/ui/icon-symbol';
 
@@ -85,24 +82,12 @@ export function SettingsTopBarButton({ c: _c, compact, backdropInk }: Props & Se
     (s) => s.settings.showTopAnnouncementsButton,
   );
   const showTopContactButton = useDayPlanChromeSettingsStore((s) => s.settings.showTopContactButton);
-  const [hasUnreadAnnouncements, setHasUnreadAnnouncements] = useState(false);
+  const hasUnreadAnnouncements = useHasUnreadAnnouncements(locale, showTopAnnouncementsButton);
 
   const shadow = isDark ? 'rgba(0, 0, 0, 0.15)' : 'rgba(65, 78, 58, 0.07)';
   const iconColor = isDark ? '#FAFAFA' : '#000000';
   const face = isDark ? RetroFlatColors.dark.surfaceAlt : '#FFFFFF';
   const border = isDark ? '#A3AE9C' : '#929B8B';
-
-  const refreshUnread = useCallback(async () => {
-    if (!showTopAnnouncementsButton) {
-      setHasUnreadAnnouncements(false);
-      return;
-    }
-    const items = await getDailyAnnouncements(toAnnouncementLocale(locale));
-    const readIds = new Set(loadAnnouncementReadIds());
-    setHasUnreadAnnouncements(items.some((item) => !readIds.has(item.id)));
-  }, [locale, showTopAnnouncementsButton]);
-
-  useAnnouncementRefreshWhileVisible(refreshUnread);
 
   return (
     <View style={styles.row}>

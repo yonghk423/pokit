@@ -1,6 +1,6 @@
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getSupabaseClient } from '@shared/lib/supabase';
-import { fetchAnnouncements, getDailyAnnouncements } from './fetchAnnouncements';
+import { fetchAnnouncements, getAnnouncementSummaries, prepareAnnouncementSummaries } from './fetchAnnouncements';
 
 jest.mock('@shared/lib/supabase', () => ({ getSupabaseClient: jest.fn(), isSupabaseConfigured: () => true }));
 const order = jest.fn();
@@ -21,45 +21,46 @@ beforeEach(() => {
 });
 afterEach(() => { jest.useRealTimers(); });
 
-it('shares one summary request across simultaneous readers, restarts and language changes until local midnight', async () => {
+it('ignores a same-day cache from the previous build and shares one request across readers', async () => {
+  localStorageClient.setJson('pokit:announcements:daily-v1', { checkedOn: new Date().toDateString(), items: [] });
   order.mockResolvedValue({ data: [update, english], error: null });
   const [home, badge, settings] = await Promise.all([
-    getDailyAnnouncements('ko'), getDailyAnnouncements('ko'), getDailyAnnouncements('ja'),
+    getAnnouncementSummaries('ko'), getAnnouncementSummaries('ko'), getAnnouncementSummaries('ja'),
   ]);
   expect(home[0].id).toBe(update.id);
   expect(badge).toEqual(home);
   expect(settings[0].id).toBe(english.id);
   expect(query.select.mock.calls[0][0]).not.toMatch(/body|link_url/);
   jest.setSystemTime(new Date(2026, 11, 21, 23, 59));
-  expect(await getDailyAnnouncements('en')).toEqual(settings);
+  expect(await getAnnouncementSummaries('en')).toEqual(settings);
   expect(order).toHaveBeenCalledTimes(1);
-  jest.setSystemTime(new Date(2026, 11, 22, 0, 0));
-  await getDailyAnnouncements('ko');
+  await prepareAnnouncementSummaries({ resume: true });
+  await getAnnouncementSummaries('ko');
   expect(order).toHaveBeenCalledTimes(2);
 });
 
-it('always reads details on explicit opens and replaces the daily summary even when the list is empty', async () => {
+it('always reads details on explicit opens and replaces the cached summary even when the list is empty', async () => {
   order.mockResolvedValueOnce({ data: [], error: null })
     .mockResolvedValueOnce({ data: [detail, english], error: null })
     .mockResolvedValueOnce({ data: [], error: null });
-  expect(await getDailyAnnouncements('ko')).toEqual([]);
-  expect(await getDailyAnnouncements('ko')).toEqual([]);
+  await prepareAnnouncementSummaries({ resume: true });
+  expect(await getAnnouncementSummaries('ko')).toEqual([]);
   expect(await fetchAnnouncements('ko')).toMatchObject({ ok: true, items: [{ body: detail.body }] });
   expect(query.in).toHaveBeenCalledWith('locale', ['ko', 'en']);
-  const cached = await getDailyAnnouncements('ko');
+  const cached = await getAnnouncementSummaries('ko');
   expect(cached[0].id).toBe(update.id);
   expect(cached[0]).not.toHaveProperty('body');
   expect(await fetchAnnouncements('ko')).toEqual({ ok: true, items: [] });
-  expect(await getDailyAnnouncements('ko')).toEqual([]);
+  expect(await getAnnouncementSummaries('ko')).toEqual([]);
   expect(order).toHaveBeenCalledTimes(3);
 });
 
-it('uses a manual open as the daily check and filters expired cached items locally', async () => {
+it('shares a manual refresh and filters expired cached items locally', async () => {
   order.mockResolvedValueOnce({ data: [{ ...detail, expires_at: new Date(2026, 11, 21, 11).toISOString() }, english], error: null });
   await fetchAnnouncements('ko');
-  expect((await getDailyAnnouncements('ko'))[0].id).toBe(update.id);
+  expect((await getAnnouncementSummaries('ko'))[0].id).toBe(update.id);
   jest.setSystemTime(new Date(2026, 11, 21, 11));
-  expect((await getDailyAnnouncements('ko'))[0].id).toBe(english.id);
+  expect((await getAnnouncementSummaries('ko'))[0].id).toBe(english.id);
   expect(order).toHaveBeenCalledTimes(1);
 });
 
@@ -67,20 +68,35 @@ it('does not overwrite a manual refresh with an older automatic response', async
   let resolve!: (value: unknown) => void;
   order.mockReturnValueOnce(new Promise(done => { resolve = done; }))
     .mockResolvedValueOnce({ data: [detail], error: null });
-  const automatic = getDailyAnnouncements('ko');
+  void prepareAnnouncementSummaries({ resume: true });
+  const automatic = getAnnouncementSummaries('ko');
   await fetchAnnouncements('ko');
   resolve({ data: [], error: null });
   expect((await automatic)[0].id).toBe(update.id);
-  expect((await getDailyAnnouncements('ko'))[0].id).toBe(update.id);
+  expect((await getAnnouncementSummaries('ko'))[0].id).toBe(update.id);
   expect(order).toHaveBeenCalledTimes(2);
 });
 
-it('does not repeatedly retry on foreground entry while offline, but allows an explicit retry', async () => {
-  order.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: [detail], error: null });
-  expect(await getDailyAnnouncements('ko')).toEqual([]);
-  expect(await getDailyAnnouncements('ko')).toEqual([]);
-  expect(order).toHaveBeenCalledTimes(1);
-  expect(await fetchAnnouncements('ko')).toMatchObject({ ok: true, items: [{ id: update.id }] });
-  expect((await getDailyAnnouncements('ko'))[0].id).toBe(update.id);
+it('keeps the last successful result offline and retries on the next foreground entry', async () => {
+  order.mockResolvedValueOnce({ data: [update], error: null })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ data: [], error: null });
+  await prepareAnnouncementSummaries({ resume: true });
+  await prepareAnnouncementSummaries({ resume: true });
+  expect((await getAnnouncementSummaries('ko'))[0].id).toBe(update.id);
   expect(order).toHaveBeenCalledTimes(2);
+  await prepareAnnouncementSummaries({ resume: true });
+  expect(await getAnnouncementSummaries('ko')).toEqual([]);
+  expect(order).toHaveBeenCalledTimes(3);
+});
+
+it('ignores late responses from the previous foreground session', async () => {
+  let resolve!: (value: unknown) => void;
+  order.mockReturnValueOnce(new Promise(done => { resolve = done; }))
+    .mockResolvedValueOnce({ data: [update], error: null });
+  const previous = prepareAnnouncementSummaries({ resume: true });
+  await prepareAnnouncementSummaries({ resume: true });
+  resolve({ data: [], error: null });
+  await previous;
+  expect((await getAnnouncementSummaries('ko'))[0].id).toBe(update.id);
 });

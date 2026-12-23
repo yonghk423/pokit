@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import {
-  getDailyAnnouncements,
+  getAnnouncementSummaries,
   toAnnouncementLocale,
   type AnnouncementSummary,
 } from '@entities/announcement';
@@ -25,7 +25,7 @@ export function useAnnouncementHomeNudge() {
 
   const refresh = useCallback(async () => {
     const gen = ++fetchGenRef.current;
-    const items = await getDailyAnnouncements(locale);
+    const items = await getAnnouncementSummaries(locale);
     if (gen !== fetchGenRef.current) return;
     const readIds = new Set(loadAnnouncementReadIds());
     setNotice(pickHomeNudgeAnnouncement(items, readIds, getNativeAppVersion()));

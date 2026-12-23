@@ -19,10 +19,11 @@ export type FetchAnnouncementsResult =
   | { ok: true; items: Announcement[] }
   | { ok: false; message: string };
 
+// Keep the previous key for offline fallback on upgrade. Its old checkedOn value is ignored.
 const cacheKey = 'pokit:announcements:daily-v1';
 const summaryColumns = 'id, locale, title, priority, published_at, expires_at';
-type DailyCache = { checkedOn: string; items: AnnouncementSummary[] };
-let pending: { day: string; request: Promise<void> } | undefined;
+type SummaryCache = { items: AnnouncementSummary[] };
+let sessionRequest: Promise<void> | undefined;
 
 function asPriority(value: string): AnnouncementPriority {
   if (value === 'important' || value === 'force') return value;
@@ -43,7 +44,7 @@ function mapSummary(row: SummaryRow): AnnouncementSummary | null {
 }
 
 function readCache() {
-  const cache = localStorageClient.getJson<DailyCache>(cacheKey);
+  const cache = localStorageClient.getJson<SummaryCache>(cacheKey);
   return Array.isArray(cache?.items) ? cache : null;
 }
 
@@ -57,31 +58,32 @@ function localized<T extends AnnouncementSummary>(items: T[], preferred: Announc
   return [];
 }
 
-async function loadSummaries(day: string) {
+async function loadSummaries() {
   // One lightweight query covers the home notice and badges even if the app language changes.
   const { data, error } = await getSupabaseClient()
     .from('announcements')
     .select(summaryColumns)
     .order('published_at', { ascending: false });
-  // A manual refresh or a new day may have superseded this request.
-  if (error || !data || pending?.day !== day) return;
-  const items = data.map(mapSummary).filter((item): item is AnnouncementSummary => item !== null);
-  localStorageClient.setJson<DailyCache>(cacheKey, { checkedOn: day, items });
+  if (error || !data) return;
+  return data.map(mapSummary).filter((item): item is AnnouncementSummary => item !== null);
 }
 
-/** One automatic attempt per local calendar day, shared across screens and app restarts. */
-export async function getDailyAnnouncements(locale: AnnouncementLocale): Promise<AnnouncementSummary[]> {
-  const day = new Date().toDateString();
-  const cached = readCache();
-  if (pending?.day !== day && cached?.checkedOn !== day && isSupabaseConfigured()) {
-    // Keep the previous summaries on failure. The list always supports an immediate retry.
-    localStorageClient.setJson<DailyCache>(cacheKey, { checkedOn: day, items: cached?.items ?? [] });
-    const request = loadSummaries(day).catch(() => undefined).finally(() => {
-      if (pending?.request === request) pending = undefined;
-    });
-    pending = { day, request };
-  }
-  if (pending?.day === day) await pending.request;
+/** Share one request per foreground session. Only the data survives a cold start. */
+export function prepareAnnouncementSummaries({ resume = false } = {}): Promise<void> {
+  if (!resume && sessionRequest) return sessionRequest;
+  if (!isSupabaseConfigured()) return Promise.resolve();
+  const request: Promise<void> = loadSummaries().then(items => {
+    // A later foreground entry or manual refresh takes precedence.
+    if (items && sessionRequest === request) {
+      localStorageClient.setJson<SummaryCache>(cacheKey, { items });
+    }
+  }).catch(() => undefined);
+  sessionRequest = request;
+  return request;
+}
+
+export async function getAnnouncementSummaries(locale: AnnouncementLocale): Promise<AnnouncementSummary[]> {
+  await prepareAnnouncementSummaries();
   return localized(readCache()?.items ?? [], locale);
 }
 
@@ -94,6 +96,7 @@ export async function fetchAnnouncements(
   }
 
   try {
+    const sessionAtOpen = sessionRequest;
     const locales = resolveAnnouncementLocales(preferredLocale);
     const { data, error } = await getSupabaseClient()
       .from('announcements')
@@ -110,8 +113,10 @@ export async function fetchAnnouncements(
       summaries.push(summary);
       items.push({ ...summary, body: row.body, linkUrl: row.link_url });
     }
-    pending = undefined;
-    localStorageClient.setJson<DailyCache>(cacheKey, { checkedOn: new Date().toDateString(), items: summaries });
+    if (sessionAtOpen === sessionRequest) {
+      sessionRequest = Promise.resolve();
+      localStorageClient.setJson<SummaryCache>(cacheKey, { items: summaries });
+    }
     return { ok: true, items: localized(items, preferredLocale) };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
