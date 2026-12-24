@@ -50,11 +50,29 @@ begin
   if public.village_feed('bookmark',saved,doc,'reader','c')->>'error' is distinct from 'missing'
      or public.village_feed('list',scope,doc,'reader','c')->>'hasMore' is distinct from 'false'
   then raise exception 'hidden'; end if;
+  scope := '{"scope":"hidden"}';
+  perform public.village_feed('unhide',saved,doc,'other','c');
+  if public.village_feed('unhide',saved,doc,'reader','bad') is not null
+     or public.village_feed('list',scope,doc,'other','c')->'posts' is distinct from '[]'::jsonb
+     or public.village_feed('list',scope,doc,'reader','c')->'posts'->0->>'id' is distinct from target::text
+  then raise exception 'hidden isolation'; end if;
+  update village_private.posts set moderated=true where id=target;
+  if public.village_feed('list',scope,doc,'reader','c')->'posts' is distinct from '[]'::jsonb
+  then raise exception 'moderated'; end if;
+  update village_private.posts set moderated=false where id=target;
+  perform public.village_feed('unhide',saved,doc,'reader','c');
+  if public.village_feed('list',scope,doc,'reader','c')->'posts' is distinct from '[]'::jsonb
+     or public.village_feed('bookmark',saved,doc,'reader','c')->>'bookmarked' is distinct from 'true'
+  then raise exception 'restore'; end if;
+  perform public.village_feed('hide',jsonb_build_object('id',n),doc,'reader','c');
+  scope := '{"scope":"bookmarks"}';
   delete from village_private.posts where id=target;
   if exists(select from village_private.bookmarks where post_id=target) then raise exception 'post cascade'; end if;
   perform public.village_feed('block',jsonb_build_object('id',n),doc,'reader','c');
   if public.village_feed('list',scope,doc,'reader','c')->'posts' is distinct from '[]'::jsonb
   then raise exception 'blocked'; end if;
+  if public.village_feed('list','{"scope":"hidden"}',doc,'reader','c')->'posts' is distinct from '[]'::jsonb
+  then raise exception 'blocked author leaked through hidden tab'; end if;
   perform public.village_feed('activity','{"confirm":true}',doc,'reader','c');
   if exists(select from village_private.bookmarks where owner_id=a) then raise exception 'activity'; end if;
 end

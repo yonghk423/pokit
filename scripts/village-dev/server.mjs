@@ -53,6 +53,9 @@ if (!(await db.query("select to_regclass('village_private.village_profiles_nickn
 if (!(await db.query("select to_regclass('village_private.bookmarks') as existing")).rows[0].existing) {
   await db.exec(sql("20261223143000_village_bookmarks"));
 }
+if (!(await db.query("select position('unhide' in pg_get_functiondef('public.village_feed(text,jsonb,uuid,text,text)'::regprocedure)) as existing")).rows[0].existing) {
+  await db.exec(sql("20261224150000_village_hidden"));
+}
 const server = createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {

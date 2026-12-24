@@ -33,11 +33,47 @@ jest.mock('./CalendarRangePlans', () => ({
   PlanAccentContext: jest.requireActual('react').createContext('#ffffff'),
   markerColor: (base: string) => base,
 }));
-jest.mock('./HeroCalendarPhoto', () => ({ HeroCalendarPhoto: () => null }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 
 const previousAppState = AppState.currentState;
 afterEach(clearPokitLocalStorage);
+
+it('keeps the winter café 2W photo frameless while loading and after display', () => {
+  const today = new Date(2026, 11, 25, 12);
+  const date = '2026-12-25';
+  const ink = '#FFF8E8';
+  const onSelectDate = jest.fn();
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(<IllustrationPlanner winterCafe anchor={today} today={today} width={370} ink={ink}
+      diaries={[{ id: 'diary', date, title: '', characterId: 'protagonist-1', createdAt: 1, updatedAt: 1,
+        scenes: [{ id: 'photo', image: '05-work', artworkUri: 'file:///winter.jpg', title: '', memo: '', time: '', todos: [], paper: '', pen: '' }] }]}
+      linkedEvents={[]} onSelectDate={onSelectDate}
+      controls={{ period: 14, selectedDate: date, onPeriodChange: jest.fn(), onOpenEvents: jest.fn() }} />);
+  });
+  try {
+    const photo = tree.root.findByProps({ uri: 'file:///winter.jpg' });
+    const frame = () => StyleSheet.flatten(photo.parent!.props.style);
+    const surface = () => StyleSheet.flatten(photo.findAllByType(View)[0].props.style);
+    const skeleton = photo.findByProps({ testID: 'calendar-photo-skeleton' });
+    const style = StyleSheet.flatten(skeleton.props.style);
+    expect(style.backgroundColor).toBe(ink);
+    expect(style.opacity).toBeGreaterThan(0);
+    expect(style.opacity).toBeLessThan(0.2);
+    expect(skeleton.props.pointerEvents).toBe('none');
+    const initial = frame();
+    expect(initial.width).toBe(initial.height);
+    expect(initial.backgroundColor).toBe('transparent');
+    expect(initial.padding ?? 0).toBe(0);
+    expect(surface().backgroundColor ?? 'transparent').toBe('transparent');
+    act(() => tree.root.findByProps({ testID: 'illustration-calendar-day-' + date }).props.onPress());
+    expect(onSelectDate).toHaveBeenCalledWith(date);
+    act(() => photo.findAll(node => !!node.props.onDisplay && !!node.props.source)[0].props.onDisplay());
+    expect(photo.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
+    expect(frame()).toEqual(initial);
+    expect(surface().backgroundColor ?? 'transparent').toBe('transparent');
+  } finally { act(() => tree.unmount()); }
+});
 
 it.each([
   ['village', { village: true, gridRule: '#ccc' }],

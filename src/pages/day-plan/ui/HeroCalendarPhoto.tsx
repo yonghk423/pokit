@@ -7,7 +7,7 @@ import { useCalendarWidgetImageReady, useCalendarWidgetTrackPhoto } from '../mod
 export const calendarPhotoCornerRadius = 2.25;
 export const calendarPhotoFrame = {
   borderRadius: 3,
-  backgroundColor: '#fff9e9',
+  backgroundColor: 'transparent',
   shadowColor: '#251c14',
   shadowOpacity: 0.24,
   shadowRadius: 2.5,
@@ -15,25 +15,38 @@ export const calendarPhotoFrame = {
   elevation: 2,
 };
 
-const displayed = new Set<string>();
+const styles = StyleSheet.create({
+  photo: { flex: 1, width: '100%', height: '100%', overflow: 'hidden', borderRadius: calendarPhotoCornerRadius },
+  skeleton: { ...StyleSheet.absoluteFill, opacity: 0.1 },
+});
 
-/** Keep decoded photos cached; returning to a tab must not replay a fade from white. */
-export const HeroCalendarPhoto = memo(function HeroCalendarPhoto({ uri, contain = false }: { uri: string; contain?: boolean }) {
-  const [displayedUri, setDisplayedUri] = useState(() => displayed.has(uri) ? uri : '');
+const displayed = new Set<string>();
+type PhotoStatus = 'returning' | 'loading' | 'settled';
+type Props = { uri: string; contain?: boolean; skeletonColor?: string };
+
+export const HeroCalendarPhoto = memo(function HeroCalendarPhoto(props: Props) {
+  return <CalendarPhotoContent key={props.uri} {...props} />;
+});
+
+function CalendarPhotoContent({ uri, contain = false, skeletonColor = '#52483E' }: Props) {
   const needsPreview = uri.startsWith('file://') && /\/(hero-photos|hero-ai|calendar-covers|drive-backups)\//.test(uri);
-  const [preview, setPreview] = useState<{ original: string; source: string } | null>(() => {
-    const source = cachedPhotoPreview(uri);
-    return source ? { original: uri, source } : null;
-  });
+  const [source, setSource] = useState(() => needsPreview ? cachedPhotoPreview(uri) : uri);
+  // A cached path alone doesn't mean the user has seen the photo yet.
+  const [status, setStatus] = useState<PhotoStatus>(() => source && displayed.has(uri) ? 'returning' : 'loading');
   useEffect(() => {
-    if (!needsPreview) return;
+    if (!needsPreview || source) return;
     let active = true;
-    void photoPreview(uri).then(source => {
-      if (active) setPreview({ original: uri, source });
+    void photoPreview(uri).then(preview => {
+      if (active) setSource(preview);
     });
     return () => { active = false; };
-  }, [uri, needsPreview]);
-  const source = needsPreview ? (preview?.original === uri ? preview.source : cachedPhotoPreview(uri)) : uri;
+  }, [uri, needsPreview, source]);
+  useEffect(() => {
+    // Avoid flashing a skeleton on tab switches unless decoding stalls.
+    if (status !== 'returning') return;
+    const timer = setTimeout(() => setStatus(current => current === 'returning' ? 'loading' : current), 120);
+    return () => clearTimeout(timer);
+  }, [status]);
   const imageReady = useCalendarWidgetImageReady();
   const trackPhoto = useCalendarWidgetTrackPhoto();
   const finishWidgetPhoto = useRef<(() => void) | undefined>(undefined);
@@ -42,19 +55,26 @@ export const HeroCalendarPhoto = memo(function HeroCalendarPhoto({ uri, contain 
     return () => { finishWidgetPhoto.current?.(); finishWidgetPhoto.current = undefined; };
   }, [uri, trackPhoto]);
   const onDisplay = useCallback(() => {
-    displayed.add(uri);
-    if (displayed.size > 256) displayed.delete(displayed.values().next().value!);
-    setDisplayedUri(uri);
+    if (!imageReady) {
+      displayed.add(uri);
+      if (displayed.size > 256) displayed.delete(displayed.values().next().value!);
+    }
+    setStatus('settled');
     finishWidgetPhoto.current?.();
     imageReady?.();
   }, [uri, imageReady]);
-  return <View style={{ flex: 1, width: '100%', height: '100%', overflow: 'hidden', borderRadius: calendarPhotoCornerRadius, backgroundColor: '#FFFFFF' }}>
-    {displayedUri !== uri ? <View testID="calendar-photo-skeleton" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECECEC' }]}><View style={{ position: 'absolute', top: '25%', left: '15%', width: '70%', height: '50%', backgroundColor: '#F5F5F5' }} /></View> : null}
+  return <View style={styles.photo}>
+    {status === 'loading' && <View testID="calendar-photo-skeleton" pointerEvents="none" style={[styles.skeleton, { backgroundColor: skeletonColor }]} />}
     {source && <Image source={{ uri: source }} contentFit={contain ? 'contain' : 'cover'} cachePolicy="memory-disk" transition={0} priority="high" recyclingKey={uri} style={StyleSheet.absoluteFill} onDisplay={onDisplay} onError={() => {
       forgetPhotoPreview(uri);
       displayed.delete(uri);
-      if (source !== uri) setPreview({ original: uri, source: uri });
-      else finishWidgetPhoto.current?.();
+      if (source !== uri) {
+        setStatus('loading');
+        setSource(uri);
+      } else {
+        setStatus('settled');
+        finishWidgetPhoto.current?.();
+      }
     }} />}
   </View>;
-});
+}

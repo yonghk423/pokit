@@ -336,7 +336,10 @@ function PlannerPage({ controls, anchor, today, diaries, linkedEvents, agendaLin
                 </Text>
               </View>
               <View style={styles.dotSpace}>{marked.has(key) && <View style={[styles.dot, winterCafe && { backgroundColor: winterCafeColors.accent }, posterDateStyle && { backgroundColor: posterDateStyle.accent }]} />}</View>
-              {photo && <View style={[styles.photo, { width: photoSize, height: photoSize }]}><HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} />{village && <View pointerEvents="none" style={{ position: 'absolute', top: -1, right: 1, width: 10, height: 4, backgroundColor: '#F6CD68', borderColor: ink, borderWidth: 0.7, transform: [{ rotate: '23deg' }] }} />}</View>}
+              {photo && <View style={[calendarPhotoFrame, { width: photoSize, height: photoSize }]}>
+                <HeroCalendarPhoto uri={resolveHeroArtworkUri(photo)} skeletonColor={ink} />
+                {village && <View pointerEvents="none" style={{ position: 'absolute', top: -1, right: 1, width: 10, height: 4, backgroundColor: '#F6CD68', borderColor: ink, borderWidth: 0.7, transform: [{ rotate: '23deg' }] }} />}
+              </View>}
             </Pressable>;
           })}
         </View>)}
@@ -426,7 +429,6 @@ const styles = StyleSheet.create({
   monthMarker: { fontFamily: serif, fontSize: 9 },
   dotSpace: { height: 7, justifyContent: 'center' },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#A35E49' },
-  photo: { ...calendarPhotoFrame, padding: 0.75 },
   compactActions: { paddingTop: 4, paddingBottom: 6 },
   hiddenAgenda: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   agendaHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },

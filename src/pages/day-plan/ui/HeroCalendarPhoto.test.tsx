@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import * as previews from '../lib/heroPhotoPreview';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
-import { CalendarWidgetRenderReadyContext } from '../model/calendarWidgetRenderReady';
+import { CalendarWidgetRenderReadyContext, CalendarWidgetTrackPhotoContext } from '../model/calendarWidgetRenderReady';
 
 it('keeps a displayed photo visible on rerenders and waits for the replacement to display', () => {
   const ready = jest.fn();
@@ -24,7 +25,6 @@ it('keeps a displayed photo visible on rerenders and waits for the replacement t
 });
 
 it('loads a local calendar thumbnail before displaying the photo and falls back if it disappears', async () => {
-  const previews = require('../lib/heroPhotoPreview') as typeof import('../lib/heroPhotoPreview');
   const original = 'file:///Documents/hero-photos/photo-old.jpg';
   const thumb = 'file:///Caches/hero-previews-v1/photo-old.jpg.webp';
   const lookup = jest.spyOn(previews, 'photoPreview').mockResolvedValue(thumb);
@@ -36,6 +36,9 @@ it('loads a local calendar thumbnail before displaying the photo and falls back 
     expect(image().props.source.uri).toBe(thumb);
     act(() => image().props.onError());
     expect(image().props.source.uri).toBe(original);
+    expect(tree.root.findByProps({ testID: 'calendar-photo-skeleton' })).toBeDefined();
+    act(() => image().props.onDisplay());
+    expect(tree.root.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
   } finally {
     lookup.mockRestore();
     act(() => tree.unmount());
@@ -43,7 +46,7 @@ it('loads a local calendar thumbnail before displaying the photo and falls back 
 });
 
 it('attaches a cached thumbnail immediately when returning to a remounted calendar', () => {
-  const previews = require('../lib/heroPhotoPreview') as typeof import('../lib/heroPhotoPreview');
+  jest.useFakeTimers();
   const original = 'file:///Documents/hero-photos/return.jpg';
   const thumb = 'file:///Caches/return.webp';
   const cache = jest.spyOn(previews, 'cachedPhotoPreview').mockReturnValue(thumb);
@@ -53,12 +56,40 @@ it('attaches a cached thumbnail immediately when returning to a remounted calend
   try {
     act(() => { tree = create(<HeroCalendarPhoto uri={original} />); });
     expect(image().props.source.uri).toBe(thumb);
+    expect(tree.root.findByProps({ testID: 'calendar-photo-skeleton' })).toBeDefined();
     act(() => image().props.onDisplay());
     act(() => tree.unmount());
     act(() => { tree = create(<HeroCalendarPhoto uri={original} />); });
     expect(image().props.source.uri).toBe(thumb);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(tree.root.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
+    act(() => { jest.advanceTimersByTime(150); });
+    expect(tree.root.findByProps({ testID: 'calendar-photo-skeleton' })).toBeDefined();
+    act(() => image().props.onDisplay());
+    expect(tree.root.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
+    act(() => tree.unmount());
+    act(() => { tree = create(<HeroCalendarPhoto uri={original} />); });
+    act(() => image().props.onDisplay());
+    act(() => { jest.advanceTimersByTime(150); });
     expect(tree.root.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
   } finally {
     act(() => tree.unmount()); cache.mockRestore(); lookup.mockRestore();
+    jest.useRealTimers();
   }
+});
+
+it('releases the widget and stops loading if the original also fails', () => {
+  const finish = jest.fn();
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(<CalendarWidgetTrackPhotoContext.Provider value={() => finish}>
+      <HeroCalendarPhoto uri="file:///missing.jpg" />
+    </CalendarWidgetTrackPhotoContext.Provider>);
+  });
+  try {
+    const image = tree.root.findAll(node => !!node.props.onDisplay && !!node.props.source)[0];
+    act(() => image.props.onError());
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(tree.root.findAllByProps({ testID: 'calendar-photo-skeleton' })).toHaveLength(0);
+  } finally { act(() => tree.unmount()); }
 });
