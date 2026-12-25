@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -44,7 +44,9 @@ export function WorkSettings({
   const hydratedKeyRef = useRef<string | null>(null);
 
   const documentRef = useRef(document);
-  documentRef.current = document;
+  useLayoutEffect(() => {
+    documentRef.current = document;
+  });
 
   useEffect(() => {
     const next = normalizeWorkDetailConfig(dataConfig ?? getInitialWorkDataConfig());
@@ -75,7 +77,9 @@ export function WorkSettings({
     });
   }, [categoryKey, dataConfig, document]);
   const draftConfigRef = useRef(draftConfig);
-  draftConfigRef.current = draftConfig;
+  useLayoutEffect(() => {
+    draftConfigRef.current = draftConfig;
+  });
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSentRef = useRef<string | null>(null);
 

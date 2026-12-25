@@ -4,13 +4,11 @@ import {
   applyCounterActivitySettings,
   pickCounterSettingsForCreate,
 } from './counterPresetSamples';
-import { normalizeCounterDetailConfig } from './customFlowTemplateConfigs';
-import { getInitialCounterDataConfig } from './customFlowTemplateConfigs';
+import { normalizeCounterDetailConfig, getInitialCounterDataConfig, normalizeReminderDetailConfig } from './customFlowTemplateConfigs';
 import {
   applyReminderSchedulePreset,
   pickReminderSettingsForCreate,
 } from './reminderPresetSamples';
-import { normalizeReminderDetailConfig } from './customFlowTemplateConfigs';
 import { REMINDER_SCHEDULE_PRESETS } from './reminderSchedule';
 
 describe('counterPresetSamples', () => {

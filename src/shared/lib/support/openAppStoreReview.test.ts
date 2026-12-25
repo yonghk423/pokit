@@ -1,6 +1,9 @@
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { Linking, Platform } from 'react-native';
 
+import { openAppStoreWriteReview } from './openAppStoreReview';
+import { getAppStoreWriteReviewItmsUrl, getAppStoreWriteReviewUrl } from './storeUrls';
+
 jest.mock('@shared/lib/app-alert', () => ({ AppAlert: { alert: jest.fn() } }));
 
 jest.mock('react-native', () => ({
@@ -15,9 +18,6 @@ jest.mock('@shared/lib/i18n', () => ({
     getState: () => ({ locale: 'ko' }),
   },
 }));
-
-import { openAppStoreWriteReview } from './openAppStoreReview';
-import { getAppStoreWriteReviewItmsUrl, getAppStoreWriteReviewUrl } from './storeUrls';
 
 const mockOpenURL = Linking.openURL as jest.MockedFunction<typeof Linking.openURL>;
 

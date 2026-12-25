@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { useTranslation } from '@shared/lib/i18n';
 import { POLAROID_PHOTO_WIDTH, getPolaroidPrintLayout } from '../lib/heroPolaroidFraming';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
@@ -9,7 +10,7 @@ import { HeroPolaroidToolbox } from './HeroPolaroidToolbox';
 import Svg, { Path } from 'react-native-svg';
 import { Image as PreviewImage } from 'expo-image';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppModal } from '@shared/ui/app-modal';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -29,7 +30,7 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
   const [back, setBack] = useState(false);
   const [writing, setWriting] = useState(false);
   const [textDraft, setTextDraft] = useState<HeroCardText>({ title: initial.title, memo: initial.memo ?? '', fontId: initial.fontId, pen: initial.pen });
-  const turn = useRef(new Animated.Value(0)).current;
+  const [turn] = useState(() => new Animated.Value(0));
   const flip = () => {
     const next = !back;
     setBack(next);
@@ -48,8 +49,8 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
   useEffect(() => () => { paywallResult.current?.('cancelled'); paywallResult.current = null; }, []);
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   const receiveThumbnails = useCallback((images: Record<string, string>) => setThumbnails(current => ({ ...current, ...images })), []);
-  useEffect(() => { setThumbnails({}); }, [uri, source]);
-  const effects = useMemo(() => Object.fromEntries([['film', draft.film ?? 'original'], ...adjustmentKeys.map(key => [key, draft[key] ?? 0])]), [draft.film, draft.brightness, draft.contrast, draft.saturation, draft.highlights, draft.shadows, draft.temperature, draft.fade, draft.grain]);
+  useDraftReset([uri, source], () => { setThumbnails({}); }, { onMount: false });
+  const effects = useMemo(() => Object.fromEntries([['film', draft.film ?? 'original'], ...adjustmentKeys.map(key => [key, draft[key] ?? 0])]), [draft]);
   const effectKey = JSON.stringify(effects);
   const [rendered, setRendered] = useState<{ key: string; uri: string }>();
   const [failedKey, setFailedKey] = useState<string>();

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -131,7 +131,7 @@ function SpineNode({
   const categoryKey = resolveBlockCategoryKey(block) ?? 'other';
   const iconName = getBlockTimelineIcon(block);
   const shouldPulse = isCurrent && !completed;
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
   const { boxBg: iconBoxBg, iconColor } = resolveCategoryCatalogIconTile(categoryKey, isDark);
 
   useEffect(() => {
@@ -262,18 +262,18 @@ export function SpineTimelineBlockRow({
       .maxPointers(1)
       .onUpdate((e) => {
         if (e.translationX > 0) {
-          translateX.value = Math.min(e.translationX, SWIPE_DELETE_WIDTH + 28);
+          translateX.set(Math.min(e.translationX, SWIPE_DELETE_WIDTH + 28));
         } else {
-          translateX.value = 0;
+          translateX.set(0);
         }
       })
       .onEnd((e) => {
         if (e.translationX >= SWIPE_DELETE_TRIGGER) {
-          translateX.value = withSpring(0, REORDER_SPRING);
+          translateX.set(withSpring(0, REORDER_SPRING));
           runOnJS(triggerDelete)();
           return;
         }
-        translateX.value = withSpring(0, REORDER_SPRING);
+        translateX.set(withSpring(0, REORDER_SPRING));
       });
 
     if (!reorderEnabled || !onCommitReorder) {
@@ -285,19 +285,19 @@ export function SpineTimelineBlockRow({
       .maxPointers(1)
       .failOffsetX([-18, 18])
       .onStart(() => {
-        reorderDragging.value = 1;
-        translateX.value = 0;
+        reorderDragging.set(1);
+        translateX.set(0);
         runOnJS(triggerReorderStart)();
       })
       .onUpdate((e) => {
-        translateY.value = e.translationY;
+        translateY.set(e.translationY);
       })
       .onEnd((e) => {
         runOnJS(triggerReorderEnd)(e.translationY);
       })
       .onFinalize(() => {
-        translateY.value = withSpring(0, REORDER_SPRING);
-        reorderDragging.value = 0;
+        translateY.set(withSpring(0, REORDER_SPRING));
+        reorderDragging.set(0);
         runOnJS(clearReorderDragActive)();
       });
 
@@ -310,6 +310,8 @@ export function SpineTimelineBlockRow({
     triggerDelete,
     triggerReorderEnd,
     triggerReorderStart,
+    translateX,
+    translateY,
   ]);
 
   const deleteUnderlayStyle = useAnimatedStyle(() => ({

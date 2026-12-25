@@ -38,9 +38,8 @@ type Props = {
   source: ImageProps['source']; fallbackSource?: ImageProps['source']; imageKey: string;
   style: StyleProp<ViewStyle>; priority?: ImageProps['priority']; contentFit?: ImageProps['contentFit']; contentPosition?: ImageProps['contentPosition']; backgroundColor?: string;
 };
-// Use a new native cache namespace: React imageKey/recyclingKey do not change
-// SDWebImage's URI-based cache. Keep all scene views on the same full-size decode,
-// including thumbnails that can be loaded concurrently with the detail image.
+// Resolve the full source before deriving separate thumbnail and detail cache
+// keys. SDWebImage does not use React's imageKey or recyclingKey for caching.
 function fullResolutionSource(source: ImageProps['source']): ImageProps['source'] {
   if (Array.isArray(source)) return source.map(item => fullResolutionSource(item)) as ImageProps['source'];
   const resolved = typeof source === 'number' ? NativeImage.resolveAssetSource(source)
@@ -91,14 +90,14 @@ function ComicImageSession({ source, fallbackSource, imageKey, style, priority =
   const resolvedSource = useMemo(() => fullResolutionSource(activeSource), [activeSource]);
   const [preview, setPreview] = useState<{ original: string; uri: string } | null>(null);
   const originalIdentity = imageIdentity(resolvedSource);
-  const [sceneReady, setSceneReady] = useState(!restoredScene);
+  const [restored, setRestored] = useState<{ uri: string | null; key: string } | null>(null);
+  const sceneReady = !restoredScene || (restored?.uri === originalIdentity && restored.key === key);
   useEffect(() => {
-    if (!restoredScene) { setSceneReady(true); return; }
-    setSceneReady(false);
+    if (!restoredScene) return;
     let live = true;
     void ensurePremiumScene().then(ready => {
       if (!live) return;
-      if (ready) setSceneReady(true);
+      if (ready) setRestored({ uri: originalIdentity, key });
       else setFailed(key);
     });
     return () => { live = false; };

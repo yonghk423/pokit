@@ -4,7 +4,7 @@ import {
   isSystemCatalogGroupKey,
   PRODUCTIVITY_GROUP_SYSTEM_ORDER,
   resolveCustomCatalogGroupDisplayLabel,
-} from '@entities/day-plan';
+ CATALOG_REMOVED_KEYS, defaultSystemGroupForCatalogKey } from '@entities/day-plan';
 import type {
   CustomCatalogGroup,
   CustomFlowCatalogEntry,
@@ -28,8 +28,6 @@ export {
   HEALTH_GROUP_SYSTEM_ORDER,
   PRODUCTIVITY_GROUP_SYSTEM_ORDER,
 } from '@entities/day-plan';
-
-import { CATALOG_REMOVED_KEYS, defaultSystemGroupForCatalogKey } from '@entities/day-plan';
 
 const DEFAULT_CUSTOM_GROUP_SUBTITLE_KO =
   '직접 만든 묶음이에요. 아래에 두고 싶은 오늘의 주인공을 오른쪽 아래 + 버튼으로 추가할 수 있어요.';

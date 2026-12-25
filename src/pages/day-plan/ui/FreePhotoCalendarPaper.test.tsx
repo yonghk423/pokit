@@ -1,10 +1,10 @@
-jest.mock('./CalendarRangePlans', () => ({ DateInk: () => null }));
 import { act, create } from 'react-test-renderer';
 import { Text, StyleSheet } from 'react-native';
 import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
 import { CalendarPaper } from './HeroCalendarDesigns';
 import { HeroCalendarPhoto } from './HeroCalendarPhoto';
 import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
+jest.mock('./CalendarRangePlans', () => ({ DateInk: () => null }));
 
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 jest.mock('../lib/calendarStoreDownload', () => ({ diaryImages: () => undefined }));

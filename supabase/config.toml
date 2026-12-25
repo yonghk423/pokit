@@ -11,6 +11,9 @@ verify_jwt = false
 
 [auth]
 enable_anonymous_sign_ins = true
+# Local Supabase only. Hosted redirect URLs and credentials are configured separately.
+enable_manual_linking = true
+additional_redirect_urls = ["pokit://village-auth/callback", "http://localhost:3107/api/library-notes/v1/auth/callback"]
 
 [functions.character-pack]
 verify_jwt = false
@@ -62,4 +65,13 @@ verify_jwt = false
 
 [functions.village-gateway]
 # The function verifies the Vercel production workload JWT against the team's JWKS.
+verify_jwt = false
+
+[functions.village-apple-delete]
+# Verify the live caller against Auth and run the deletion RPC with that same user JWT.
+verify_jwt = false
+
+[functions.daylight-crash-alert]
+# No login is required for crashes. The handler validates the publishable key,
+# accepts only structured reports and reserves a server-side notification slot.
 verify_jwt = false

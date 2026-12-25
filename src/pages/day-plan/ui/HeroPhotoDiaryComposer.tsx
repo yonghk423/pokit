@@ -24,7 +24,7 @@ export function HeroPhotoDiaryComposer({ uri, title, memo, busy, error, ink, onP
   const { locale } = useTranslation();
   const copy = photoDiaryLabels[locale as keyof typeof photoDiaryLabels] ?? photoDiaryLabels.en;
   const [back, setBack] = useState(false);
-  const rotation = useRef(new Animated.Value(0)).current;
+  const [rotation] = useState(() => new Animated.Value(0));
   const flipping = useRef(false);
   const flip = () => {
     if (flipping.current || busy) return;

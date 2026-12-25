@@ -1,3 +1,4 @@
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import { diaryItemSize } from '../../src/pages/day-plan/model/diaryItemSize';
 import { StoreProductContent } from '../../src/pages/day-plan/ui/StoreProductContent';
 import Reanimated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
@@ -162,8 +163,10 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const selectedCameraStyle = useHeroCameraStyle();
   const photoWall = useHeroPhotoWall();
   const [loadingItem, setLoadingItem] = useState<string | null>(null);
+  const router = useRouter();
+  const { t, locale } = useTranslation();
   const installLock = useRef(false);
-  async function chooseItem(id: string, pro: boolean, apply: () => void) {
+  const chooseItem = useNativeCallback(async (id: string, pro: boolean, apply: () => void) => {
     if (installLock.current) return;
     tapHaptic('select');
     if (pro && !isPro) { router.push('/pro-preview'); return; }
@@ -175,7 +178,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
       apply();
     } catch (error) { AppAlert.alert(translateUiText("다운로드 실패"), storeDownloadErrorMessage(error, locale === 'ko')); }
     finally { installLock.current = false; setLoadingItem(null); }
-  }
+  });
   function itemStatus(id: string) {
     if (loadingItem === id) return translateUiText("다운로드 중");
     const free = handdrawnDiaryItem(id)?.pro === false;
@@ -206,8 +209,6 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const insets = useSafeAreaInsets();
   const { tabBarHeight } = useDayPlanTabBridge();
   const calendarBottomInset = Math.max(tabBarHeight, 56 + Math.max(insets.bottom, 34) + 8) + 12;
-  const router = useRouter();
-  const { t, locale } = useTranslation();
   const today = useTodayDate();
   const todayKey = getLocalDateKey(today);
   const isDark = useColorScheme() === 'dark';
@@ -236,7 +237,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   }, [registerCenter]);
   const openDate = (diaryDate: string) => router.navigate({ pathname: '/(tabs)', params: { diaryDate } });
   const changeCategoryColor = () => {
-    const step = 1 + Math.floor(Math.random() * (storePastels.length - 1));
+    const step = randomPaletteStep(storePastels.length);
     setCategoryColor(previous => (previous + step) % storePastels.length);
   };
   const categoryButtonStyle = (selected: boolean) => ({
@@ -475,4 +476,9 @@ function StoreTab({ initialView }: { initialView: CalendarView }) {
   useEffect(() => { setIllustrationCalendarMode(view === 'illustrationDiary'); return () => setIllustrationCalendarMode(false); }, [view]);
   const content = <CalendarContent view={view} setView={setView} />;
   return view === 'illustrationDiary' ? content : <NativeTabContent chromeColor="transparent"><DayPlanTabScreenShell tabName="calendar">{content}</DayPlanTabScreenShell></NativeTabContent>;
+}
+
+// Chosen on a category press, never while computing the button style.
+function randomPaletteStep(count: number) {
+  return 1 + Math.floor(Math.random() * (count - 1));
 }

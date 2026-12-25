@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -77,9 +78,9 @@ export function CustomFlowActivitySession({
   const appearance = useMemo(() => readSessionAppearance(rawConfig), [rawConfig]);
   const [config, setConfig] = useState(() => normalizeCustomFlowDetailConfig(templateKey, rawConfig));
 
-  useEffect(() => {
+  useDraftReset([rawConfig, templateKey], () => {
     setConfig(normalizeCustomFlowDetailConfig(templateKey, rawConfig));
-  }, [rawConfig, templateKey]);
+  });
 
   const persist = useCallback(
     (next: unknown) => {

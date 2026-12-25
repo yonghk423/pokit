@@ -1,8 +1,5 @@
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { HeroImageActions } from './HeroImageActions';
-jest.mock('./HeroPolaroidProcessor', () => ({ HeroPolaroidProcessor: () => null }));
-jest.mock('../model/heroCameraStyle', () => ({ useHeroCameraStyle: () => 'mini-evo', HERO_CAMERA_IMAGES: { 'mini-evo': 1 } }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 import { AppAlert } from '@shared/lib/app-alert';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { AppState, Keyboard, StyleSheet } from 'react-native';
@@ -10,12 +7,14 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { HeroInlineComposer, HERO_SELECTED_STYLE_KEY, HERO_SELECTED_PAPER_KEY, HERO_SELECTED_FACE_KEY } from './HeroInlineComposer';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { saveComicCharacterName } from '../lib/heroCharacterName';
-import { ThemedText } from '@shared/ui/themed-text';
 import { HeroPhotoSource } from './HeroPhotoSource';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { saveHeroOriginalPhoto } from '../lib/heroOriginalPhoto';
 import { loadHeroSavedFaces, deleteHeroFace } from '../lib/heroSavedFaces';
 import { getHeroAiRemaining, generateHeroImages, resumeHeroAiJob, cancelHeroAiJob, dismissHeroAiJob } from '../lib/heroAiClient';
+jest.mock('./HeroPolaroidProcessor', () => ({ HeroPolaroidProcessor: () => null }));
+jest.mock('../model/heroCameraStyle', () => ({ useHeroCameraStyle: () => 'mini-evo', HERO_CAMERA_IMAGES: { 'mini-evo': 1 } }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 let mockIsPro = false;
 jest.mock('react-native-purchases', () => ({}));
 jest.mock('@features/subscriptions', () => {
@@ -621,7 +620,7 @@ it('keeps the draft and creates no card when original photo selection is cancell
 });
 
 it('preserves the photo diary title and story while flipping the photo', async () => {
-  const animation = jest.spyOn(require('react-native').Animated, 'timing').mockImplementation(() => ({ start: (done: any) => done?.({ finished: true }), stop: jest.fn(), reset: jest.fn() }));
+  const animation = jest.spyOn(jest.requireActual('react-native').Animated, 'timing').mockImplementation(() => ({ start: (done: any) => done?.({ finished: true }), stop: jest.fn(), reset: jest.fn() }));
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroInlineComposer photoOnly initialMode="original" sceneId="05-work" ink="#222" onApply={jest.fn()} onClose={jest.fn()} />); });
   const field = (testID: string) => tree.root.findAllByProps({ testID })[0];
@@ -704,7 +703,7 @@ it('edits the imported photo front and back in the preview and saves both togeth
 });
 
 it.each([0.4, 2 / 3, 1, 16 / 9, 4])('fits the whole imported print without cropping or scrolling at ratio %s', ratio => {
-  const { fitImportedPhoto } = require('./HeroPhotoImportPreview');
+  const { fitImportedPhoto } = jest.requireActual('./HeroPhotoImportPreview');
   for (const [width, height] of [[320, 360], [375, 600], [844, 250]]) {
     const frame = fitImportedPhoto(width, height, ratio);
     expect(frame.width).toBeGreaterThan(0);
@@ -718,7 +717,7 @@ it.each([0.4, 2 / 3, 1, 16 / 9, 4])('fits the whole imported print without cropp
 it.each(['contain', 'cover'] as const)('preserves the selected upload layout %s in the saved diary card', async photoFit => {
   jest.mocked(saveHeroOriginalPhoto).mockResolvedValue('file:///Documents/hero-photos/upload.jpg');
   const onApply = jest.fn(async () => undefined);
-  const { HeroPhotoImportPreview } = require('./HeroPhotoImportPreview');
+  const { HeroPhotoImportPreview } = jest.requireActual('./HeroPhotoImportPreview');
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroInlineComposer photoOnly initialMode="original" initialOriginalPhoto={{ uri: 'file:///album/upload.jpg' }} sceneId="05-work" ink="#222" onApply={onApply} onClose={jest.fn()} />); });
   try {
@@ -750,7 +749,7 @@ it('preserves the title and story when generation fails offline without saving o
 it('rejects failed photo saves to keep the editor open and permits retry with the same draft', async () => {
   jest.mocked(saveHeroOriginalPhoto).mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValueOnce('file:///saved.jpg');
   const apply = jest.fn(), close = jest.fn();
-  const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => undefined);
+  const alert = jest.spyOn(jest.requireActual('react-native').Alert, 'alert').mockImplementation(() => undefined);
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroInlineComposer photoOnly initialMode="original" initialOriginalPhoto={{uri:'file:///selected.jpg'}} title="사진 제목" memo="사진 기록" sceneId="05-work" ink="#222" onApply={apply} onClose={close} />); });
   const draft = {title:'사진 제목',memo:'사진 기록',pen:'#222'};

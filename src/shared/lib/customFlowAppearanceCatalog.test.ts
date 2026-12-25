@@ -21,7 +21,7 @@ describe('customFlowAppearanceCatalog', () => {
 
 describe('routine illustration picker', () => {
   it('offers only the proprietary icons and accepts saved legacy symbols', () => {
-    expect(CUSTOM_FLOW_ICON_OPTIONS).toHaveLength(101);
+    expect(CUSTOM_FLOW_ICON_OPTIONS).toHaveLength(221);
     expect(CUSTOM_FLOW_ICON_OPTIONS.every((id) => id.startsWith('routine:'))).toBe(true);
     expect(normalizeCustomFlowIcon('routine:water')).toBe('routine:water');
     expect(normalizeCustomFlowIcon('routine:missing')).toBeUndefined();
@@ -32,13 +32,13 @@ describe('routine illustration picker', () => {
     for (const query of ['물 마시기', 'hydration', '水分補給']) {
       expect(filterCustomFlowIcons(query)).toEqual(['routine:water']);
     }
-    expect(filterCustomFlowIcons('', { category: 'health' })).toHaveLength(13);
+    expect(filterCustomFlowIcons('', { category: 'health' })).toHaveLength(29);
     expect(filterCustomFlowIcons('양치')).toEqual(['routine:toothbrush']);
     expect(filterCustomFlowIcons('サイクリング')).toEqual(['routine:cycling']);
     expect(filterCustomFlowIcons('photo collage')).toEqual(['routine:collage']);
     expect(filterCustomFlowIcons('')).toHaveLength(10);
-    expect(filterCustomFlowIcons('', { category: 'all' })).toHaveLength(101);
-    expect(new Set(CUSTOM_FLOW_ICON_OPTIONS).size).toBe(101);
+    expect(filterCustomFlowIcons('', { category: 'all' })).toHaveLength(221);
+    expect(new Set(CUSTOM_FLOW_ICON_OPTIONS).size).toBe(221);
     expect(filterCustomFlowIcons('work', { category: 'food' })).toEqual([]);
     expect(filterCustomFlowIcons('', { limit: 0 })).toEqual([]);
     expect(filterCustomFlowIcons('', { limit: 2 })).toHaveLength(2);

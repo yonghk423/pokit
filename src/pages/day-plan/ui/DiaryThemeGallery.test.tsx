@@ -1,9 +1,3 @@
-let mockPro = false;
-jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
-jest.mock('@features/subscriptions', () => ({
-  useSubscriptionStore: Object.assign((selector: (s: object) => unknown) => selector({customerInfo: null}), {getState: () => ({customerInfo:null})}),
-  selectCanTestProStoreItems: () => mockPro,
-}));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { DiaryThemeGallery } from './DiaryThemeGallery';
 import { StoreItemThumbnail } from './DiaryItemImage';
@@ -12,6 +6,12 @@ import { proDiaryCatalog } from '../model/proDiaryCatalog';
 import { proDiaryIds } from '../../../../supabase/functions/calendar-store/proDiaryIds';
 import { applyTheme } from '../model/diaryTheme';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+let mockPro = false;
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
+jest.mock('@features/subscriptions', () => ({
+  useSubscriptionStore: Object.assign((selector: (s: object) => unknown) => selector({customerInfo: null}), {getState: () => ({customerInfo:null})}),
+  selectCanTestProStoreItems: () => mockPro,
+}));
 
 it('shows the empty and filled previews together for each hand-drawn bin', () => {
   let tree!: ReactTestRenderer;
@@ -66,7 +66,7 @@ it('routes individual camera selections through Pro download and rejects unpaid 
 });
 
 it('applies every classic item without a subscription or a download', () => {
-  const { classicDiaryCatalog } = require('../model/classicDiaryCatalog');
+  const { classicDiaryCatalog } = jest.requireActual('../model/classicDiaryCatalog');
   const previous = localStorageClient.getJson('pokit:diary-theme-items');
   try {
     for (const item of classicDiaryCatalog) {
@@ -87,7 +87,7 @@ it('applies every classic item without a subscription or a download', () => {
 
 
 it.each([false, true])('unapplies an active item directly without downloading again (Pro=%s)', pro => {
-  const item = pro ? proDiaryCatalog.find(item => item.id === 'mini-toast')! : require('../model/classicDiaryCatalog').classicDiaryCatalog.find((item: { id: string }) => item.id === 'classic-memo');
+  const item = pro ? proDiaryCatalog.find(item => item.id === 'mini-toast')! : jest.requireActual('../model/classicDiaryCatalog').classicDiaryCatalog.find((item: { id: string }) => item.id === 'classic-memo');
   const previous = localStorageClient.getJson('pokit:diary-theme-items');
   const cacheKey = 'pokit:calendar-store:v4:' + item.id;
   const previousImages = localStorageClient.getJson(cacheKey);
@@ -114,9 +114,9 @@ it.each([false, true])('unapplies an active item directly without downloading ag
 });
 
 it('renders English names for every diary store product after switching locale', () => {
-  const { useAppLocaleStore } = require('@shared/lib/i18n/model/localeStore');
-  const { categoryNames } = require('../model/diaryTheme');
-  const { classicDiaryCatalog } = require('../model/classicDiaryCatalog');
+  const { useAppLocaleStore } = jest.requireActual('@shared/lib/i18n/model/localeStore');
+  const { categoryNames } = jest.requireActual('../model/diaryTheme');
+  const { classicDiaryCatalog } = jest.requireActual('../model/classicDiaryCatalog');
   const previousLocale = useAppLocaleStore.getState().locale;
   const choose = jest.fn(async () => {});
   const textContent = (value: unknown): string => Array.isArray(value)

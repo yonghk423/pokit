@@ -8,7 +8,7 @@ type TemplateDemoCopy = {
   healthDoseLabel: string;
   counterActivityLabel: string;
   journalPrompt: string;
-  journalEntries: Array<{ text: string; mood: string }>;
+  journalEntries: { text: string; mood: string }[];
   memoLastEntry: string;
   memoRecent: string[];
   reminderLabels: [string, string, string];

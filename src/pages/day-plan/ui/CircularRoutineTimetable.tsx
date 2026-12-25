@@ -192,7 +192,6 @@ export function CircularRoutineTimetable({ items, ink, muted, isDark, renderDeta
       .maxDistance(14)
       .maxDuration(450)
       // Gesture callbacks run after touch events, never during render.
-      // eslint-disable-next-line react-hooks/refs
       .onBegin(() => { cancelAnimation(rotation); })
       // eslint-disable-next-line react-hooks/refs
       .onEnd((event, success) => {
@@ -202,14 +201,10 @@ export function CircularRoutineTimetable({ items, ink, muted, isDark, renderDeta
     const pan = Gesture.Pan()
       .enabled(!selected && !showEmpty)
       .minDistance(16)
-      // eslint-disable-next-line react-hooks/refs
       .onBegin(() => { cancelAnimation(rotation); })
-      // eslint-disable-next-line react-hooks/refs
-      .onStart(() => { dragStart.value = rotation.value; })
-      // eslint-disable-next-line react-hooks/refs
-      .onUpdate(event => { rotation.value = dragStart.value + event.translationY / (radius * wheelScale) * 100; })
-      // eslint-disable-next-line react-hooks/refs
-      .onEnd(event => { rotation.value = withDecay({ velocity: event.velocityY / (radius * wheelScale) * 100, deceleration: 0.995 }); });
+      .onStart(() => { dragStart.set(rotation.value); })
+      .onUpdate(event => { rotation.set(dragStart.value + event.translationY / (radius * wheelScale) * 100); })
+      .onEnd(event => { rotation.set(withDecay({ velocity: event.velocityY / (radius * wheelScale) * 100, deceleration: 0.995 })); });
     // Tap first so a short press opens a sector instead of being claimed by Pan.
     return Gesture.Exclusive(tap, pan);
   }, [dragStart, handleWheelTap, radius, rotation, selected, showEmpty, wheelScale]);

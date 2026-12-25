@@ -12,7 +12,6 @@ import { polaroidScatter } from '../lib/polaroidScatter';
 import { AppWallpaperBackground } from '@shared/ui/app-wallpaper';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { EmptyDiaryIcon } from './HeroDiaryCalendar';
-import { Image } from 'expo-image';
 import { BackChevron } from '@shared/ui/icon-symbol';
 import { HeroHistorySceneDetail } from './HeroHistorySceneDetail';
 import { AppAlert } from '@shared/lib/app-alert';
@@ -38,7 +37,6 @@ import { HeroCardToolsProvider } from '../model/heroCardToolsPortal';
 import type { HeroCardText } from './HeroCardCaption';
 
 const dateLabel = (date: string) => date === 'undated' ? 'UNDATED' : new Date(`${date}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
-const timeLabel = (n: number) => n > 0 ? new Date(n).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '';
 function source(diary: ComicDiary, index = 0) {
   const scene = diary.scenes[index];
   return scene?.artworkUri ? { uri: scene.artworkUri } : COMIC_SCENES.find(item => item.id === scene?.image)?.source ?? COMIC_CHARACTERS.find(item => item.id === diary.characterId)?.cover;
@@ -58,7 +56,6 @@ function Sleeve() {
   </Svg></View>;
 }
 function Packet({ date, diaries, width, onPress }: { date: string; diaries: ComicDiary[]; width: number; onPress: () => void }) {
-  const { t } = useTranslation();
   const count = diaries.reduce((total, diary) => total + diary.scenes.length, 0);
   const countLabel = `${count} ${count === 1 ? 'entry' : 'entries'}`;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${dateLabel(date)}, ${countLabel}`} onPress={onPress} style={{ width, height: width * 1.45 }}>

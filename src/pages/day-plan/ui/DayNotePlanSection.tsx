@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -42,7 +42,9 @@ export function DayNotePlanSection({ c, isDark }: Props) {
 
   const [document, setDocument] = useState<WorkStudyDocument>(loadWorkDocument);
   const documentRef = useRef(document);
-  documentRef.current = document;
+  useLayoutEffect(() => {
+    documentRef.current = document;
+  });
 
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSentRef = useRef<string | null>(null);

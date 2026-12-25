@@ -60,11 +60,11 @@ describe('resolveCustomFlowDisplayLabel', () => {
     useAppLocaleStore.setState({ locale: 'en' });
     expect(
       resolveCustomFlowDisplayLabel('customFlow:preset_pokit_week_tour', '포킷 빠르게 둘러보기'),
-    ).toBe('Try YOUR DAY quickly');
+    ).toBe('Try Daylight quickly');
     useAppLocaleStore.setState({ locale: 'ja' });
     expect(
       resolveCustomFlowDisplayLabel('customFlow:preset_pokit_week_tour', '포킷 빠르게 둘러보기'),
-    ).toBe('YOUR DAYをさっと見てみる');
+    ).toBe('Daylightをさっと見てみる');
   });
 
   it('keeps user-custom names', () => {

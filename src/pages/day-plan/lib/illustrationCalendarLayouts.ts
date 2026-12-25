@@ -1,4 +1,12 @@
 import { WINTER_CAFE } from '../model/winterCafe';
+import { EVERYDAY_CINEMA_LAYOUTS } from './everydayCinemaLayouts';
+import { WARM_SEPIA_OPEN_PANEL_LAYOUTS } from './warmSepiaLayouts';
+import { CITYPOP_RETRO_LAYOUTS } from './citypopRetroLayouts';
+import { SEASON_WINTER_LAYOUTS } from './seasonWinterLayouts';
+import { SEASON_COLLECTION_LAYOUTS } from './seasonCollectionLayouts';
+import { TEXTURED_WATERCOLOR_LAYOUTS } from './texturedWatercolorLayouts';
+import { POSTER_COLLECTION_LAYOUTS } from './posterCollectionLayouts';
+import cafeTemplate from '../../../../docs/design/photo-diary/city-calendar-template.json';
 /** Measured against the 50 WebPs uploaded on 2026-11-10. Regenerate with scripts/calibrate-calendar-v8.py. */
 export type CalendarRegion = readonly [left: number, top: number, width: number, height: number];
 export type CalendarArtworkLayout = {
@@ -1763,21 +1771,13 @@ export const CALENDAR_ARTWORK_LAYOUTS: Record<string, CalendarArtworkLayout> = {
     "md5": "786cdcbfd8dc5b5510bb163e0c567065"
   }
 };
-import { EVERYDAY_CINEMA_LAYOUTS } from './everydayCinemaLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, EVERYDAY_CINEMA_LAYOUTS);
-import { WARM_SEPIA_OPEN_PANEL_LAYOUTS } from './warmSepiaLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, WARM_SEPIA_OPEN_PANEL_LAYOUTS);
-import { CITYPOP_RETRO_LAYOUTS } from './citypopRetroLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, CITYPOP_RETRO_LAYOUTS);
-import { SEASON_WINTER_LAYOUTS } from './seasonWinterLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, SEASON_WINTER_LAYOUTS);
-import { SEASON_COLLECTION_LAYOUTS } from './seasonCollectionLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, SEASON_COLLECTION_LAYOUTS);
-import { TEXTURED_WATERCOLOR_LAYOUTS } from './texturedWatercolorLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, TEXTURED_WATERCOLOR_LAYOUTS);
-import { POSTER_COLLECTION_LAYOUTS } from './posterCollectionLayouts';
 Object.assign(CALENDAR_ARTWORK_LAYOUTS, POSTER_COLLECTION_LAYOUTS);
-import cafeTemplate from '../../../../docs/design/photo-diary/city-calendar-template.json';
 const [cafeWidth, cafeHeight] = cafeTemplate.size;
 function cafeRegion([x, y, w, h]: number[]): CalendarRegion {
   return [x / cafeWidth, y / cafeHeight, w / cafeWidth, h / cafeHeight];

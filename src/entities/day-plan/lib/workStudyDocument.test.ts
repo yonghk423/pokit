@@ -1,8 +1,6 @@
 import {
   createWorkStudyNotePage,
   formatWorkStudyNoteDateLabel,
-  formatWorkStudyNoteTitleFromDateKey,
-  isLegacyAutoWorkStudyNoteTitle,
   migrateLegacyWorkContentToDocument,
   normalizeWorkStudyDocBlock,
   normalizeWorkStudyDocument,

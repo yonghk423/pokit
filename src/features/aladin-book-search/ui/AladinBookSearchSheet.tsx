@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -71,9 +72,9 @@ export function AladinBookSearchSheet({
     setConfirming(false);
   }, []);
 
-  useEffect(() => {
+  useDraftReset([resetSheet, visible], () => {
     if (!visible) resetSheet();
-  }, [resetSheet, visible]);
+  });
 
   const runSearch = useCallback(async () => {
     const trimmed = query.trim();
@@ -125,7 +126,7 @@ export function AladinBookSearchSheet({
     } finally {
       setDetailLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const handleConfirmSelect = useCallback(async () => {
     if (!previewDetail) return;

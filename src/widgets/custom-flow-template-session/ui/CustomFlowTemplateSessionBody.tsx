@@ -1,9 +1,9 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { PaperControl as Pressable } from '@shared/ui/paper-control';
-import { HanddrawnToggle } from '@shared/ui/handdrawn-toggle';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, View } from 'react-native';
@@ -13,7 +13,6 @@ import {
   setCounterCount,
   applyCounterActivityPreset,
   applyCounterActivitySettings,
-  addReminderScheduleItem,
   applyHabitDoneToggle,
   applyJournalSave,
   applyMemoDelete,
@@ -25,33 +24,21 @@ import {
   COUNTER_ACTIVITY_PRESETS,
   ensureCounterDayBoundary,
   focusElapsedMinFromSession,
-  findReminderScheduleItem,
   formatMeasurementDelta,
   formatMeasurementValue,
-  formatReminderCountdown,
   JOURNAL_MOOD_OPTIONS,
   measurementQuickDeltas,
   measurementRecordedToday,
   MEASUREMENT_METRIC_PRESETS,
-  minutesUntilReminder,
   normalizeCustomFlowDetailConfig,
-  reminderProgress,
-  removeReminderScheduleItem,
   resetCounterCount,
   resolveMeasurementUnitLabel,
-  resolveNextReminderTime,
-  resolveReminderItemTitle,
   roundMeasurementValue,
-  setReminderItemAlarmEnabled,
-  suggestNextReminderTime,
-  toggleReminderTimeDone,
-  updateReminderItemLabel,
-  updateReminderItemTime,
   type CustomFlowTemplateKey,
   type DayPlanBlock,
 } from '@entities/day-plan';
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
-import { formatDurationMinutes, formatHhmmClock, useTranslation, type I18nKey } from '@shared/lib/i18n';
+import { formatDurationMinutes, useTranslation, type I18nKey } from '@shared/lib/i18n';
 import {
   dismissAllCounterPresets,
   loadDismissedCounterPresetIds,
@@ -66,7 +53,6 @@ import { IconSymbol } from '@shared/ui/icon-symbol';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedTextInput } from '@shared/ui/themed-text-input';
 
-import { ReminderTimePickerPill } from './ReminderTimePickerPill';
 
 export type TemplateSessionTheme = {
   ink: string;
@@ -397,8 +383,8 @@ function MeasurementTemplateView({
     cfg.currentValue > 0 ? cfg.currentValue : null,
   );
 
+  useDraftReset([cfg.currentValue, cfg.unit, cfg.metricLabel], () => { setDraft(cfg.currentValue > 0 ? String(cfg.currentValue) : ''); });
   useEffect(() => {
-    setDraft(cfg.currentValue > 0 ? String(cfg.currentValue) : '');
     lastCommittedRef.current = cfg.currentValue > 0 ? cfg.currentValue : null;
   }, [cfg.currentValue, cfg.unit, cfg.metricLabel]);
 
@@ -709,10 +695,10 @@ function JournalTemplateView({
   const isNote = useUiSurfacePresentation() === 'note';
   const [draft, setDraft] = useState(cfg.lastEntry ?? '');
   const [mood, setMood] = useState(cfg.moodToday ?? '');
-  useEffect(() => {
+  useDraftReset([cfg.lastEntry, cfg.moodToday], () => {
     setDraft(cfg.lastEntry ?? '');
     setMood(cfg.moodToday ?? '');
-  }, [cfg.lastEntry, cfg.moodToday]);
+  });
 
   return (
     <View style={[styles.root, isNote && styles.rootNote]}>
@@ -938,7 +924,7 @@ function MemoTemplateView({
 }
 
 type ChecklistTemplateCfg = {
-  checklist: Array<{ id: string; text: string; done: boolean }>;
+  checklist: { id: string; text: string; done: boolean }[];
   [key: string]: unknown;
 };
 
@@ -1111,9 +1097,9 @@ function CounterTemplateView({
     remaining <= 0 ? t('customFlowTemplate.goalReached') : t('customFlowTemplate.remainingToGoal', { count: remaining });
   const [countDraft, setCountDraft] = useState(() => String(live.currentCount));
   const validCountDraft = /^\d{1,4}$/.test(countDraft.trim());
-  useEffect(() => {
+  useDraftReset([live.currentCount, live.countDateKey], () => {
     setCountDraft(String(live.currentCount));
-  }, [live.currentCount, live.countDateKey]);
+  });
   const commitCount = () => {
     if (!validCountDraft) return;
     emit(setCounterCount(live, Number(countDraft.trim())));
@@ -1137,9 +1123,9 @@ function CounterTemplateView({
     setDismissedPresetIds(new Set(ids));
   }, []);
 
-  useEffect(() => {
+  useDraftReset([live.goalCount], () => {
     setGoalDraft(String(live.goalCount));
-  }, [live.goalCount]);
+  });
 
   const commitGoal = (raw: string) => {
     const parsed = parseInt(raw, 10);
@@ -1551,435 +1537,6 @@ function CounterTemplateView({
         </View>
       </ReminderBrutalShell>
 
-    </View>
-  );
-}
-
-function ReminderContentField({
-  value,
-  onChangeText,
-  ink,
-  muted,
-  line,
-  faceWhite,
-}: {
-  value: string;
-  onChangeText: (value: string) => void;
-  ink: string;
-  muted: string;
-  line: string;
-  faceWhite: string;
-}) {
-  const { t } = useTranslation();
-  const isNote = useUiSurfacePresentation() === 'note';
-  return (
-    <View style={styles.reminderContentField}>
-      <ThemedText style={[styles.reminderContentLabel, { color: muted }]}>
-        {t('customFlowTemplate.reminderContentLabel')}
-      </ThemedText>
-      <ThemedTextInput
-        value={value}
-        onChangeText={onChangeText}
-        accessibilityLabel={t('customFlowTemplate.reminderContentLabel')}
-        style={[
-          isNote ? styles.reminderContentInputNote : styles.reminderContentInput,
-          {
-            color: ink,
-            borderColor: line,
-            backgroundColor: isNote ? 'transparent' : faceWhite,
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
-function ReminderTemplateView({
-  cfg,
-  emit,
-  theme,
-  allowScheduleCompletion = true,
-}: {
-  cfg: Parameters<typeof toggleReminderTimeDone>[0];
-  emit: TemplateEmit;
-  theme: TemplateSessionTheme;
-  /** 호환용 — 알림 템플릿은 예시 프리셋을 더 이상 노출하지 않음 */
-  previewMode?: boolean;
-  allowScheduleCompletion?: boolean;
-}) {
-  const { t, locale } = useTranslation();
-  const { ink, muted, line, surface } = theme;
-  const isNote = useUiSurfacePresentation() === 'note';
-  const isDark = useColorScheme() === 'dark';
-  const tone = isDark ? RetroFlatColors.dark : RetroFlatColors.light;
-  const reminderItems = cfg.reminderItems ?? [];
-  const completedTimes = cfg.completedTimes ?? [];
-  const ringingItems = reminderItems.filter((item) => item.enabled !== false);
-  const { done, total } = reminderProgress({
-    ...cfg,
-    reminderItems,
-    reminderTimes: cfg.reminderTimes ?? reminderItems.map((item) => item.time),
-    completedTimes,
-  });
-  const nextTime =
-    ringingItems.length === 0
-      ? null
-      : resolveNextReminderTime({
-          ...cfg,
-          reminderItems: ringingItems,
-          reminderTimes: ringingItems.map((item) => item.time),
-          completedTimes,
-        });
-  const nextItem = nextTime ? findReminderScheduleItem(reminderItems, nextTime) : undefined;
-  const minsLeft = nextTime ? minutesUntilReminder(nextTime) : 0;
-  const countdown = nextTime ? formatReminderCountdown(minsLeft, nextTime) : '';
-  const progressRatio = total > 0 ? done / total : 0;
-  const [draftTime, setDraftTime] = useState('');
-  const [draftLabel, setDraftLabel] = useState('');
-  const [addError, setAddError] = useState<string | null>(null);
-  const [expandedTimeKey, setExpandedTimeKey] = useState<string | null>(null);
-  const [addTimeExpanded, setAddTimeExpanded] = useState(false);
-
-  const openTimePicker = useCallback((key: string) => {
-    setAddTimeExpanded(false);
-    setExpandedTimeKey((cur) => (cur === key ? null : key));
-  }, []);
-
-  const openAddTimePicker = useCallback(() => {
-    setExpandedTimeKey(null);
-    setAddTimeExpanded((cur) => {
-      const next = !cur;
-      if (next && !draftTime.trim()) {
-        setDraftTime(suggestNextReminderTime(reminderItems));
-      }
-      return next;
-    });
-  }, [reminderItems, draftTime]);
-
-  const handleAdd = () => {
-    const timeToUse = draftTime.trim() || suggestNextReminderTime(reminderItems);
-    const next = addReminderScheduleItem(cfg, timeToUse, draftLabel);
-    if (!next) {
-      setAddError(t('customFlowTemplate.duplicateTimeError'));
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    setAddError(null);
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    emit(next);
-    setDraftTime(suggestNextReminderTime(next.reminderItems));
-    setDraftLabel('');
-    setAddTimeExpanded(false);
-  };
-
-  const handleRemove = (time: string) => {
-    void Haptics.selectionAsync();
-    emit(removeReminderScheduleItem(cfg, time));
-  };
-
-  const shadowInk = isDark ? tone.solidShadow : tone.text;
-  const faceWhite = isDark ? tone.surfaceAlt : '#FFFFFF';
-  /** 노트 면은 구분선만, 카드 면은 다른 액션과 같은 1px 음영 */
-  const chipShadow = isNote ? 0 : 1;
-  const chipBorderWidth = isNote ? StyleSheet.hairlineWidth : 0;
-
-  return (
-    <View style={[styles.root, styles.reminderRoot, isNote && styles.rootNote, isNote && styles.reminderRootNote]}>
-      {allowScheduleCompletion ? (
-        <ReminderBrutalShell ink={ink}
-          borderColor={line}
-          shadowColor={shadowInk}
-          backgroundColor={surface}
-          shadowSize={1}
-          style={styles.reminderProgressShell}>
-          <View style={[styles.reminderProgressInner, isNote && styles.reminderProgressInnerNote]}>
-            <View style={styles.reminderProgressTop}>
-              <View style={styles.reminderProgressHero}>
-                <View style={styles.reminderProgressCountRow}>
-                  <ThemedText style={[styles.reminderProgressCount, { color: ink }]}>{done}</ThemedText>
-                  <ThemedText style={[styles.reminderProgressTotal, { color: muted }]}>/{total}</ThemedText>
-                  <ThemedText style={[styles.reminderProgressLabel, { color: muted }]}>{t('customFlowTemplate.statusComplete')}</ThemedText>
-                </View>
-              </View>
-              {nextTime ? (
-                <View style={styles.reminderNextBlock}>
-                  <ThemedText style={[styles.reminderNextKicker, { color: ink }]}>{t('customFlowTemplate.nextReminder')}</ThemedText>
-                  <ThemedText style={[styles.reminderNextTitle, { color: ink }]} numberOfLines={2}>
-                    {resolveReminderItemTitle(nextItem ?? { time: nextTime, label: '' })}
-                  </ThemedText>
-                  <ThemedText style={[styles.reminderNextMeta, { color: muted }]}>
-                    {formatHhmmClock(nextTime, locale)}
-                    {countdown ? ` · ${countdown}` : ''}
-                  </ThemedText>
-                </View>
-              ) : ringingItems.length === 0 ? (
-                <View style={styles.reminderNextBlock}>
-                  <ThemedText style={[styles.reminderNextKicker, { color: ink }]}>
-                    {t('customFlowTemplate.nextReminder')}
-                  </ThemedText>
-                  <ThemedText style={[styles.reminderNextTitle, { color: muted }]} numberOfLines={2}>
-                    {t('customFlowTemplate.reminderAlarmsOff')}
-                  </ThemedText>
-                </View>
-              ) : (
-                <View style={[styles.reminderAllDone, { backgroundColor: (isDark ? '#858585' : '#B8B8B8') }]}>
-                  <ThemedText style={[styles.goalBadge, { color: ink }]}>{t('customFlowTemplate.allRemindersDone')}</ThemedText>
-                </View>
-              )}
-            </View>
-            <View style={[styles.reminderProgressTrack, isNote && styles.reminderProgressTrackNote]}>
-              <View
-                style={[
-                  styles.reminderProgressFill,
-                  {
-                    width: `${Math.round(progressRatio * 100)}%`,
-                    backgroundColor: (isDark ? '#858585' : '#B8B8B8'),
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </ReminderBrutalShell>
-      ) : null}
-
-      <View style={[styles.reminderSectionHead, isNote && styles.reminderSectionHeadNote]}>
-        <ThemedText style={[styles.reminderSectionTitle, { color: muted }]}>{t('customFlowTemplate.reminderList')}</ThemedText>
-        <ThemedText style={[styles.reminderCountBadge, { color: muted }]}>
-          {t('common.countItems', { count: reminderItems.length })}
-        </ThemedText>
-      </View>
-      {/* 진행 카드 푸터와 겹치지 않게 — 목록 행 구분선만 사용 */}
-      {isNote && !allowScheduleCompletion ? (
-        <NoteRuleFooter ink={resolveNoteInkBase(line, ink)} weight="section" />
-      ) : null}
-
-      <View style={[styles.reminderList, isNote && styles.reminderListNote]}>
-        {reminderItems.length === 0 ? (
-          <ThemedText style={[styles.sub, { color: muted }]}>{t('customFlowTemplate.addRemindersHint')}</ThemedText>
-        ) : null}
-        {reminderItems.map((item) => {
-          const checked = completedTimes.includes(item.time);
-          const alarmOn = item.enabled !== false;
-          const isNext = allowScheduleCompletion && alarmOn && nextTime === item.time && !checked;
-          const cardShadow = shadowInk;
-          const alarmStateLabel = alarmOn
-            ? t('customFlowTemplate.reminderAlarmOn')
-            : t('customFlowTemplate.reminderAlarmOff');
-
-          return (
-            <ReminderBrutalShell ink={ink}
-              key={item.time}
-              borderColor={line}
-              shadowColor={cardShadow}
-              backgroundColor={surface}
-              shadowSize={chipShadow}
-              noteDivider="row">
-              <View style={[styles.reminderEditRow, isNote && styles.reminderEditRowNote]}>
-                <View style={styles.reminderEditToolbar}>
-                  <View style={styles.reminderContentSlot}>
-                    <ReminderContentField
-                      value={item.label}
-                      onChangeText={(value) => emit(updateReminderItemLabel(cfg, item.time, value))}
-                      ink={ink}
-                      muted={muted}
-                      line={line}
-                      faceWhite={faceWhite}
-                    />
-                  </View>
-                  <View style={styles.reminderSideCol}>
-                  <View style={[styles.reminderEditActions, styles.reminderEditActionsInCol]}>
-                    {allowScheduleCompletion ? (
-                      <View
-                        style={[
-                          styles.reminderDoneShell,
-                          chipShadow > 0 && { marginRight: chipShadow, marginBottom: chipShadow },
-                        ]}>
-                        {chipShadow > 0 ? (
-                          <View
-                            pointerEvents="none"
-                            style={[
-                              styles.reminderActionShadow,
-                              {
-                                backgroundColor: 'transparent',
-                                transform: [
-                                  { translateX: chipShadow },
-                                  { translateY: chipShadow },
-                                ],
-                              },
-                            ]}
-                          />
-                        ) : null}
-                        <Pressable
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked }}
-                          accessibilityLabel={checked ? t('common.completeCancel') : t('customFlowTemplate.markDoneA11y')}
-                          onPress={() => {
-                            void Haptics.selectionAsync();
-                            emit(toggleReminderTimeDone(cfg, item.time));
-                          }}
-                          style={({ pressed }) => [
-                            styles.reminderDoneBtn,
-                            {
-                              backgroundColor: checked ? (isDark ? '#858585' : '#B8B8B8') : faceWhite,
-                              borderWidth: chipBorderWidth,
-                              borderColor: line,
-                              transform: pressed ? [{ translateY: 1 }] : undefined,
-                            },
-                          ]}>
-                          {checked ? (
-                            <IconSymbol name="checkmark" size={12} color={ink} />
-                          ) : null}
-                          <ThemedText
-                            style={[
-                              styles.reminderDoneBtnText,
-                              { color: ink },
-                            ]}>
-                            {checked
-                              ? t('customFlowTemplate.doneState')
-                              : t('customFlowTemplate.markDone')}
-                          </ThemedText>
-                        </Pressable>
-                      </View>
-                    ) : null}
-                    <View
-                      style={[
-                        styles.reminderDeleteShell,
-                        chipShadow > 0 && { marginRight: chipShadow, marginBottom: chipShadow },
-                      ]}>
-                      {chipShadow > 0 ? (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            styles.reminderActionShadow,
-                            {
-                              backgroundColor: 'transparent',
-                              transform: [
-                                { translateX: chipShadow },
-                                { translateY: chipShadow },
-                              ],
-                            },
-                          ]}
-                        />
-                      ) : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('customFlowTemplate.deleteReminderA11y')}
-                        onPress={() => handleRemove(item.time)}
-                        style={({ pressed }) => [
-                          styles.reminderDeleteBtn,
-                          {
-                            backgroundColor: faceWhite,
-                            borderWidth: chipBorderWidth,
-                            borderColor: line,
-                            transform: pressed ? [{ translateY: 1 }] : undefined,
-                          },
-                        ]}>
-                        <IconSymbol name="trash" size={13} color={muted} />
-                      </Pressable>
-                    </View>
-                  </View>
-                  <View style={styles.reminderAlarmUnderDone}>
-                    <HanddrawnToggle isDark={isDark}
-                      label={t('customFlowTemplate.reminderAlarmA11y', {
-                        state: alarmStateLabel,
-                      })}
-                      checked={alarmOn}
-                      onChange={(next) => {
-                        void Haptics.selectionAsync();
-                        emit(setReminderItemAlarmEnabled(cfg, item.time, next));
-                      }}
-                    />
-                    <ThemedText style={[styles.reminderAlarmState, { color: alarmOn ? ink : muted }]}>
-                      {alarmStateLabel}
-                    </ThemedText>
-                  </View>
-                  </View>
-                </View>
-
-                <View style={styles.reminderEditMain}>
-                  <ReminderTimePickerPill
-                    valueHhmm={item.time}
-                    onChangeHhmm={(next) => {
-                      if (next.trim() === item.time.trim()) return;
-                      const updated = updateReminderItemTime(cfg, item.time, next);
-                      if (!updated) {
-                        void Haptics.notificationAsync(
-                          Haptics.NotificationFeedbackType.Error,
-                        );
-                        return false;
-                      }
-                      emit(updated);
-                    }}
-                    expanded={expandedTimeKey === item.time}
-                    onToggleExpand={() => openTimePicker(item.time)}
-                    ink={ink}
-                    muted={muted}
-                    line={line}
-                    surface={faceWhite}
-                    fullWidth
-                    emphasizeColor={!alarmOn ? muted : isNext ? ink : undefined}
-                  />
-                </View>
-              </View>
-            </ReminderBrutalShell>
-          );
-        })}
-      </View>
-
-      <ReminderBrutalShell
-        ink={ink}
-        borderColor={line}
-        shadowColor={shadowInk}
-        backgroundColor={surface}
-        shadowSize={1}
-        noteDivider={isNote ? 'none' : 'section'}>
-        <View style={[styles.reminderAddInner, isNote && styles.reminderAddInnerNote]}>
-          <ThemedText style={[styles.reminderSectionTitle, { color: muted }]}>{t('customFlowTemplate.addReminder')}</ThemedText>
-          <ThemedText style={[styles.sub, { color: muted }]}>
-            {t('customFlowTemplate.addReminderHint')}
-          </ThemedText>
-          <ReminderTimePickerPill
-            valueHhmm={draftTime}
-            onChangeHhmm={(next) => {
-              setDraftTime(next);
-              setAddError(null);
-            }}
-            expanded={addTimeExpanded}
-            onToggleExpand={openAddTimePicker}
-            ink={ink}
-            muted={muted}
-            line={line}
-            surface={faceWhite}
-            placeholder={t('timePicker.placeholder')}
-            accessibilityLabel={t('customFlowTemplate.newReminderTimeA11y')}
-            fullWidth
-            commitOnChange
-          />
-          <ReminderContentField
-            value={draftLabel}
-            onChangeText={(value) => {
-              setDraftLabel(value);
-              setAddError(null);
-            }}
-            ink={ink}
-            muted={muted}
-            line={line}
-            faceWhite={faceWhite}
-          />
-          {addError ? (
-            <ThemedText style={[styles.sub, { color: tone.danger }]}>{addError}</ThemedText>
-          ) : null}
-          <BrutalConfirmButton
-            fill={isDark ? '#292929' : '#FFFFFF'}
-            labelColor={isDark ? '#F5F5F5' : '#202020'}
-            shadowOffset={0}
-            label={t('common.add')}
-            accessibilityLabel={t('customFlowTemplate.addReminderA11y')}
-            align="stretch"
-            onPress={handleAdd}
-          />
-        </View>
-      </ReminderBrutalShell>
     </View>
   );
 }

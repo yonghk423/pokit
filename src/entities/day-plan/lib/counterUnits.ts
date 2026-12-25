@@ -8,10 +8,10 @@ export type CounterUnitKey =
   | 'lap'
   | 'custom';
 
-export const COUNTER_UNIT_OPTIONS: ReadonlyArray<{
+export const COUNTER_UNIT_OPTIONS: readonly {
   key: CounterUnitKey;
   labelKo: string;
-}> = [
+}[] = [
   { key: 'count', labelKo: '회' },
   { key: 'glass', labelKo: '잔' },
   { key: 'set', labelKo: '세트' },

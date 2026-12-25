@@ -8,7 +8,7 @@ describe('priorityCrossLayoutRoutines', () => {
     expect(
       resolvePriorityLayoutRoutineSource({
         priorityCategoryOrder: ['reading'],
-        prioritySectionsCategoryOrder: ['work'],
+        prioritySectionsCategoryOrder: ['fasting'],
         prioritySectionsLinkMode: 'independent',
         planBlocks: [],
       }),
@@ -19,11 +19,11 @@ describe('priorityCrossLayoutRoutines', () => {
     expect(
       resolvePriorityLayoutRoutineSource({
         priorityCategoryOrder: [],
-        prioritySectionsCategoryOrder: ['work'],
+        prioritySectionsCategoryOrder: ['fasting'],
         prioritySectionsLinkMode: 'independent',
         planBlocks: [],
       }),
-    ).toEqual({ mode: 'sections', keys: ['work'] });
+    ).toEqual({ mode: 'sections', keys: ['fasting'] });
   });
 
   it('resolvePriorityLayoutRoutineSource uses spine blocks when bag and sections empty', () => {

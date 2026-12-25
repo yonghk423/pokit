@@ -13,15 +13,15 @@ describe('dayPlanLayoutModeVisibility', () => {
     localStorageClient.removeItem(StorageKeys.settings);
   });
 
-  it('defaults to bag/sections and keeps spine hidden', () => {
+  it('defaults to bag and keeps sections and spine hidden', () => {
     expect(normalizeDayPlanLayoutModeVisibility(undefined)).toEqual({
       bag: true,
-      sections: true,
+      sections: false,
       spine: false,
     });
     expect(DEFAULT_DAY_PLAN_LAYOUT_MODE_VISIBILITY).toEqual({
       bag: true,
-      sections: true,
+      sections: false,
       spine: false,
     });
   });
@@ -40,7 +40,7 @@ describe('dayPlanLayoutModeVisibility', () => {
     });
     expect(
       listVisibleDayPlanLayoutModes(visibility),
-    ).toEqual(['sections']);
+    ).toEqual(['bag']);
   });
 
   it('coerces hidden mode to first visible mode', () => {
@@ -50,22 +50,22 @@ describe('dayPlanLayoutModeVisibility', () => {
       spine: true,
     });
     expect(coerceDayPlanLayoutMode('bag', visibility)).toBe('bag');
-    expect(coerceDayPlanLayoutMode('sections', visibility)).toBe('sections');
+    expect(coerceDayPlanLayoutMode('sections', visibility)).toBe('bag');
     expect(coerceDayPlanLayoutMode('spine', visibility)).toBe('bag');
   });
 
-  it('loads legacy visibility but keeps spine hidden', () => {
+  it('loads legacy visibility but keeps sections and spine hidden', () => {
     localStorageClient.setJson(StorageKeys.settings, {
       dayPlanLayoutModeVisibility: { bag: true, sections: false, spine: true },
     });
     expect(loadDayPlanLayoutModeVisibility()).toEqual({
       bag: true,
-      sections: true,
+      sections: false,
       spine: false,
     });
     expect(loadDayPlanLayoutModeVisibility()).toEqual({
       bag: true,
-      sections: true,
+      sections: false,
       spine: false,
     });
   });

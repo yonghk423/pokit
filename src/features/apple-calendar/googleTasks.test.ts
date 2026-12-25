@@ -1,7 +1,7 @@
-jest.mock('./calendarProAccess', () => ({ hasGoogleCalendarAccess: jest.fn(() => true) }));
 import { googleTasks } from './googleTasks';
 import { googleSdk } from '../googleSignin';
 import { eventsOnDay } from './calendarDates';
+jest.mock('./calendarProAccess', () => ({ hasGoogleCalendarAccess: jest.fn(() => true) }));
 
 jest.mock('../googleSignin', () => ({ googleSdk: jest.fn() }));
 

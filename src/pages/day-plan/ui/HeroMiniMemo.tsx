@@ -1,3 +1,4 @@
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { useEffect, useRef, useState } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -45,7 +46,7 @@ export function HeroMiniMemo({ storageKey, ko, defaultTop = 0 }: { storageKey: s
       return value && Number.isFinite(value.x) && Number.isFinite(value.y) ? value : null;
     } catch { return null; }
   });
-  const offset = useRef(new Animated.ValueXY()).current;
+  const [offset] = useState(() => new Animated.ValueXY());
   const dragged = useRef(false);
   const origin = useRef({ x: 0, y: 0 });
   const maxX = Math.max(0, bounds.width - memoWidth);
@@ -54,23 +55,23 @@ export function HeroMiniMemo({ storageKey, ko, defaultTop = 0 }: { storageKey: s
   const top = Math.max(0, Math.min(maxY, position ? position.y * maxY : defaultTop));
   useEffect(() => { offset.setValue({ x: left, y: top }); }, [left, top, offset]);
   const drag = Gesture.Pan().activateAfterLongPress(350).minDistance(8).runOnJS(true)
-    .onStart(() => {
+    .onStart(useNativeCallback(() => {
       dragged.current = true;
       origin.current = { x: left, y: top };
       tapHaptic('select');
-    })
-    .onUpdate(event => offset.setValue({
+    }))
+    .onUpdate(useNativeCallback(event => offset.setValue({
       x: Math.max(0, Math.min(maxX, origin.current.x + event.translationX)),
       y: Math.max(0, Math.min(maxY, origin.current.y + event.translationY)),
-    }))
-    .onEnd((event, success) => {
+    })))
+    .onEnd(useNativeCallback((event, success) => {
       if (!success) return;
       const x = Math.max(0, Math.min(maxX, origin.current.x + event.translationX));
       const y = Math.max(0, Math.min(maxY, origin.current.y + event.translationY));
       const next = { x: maxX ? x / maxX : 0, y: maxY ? y / maxY : 0 };
       localStorageClient.setItemRaw(positionKey, JSON.stringify(next));
       setPosition(next);
-    })
+    }))
     .onFinalize((_event, success) => { if (!success) offset.setValue({ x: left, y: top }); });
   if (!theme) return null;
   const close = () => setOpen(false);

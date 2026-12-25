@@ -1,4 +1,3 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -113,45 +112,6 @@ function formatRailMinutes(minutes: number): string {
   const h = Math.floor(m / 60);
   const min = m % 60;
   return `${h}:${String(min).padStart(2, '0')}`;
-}
-
-function CompleteRadio({
-  checked,
-  isDark,
-  tone,
-  onPress,
-}: {
-  checked: boolean;
-  isDark: boolean;
-  tone: string;
-  onPress?: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      onPress={onPress}
-      hitSlop={8}
-      style={styles.completeHit}>
-      {({ pressed }) => (
-        <MaterialIcons
-          name={checked ? 'radio-button-checked' : 'radio-button-unchecked'}
-          size={22}
-          color={
-            checked
-              ? tone
-              : pressed
-                ? isDark
-                  ? 'rgba(255,255,255,0.58)'
-                  : '#D1D5DB'
-                : isDark
-                  ? 'rgba(255,255,255,0.42)'
-                  : '#9CA3AF'
-          }
-        />
-      )}
-    </Pressable>
-  );
 }
 
 function SpineAnchorNode({
@@ -352,7 +312,10 @@ export function SpineTimelineView({
   );
 
   const rendered = useMemo(() => {
-    let blockIndex = 0;
+    const blockIndices = new Map<number, number>();
+    for (const [index, row] of displayRows.entries()) {
+      if (row.kind === 'block') blockIndices.set(index, blockIndices.size);
+    }
     return displayRows.map((row, index) => {
       const key =
         row.kind === 'block'
@@ -372,8 +335,7 @@ export function SpineTimelineView({
         );
       }
       if (row.kind === 'block') {
-        const currentIndex = blockIndex;
-        blockIndex += 1;
+        const currentIndex = blockIndices.get(index)!;
         const categoryKey = resolveBlockCategoryKey(row.block);
         const completed = completedBlockIds.has(row.block.id);
         const isCurrent = isSpineBlockActiveAtMinute(

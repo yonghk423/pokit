@@ -1,7 +1,7 @@
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useRef } from 'react';
+import { useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -77,7 +77,9 @@ export function ReadingPageLogCalendarSection({
   const monthTitle = useMemo(() => formatMonthTitleKo(monthStart), [monthStart]);
   const hasLogs = Object.keys(pageLogs).length > 0;
   const pageLogsRef = useRef(pageLogs);
-  pageLogsRef.current = pageLogs;
+  useLayoutEffect(() => {
+    pageLogsRef.current = pageLogs;
+  });
 
   const maxDayPages = useMemo(() => {
     let max = 0;

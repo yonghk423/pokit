@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -47,12 +48,12 @@ export function FixedRoutinePriorityWindowSheet({
     [isDark, palette.timeField, tone.surfaceAlt],
   );
 
-  useEffect(() => {
+  useDraftReset([visible, priorityStart, priorityEnd], () => {
     if (!visible) return;
     setDraftStart(priorityStart);
     setDraftEnd(priorityEnd);
     setExpanded(null);
-  }, [visible, priorityStart, priorityEnd]);
+  });
 
   const handleSave = useCallback(() => {
     const ps = parseHHmmToMinutes(draftStart);

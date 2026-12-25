@@ -1,8 +1,3 @@
-jest.mock('./localDateKey', () => ({
-  getLocalDateKey: () => '2026-09-18',
-  addDaysToLocalDateKey: jest.requireActual('./localDateKey').addDaysToLocalDateKey,
-}));
-
 import {
   BUILTIN_POKIT_WEEK_TOUR_FLOW_ID,
   clearPokitWeekTourSeeded,
@@ -12,6 +7,11 @@ import {
 
 import { useDayPlanDraftStore } from '../model/dayPlanDraftStore';
 import { seedPokitWeekTourIntoTodayIfNeeded } from './seedPokitWeekTourIntoToday';
+
+jest.mock('./localDateKey', () => ({
+  getLocalDateKey: () => '2026-09-18',
+  addDaysToLocalDateKey: jest.requireActual('./localDateKey').addDaysToLocalDateKey,
+}));
 
 describe('seedPokitWeekTourIntoTodayIfNeeded', () => {
   beforeEach(() => {

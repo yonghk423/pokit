@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { persistRoutineDisplayName } from '@entities/day-plan/lib/routineDisplayName';
@@ -75,9 +75,11 @@ export function RoutineTitleField({
   const draftRef = useRef(draft);
   const focusedRef = useRef(focused);
   const onChangeValueRef = useRef(onChangeValue);
-  draftRef.current = draft;
-  focusedRef.current = focused;
-  onChangeValueRef.current = onChangeValue;
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+    focusedRef.current = focused;
+    onChangeValueRef.current = onChangeValue;
+  });
 
   useEffect(() => {
     return () => {

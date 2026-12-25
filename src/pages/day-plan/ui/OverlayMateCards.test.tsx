@@ -168,7 +168,7 @@ it('opens an item from the restored overview and returns to that list', async ()
 });
 
 it('does not open a mate automatically for a retired tutorial step', async () => {
-  const { useServiceTutorial, initialServiceProgress } = require('../../welcome-intro/model/serviceTutorial');
+  const { useServiceTutorial, initialServiceProgress } = jest.requireActual('../../welcome-intro/model/serviceTutorial');
   useServiceTutorial.setState({ ...initialServiceProgress, active: true, mode: 'rhythm', step: 'rhythmRecord', routineKey: 'tutorial-mate' });
   const item = { key: 'tutorial-mate::instance:today', label: 'My mate', icon: 'note', completed: false };
   let tree!: ReactTestRenderer;

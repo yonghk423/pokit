@@ -1,6 +1,6 @@
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintBorder } from './HeroPrintBorder';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useImperativeHandle, createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Animated, Keyboard, ScrollView, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import type { AppFontId } from '@shared/lib/ui-font';
@@ -11,7 +11,7 @@ export const HeroCardFlipContext = createContext<{ current: (() => void) | null 
 /** The main print keeps its story on the reverse, with stable outer geometry. */
 export function HeroDiaryCardSides({ children, title, memo, ink, fontId, interactive, paper }: { children: ReactNode; title: string; memo?: string; ink: string; fontId?: AppFontId; interactive: boolean; paper: string }) {
   const [back, setBack] = useState(false);
-  const turn = useRef(new Animated.Value(0)).current;
+  const [turn] = useState(() => new Animated.Value(0));
   const turning = useRef(false);
   const flip = () => {
     if (turning.current) return;
@@ -23,11 +23,7 @@ export function HeroDiaryCardSides({ children, title, memo, ink, fontId, interac
     });
   };
   const flipHost = useContext(HeroCardFlipContext);
-  useEffect(() => {
-    if (!interactive || !flipHost) return;
-    flipHost.current = flip;
-    return () => { if (flipHost.current === flip) flipHost.current = null; };
-  });
+  useImperativeHandle(interactive ? flipHost : null, () => flip);
   return <View style={{ flex: 1 }}>
     <Animated.View testID="hero-main-card-rotating-paper" style={{ flex: 1, backgroundColor: paper, shadowColor: '#262218', shadowOpacity: 0.24, shadowRadius: 11, shadowOffset: { width: 3, height: 9 }, elevation: 8, transform: [{ perspective: 1200 }, { rotateY: turn.interpolate({ inputRange: [-90, 0, 90], outputRange: ['-90deg', '0deg', '90deg'] }) }] }}>
       {paper !== '#000000' ? <HeroPolaroidSurface /> : null}

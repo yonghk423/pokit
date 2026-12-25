@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Image } from 'expo-image';
-jest.mock('../lib/storeArtwork', () => ({ useStoreArtwork: () => ({ artwork: { cover: require('../../../../assets/store-previews/everyday-cinema-top-only.webp'), legacyCover: require('../../../../assets/store-previews/city-animation-couch.webp') } }) }));
 import { CityCalendarPackCover } from './CityCalendarPackCover';
+jest.mock('../lib/storeArtwork', () => ({ useStoreArtwork: () => ({ artwork: { cover: require('../../../../assets/store-previews/everyday-cinema-top-only.webp'), legacyCover: require('../../../../assets/store-previews/city-animation-couch.webp') } }) }));
 
 it('renders the bundled artwork with dates fitted to the artwork', () => {
   let tree!: ReactTestRenderer;

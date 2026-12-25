@@ -1,10 +1,10 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { SectionList } from 'react-native';
+import { HeroCanvasNote } from './HeroCanvasNote';
 jest.mock('react-native-purchases', () => ({}));
 jest.mock('react-native-purchases-ui', () => ({}));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('react-native-reanimated', () => ({ __esModule: true, default: jest.requireActual('react-native').Animated, Easing: jest.requireActual('react-native').Easing, ReduceMotion: { System: 'system' }, useAnimatedStyle: (style: () => unknown) => style(), withTiming: (value: number) => value }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { SectionList } from 'react-native';
-import { HeroCanvasNote } from './HeroCanvasNote';
 const mockJobs: { work: () => void; cancelled: boolean }[] = [];
 jest.mock('@shared/lib/scheduleIdleTask', () => ({ scheduleIdleTask: (work: () => void) => { const job = { work, cancelled: false }; mockJobs.push(job); return { cancel: () => { job.cancelled = true; } }; } }));
 jest.mock('../model/diaryTheme', () => ({ useDiaryTheme: () => undefined }));

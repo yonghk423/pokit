@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -105,13 +106,13 @@ export function SpineScheduleEditSheet({
   const [startText, setStartText] = useState('09:00');
   const [endText, setEndText] = useState('10:00');
 
-  useEffect(() => {
+  useDraftReset([visible, draft], () => {
     if (!visible || !draft) return;
     setTitleText(draft.title);
     setCategoryKey(draft.categoryKey);
     setStartText(minutesToInput(draft.startMinutes));
     setEndText(minutesToInput(draft.endMinutes));
-  }, [visible, draft]);
+  });
 
   const selectRoutine = useCallback((key: string, label: string) => {
     void Haptics.selectionAsync();

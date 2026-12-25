@@ -8,6 +8,7 @@ describe('sanitizeFixedFlowSetItems', () => {
       { categoryKey: 'water', enabled: true },
     ]);
     expect(items).toEqual([
+      { categoryKey: 'reading', enabled: false },
       {
         categoryKey: 'water',
         enabled: true,

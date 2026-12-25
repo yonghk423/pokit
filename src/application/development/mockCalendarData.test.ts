@@ -44,10 +44,10 @@ it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds dense editable %s calend
   expect(grouped.has('2026-09-30')).toBe(true);
   expect(grouped.size).toBeGreaterThan(10);
   expect(diaries.some(diary => diary.scenes.length === 20)).toBe(true);
-  expect(new Set(diaries.map(diary => diary.characterId))).toEqual(new Set(['protagonist-1', 'protagonist-2', 'protagonist-3', 'protagonist-5', 'protagonist-6']));
+  expect(new Set(diaries.map(diary => diary.characterId))).toEqual(new Set(['protagonist-6']));
   const scenes = diaries.flatMap(diary => diary.scenes);
   expect(normalizeComicScenes(scenes)).toEqual(scenes);
-  expect(scenes.every(scene => scene.memo.length > 40 && scene.todos.length > 0)).toBe(true);
+  expect(scenes.every(scene => scene.memo.trim().length > 0 && scene.todos.length === 0 && scene.image.startsWith('p6-'))).toBe(true);
   const ids = diaries.flatMap(diary => [diary.id, ...diary.scenes.flatMap(scene => [scene.id, ...scene.todos.map(todo => todo.id)])]);
   expect(new Set(ids).size).toBe(ids.length);
   expect(diaries).toEqual(buildCalendarMockDiaries(locale, '2026-10-29'));
@@ -70,10 +70,11 @@ it('adds to a selected mock profile once, preserving edits, active diary and rea
   setDevelopmentStorageProfile(null);
   expect(localStorageClient.getJson(COMIC_DIARY_STORAGE_KEY)).toEqual({ personal: true });
 });
-it('uses valid local dates at year and month boundaries without seeding future dates', () => {
+it('uses valid local dates at year and month boundaries including the entire preview month', () => {
   const diaries = buildCalendarMockDiaries('ko', '2027-01-02');
   expect([...groupCalendarDiaries(diaries).keys()].sort()).toEqual([
-    ...Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`), '2027-01-01', '2027-01-02',
+    ...Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 31 }, (_, index) => `2027-01-${String(index + 1).padStart(2, '0')}`),
   ]);
 });
 it.each([
@@ -84,15 +85,15 @@ it.each([
   const groups = groupCalendarDiaries(buildCalendarMockDiaries('ko', date));
   const previousDates = [...groups.keys()].filter(day => day.startsWith(previousMonth)).sort();
   expect(previousDates).toEqual(Array.from({ length: days }, (_, index) => `${previousMonth}-${String(index + 1).padStart(2, '0')}`));
-  expect(new Set(previousDates.map(day => groups.get(day)![0].characterId)).size).toBe(6);
-  expect([...groups.keys()].every(day => day <= date)).toBe(true);
+  expect(new Set(previousDates.map(day => groups.get(day)![0].characterId))).toEqual(new Set(['protagonist-6']));
+  expect(groups.has(date)).toBe(true);
 });
-it.each(['2026-11-01', '2027-01-01'])('includes all six Korean protagonists on %s, even before other dates exist in the month', date => {
+it.each(['2026-11-01', '2027-01-01'])('includes six distinct Korean diary entries on %s', date => {
   const today = groupCalendarDiaries(buildCalendarMockDiaries('ko', date)).get(date)!;
-  expect(today.map(diary => diary.characterId)).toEqual(Array.from({ length: 6 }, (_, index) => `protagonist-${index + 1}`));
+  expect(new Set(today.map(diary => diary.id)).size).toBe(6);
   for (const diary of today.slice(4)) {
     expect(diary.scenes.length).toBeGreaterThan(1);
-    expect(diary.scenes.every(scene => scene.image.startsWith(diary.characterId === 'protagonist-5' ? 'p5-' : 'p6-') && scene.title.trim() && scene.memo.length > 40)).toBe(true);
+    expect(diary.scenes.every(scene => scene.image.startsWith('p6-') && scene.title.trim() && scene.memo.length > 40)).toBe(true);
   }
 });
 it('upgrades the saved four-entry Korean mock without losing custom diaries or written edits', () => {
@@ -111,7 +112,7 @@ it('upgrades the saved four-entry Korean mock without losing custom diaries or w
   expect(upgraded.activeId).toBe(personalDiary.id);
   expect(upgraded.diaries.find(diary => diary.id === personalDiary.id)).toEqual(personalDiary);
   expect(upgraded.diaries.find(diary => diary.id === retained[0].id)!.scenes[0].memo).toBe('내가 직접 수정한 내용');
-  expect(upgraded.diaries.find(diary => diary.id === `mock-calendar:ko:${date}:4`)!.characterId).toBe('protagonist-5');
+  expect(upgraded.diaries.find(diary => diary.id === `mock-calendar:ko:${date}:4`)!.characterId).toBe('protagonist-6');
   expect(upgraded.diaries.find(diary => diary.id === `mock-calendar:ko:${date}:5`)!.characterId).toBe('protagonist-6');
   expect([...groupCalendarDiaries(upgraded.diaries).keys()].filter(day => day.startsWith('2026-10-'))).toHaveLength(31);
   expect(addDevelopmentCalendarMockData(date)).toBe(false);

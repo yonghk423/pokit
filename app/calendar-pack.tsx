@@ -1,11 +1,10 @@
-import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { CALENDAR_ARTWORK_LAYOUTS } from '../src/pages/day-plan/lib/illustrationCalendarLayouts';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IllustrationThemeCard, type CityTheme } from '../src/pages/day-plan/ui/IllustrationThemeCard';
-import { calendarPackThemes, calendarPackTitle, isCityCalendarPackReady } from '../src/pages/day-plan/lib/cityCalendarPack';
+import { calendarPackThemes, calendarPackTitle, isCityCalendarPackReady, isProCalendarPack } from '../src/pages/day-plan/lib/cityCalendarPack';
 import { EVERYDAY_CINEMA_GEOMETRY } from '../src/pages/day-plan/lib/everydayCinemaLayouts';
 import { loadIllustrationCalendarAssets } from '../src/pages/day-plan/lib/illustrationCalendarAssets';
 import { applyHeroCalendarDesign, useHeroCalendarDesign } from '../src/pages/day-plan/model/heroCalendarDesign';
@@ -16,7 +15,6 @@ import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
-import { isProCalendarPack } from '../src/pages/day-plan/lib/cityCalendarPack';
 import { usePremiumPackPaywall } from '../src/pages/day-plan/ui/usePremiumPackPaywall';
 
 export default function CalendarPackPage() {

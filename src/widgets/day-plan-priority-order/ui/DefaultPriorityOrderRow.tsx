@@ -1,3 +1,4 @@
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import { PaperControl } from '@shared/ui/paper-control';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { deskPaperChoices, deskInkChoices } from '@shared/ui/stationery-desk/choices';
@@ -5,7 +6,7 @@ import { FountainPenColorPalette } from '@shared/ui/fountain-pen-color-palette';
 import { PostItColorPalette } from '@shared/ui/post-it-color-palette';
 import { PigmentGrain } from '@shared/ui/pigment-grain';
 import * as Haptics from 'expo-haptics';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useLayoutEffect, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -145,13 +146,15 @@ function DefaultPriorityOrderRowInner({
   const onReorderDragTranslationEndRef = useRef(onReorderDragTranslationEnd);
   const onReorderDragActiveChangeRef = useRef(onReorderDragActiveChange);
 
-  onReorderDragTranslationEndRef.current = onReorderDragTranslationEnd;
-  onReorderDragActiveChangeRef.current = onReorderDragActiveChange;
+  useLayoutEffect(() => {
+    onReorderDragTranslationEndRef.current = onReorderDragTranslationEnd;
+    onReorderDragActiveChangeRef.current = onReorderDragActiveChange;
+  });
 
+  if (onToggleExpand && expanded && !expandMounted) setExpandMounted(true);
   useEffect(() => {
     if (!onToggleExpand) return;
     if (expanded) {
-      setExpandMounted(true);
       if (expandContentHeight.value > 0) {
         expandProgress.value = withTiming(1, {
           duration: EXPAND_OPEN_MS,
@@ -188,12 +191,12 @@ function DefaultPriorityOrderRowInner({
       if (height <= 0) return;
       const prev = expandContentHeight.value;
       if (Math.abs(height - prev) <= 0.5) return;
-      expandContentHeight.value = height;
+      expandContentHeight.set(height);
       if (expanded && expandProgress.value < 1) {
-        expandProgress.value = withTiming(1, {
+        expandProgress.set(withTiming(1, {
           duration: EXPAND_OPEN_MS,
           easing: EXPAND_EASING,
-        });
+        }));
       }
     },
     [expandContentHeight, expandProgress, expanded],
@@ -205,30 +208,32 @@ function DefaultPriorityOrderRowInner({
     clear: () => { },
   });
 
-  gestureBridgeRef.current = {
-    start: () => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      onReorderDragActiveChangeRef.current?.(true);
-    },
-    end: (translationY: number) => {
-      onReorderDragTranslationEndRef.current?.(translationY);
-    },
-    clear: () => {
-      onReorderDragActiveChangeRef.current?.(false);
-    },
-  };
+  useLayoutEffect(() => {
+    gestureBridgeRef.current = {
+      start: () => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onReorderDragActiveChangeRef.current?.(true);
+      },
+      end: (translationY: number) => {
+        onReorderDragTranslationEndRef.current?.(translationY);
+      },
+      clear: () => {
+        onReorderDragActiveChangeRef.current?.(false);
+      },
+    };
+  });
 
-  const bridgeReorderStart = useCallback(() => {
+  const bridgeReorderStart = useNativeCallback(() => {
     gestureBridgeRef.current.start();
-  }, []);
+  });
 
-  const bridgeReorderEnd = useCallback((translationY: number) => {
+  const bridgeReorderEnd = useNativeCallback((translationY: number) => {
     gestureBridgeRef.current.end(translationY);
-  }, []);
+  });
 
-  const bridgeReorderClear = useCallback(() => {
+  const bridgeReorderClear = useNativeCallback(() => {
     gestureBridgeRef.current.clear();
-  }, []);
+  });
 
   const reorderEnabled = Boolean(onReorderDragTranslationEnd);
 
@@ -239,18 +244,18 @@ function DefaultPriorityOrderRowInner({
       .maxPointers(1)
       .activeOffsetY([-4, 4])
       .onStart(() => {
-        reorderDragging.value = 1;
+        reorderDragging.set(1);
         runOnJS(bridgeReorderStart)();
       })
       .onUpdate((e) => {
-        reorderTranslateY.value = e.translationY;
+        reorderTranslateY.set(e.translationY);
       })
       .onEnd((e) => {
         runOnJS(bridgeReorderEnd)(e.translationY);
       })
       .onFinalize(() => {
-        reorderTranslateY.value = withSpring(0, REORDER_SPRING);
-        reorderDragging.value = 0;
+        reorderTranslateY.set(withSpring(0, REORDER_SPRING));
+        reorderDragging.set(0);
         runOnJS(bridgeReorderClear)();
       });
   }, [bridgeReorderClear, bridgeReorderEnd, bridgeReorderStart, reorderDragging, reorderEnabled, reorderTranslateY]);
@@ -262,7 +267,7 @@ function DefaultPriorityOrderRowInner({
     shadowOpacity: 0,
   }));
 
-  const enter = useRef(new Animated.Value(animateOnMount ? 0 : 1)).current;
+  const [enter] = useState(() => new Animated.Value(animateOnMount ? 0 : 1));
   const { boxBg: iconBoxBg, iconColor } = resolveCategoryCatalogIconTile(categoryKey, isDark);
 
   useEffect(() => {

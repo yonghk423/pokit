@@ -4,7 +4,7 @@ import { loadCityPopFont, loadCityPopFontPreviews } from '@app/index';
 import { SettingsInkFrame } from '../lib/settingsChrome';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { Pressable, Platform, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Platform, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -15,8 +15,6 @@ import {
 import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
 import { useTranslation, type I18nKey } from '@shared/lib/i18n';
 import {
-  DIARY_DATE_FONT_SIZE,
-  resolveDiaryEditorTypography,
   APP_FONT_IDS,
   APP_FONT_SIZE_IDS,
   DEFAULT_APP_FONT_SIZE_ID,
@@ -99,8 +97,6 @@ export function FontSettingsPage() {
   const sizeId = useAppFontStore((s) => s.sizeId);
   const setSizeId = useAppFontStore((s) => s.setSizeId);
   const sizeScale = useAppFontSizeScale();
-  const { fontScale } = useWindowDimensions();
-  const editorType = resolveDiaryEditorTypography(sizeScale, fontScale);
   /** 외곽선 없이 음영만 — 면은 불투명 */
   const cardFace = 'transparent';
   const selectedWash = isDark ? '#306163' : '#C8EBDD';

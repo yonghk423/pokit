@@ -1,4 +1,3 @@
-import type { PriorityMarkColorId } from '../lib/priorityMarkColor';
 
 /** 새 플로우 설정 — 퀵메모 모드에서 캡처만 하다가 시간/우선순위로 옮길 수 있는 항목 */
 export type DayPlanQuickMemo = {

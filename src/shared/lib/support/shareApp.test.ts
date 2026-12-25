@@ -1,6 +1,9 @@
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { Platform, Share } from 'react-native';
 
+import { shareAppWithFriends } from './shareApp';
+import { appStoreStorefrontPath, getAppStoreListingUrl } from './storeUrls';
+
 jest.mock('@shared/lib/app-alert', () => ({ AppAlert: { alert: jest.fn() } }));
 
 jest.mock('react-native', () => ({
@@ -20,9 +23,6 @@ jest.mock('@shared/lib/i18n', () => ({
     getState: () => ({ locale: 'ko' }),
   },
 }));
-
-import { shareAppWithFriends } from './shareApp';
-import { appStoreStorefrontPath, getAppStoreListingUrl } from './storeUrls';
 
 const mockShare = Share.share as jest.MockedFunction<typeof Share.share>;
 

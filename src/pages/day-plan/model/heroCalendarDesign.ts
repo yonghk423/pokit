@@ -13,14 +13,14 @@ import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
 import { EVERYDAY_CINEMA_THEMES } from './everydayCinemaThemes';
 import { WARM_SEPIA_OPEN_PANEL_THEMES } from './warmSepiaThemes';
 import { CITYPOP_RETRO_THEMES } from './citypopRetroThemes';
-export { EVERYDAY_CINEMA_THEMES };
-export { WARM_SEPIA_OPEN_PANEL_THEMES };
-export { CITYPOP_RETRO_THEMES };
 import { TEXTURED_WATERCOLOR_THEMES } from './texturedWatercolorThemes';
-export { TEXTURED_WATERCOLOR_THEMES };
 import { POSTER_COLLECTION_THEMES } from './posterCollectionThemes';
 import { SEASON_WINTER_THEMES } from './seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from './seasonCollectionThemes';
+export { EVERYDAY_CINEMA_THEMES };
+export { WARM_SEPIA_OPEN_PANEL_THEMES };
+export { CITYPOP_RETRO_THEMES };
+export { TEXTURED_WATERCOLOR_THEMES };
 export const CITY_ANIMATION_THEMES = [
   { design: 'city-animation-01', themeId: '01-rush-hour-commute', get title() { return translateUiText("계단을 내려가는 아침"); }, concept: '출근 계단마다 놓인 오늘의 날짜' },
   { design: 'city-animation-02', themeId: '02-office-presentation', get title() { return translateUiText("나의 발표"); }, concept: '발표 보드에 차곡차곡 적는 한 달' },
@@ -83,7 +83,7 @@ export const CITY_CALENDAR_THEMES = [
   ...CITY_ANIMATION_THEMES,
   ...POSTER_COLLECTION_THEMES,
   { design: 'daylight-cafe', themeId: 'daylight-cafe', title: 'Daylight Café', concept: '카페에서 기록하는 하루' },
-  { design: WINTER_CAFE, themeId: WINTER_CAFE, title: WINTER_CAFE_TITLE, concept: '눈 내리는 밤, 너와 마주 앉은 카페' },
+  { design: WINTER_CAFE, themeId: WINTER_CAFE, get title() { return translateUiText(WINTER_CAFE_TITLE); }, concept: '눈 내리는 밤, 너와 마주 앉은 카페' },
 ] as const;
 export type HeroCalendarDesign = ColorCalendar | FreePhotoCalendar | PremiumPaper | 'basic-cream' | 'clipboard' | 'bold' | 'grid' | 'photo' | 'weather' | 'illustration' | typeof CITY_CALENDAR_THEMES[number]['design'];
 export const DEFAULT_HERO_CALENDAR_DESIGN = 'basic-cream';
@@ -137,7 +137,7 @@ export function removeHeroCalendarCoverReferences(matches: (uri: string) => bool
 }
 
 export async function saveHeroCalendarCover(month: string, uri: string, fileName?: string | null) {
-  const fs = require('expo-file-system/legacy') as typeof import('expo-file-system/legacy');
+  const fs = await import('expo-file-system/legacy');
   if (!fs.documentDirectory) throw new Error('calendar_cover_storage_unavailable');
   const extension = (/\.(jpe?g|png|heic|heif|webp|gif|avif)$/i.exec(uri.split('?')[0]) ?? /\.(jpe?g|png|heic|heif|webp|gif|avif)$/i.exec(fileName ?? ''))?.[1] ?? 'jpg';
   const folder = `${fs.documentDirectory}calendar-covers/`;

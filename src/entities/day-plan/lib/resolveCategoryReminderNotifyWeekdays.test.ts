@@ -29,7 +29,7 @@ describe('resolveCategoryReminderNotifyWeekdays', () => {
       activeSetIds: ['set_daily', 'set_weekend'],
     });
 
-    expect(map.get('customFlow:a')).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(map.get('customFlow:a')).toEqual([1, 2, 3, 4, 5]);
     expect(map.get('customFlow:b')).toEqual([0, 6]);
     expect(map.has('customFlow:c')).toBe(false);
   });

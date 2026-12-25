@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { AppModal as Modal } from '@shared/ui/app-modal';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -46,9 +47,9 @@ export function ReadingAddBookSheet({
   const c = palette;
   const [draft, setDraft] = useState('');
 
-  useEffect(() => {
+  useDraftReset([visible], () => {
     if (!visible) setDraft('');
-  }, [visible]);
+  }, { onMount: false });
 
   const submit = () => {
     const trimmed = draft.trim();

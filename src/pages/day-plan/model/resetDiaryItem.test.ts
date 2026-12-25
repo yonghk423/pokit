@@ -1,8 +1,3 @@
-jest.mock('../lib/calendarStoreDownload', () => ({ diaryImages: jest.fn(), installDiaryItem: jest.fn() }));
-jest.mock('@features/subscriptions', () => ({
-  useSubscriptionStore: Object.assign(jest.fn(), { getState: () => ({}) }),
-  selectCanTestProStoreItems: () => false,
-}));
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { resetDiaryItem } from './resetDiaryItem';
@@ -12,6 +7,11 @@ import { useDiaryTheme, type ThemeSlot } from './diaryTheme';
 import { useHeroPhotoWall } from './heroPhotoWall';
 import { useHeroCameraStyle } from './heroCameraStyle';
 import { useHeroTrashBinStyle } from './heroTrashBinStyle';
+jest.mock('../lib/calendarStoreDownload', () => ({ diaryImages: jest.fn(), installDiaryItem: jest.fn() }));
+jest.mock('@features/subscriptions', () => ({
+  useSubscriptionStore: Object.assign(jest.fn(), { getState: () => ({}) }),
+  selectCanTestProStoreItems: () => false,
+}));
 
 const selectionKey = 'pokit:diary-theme-items';
 

@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { ServiceTutorialTarget } from '../../welcome-intro/ui/ServiceTutorialTarget';
 import { ServiceTutorialCoach } from '../../welcome-intro/ui/ServiceTutorialCoach';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
@@ -48,6 +49,13 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { ThemedText } from '@shared/ui/themed-text';
 import { activeIconColorByCategory } from '@widgets/day-plan-priority-order';
 
+import {
+  flattenAddablePriorityCatalogItems,
+  type AddablePriorityCatalogSection,
+} from '../lib/priorityCatalog';
+
+import { CatalogRowSpineTimePanel } from './CatalogRowSpineTimePanel';
+
 const SELECT_IDLE = 'rgba(0,0,0,0)';
 const SELECT_MINT_LIGHT = '#C8EBDD';
 const SELECT_MINT_DARK = 'rgba(168,218,220,0.28)';
@@ -89,13 +97,6 @@ function MintSelectRow({
     </Pressable>
   );
 }
-
-import {
-  flattenAddablePriorityCatalogItems,
-  type AddablePriorityCatalogSection,
-} from '../lib/priorityCatalog';
-
-import { CatalogRowSpineTimePanel } from './CatalogRowSpineTimePanel';
 
 export type RoutinePickerSpineSchedule = {
   startMinutes: number;
@@ -230,13 +231,13 @@ export function PriorityRoutinePickerSheet({
     });
   }, []);
 
-  useEffect(() => {
+  useDraftReset([visible], () => {
     if (!visible) return;
     setSelectedKeys(new Set());
     setScheduleByKey({});
     setExpandedTimeKey(null);
     setDefaultBlockMinutes(loadSpineDefaultBlockMinutes());
-  }, [visible]);
+  });
 
   const selectedCount = selectedKeys.size;
   const settingsBorder = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)';

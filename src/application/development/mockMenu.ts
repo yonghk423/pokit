@@ -38,7 +38,7 @@ export function registerDevelopmentMockMenu() {
   ];
   items.forEach(item => DevSettings.addMenuItem(item.name, item.callback));
   // Expo development builds use their own menu, separate from React Native's.
-  void import('expo-dev-menu').then(menu => menu.registerDevMenuItems(items)).catch(() => {
+  void import('expo-dev-client').then(menu => menu.registerDevMenuItems(items)).catch(() => {
     // Plain React Native builds still have the DevSettings entries above.
   });
 }

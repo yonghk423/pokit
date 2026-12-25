@@ -13,10 +13,10 @@ export type MeasurementUnitKey =
   | 'custom'
   | 'none';
 
-export const MEASUREMENT_UNIT_OPTIONS: ReadonlyArray<{
+export const MEASUREMENT_UNIT_OPTIONS: readonly {
   key: MeasurementUnitKey;
   labelKo: string;
-}> = [
+}[] = [
   { key: 'kg', labelKo: 'kg' },
   { key: 'mmHg', labelKo: 'mmHg' },
   { key: 'hours', labelKo: '시간' },

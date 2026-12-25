@@ -2,12 +2,11 @@
   "expo": {
     "name": "Daylight",
     "slug": "pokit",
-    "version": "2.6.4",
+    "version": "2.6.5",
     "orientation": "portrait",
     "icon": "./assets/daylight-reading-puppy.png",
     "scheme": "pokit",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "locales": {
       "en": "./locales/en.json",
       "ko": "./locales/ko.json",
@@ -18,7 +17,8 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.yonghee.pokit",
-      "buildNumber": "211",
+      "usesAppleSignIn": true,
+      "buildNumber": "212",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "LSApplicationQueriesSchemes": ["instagram"],
@@ -30,7 +30,8 @@
         "CFBundleLocalizations": [
           "en",
           "ko",
-          "ja"
+          "ja",
+          "zh-TW"
         ],
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "현재 날씨를 보여 줄 때 기기 방향을 확인하는 데 동작 센서를 사용할 수 있어요. 움직임 기록은 저장하지 않아요.",
@@ -49,12 +50,11 @@
       }
     },
     "android": {
-      "version": "2.6.4",
-      "versionCode": 211,
+      "version": "2.6.5",
+      "versionCode": 212,
       "adaptiveIcon": {
         "backgroundColor": "#F2B4C7"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.yonghee.pokit",
       "permissions": [

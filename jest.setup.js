@@ -1,3 +1,7 @@
+// Jest has no native Worklets runtime. Use the libraries' JS test implementations.
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
+
 const mockAsyncStorageMap = new Map();
 
 jest.mock('@react-native-async-storage/async-storage', () => ({

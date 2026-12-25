@@ -61,7 +61,7 @@ it('wraps forward and backward over any number of cycles', () => {
 });
 
 it('fits eight overview cards on a normal phone and uses two readable columns on smaller screens', () => {
-  const { overviewCardLayout } = require('./overlayCardDeck');
+  const { overviewCardLayout } = jest.requireActual('./overlayCardDeck');
   const normal = overviewCardLayout(390, 720, 8);
   expect(normal.columns).toBe(3);
   expect(normal.cardHeight * 3 + 16 + 138).toBeLessThanOrEqual(720);
@@ -71,7 +71,7 @@ it('fits eight overview cards on a normal phone and uses two readable columns on
 });
 
 it('keeps populated cards on screen when the native animation gets ahead of React mounting', () => {
-  const { visibleDeckProgress } = require('./overlayCardDeck');
+  const { visibleDeckProgress } = jest.requireActual('./overlayCardDeck');
   for (const anchor of [-20, 8, 44]) {
     for (const pending of [-10000, anchor, 10000]) {
       const progress = visibleDeckProgress(pending, anchor);

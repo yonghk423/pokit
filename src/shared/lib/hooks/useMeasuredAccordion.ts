@@ -25,29 +25,29 @@ export function useMeasuredAccordion(expanded: boolean, liftPx = 6, openDuration
 
   const animateOpen = useCallback((height: number) => {
     const timing = { ...defaultTiming, duration: openDuration };
-    panelHeight.value = withTiming(height, timing, finished => {
-      if (finished && naturalHeightAfterOpen) naturalHeight.value = true;
-    });
-    progress.value = withTiming(1, timing);
+    panelHeight.set(withTiming(height, timing, finished => {
+      if (finished && naturalHeightAfterOpen) naturalHeight.set(true);
+    }));
+    progress.set(withTiming(1, timing));
   }, [naturalHeight, naturalHeightAfterOpen, openDuration, panelHeight, progress]);
 
+  if (expanded && !mounted) setMounted(true);
   useEffect(() => {
     const id = ++transition.current;
     if (expanded) {
-      setMounted(true);
       if (contentHeight.current > 0) {
         animateOpen(contentHeight.current);
       }
       return;
     }
     if (naturalHeight.value) {
-      panelHeight.value = contentHeight.current;
-      naturalHeight.value = false;
+      panelHeight.set(contentHeight.current);
+      naturalHeight.set(false);
     }
-    progress.value = withTiming(0, closeTiming);
-    panelHeight.value = withTiming(0, closeTiming, finished => {
+    progress.set(withTiming(0, closeTiming));
+    panelHeight.set(withTiming(0, closeTiming, finished => {
       if (finished) runOnJS(finishClosing)(id);
-    });
+    }));
   }, [animateOpen, expanded, finishClosing, naturalHeight, panelHeight, progress]);
 
   const panelStyle = useAnimatedStyle(() => ({

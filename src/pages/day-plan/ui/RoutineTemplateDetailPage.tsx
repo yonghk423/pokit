@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -27,7 +28,7 @@ import { useRoutineTemplateDetailRoute } from '../model/useRoutineTemplateDetail
 
 export function RoutineTemplateDetailPage() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const { templateKey } = useRoutineTemplateDetailRoute();
   const colorScheme = useColorScheme();
@@ -39,8 +40,8 @@ export function RoutineTemplateDetailPage() {
   const scrollOffsetRef = useRef(0);
 
   const entry = useMemo(
-    () => (templateKey ? resolveCustomFlowTemplateCatalogEntry(templateKey) : null),
-    [templateKey, t],
+    () => (templateKey ? resolveCustomFlowTemplateCatalogEntry(templateKey, locale) : null),
+    [templateKey, locale],
   );
 
   const [demoConfig, setDemoConfig] = useState(() =>
@@ -51,9 +52,9 @@ export function RoutineTemplateDetailPage() {
     if (!entry) router.back();
   }, [entry, router]);
 
-  useEffect(() => {
+  useDraftReset([entry?.key], () => {
     if (entry) setDemoConfig(buildTemplateDemoConfig(entry.key));
-  }, [entry?.key]);
+  });
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';

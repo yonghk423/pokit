@@ -1,18 +1,19 @@
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import { useAppliedDiaryImage } from './useAppliedDiaryImage';
+import { diaryImages, installDiaryItem } from './calendarStoreDownload';
 let mockPro = true;
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: (select: () => boolean) => select(),
   selectCanTestProStoreItems: () => mockPro,
 }));
 beforeEach(() => { mockPro = true; });
-import React from 'react';
-import { act, create } from 'react-test-renderer';
-import { useAppliedDiaryImage } from './useAppliedDiaryImage';
-import { diaryImages, installDiaryItem } from './calendarStoreDownload';
 jest.mock('./calendarStoreDownload', () => ({ diaryImages: jest.fn(), installDiaryItem: jest.fn() }));
 
 let observed: ReturnType<typeof useAppliedDiaryImage>;
 function Probe({ id = 'clip-pink' }: { id?: string }) {
-  observed = useAppliedDiaryImage(id, 'image', 123);
+  const value = useAppliedDiaryImage(id, 'image', 123);
+  React.useLayoutEffect(() => { observed = value; }, [value]);
   return null;
 }
 

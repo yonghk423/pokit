@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   mergeCategoryAppearanceIntoConfig,
@@ -56,17 +57,19 @@ export function RoutineAppearanceField({
     () => readRoutineDisplayNameFromConfig(dataConfig) || previewLabel,
   );
   const lastPersistedRef = useRef<string | null>(null);
-  const nameFocusedRef = useRef(false);
+  const [nameFocused, setNameFocused] = useState(false);
   const dataConfigRef = useRef(dataConfig);
   const onChangeDataConfigRef = useRef(onChangeDataConfig);
   const catalogNameFallbackRef = useRef(catalogNameFallback);
   const selectedIconRef = useRef(selectedIcon);
   const previewNameRef = useRef(previewName);
-  dataConfigRef.current = dataConfig;
-  onChangeDataConfigRef.current = onChangeDataConfig;
-  catalogNameFallbackRef.current = catalogNameFallback;
-  selectedIconRef.current = selectedIcon;
-  previewNameRef.current = previewName;
+  useLayoutEffect(() => {
+    dataConfigRef.current = dataConfig;
+    onChangeDataConfigRef.current = onChangeDataConfig;
+    catalogNameFallbackRef.current = catalogNameFallback;
+    selectedIconRef.current = selectedIcon;
+    previewNameRef.current = previewName;
+  });
 
   const persistAppearance = useCallback(
     (next: {
@@ -92,13 +95,16 @@ export function RoutineAppearanceField({
   );
 
   // 외부 저장값 → UI만 동기화. 저장 effect와 분리해 무한 루프를 막는다.
-  useEffect(() => {
+  useDraftReset([categoryKey, dataConfig, previewLabel], () => {
     const appearance = readEditableCategoryAppearance(categoryKey, dataConfig);
     const nextName = readRoutineDisplayNameFromConfig(dataConfig) || previewLabel;
     setSelectedIcon((prev) => (prev === appearance.icon ? prev : appearance.icon));
-    if (!nameFocusedRef.current) {
+    if (!nameFocused) {
       setPreviewName((prev) => (prev === nextName ? prev : nextName));
     }
+  }, { onMount: false });
+  useEffect(() => {
+    const appearance = readEditableCategoryAppearance(categoryKey, dataConfig);
     lastPersistedRef.current = JSON.stringify(
       mergeCategoryAppearanceIntoConfig(categoryKey, dataConfig, appearance),
     );
@@ -127,10 +133,10 @@ export function RoutineAppearanceField({
         });
       }}
       onPreviewLabelFocus={() => {
-        nameFocusedRef.current = true;
+        setNameFocused(true);
       }}
       onPreviewLabelBlur={() => {
-        nameFocusedRef.current = false;
+        setNameFocused(false);
       }}
       isDark={isDark}
       ink={ink}

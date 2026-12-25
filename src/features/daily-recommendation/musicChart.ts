@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -59,19 +60,19 @@ export function useMusicChart(locale: AppLocale, enabled: boolean) {
     setCheckedAt(previous =>
       musicChartDay(locale, new Date(previous)) === musicChartDay(locale, new Date(now)) ? previous : now);
   }, [locale]);
+  useDraftReset([enabled, locale], () => { if (enabled) checkDay(); });
   useEffect(() => {
     if (!enabled) return;
-    checkDay();
     const timer = setInterval(checkDay, 30_000);
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') checkDay();
     });
     return () => { clearInterval(timer); subscription.remove(); };
   }, [checkDay, enabled]);
+  useDraftReset([locale, day, key, enabled, attempt], () => { if (enabled) setFailedKey(null); });
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    setFailedKey(null);
     void loadMusicChart(locale, day).then(result => {
       if (active) setResult({ locale, chart: result });
     }, () => {

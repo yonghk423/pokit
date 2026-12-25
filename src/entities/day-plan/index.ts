@@ -122,11 +122,9 @@ export {
   applyJournalSave, applyMeasurementSave, applyMemoDelete, applyMemoSave, buildHabitWeekDots,
   ensureCounterDayBoundary,
   focusElapsedMinFromSession,
-  formatMeasurementDelta,
   formatReminderCountdown,
   formatValueCompact,
   JOURNAL_MOOD_OPTIONS,
-  measurementQuickDeltas,
   measurementRecordedToday,
   minutesUntilReminder,
   reminderProgress, removeReminderScheduleItem, resetCounterCount, resolveNextReminderTime,
@@ -192,12 +190,6 @@ export {
   applyMeasurementMetricPreset,
   pickMeasurementSettingsForCreate
 } from './lib/measurementPresetSamples';
-export {
-  MEASUREMENT_METRIC_PRESETS,
-  MEASUREMENT_UNIT_OPTIONS,
-  resolveMeasurementUnitLabel,
-  roundMeasurementValue
-} from './lib/measurementUnits';
 export {
   collectSpineTimelineCategoryKeys,
   priorityLayoutRoutineSourceLabelKo,
@@ -524,11 +516,6 @@ export {
   toMonthStart,
   weekdayFromDate,
   WORK_STUDY_WEEKDAY_LABELS_KO
-} from './lib/workStudySchedule';
-export type {
-  WorkStudyDdayEvent,
-  WorkStudyTimetableSlot,
-  WorkStudyWeekday
 } from './lib/workStudySchedule';
 export {
   appendPriorityCategoryKeysIfMissing,

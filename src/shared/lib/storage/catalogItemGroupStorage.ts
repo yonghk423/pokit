@@ -1,3 +1,11 @@
+import {
+  DEFAULT_CUSTOM_FLOW_GROUP_KEY,
+  listCustomFlowCatalogEntries,
+  updateCustomFlowCatalogGroup,
+} from './customFlowCatalogStorage';
+import { localStorageClient } from './localStorageClient';
+import { StorageKeys } from './storageKeys';
+
 const CUSTOM_FLOW_CATEGORY_PREFIX = 'customFlow:' as const;
 const HEALTH_GROUP_KEYS = new Set<string>([
   'healthIntake',
@@ -13,14 +21,6 @@ function defaultSystemGroupForCatalogKey(key: string): 'health' | 'productivity'
   if (HEALTH_GROUP_KEYS.has(key)) return 'health';
   return 'productivity';
 }
-
-import {
-  DEFAULT_CUSTOM_FLOW_GROUP_KEY,
-  listCustomFlowCatalogEntries,
-  updateCustomFlowCatalogGroup,
-} from './customFlowCatalogStorage';
-import { localStorageClient } from './localStorageClient';
-import { StorageKeys } from './storageKeys';
 
 type Shape = { overrides?: Record<string, string> };
 

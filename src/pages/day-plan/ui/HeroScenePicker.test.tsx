@@ -1,9 +1,4 @@
-jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
-jest.mock('@features/subscriptions', () => ({
-  useSubscriptionStore: Object.assign((select: () => boolean) => select(), { getState: () => ({}) }),
-  selectCanTestProStoreItems: () => true,
-}));
-jest.mock('../lib/heroPremiumPack', () => ({ PREMIUM_CHARACTER_ID: 'protagonist-7', premiumSceneTitle: () => '꽃집 앞에서', loadPremiumPack: jest.fn(async () => []) }));
+import { COMIC_SCENES } from '../lib/heroSceneImages';
 import { useHeroGeneratedImages } from './useHeroGeneratedImages';
 import { useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -12,6 +7,12 @@ import { ComicScenePicker } from './HeroScenePicker';
 import { ComicSceneSequence, moveComicScene } from './HeroSceneSequence';
 import { newComicScene, type ComicDayScene } from '../lib/heroDayStorage';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
+jest.mock('@features/subscriptions', () => ({
+  useSubscriptionStore: Object.assign((select: () => boolean) => select(), { getState: () => ({}) }),
+  selectCanTestProStoreItems: () => true,
+}));
+jest.mock('../lib/heroPremiumPack', () => ({ PREMIUM_CHARACTER_ID: 'protagonist-7', premiumSceneTitle: () => '꽃집 앞에서', loadPremiumPack: jest.fn(async () => []) }));
 jest.mock('./useHeroGeneratedImages', () => ({ useHeroGeneratedImages: jest.fn(() => []) }));
 beforeEach(() => { jest.mocked(useHeroGeneratedImages).mockReturnValue([]); });
 jest.mock('@shared/ui/completion-radio-button', () => ({ CompletionRadioButton: jest.requireActual('react-native').Pressable }));
@@ -26,7 +27,7 @@ it('connects images in tap order immediately and preserves selection across view
   const onChange = jest.fn();
   function Harness() {
     const [scenes, setScenes] = useState<ComicDayScene[]>([]);
-    return <ComicScenePicker scenes={scenes} onChange={next => { setScenes(next); onChange(next); }} onClose={jest.fn()} />;
+    return <ComicScenePicker library={COMIC_SCENES} scenes={scenes} onChange={next => { setScenes(next); onChange(next); }} onClose={jest.fn()} />;
   }
   act(() => { tree = create(<Harness />); });
   const gallery = () => tree.root.findAllByType(FlatList).find(node => node.props.numColumns != null)!;
@@ -86,7 +87,7 @@ it.each(['01-exercise', '05-work'] as const)('keeps generated artwork separate f
   let tree!: ReactTestRenderer;
   function Harness() {
     const [scenes, setScenes] = useState<ComicDayScene[]>([generated]);
-    return <ComicScenePicker scenes={scenes} onChange={setScenes} onClose={onClose} />;
+    return <ComicScenePicker library={COMIC_SCENES} scenes={scenes} onChange={setScenes} onClose={onClose} />;
   }
   act(() => { tree = create(<Harness />); });
   const card = () => {

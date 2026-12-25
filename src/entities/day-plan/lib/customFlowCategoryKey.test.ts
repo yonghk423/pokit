@@ -19,10 +19,10 @@ describe('customFlowCategoryKey', () => {
   });
 
   it('builds generic picker label without internal id', () => {
-    expect(defaultCustomFlowPickerLabel('reading')).toBe('루틴');
-    expect(defaultCustomFlowPickerLabel(`${CUSTOM_FLOW_CATEGORY_PREFIX}abcd1234`)).toBe('루틴');
+    expect(defaultCustomFlowPickerLabel('reading')).toBe('오늘의 주인공');
+    expect(defaultCustomFlowPickerLabel(`${CUSTOM_FLOW_CATEGORY_PREFIX}abcd1234`)).toBe('오늘의 주인공');
     expect(defaultCustomFlowPickerLabel(`${CUSTOM_FLOW_CATEGORY_PREFIX}preset_abstain`)).toBe(
-      '루틴',
+      '오늘의 주인공',
     );
   });
 });

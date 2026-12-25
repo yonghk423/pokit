@@ -13,7 +13,7 @@ export function HeroShutterSave({ disabled, busy, label, photoUri, onPress }: { 
   const cameraStyle = useHeroCameraStyle();
   const [printing, setPrinting] = useState(false);
   const locked = useRef(false);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);

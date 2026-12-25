@@ -464,7 +464,7 @@ describe('ensureDefaultPriorityCatalog', () => {
     ).toEqual(['reading']);
     expect(
       localStorageClient.getJson<{
-        sets?: Array<{ id: string; items: Array<{ categoryKey: string }> }>;
+        sets?: { id: string; items: { categoryKey: string }[] }[];
       }>(StorageKeys.fixedFlowSets)?.sets?.find((set) => set.id === 'set_reminder_test')?.items.map(
         (item) => item.categoryKey,
       ),

@@ -10,7 +10,6 @@ import {
   describeDonutSegment,
   formatBalanceDuration,
   minutesFromDialPointRaw,
-  polarToCartesian,
   resolveEndCycleMinutes,
   sleepSpanUntilNextWake,
   snapCycleMinutes,

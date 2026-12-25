@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -122,11 +123,14 @@ function useTemplateSessionState<T extends { displayName: string; summary: strin
 
   const liveConfig = useMemo(() => buildPayload(dataConfig), [buildPayload, dataConfig]);
 
+  useDraftReset([dataConfig, seed], () => {
+    const next = seed();
+    setDisplayName(next.displayName);
+    setSummary(next.summary);
+  });
   useEffect(() => {
     const next = seed();
     isSyncingRef.current = true;
-    setDisplayName(next.displayName);
-    setSummary(next.summary);
     lastRef.current = JSON.stringify(next);
   }, [dataConfig, seed]);
 

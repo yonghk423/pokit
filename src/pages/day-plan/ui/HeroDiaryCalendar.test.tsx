@@ -5,6 +5,7 @@ import { AppAlert } from '@shared/lib/app-alert';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { newComicScene } from '../lib/heroDayStorage';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').View }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));

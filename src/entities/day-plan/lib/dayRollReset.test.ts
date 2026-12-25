@@ -1,13 +1,13 @@
-jest.mock('../lib/widgetDayPlanSync', () => ({
-  syncDayPlanToWidget: jest.fn(),
-  syncWidgetTimelineFromStorage: jest.fn(),
-}));
-
 import { savePriorityDayRollMode, saveRoutineCatalogSelectionKeys } from '@shared/lib/storage';
 
 import { useDayPlanDraftStore } from '../model/dayPlanDraftStore';
 import { useDayPlanStore } from '../model/dayPlanStore';
 import { useFixedFlowSetsStore } from '../model/fixedFlowSetsStore';
+
+jest.mock('../lib/widgetDayPlanSync', () => ({
+  syncDayPlanToWidget: jest.fn(),
+  syncWidgetTimelineFromStorage: jest.fn(),
+}));
 
 describe('day roll reset', () => {
   beforeEach(() => {

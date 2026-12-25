@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -53,10 +54,10 @@ export function StoryRoutineImportSheet({ visible, article, onClose }: Props) {
   const palette = sheetPalette(isDark);
   const [done, setDone] = useState<DoneState | null>(null);
 
-  useEffect(() => {
+  useDraftReset([visible, article], () => {
     if (!visible || !article) return;
     setDone(null);
-  }, [visible, article]);
+  });
 
   const handleImport = useCallback(() => {
     if (!article) return;

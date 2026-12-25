@@ -1,14 +1,7 @@
-import { Linking as NativeLinking } from 'react-native';
-import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
-import { PaperGrain } from '@shared/ui/paper-grain';
-import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
-import { AppModal as Modal } from '@shared/ui/app-modal';
-import { AppAlert as Alert } from '@shared/lib/app-alert';
-import { Image } from 'expo-image';
-import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import {
   Keyboard,
+  Linking as NativeLinking,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +10,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
+import { PaperGrain } from '@shared/ui/paper-grain';
+import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
+import { AppModal as Modal } from '@shared/ui/app-modal';
+import { AppAlert as Alert } from '@shared/lib/app-alert';
+import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -100,10 +101,10 @@ function ReadingBookProgressBar({
 
   useEffect(() => {
     const next = Math.max(0, Math.min(100, progressPct));
-    progress.value = withTiming(next, {
+    progress.set(withTiming(next, {
       duration: 560,
       easing: Easing.out(Easing.cubic),
-    });
+    }));
   }, [progressPct, progress]);
 
   const fillStyle = useAnimatedStyle(() => ({
@@ -195,36 +196,38 @@ export function ReadingBookDetailSheet({
 
   const hideDoneCelebrate = useCallback(() => {
     clearCelebrateHideTimer();
-    celebrateOpacity.value = withTiming(0, { duration: 220 }, (finished) => {
+    celebrateOpacity.set(withTiming(0, { duration: 220 }, (finished) => {
       if (finished) runOnJS(setShowDoneCelebrate)(false);
-    });
+    }));
   }, [celebrateOpacity, clearCelebrateHideTimer]);
 
   const playDoneCelebrate = useCallback(() => {
     clearCelebrateHideTimer();
     setShowDoneCelebrate(true);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    celebrateOpacity.value = 1;
-    celebrateScale.value = 0.88;
-    celebrateScale.value = withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) });
+    celebrateOpacity.set(1);
+    celebrateScale.set(0.88);
+    celebrateScale.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
     celebrateHideTimerRef.current = setTimeout(() => {
       celebrateHideTimerRef.current = null;
       hideDoneCelebrate();
     }, 5600);
   }, [celebrateOpacity, celebrateScale, clearCelebrateHideTimer, hideDoneCelebrate]);
 
+  useDraftReset([visible, entry?.id, todayKey], () => {
+    if (!visible) { setShowDoneCelebrate(false); return; }
+    setSelectedDateKey(todayKey);
+    setMonthStart(toMonthStart(new Date(todayKey + 'T12:00:00')));
+  });
   useEffect(() => {
     if (!visible) {
       clearCelebrateHideTimer();
-      setShowDoneCelebrate(false);
-      celebrateOpacity.value = 0;
-      celebrateScale.value = 0.4;
+      celebrateOpacity.set(0);
+      celebrateScale.set(0.4);
       prevProgressPctRef.current = null;
       progressWatchBookIdRef.current = null;
       return;
     }
-    setSelectedDateKey(todayKey);
-    setMonthStart(toMonthStart(new Date()));
   }, [visible, entry?.id, todayKey, clearCelebrateHideTimer, celebrateOpacity, celebrateScale]);
 
   // 책 진행도가 100%에 도달하면 완료 축하 애니메이션 (+ 상태 done)
@@ -262,7 +265,15 @@ export function ReadingBookDetailSheet({
   ]);
 
   // 선택 날짜의 pageLogs(또는 오늘이면 책 필드)로 입력칸 동기화
-  useEffect(() => {
+  useDraftReset([
+    entry?.id,
+    entry?.startPage,
+    entry?.targetPage,
+    entry?.memo,
+    entry?.pageLogs,
+    selectedDateKey,
+    todayKey,
+  ], () => {
     if (!entry) return;
     const next = ensureReadingBookPages(entry);
     const logs = normalizeReadingPageLogs(next.pageLogs);
@@ -289,20 +300,11 @@ export function ReadingBookDetailSheet({
       );
     }
     setMemo(next.memo ?? '');
-  }, [
-    entry?.id,
-    entry?.startPage,
-    entry?.targetPage,
-    entry?.memo,
-    entry?.pageLogs,
-    selectedDateKey,
-    todayKey,
-  ]);
+  });
 
+  useDraftReset([visible], () => { if (!visible) { setKeyboardInset(0); setIsMemoFocused(false); } });
   useEffect(() => {
     if (!visible) {
-      setKeyboardInset(0);
-      setIsMemoFocused(false);
       return;
     }
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -339,15 +341,25 @@ export function ReadingBookDetailSheet({
     transform: [{ scale: celebrateScale.value }],
   }));
 
-  if (!entry || !resolved) return null;
-
   const sheetMaxHeight = Math.round(windowHeight * 0.88);
+  const effectiveSheetMaxHeight =
+    keyboardInset > 0
+      ? Math.min(sheetMaxHeight, windowHeight - keyboardInset - 16)
+      : sheetMaxHeight;
+  const effectiveScrollMaxHeight = Math.max(180, effectiveSheetMaxHeight - 72);
+  useLayoutEffect(() => {
+    scrollViewportHeightRef.current = effectiveScrollMaxHeight;
+  });
+  const pageLogs = normalizeReadingPageLogs(entry?.pageLogs);
+  useLayoutEffect(() => {
+    pageLogsRef.current = pageLogs;
+  });
+  if (!entry || !resolved) return null;
 
   const startPage = Math.max(0, parseInt(startPageStr, 10) || 0);
   const targetPage = Math.max(0, parseInt(targetPageStr, 10) || 0);
   const totalPages = resolveReadingBookTotalPages(entry);
-  const pageLogs = normalizeReadingPageLogs(entry.pageLogs);
-  pageLogsRef.current = pageLogs;
+
   const { pagesRead, progressPct } = deriveReadingBookProgress({
     startPage,
     targetPage,
@@ -440,12 +452,7 @@ export function ReadingBookDetailSheet({
 
   const sheetBottomInset =
     keyboardInset > 0 ? 12 : Math.max(insets.bottom, 16);
-  const effectiveSheetMaxHeight =
-    keyboardInset > 0
-      ? Math.min(sheetMaxHeight, windowHeight - keyboardInset - 16)
-      : sheetMaxHeight;
-  const effectiveScrollMaxHeight = Math.max(180, effectiveSheetMaxHeight - 72);
-  scrollViewportHeightRef.current = effectiveScrollMaxHeight;
+
 
   return (
     <Modal

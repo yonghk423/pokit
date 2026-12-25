@@ -1,3 +1,4 @@
+import { isVillageProvider, socialReader, villageLogin, villageLogout } from '@shared/lib/supabase/villageSocial';
 import { villageDeploymentCheck } from '@pages/pokit-story/config/villageDeployment';
 import type { LibrarySelection } from '@pages/pokit-story/config/librarySelection';
 import {
@@ -43,7 +44,6 @@ import {
 } from '@pages/pokit-story/config/village';
 import {
   currentVillageUser,
-  ensureVillageUserId,
   getVillageAuthClient,
 } from '@shared/lib/supabase/villageAuth';
 
@@ -180,15 +180,17 @@ function Visit({
   const [editing, setEditing] = useState(false);
   const owner = useRef('');
   const renewing = useRef(false);
+  const member = useRef(false);
+  const authenticating = useRef(false);
   const canPullToRefresh = !retained && !pending && focused && status === 'ready' && !editing && !picker;
   const drafts = useRef<ReturnType<typeof draftStore> | null>(null);
   const saved = useRef(new Map<string, string>());
   const selected = useRef('');
   const editAccess = useRef<Promise<string> | null>(null);
   async function ownedEdition(postId: string): Promise<string> {
-    const client = getVillageAuthClient();
     const user = await currentVillageUser();
-    if (user?.id !== owner.current) return '';
+    if (!socialReader(user) || user?.id !== owner.current) return '';
+    const client = getVillageAuthClient();
     const { data, error } = await client.rpc('village_edit_edition', {
       post_id: postId,
     });
@@ -250,6 +252,10 @@ function Visit({
   );
   const resume = useCallback(() => {
     if (!active.current) return;
+    if (!member.current) {
+      send('resume', uuid.v4(), { loginRequired: !!villageTransfer.compose, month: month() });
+      return;
+    }
     const selection = villageTransfer.compose;
     if (selection) {
       selected.current = selection.source + ':' + selection.book.itemId;
@@ -260,11 +266,11 @@ function Visit({
   const checkId = useRef<string | undefined>(undefined);
   function refreshVillage() {
     checkId.current = undefined;
-    if (!canPullToRefresh || saving.current || renewing.current || villageTransfer.compose) return;
+    if (!canPullToRefresh || authenticating.current || saving.current || renewing.current || villageTransfer.compose) return;
     retry(true);
   }
   const checkDeployment = useCallback(() => {
-    if (!active.current || !loaded.current || saving.current || renewing.current) return;
+    if (!active.current || !loaded.current || authenticating.current || saving.current || renewing.current) return;
     const id = uuid.v4();
     checkId.current = id;
     web.current?.injectJavaScript(villageDeploymentCheck(viewId, id));
@@ -312,15 +318,23 @@ function Visit({
           useVillageAccount.setState({ status: 'cleanup' });
           return;
         }
-        const account = action === 'ready'
-          ? await ensureVillageUserId()
-          : (await currentVillageUser())?.id;
-        if (!account || (action === 'renew' && account !== owner.current)) throw Error();
+        const user = await currentVillageUser();
+        const account = user?.id ?? '';
+        if (action === 'renew' && (!member.current || !socialReader(user) || account !== owner.current))
+          throw Error();
+        if (!user || !socialReader(user)) {
+          owner.current = '';
+          send('init', id, {
+            guest: true, locale, month: month(),
+            features: ['support', 'language', 'social', 'authAck'],
+          });
+          return;
+        }
         const client = getVillageAuthClient();
         const result = await client.rpc('issue_village_ticket', {
           document_id: viewId,
         });
-        if (result.error || typeof result.data !== 'string') throw Error();
+        if (result.error || typeof result.data !== 'string' || result.data === 'guest') throw Error();
         const code = result.data;
         if (!loaded.current) return;
         owner.current = account;
@@ -328,6 +342,7 @@ function Visit({
           send('ticket', id, { code });
           return;
         }
+        member.current = true;
         drafts.current = draftStore(deviceDrafts, account, locale);
         setProgress((current) => Math.max(current, 92));
         send('init', id, {
@@ -335,11 +350,13 @@ function Visit({
           locale,
           month: month(),
           mode: 'feed',
-          features: ['support', 'draft', 'renew', 'reveal', 'editing', 'language'],
+          features: ['social', 'support', 'draft', 'renew', 'reveal', 'editing', 'language'],
         });
       } catch {
-        active.current = false;
-        setStatus('error');
+        if (action === 'ready') {
+          // A failed session restore must not block public reading or silently replace it.
+          send('init', id, { guest: true, locale, features: ['support', 'language'] });
+        } else retry(false);
       } finally {
         renewing.current = false;
       }
@@ -378,6 +395,36 @@ function Visit({
       return;
     }
     if (!active.current) return;
+    if (action === 'login' || action === 'logout') {
+      if (!focused || picker || pending || retained || editing || saving.current || authenticating.current ||
+          renewing.current || (action === 'login' ? member.current || !isVillageProvider(payload.provider) : !member.current)) {
+        send('authResult', id, { result: 'failed' });
+        return;
+      }
+      authenticating.current = true;
+      if (action === 'login') send('authPending', id, {});
+      try {
+        const result = action === 'login'
+          ? await villageLogin(payload.provider)
+          : await villageLogout(owner.current);
+        if (!loaded.current) return;
+        send('authResult', id, { result });
+        if (result === 'ok') {
+          active.current = false;
+          if (action === 'logout') {
+            villageTransfer.compose = undefined;
+            villageTransfer.reveal = undefined;
+            villageTransfer.returnToBook = undefined;
+          }
+          retry(false);
+        }
+      } catch {
+        send('authResult', id, { result: 'failed' });
+      } finally { authenticating.current = false; }
+      return;
+    }
+    if (authenticating.current) return;
+    if (!member.current && !['language','support','close','refresh','backResult'].includes(action)) return;
     if (action === 'draft') {
       if (handled.current.has(id)) return;
       handled.current.add(id);

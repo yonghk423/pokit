@@ -25,7 +25,6 @@ import {
 } from '@entities/day-plan';
 import { latestWeightFromLogs } from '@entities/day-plan/lib/weightLog';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage';
-import { formatDurationMinKo } from '@shared/lib/formatDurationMinKo';
 
 function medicineEnabledSlots(cfg: ReturnType<typeof normalizeMedicineDetailConfig>): string[] {
   const out: string[] = [];

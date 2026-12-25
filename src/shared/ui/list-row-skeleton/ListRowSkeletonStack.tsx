@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 const ROW_HEIGHT = 64;
@@ -10,7 +10,7 @@ type Props = {
 
 /** 목록이 나눠 그려지는 동안 보여주는 행 스켈레톤. 펄스는 네이티브 스레드에서만 돈다. */
 export function ListRowSkeletonStack({ count, isDark }: Props) {
-  const opacity = useRef(new Animated.Value(0.45)).current;
+  const [opacity] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
     const loop = Animated.loop(

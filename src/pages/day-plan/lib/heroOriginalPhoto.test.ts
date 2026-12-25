@@ -1,7 +1,6 @@
 import * as fs from 'expo-file-system/legacy';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { saveHeroOriginalPhotoMetadata, loadHeroOriginalPhotoLibrary, deleteHeroOriginalPhotoLibraryImages } from './heroOriginalPhoto';
-import { saveHeroOriginalPhoto } from './heroOriginalPhoto';
+import { saveHeroOriginalPhotoMetadata, loadHeroOriginalPhotoLibrary, deleteHeroOriginalPhotoLibraryImages, saveHeroOriginalPhoto } from './heroOriginalPhoto';
 
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///Documents/',

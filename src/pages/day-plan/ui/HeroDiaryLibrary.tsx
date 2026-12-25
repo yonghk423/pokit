@@ -8,8 +8,8 @@ import { SettingsPenIcon } from '../../settings/lib/settingsPen';
 import { COMIC_SCENES } from '../lib/heroSceneImages';
 import { useEffect, useState, type ReactNode } from 'react';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, FadeIn, FadeOut, interpolate, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeOut, interpolate, LinearTransition, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppModal } from '@shared/ui/app-modal';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
@@ -44,7 +44,6 @@ function SearchPenLine() {
 const ACCORDION_LAYOUT = LinearTransition.duration(280).easing(Easing.out(Easing.cubic));
 const ACCORDION_ENTER = FadeIn.duration(200);
 const ACCORDION_EXIT = FadeOut.duration(140);
-const SELECTION_TRANSITION_MS = 240;
 
 function AnimatedSelectionSlot({ visible, width, reduceMotion, children }: { visible: boolean; width: number; reduceMotion: boolean; children: ReactNode }) {
   const progress = useSharedValue(visible ? 1 : 0);
@@ -113,11 +112,10 @@ export function ComicDiaryLibrary({ diaries, activeId, initialRenameId, onClose,
   const firstDate = (renameDate && renameDate !== 'undated' ? renameDate : allGroups.find(group => group.date !== 'undated')?.date) ?? '';
   const [month, setMonth] = useState(() => firstDate.slice(0, 7));
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => ({ [renameDate ?? firstDate]: true, undated: true }));
-  useEffect(() => {
-    if (month || !firstDate) return;
+  if (!month && firstDate) {
     setMonth(firstDate.slice(0, 7));
     setExpanded(current => ({ ...current, [firstDate]: true }));
-  }, [month, firstDate]);
+  }
   const [query, setQuery] = useState('');
   const [selecting, setSelecting] = useState(false);
   const [selectingDate, setSelectingDate] = useState<string | null>(null);

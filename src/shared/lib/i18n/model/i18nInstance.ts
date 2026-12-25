@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import i18n, { use as registerPlugin } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import en from './messages/en.json';
@@ -11,7 +11,7 @@ import zhTW from './messages/zh-TW.json';
  * - 사전은 평탄 키(`tabs.dayPlan`)라 keySeparator 비활성
  * - 보간은 기존 `{name}` 문법 유지 (i18next 기본 `{{name}}` 아님)
  */
-void i18n.use(initReactI18next).init({
+void registerPlugin(initReactI18next).init({
   resources: {
     ko: { translation: ko },
     en: { translation: en },

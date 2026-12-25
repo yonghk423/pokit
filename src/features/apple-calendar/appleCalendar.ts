@@ -23,7 +23,7 @@ export const useAppleCalendar = create<{ ids: string[]; disconnected: boolean; d
 export type DeviceCalendar = { id: string; title: string; color: string; sourceName: string; sourceType?: string };
 async function api() {
   if (Platform.OS !== 'ios') throw new Error('ios_only');
-  try { return require('expo-calendar/legacy') as typeof import('expo-calendar/legacy'); } catch { throw new Error('rebuild_required'); }
+  try { return await import('expo-calendar/legacy'); } catch { throw new Error('rebuild_required'); }
 }
 export async function deviceCalendars(request = false): Promise<DeviceCalendar[]> {
   if (!hasCalendarProAccess()) return [];

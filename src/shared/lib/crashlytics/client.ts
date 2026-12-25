@@ -17,7 +17,7 @@ async function getNativeCrashlytics() {
 
 let didInit = false;
 
-/** 수집 활성화 + JS 미처리 예외를 Crashlytics에 기록 + (가능 시) Slack POST */
+/** 수집 활성화 + JS 미처리 예외를 Crashlytics에 기록 + (가능 시) 서버 경유 Slack 알림 */
 export async function initCrashlytics(): Promise<void> {
   if (Platform.OS !== 'ios' || didInit) return;
   try {
@@ -33,8 +33,6 @@ export async function initCrashlytics(): Promise<void> {
       if (crashed) {
         void postSlackCrashAlert({
           kind: 'previous_execution',
-          title: '이전 실행에서 네이티브 크래시 감지',
-          detail: 'didCrashOnPreviousExecution=true',
         });
       }
     } catch {
@@ -56,8 +54,7 @@ export async function initCrashlytics(): Promise<void> {
       }
       void postSlackCrashAlert({
         kind: isFatal ? 'fatal_js' : 'non_fatal_js',
-        title: isFatal ? 'JS Fatal 예외' : 'JS Non-fatal 예외',
-        detail: `${error?.name ?? 'Error'}: ${error?.message ?? String(error)}\n${error?.stack ?? ''}`,
+        errorName: error?.name,
       });
       previous?.(error, isFatal);
     });
@@ -91,8 +88,7 @@ export async function recordCrashlyticsError(
     if (options?.notifySlack === false) return;
     void postSlackCrashAlert({
       kind: 'recorded',
-      title: name ? `기록된 에러 (${name})` : '기록된 에러',
-      detail: `${err.name}: ${err.message}\n${err.stack ?? ''}`,
+      errorName: err.name,
     });
   } catch (e) {
     console.warn('[crashlytics] recordError failed', e);

@@ -3,7 +3,7 @@ import { CalendarPlannerNotes } from './CalendarPlannerNotes';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn() } }));
-jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'ko' }) }));
+jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'ko', t: (key: string) => key }) }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: ({ children }: any) => children }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }) }));
 

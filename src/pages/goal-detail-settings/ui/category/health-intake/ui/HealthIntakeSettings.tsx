@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -60,16 +61,21 @@ export function HealthIntakeSettings({
   const isSyncingFromPropsRef = useRef(false);
   const dataConfigRef = useRef(dataConfig);
   const onChangeDataConfigRef = useRef(onChangeDataConfig);
-  dataConfigRef.current = dataConfig;
-  onChangeDataConfigRef.current = onChangeDataConfig;
+  useLayoutEffect(() => {
+    dataConfigRef.current = dataConfig;
+    onChangeDataConfigRef.current = onChangeDataConfig;
+  });
 
+  useDraftReset([dataConfig], () => {
+    const next = normalizeHealthIntakeDetailConfig(dataConfig ?? getInitialHealthIntakeDataConfig());
+    setDisplayName(next.displayName);
+    setSummary(next.summary);
+    setMedicine(next.medicine);
+  });
   useEffect(() => {
     const next = normalizeHealthIntakeDetailConfig(dataConfig ?? getInitialHealthIntakeDataConfig());
     isSyncingFromPropsRef.current = true;
     waterSnapshotRef.current = next.water;
-    setDisplayName(next.displayName);
-    setSummary(next.summary);
-    setMedicine(next.medicine);
     lastRef.current = JSON.stringify(next);
   }, [dataConfig]);
 

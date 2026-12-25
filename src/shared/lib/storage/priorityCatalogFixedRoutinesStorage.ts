@@ -1,8 +1,4 @@
 import {
-  EXAMPLE_CUSTOM_FLOW_SET_ITEM_KEYS,
-  EXAMPLE_CUSTOM_FLOW_SET_NAME,
-} from './defaultFixedFlowSets';
-import {
   type FixedFlowSet,
   loadActiveFixedFlowCategoryKeys,
   loadFixedFlowSetsState,
@@ -18,7 +14,12 @@ function sanitizeRoutineCatalogSelectionKeys(keys: string[]): string[] {
   return normalizeLegacyKeys(keys).filter((key) => !RETIRED_ROUTINE_CATALOG_SELECTION_KEYS.has(key));
 }
 
+// 'default' is a retired example set and is removed on every normalization.
+const MANUAL_CATALOG_NAME = '내 루틴';
+const MANUAL_CATALOG_ID = 'manual-catalog';
+
 type LegacyPersistedShape = {
+  fixedKeysMigrated?: boolean;
   /** 레거시 고정 루틴 목록 — 수동 담기 여부로 사용하지 않는다. */
   categoryKeys?: string[];
   /** 오늘 탭/담기 화면에서 사용자가 직접 선택한 항목 */
@@ -69,30 +70,33 @@ export function removeRoutineCatalogSelectionKey(categoryKey: string): void {
   saveRoutineCatalogSelectionKeys(loadRoutineCatalogSelectionKeys().filter((item) => item !== key));
 }
 
-function createDefaultSet(categoryKeys: string[]): FixedFlowSet {
-  const keys =
-    categoryKeys.length > 0 ? categoryKeys : [...EXAMPLE_CUSTOM_FLOW_SET_ITEM_KEYS];
+function createManualSet(categoryKeys: string[]): FixedFlowSet {
   return {
-    id: 'default',
-    name: EXAMPLE_CUSTOM_FLOW_SET_NAME,
+    id: MANUAL_CATALOG_ID,
+    name: MANUAL_CATALOG_NAME,
     applyRule: 'manual',
-    items: keys.map((categoryKey) => ({ categoryKey, enabled: true })),
+    items: categoryKeys.map((categoryKey) => ({ categoryKey, enabled: true })),
   };
 }
 
 function ensureMigratedFromLegacy(): void {
   const next = loadFixedFlowSetsState();
   const legacy = localStorageClient.getJson<LegacyPersistedShape>(StorageKeys.priorityCatalogFixedRoutines);
+  if (legacy?.fixedKeysMigrated) return;
   const legacyKeys = normalizeLegacyKeys(legacy?.categoryKeys);
   if (legacyKeys.length === 0) return;
   const hasManualSet = next.sets.some((set) => set.applyRule === 'manual');
-  if (hasManualSet) return;
-  const nextSets = [...next.sets, createDefaultSet(legacyKeys)];
-  const nextActiveSetIds = [...new Set([...next.activeSetIds, 'default'])];
-  saveFixedFlowSetsState({
-    activeSetIds: nextActiveSetIds,
-    sets: nextSets,
-  });
+  if (!hasManualSet) {
+    const activeSetIds = [...next.activeSetIds, MANUAL_CATALOG_ID];
+    saveFixedFlowSetsState({
+      ...next,
+      activeSetIds,
+      activeSetIdsByLayoutMode: { ...next.activeSetIdsByLayoutMode, [next.fixedRoutineApplyLayoutMode ?? 'bag']: activeSetIds },
+      sets: [...next.sets, createManualSet(legacyKeys)],
+    });
+  }
+  // A subsequent removal of this set must not resurrect an old selection.
+  localStorageClient.setJson(StorageKeys.priorityCatalogFixedRoutines, { ...legacy, fixedKeysMigrated: true });
 }
 
 export function loadPriorityCatalogFixedRoutineKeys(): string[] {
@@ -107,30 +111,33 @@ export function savePriorityCatalogFixedRoutineKeys(categoryKeys: string[]): voi
   const activeManualId = state.activeSetIds.find((setId) =>
     state.sets.some((set) => set.id === setId && set.applyRule === 'manual'),
   );
-  const activeId = activeManualId ?? manualSet?.id ?? 'default';
-  const seen = new Set<string>();
-  const normalized = categoryKeys
-    .map((k) => k.trim())
-    .filter((k) => {
-      if (!k || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
+  const activeId = activeManualId ?? manualSet?.id ?? MANUAL_CATALOG_ID;
+  const normalized = normalizeLegacyKeys(categoryKeys);
   const sets = [...state.sets];
   const idx = sets.findIndex((s) => s.id === activeId);
-  const updated = createDefaultSet(normalized);
+  const updated = createManualSet(normalized);
   updated.id = activeId;
-  updated.name = sets[idx]?.name ?? EXAMPLE_CUSTOM_FLOW_SET_NAME;
-  updated.applyRule = sets[idx]?.applyRule ?? 'manual';
-  if (idx >= 0) sets[idx] = updated;
-  else sets.push(updated);
+  if (idx >= 0) {
+    const existing = sets[idx];
+    const byKey = new Map(existing.items.map(item => [item.categoryKey, item]));
+    sets[idx] = {
+      ...existing,
+      items: updated.items.map(item => ({ ...byKey.get(item.categoryKey), ...item })),
+    };
+  } else if (normalized.length) sets.push(updated);
   const activeSetIds =
     state.activeSetIds.length > 0 ? state.activeSetIds : [activeId];
-  saveFixedFlowSetsState({ activeSetIds, sets });
+  saveFixedFlowSetsState({
+    ...state,
+    activeSetIds,
+    activeSetIdsByLayoutMode: { ...state.activeSetIdsByLayoutMode, [state.fixedRoutineApplyLayoutMode ?? 'bag']: activeSetIds },
+    sets,
+  });
   const current =
     localStorageClient.getJson<LegacyPersistedShape>(StorageKeys.priorityCatalogFixedRoutines) ?? {};
   localStorageClient.setJson(StorageKeys.priorityCatalogFixedRoutines, {
     ...current,
+    fixedKeysMigrated: true,
     categoryKeys: [...normalized],
   });
 }

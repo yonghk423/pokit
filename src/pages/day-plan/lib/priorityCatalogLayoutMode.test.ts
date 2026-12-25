@@ -90,7 +90,7 @@ describe('priorityCatalogLayoutMode', () => {
   });
 
   it('toggleCatalogItemForLayoutMode assigns target meal slot in sections mode', () => {
-    const slots: Array<{ keys: string[]; slot: string }> = [];
+    const slots: { keys: string[]; slot: string }[] = [];
     const result = toggleCatalogItemForLayoutMode(
       {
         layoutMode: 'sections',

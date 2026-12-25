@@ -1,4 +1,9 @@
-jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => require('@shared/lib/supabase/heroAiAuth').getHeroAiAuthClient().functions.invoke(...args) }));
+import { Platform } from 'react-native';
+import * as fs from 'expo-file-system/legacy';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+import { diaryImages, installDiaryItem, uninstallDiaryStoreItem, subscribeStoreDownloads } from './calendarStoreDownload';
+import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => jest.requireMock('@shared/lib/supabase/heroAiAuth').getHeroAiAuthClient().functions.invoke(...args) }));
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///documents/',
   makeDirectoryAsync: jest.fn(async () => {}),
@@ -11,11 +16,6 @@ jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
   getHeroAiAccessToken: jest.fn(),
   getHeroAiAuthClient: jest.fn(),
 }));
-import { Platform } from 'react-native';
-import * as fs from 'expo-file-system/legacy';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { diaryImages, installDiaryItem, uninstallDiaryStoreItem, subscribeStoreDownloads } from './calendarStoreDownload';
-import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 
 it('migrates both bin states offline and coalesces simultaneous installs', async () => {
   const original = Platform.OS;

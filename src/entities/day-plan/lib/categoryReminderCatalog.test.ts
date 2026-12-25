@@ -43,10 +43,10 @@ describe('categoryReminderCatalog', () => {
   });
 
   it('returns catalog icon names', () => {
-    expect(categoryReminderIconName('reading')).toBe('book.closed.fill');
-    expect(categoryReminderIconName('work')).toBe('square.and.pencil');
-    expect(categoryReminderIconName('unknown_key')).toBe('person.fill');
-    expect(categoryReminderIconName(`${CUSTOM_FLOW_CATEGORY_PREFIX}abcdefgh`)).toBe('person.fill');
+    expect(categoryReminderIconName('reading')).toBe('routine:reading');
+    expect(categoryReminderIconName('work')).toBe('routine:work');
+    expect(categoryReminderIconName('unknown_key')).toBe('routine:journal');
+    expect(categoryReminderIconName(`${CUSTOM_FLOW_CATEGORY_PREFIX}abcdefgh`)).toBe('routine:journal');
     expect(categoryReminderIconName('customFlow:builtin_hobby_photo')).toBe('camera.fill');
   });
 });

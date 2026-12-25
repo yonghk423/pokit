@@ -1,7 +1,7 @@
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useTranslation, type AppLocale } from '@shared/lib/i18n';
@@ -61,7 +61,9 @@ export function NativeHhmmWheelPicker({
   const [pickerValue, setPickerValue] = useState(() => hhmmToPickerDate(valueHhmm));
   const lastEmittedHhmmRef = useRef(valueHhmm.trim());
   const mapMidnightRef = useRef(mapMidnightToEndOfDay);
-  mapMidnightRef.current = mapMidnightToEndOfDay;
+  useLayoutEffect(() => {
+    mapMidnightRef.current = mapMidnightToEndOfDay;
+  });
 
   // 바깥에서 값이 바뀐 경우에만 휠을 맞춘다 (스크롤 중 자기 emit 왕복은 무시)
   useEffect(() => {

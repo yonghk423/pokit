@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Asset } from 'expo-asset';
@@ -16,9 +17,11 @@ export function HeroPolaroidProcessor({ uri, source, effects, onThumbnails, onPr
   const mounted = useRef(true);
   useEffect(() => { const files = thumbnailFiles.current; mounted.current = true; return () => { mounted.current = false; for (const uri of files) void deleteAsync(uri, { idempotent: true }); files.clear(); }; }, []);
   const callbacks = useRef({ onThumbnails, onPreview, onResult, onError });
-  callbacks.current = { onThumbnails, onPreview, onResult, onError };
   const latest = useRef(effects);
-  latest.current = effects;
+  useLayoutEffect(() => {
+    callbacks.current = { onThumbnails, onPreview, onResult, onError };
+    latest.current = effects;
+  });
   const [ready, setReady] = useState(false);
   const running = useRef(false);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -36,10 +39,10 @@ export function HeroPolaroidProcessor({ uri, source, effects, onThumbnails, onPr
   }, [effects, ready, submit]);
   useEffect(() => () => clearTimeout(timeout.current), []);
   const [input, setInput] = useState<string>();
+  useDraftReset([uri, source], () => { setReady(false); }, { onMount: false });
   useEffect(() => {
     let live = true;
     thumbnailSession.current++;
-    setReady(false);
     timeout.current = setTimeout(() => { if (live) callbacks.current.onError(); }, 20000);
     void (async () => {
       let local = uri;

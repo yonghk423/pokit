@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { finishAgendaGuide, isAgendaGuidePending } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { DiaryWritingGuide } from './DiaryWritingGuide';
@@ -18,9 +19,9 @@ export function CalendarAgendaToggleButton({ control, color, style }: { control:
   const enabled = useContext(AgendaGuideEnabled);
   const eligible = enabled && !control.collapsed;
   const [showGuide, setShowGuide] = useState(false);
+  useDraftReset([eligible], () => { if (!eligible) setShowGuide(false); }, { onMount: false });
   useEffect(() => {
     if (!eligible) {
-      setShowGuide(false);
       return;
     }
     if (!isAgendaGuidePending()) return;

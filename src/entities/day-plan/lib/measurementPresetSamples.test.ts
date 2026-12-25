@@ -1,10 +1,9 @@
 import { buildInitialCustomFlowDetailConfig } from './customFlowTemplate';
-import { normalizeMeasurementDetailConfig } from './goalCategorySessionConfig';
+import { normalizeMeasurementDetailConfig, getInitialMeasurementDataConfig } from './goalCategorySessionConfig';
 import {
   applyMeasurementMetricPreset,
   pickMeasurementSettingsForCreate,
 } from './measurementPresetSamples';
-import { getInitialMeasurementDataConfig } from './goalCategorySessionConfig';
 
 describe('measurementPresetSamples', () => {
   it('applies preset with sample data for preview', () => {

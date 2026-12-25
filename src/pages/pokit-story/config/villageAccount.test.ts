@@ -10,6 +10,7 @@ import { request } from './village';
 const mockSecure = new Map<string, string>();
 const mockGetSession = jest.fn();
 const mockRpc = jest.fn();
+const mockAppleDelete = jest.fn();
 const mockSignOut = jest.fn();
 const mockUrl = jest.fn();
 jest.mock('./pokitStoryUrl', () => ({
@@ -33,6 +34,7 @@ jest.mock('@shared/lib/supabase/villageAuth', () => ({
   getVillageAuthClient: () => ({
     auth: { signOut: mockSignOut },
     rpc: mockRpc,
+    functions: { invoke: mockAppleDelete },
   }),
 }));
 const entry = 'yes24:252513';
@@ -42,7 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUrl.mockReturnValue('https://wvvtyaxsedpqiscogrwk.supabase.co');
   mockGetSession.mockResolvedValue({
-    data: { session: { user: { id: 'owner', is_anonymous: true } } },
+    data: { session: { user: { id: 'owner', is_anonymous: false, identities: [{provider: 'google'}] } } },
   });
   mockRpc.mockResolvedValue({ data: true });
   mockSignOut.mockResolvedValue({});
@@ -70,7 +72,7 @@ test('account removal cannot be driven by a web message or cross environments', 
   await expect(deleteMyDaylightAccount()).rejects.toThrow('different_environment');
   expect(mockRpc).not.toHaveBeenCalled();
 });
-test('only current anonymous account loses sessions and drafts across all languages', async () => {
+test('only the signed-in account loses sessions and drafts across all languages', async () => {
   for (const owner of ['owner', 'other'])
     for (const lang of ['ko', 'ja'])
       await draftStore(deviceDrafts, owner, lang)(entry, 'write', form);
@@ -89,8 +91,10 @@ test('only current anonymous account loses sessions and drafts across all langua
     ).toMatchObject(form);
   }
 });
-test('no implicit signup or delete on missing or non-anonymous sessions', async () => {
+test('no implicit signup or delete on missing, guest or unsupported sessions', async () => {
   mockGetSession.mockResolvedValueOnce({ data: { session: null } });
+  expect(await deleteMyDaylightAccount()).toBe('empty');
+  mockGetSession.mockResolvedValueOnce({data:{session:{user:{id:'old',is_anonymous:true}}}});
   expect(await deleteMyDaylightAccount()).toBe('empty');
   mockGetSession.mockResolvedValueOnce({
     data: { session: { user: { id: 'nonanonymous', is_anonymous: false } } },
@@ -121,7 +125,7 @@ test('cleans up an already-deleted local fixture without a server or live sign-o
   expect(mockSignOut).not.toHaveBeenCalled();
 });
 
-test('official Village only deletes the current anonymous user on the matching project', async () => {
+test('official Village only deletes the current social user on the matching project', async () => {
     mockUrl.mockReturnValue('http://127.0.0.1:56321');
     await expect(deleteMyDaylightAccount()).rejects.toThrow('different_environment');
     expect(mockRpc).not.toHaveBeenCalled();
@@ -132,8 +136,41 @@ test('official Village only deletes the current anonymous user on the matching p
 
 test('device cleanup after deletion cannot sign out a different active owner', async () => {
   mockGetSession.mockResolvedValueOnce({
-    data: { session: { user: { id: 'prior', is_anonymous: true } } },
+    data: { session: { user: { id: 'prior', is_anonymous: false, identities: [{provider: 'google'}] } } },
   });
   expect(await deleteMyDaylightAccount()).toBe('deleted');
   expect(mockSignOut).not.toHaveBeenCalled();
+});
+
+test('a linked Village account can request deletion with the same owner', async () => {
+  mockGetSession.mockResolvedValue({
+    data: { session: { user: { id: 'owner', is_anonymous: false, identities: [{ provider: 'google' }] } } },
+  });
+  expect(await deleteMyDaylightAccount()).toBe('deleted');
+  expect(mockRpc).toHaveBeenCalledWith('delete_my_daylight_account', { confirm_deletion: true });
+  expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+});
+
+test.each([true, false])('Apple deletion consumes only the owner grant, revoked=%s', async revoked => {
+  mockGetSession.mockResolvedValue({data:{session:{user:{id:'owner',is_anonymous:false,identities:[{provider:'apple'}]}}}});
+  mockSecure.set('daylight.village.apple.owner','owner-grant');
+  mockSecure.set('daylight.village.apple.other','other-grant');
+  mockAppleDelete.mockResolvedValueOnce({ data: { deleted: true, revoked } });
+  expect(await deleteMyDaylightAccount()).toBe(revoked ? 'deleted' : 'appleManual');
+  expect(mockAppleDelete).toHaveBeenCalledWith('village-apple-delete', {
+    body: { owner:'owner', confirmDeletion:true, appleRefresh:'owner-grant' }, timeout:40000,
+  });
+  expect(mockSecure.has('daylight.village.apple.owner')).toBe(false);
+  expect(mockSecure.get('daylight.village.apple.other')).toBe('other-grant');
+  expect(mockRpc).not.toHaveBeenCalled();
+});
+
+test('Apple deletion failure preserves the grant and does not try a second RPC', async () => {
+  mockGetSession.mockResolvedValue({data:{session:{user:{id:'owner',is_anonymous:false,identities:[{provider:'apple'}]}}}});
+  mockSecure.set('daylight.village.apple.owner','owner-grant');
+  mockAppleDelete.mockResolvedValueOnce({ error: new Error('offline') });
+  expect(await deleteMyDaylightAccount()).toBe('failed');
+  expect(mockRpc).not.toHaveBeenCalled();
+  expect(mockSignOut).not.toHaveBeenCalled();
+  expect(mockSecure.get('daylight.village.apple.owner')).toBe('owner-grant');
 });

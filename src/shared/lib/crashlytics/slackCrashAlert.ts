@@ -1,62 +1,44 @@
 import { Platform } from 'react-native';
 
+import { getSupabasePublishableKey, getSupabaseUrl } from '@shared/config/supabase';
 import { getDisplayedAppVersionLabel } from '@shared/lib/support';
+import { withTimeout } from '@shared/lib/withTimeout';
 
-export type SlackCrashAlertKind =
-  | 'fatal_js'
-  | 'non_fatal_js'
-  | 'previous_execution'
-  | 'recorded';
+export type SlackCrashAlertKind = 'fatal_js' | 'non_fatal_js' | 'previous_execution' | 'recorded';
 
-type SlackCrashAlertInput = {
+const errorTypes = new Set([
+  'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError',
+  'EvalError', 'AggregateError', 'AbortError', 'NetworkError',
+]);
+
+// Never send a raw message, stack, user identifier or caller-supplied title.
+// Crashlytics remains the source of diagnostic details.
+export async function postSlackCrashAlert(input: {
   kind: SlackCrashAlertKind;
-  title: string;
-  detail?: string;
-};
-
-function getWebhookUrl(): string | null {
-  const raw = process.env.EXPO_PUBLIC_SLACK_CRASH_WEBHOOK_URL?.trim() ?? '';
-  if (!raw.startsWith('https://hooks.slack.com/')) return null;
-  return raw;
-}
-
-/**
- * 크래시/에러 발생 시 Slack Incoming Webhook으로 즉시 POST.
- * Firebase Alerts(새 이슈만)와 달리, 호출될 때마다 전송한다.
- */
-export async function postSlackCrashAlert(input: SlackCrashAlertInput): Promise<boolean> {
+  errorName?: string;
+}): Promise<boolean> {
   if (Platform.OS !== 'ios') return false;
-  const webhookUrl = getWebhookUrl();
-  if (!webhookUrl) {
-    console.warn('[crashlytics] Slack webhook URL missing (EXPO_PUBLIC_SLACK_CRASH_WEBHOOK_URL)');
-    return false;
-  }
-
-  const version = getDisplayedAppVersionLabel();
-  const when = new Date().toISOString();
-  const text = [
-    `*[POKIT Crash]* ${input.title}`,
-    `• kind: \`${input.kind}\``,
-    `• version: \`${version}\``,
-    `• at: \`${when}\``,
-    input.detail ? `• detail:\n\`\`\`\n${input.detail.slice(0, 2500)}\n\`\`\`` : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
   try {
-    const res = await fetch(webhookUrl, {
+    const url = getSupabaseUrl();
+    const apikey = getSupabasePublishableKey();
+    if (!url || !apikey) return false;
+
+    const label = getDisplayedAppVersionLabel();
+    const version = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(label) ? label : 'unknown';
+    const errorType = input.errorName && errorTypes.has(input.errorName)
+      ? input.errorName : 'Other';
+    const controller = new AbortController();
+    const request = fetch(url + '/functions/v1/daylight-crash-alert', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      headers: { apikey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: input.kind, version, errorType }),
+      redirect: 'error',
+      signal: controller.signal,
     });
-    if (!res.ok) {
-      console.warn('[crashlytics] Slack webhook failed', res.status);
-      return false;
-    }
-    return true;
-  } catch (error) {
-    console.warn('[crashlytics] Slack webhook error', error);
+    const response = await withTimeout(request, 8000, controller);
+    return response.ok;
+  } catch {
+    // Do not recursively report a failure in the crash reporter.
     return false;
   }
 }

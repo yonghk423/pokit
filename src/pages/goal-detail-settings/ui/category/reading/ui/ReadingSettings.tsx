@@ -1,9 +1,10 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Reanimated, {
   Easing,
@@ -293,7 +294,9 @@ export function ReadingSettings({
   const tabIndicatorReady = useSharedValue(0);
   const listFade = useSharedValue(1);
   const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
+  useLayoutEffect(() => {
+    activeTabRef.current = activeTab;
+  });
 
   const moveTabIndicator = useCallback(
     (key: LibraryTab, animated: boolean) => {
@@ -303,9 +306,9 @@ export function ReadingSettings({
         duration: animated ? 240 : 0,
         easing: Easing.out(Easing.cubic),
       };
-      tabIndicatorX.value = withTiming(layout.x, timing);
-      tabIndicatorW.value = withTiming(layout.width, timing);
-      tabIndicatorReady.value = withTiming(1, { duration: animated ? 160 : 0 });
+      tabIndicatorX.set(withTiming(layout.x, timing));
+      tabIndicatorW.set(withTiming(layout.width, timing));
+      tabIndicatorReady.set(withTiming(1, { duration: animated ? 160 : 0 }));
     },
     [tabIndicatorReady, tabIndicatorW, tabIndicatorX],
   );
@@ -333,7 +336,9 @@ export function ReadingSettings({
   const hydratedKeyRef = useRef<string | null>(JSON.stringify(initialConfig));
   const pendingLocalRef = useRef(false);
   const onChangeDataConfigRef = useRef(onChangeDataConfig);
-  onChangeDataConfigRef.current = onChangeDataConfig;
+  useLayoutEffect(() => {
+    onChangeDataConfigRef.current = onChangeDataConfig;
+  });
 
   const dismissTapGuide = useCallback(() => {
     clearReadingBookstoreTapGuidePending();
@@ -364,11 +369,11 @@ export function ReadingSettings({
     setSelectedMetrics(next.selectedMetrics);
   }, [dataConfig]);
 
-  useEffect(() => {
+  useDraftReset([books.length], () => {
     setShowSearchGuideNote(loadReadingBookstoreSearchGuidePending());
-  }, [books.length]);
+  });
 
-  useEffect(() => {
+  useDraftReset([books], () => {
     const hasSeed = books.some((book) => book.id === SEED_READING_LITTLE_PRINCE_BOOK_ID);
     const pending = loadReadingBookstoreTapGuidePending();
     if (!hasSeed || !pending) {
@@ -376,7 +381,7 @@ export function ReadingSettings({
       return;
     }
     setShowTapGuideNote(true);
-  }, [books]);
+  });
 
   const draftReading = useMemo((): ReadingLiveActivityConfig => {
     const normalizedBooks = books.map((book) => ensureReadingBookPages(book));

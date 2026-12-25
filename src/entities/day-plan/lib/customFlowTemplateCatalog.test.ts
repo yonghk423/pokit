@@ -20,6 +20,13 @@ describe('listCustomFlowTemplateCatalogEntries', () => {
     }
   });
 
+  it.each(['ko', 'en', 'ja', 'zh-TW'] as const)('keeps the whole preview in the requested locale %s', locale => {
+    const explicit = listCustomFlowTemplateCatalogEntries(locale);
+    expect(useAppLocaleStore.getState().locale).toBe('ko');
+    useAppLocaleStore.setState({ locale });
+    expect(explicit).toEqual(listCustomFlowTemplateCatalogEntries());
+  });
+
   it('returns English labels when locale is en', () => {
     useAppLocaleStore.setState({ locale: 'en' });
     const entries = listCustomFlowTemplateCatalogEntries();

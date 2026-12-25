@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { RoutineActionIcon } from '@shared/ui/routine-action-icon';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { deskPaperChoices, deskInkChoices } from '@shared/ui/stationery-desk/choices';
@@ -5,7 +6,7 @@ import { PigmentGrain } from '@shared/ui/pigment-grain';
 import { useTranslation } from '@shared/lib/i18n';
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Reanimated, {
   Easing,
@@ -119,26 +120,26 @@ function useMeasuredAccordion(expanded: boolean) {
   const contentHeight = useSharedValue(0);
   const [mounted, setMounted] = useState(expanded);
 
+  if (expanded && !mounted) setMounted(true);
   useEffect(() => {
     if (expanded) {
-      setMounted(true);
       if (contentHeight.value > 0) {
-        progress.value = withTiming(1, {
+        progress.set(withTiming(1, {
           duration: GROUP_ACCORDION_OPEN_MS,
           easing: GROUP_ACCORDION_EASING,
-        });
+        }));
       } else {
-        progress.value = 1;
+        progress.set(1);
       }
       return;
     }
-    progress.value = withTiming(
+    progress.set(withTiming(
       0,
       { duration: GROUP_ACCORDION_CLOSE_MS, easing: GROUP_ACCORDION_EASING },
       (finished) => {
         if (finished) runOnJS(setMounted)(false);
       },
-    );
+    ));
   }, [contentHeight, expanded, progress]);
 
   const panelStyle = useAnimatedStyle(() => {
@@ -164,15 +165,15 @@ function useMeasuredAccordion(expanded: boolean) {
   const onContentLayout = useCallback(
     (height: number) => {
       if (height <= 0 || Math.abs(height - contentHeight.value) <= 0.5) return;
-      contentHeight.value = height;
+      contentHeight.set(height);
       if (!expanded) return;
       if (progress.value < 1) {
-        progress.value = withTiming(1, {
+        progress.set(withTiming(1, {
           duration: GROUP_ACCORDION_OPEN_MS,
           easing: GROUP_ACCORDION_EASING,
-        });
+        }));
       } else {
-        progress.value = 1;
+        progress.set(1);
       }
     },
     [contentHeight, expanded, progress],
@@ -361,10 +362,10 @@ function CatalogListRow({
   const actionGlyphMuted = manageOnly ? 'rgba(0,0,0,0.55)' : muted;
   const settingsLocked = !manageOnly && isFocusStarted && selected;
 
+  if (manageOnly && isManageDetailExpanded && !manageDetailMounted) setManageDetailMounted(true);
   useEffect(() => {
     if (!manageOnly) return;
     if (isManageDetailExpanded) {
-      setManageDetailMounted(true);
       if (manageDetailHeight.value > 0) {
         manageDetailProgress.value = withTiming(1, {
           duration: MANAGE_DETAIL_OPEN_MS,
@@ -401,12 +402,12 @@ function CatalogListRow({
       if (height <= 0) return;
       const prev = manageDetailHeight.value;
       if (Math.abs(height - prev) <= 0.5) return;
-      manageDetailHeight.value = height;
+      manageDetailHeight.set(height);
       if (isManageDetailExpanded && manageDetailProgress.value < 1) {
-        manageDetailProgress.value = withTiming(1, {
+        manageDetailProgress.set(withTiming(1, {
           duration: MANAGE_DETAIL_OPEN_MS,
           easing: MANAGE_DETAIL_EASING,
-        });
+        }));
       }
     },
     [isManageDetailExpanded, manageDetailHeight, manageDetailProgress],
@@ -497,8 +498,6 @@ function CatalogListRow({
     isDark,
     rowInk,
     rowFaceBg,
-    rowMuted,
-    rowLine,
     t,
   ]);
 
@@ -1571,7 +1570,9 @@ export function PriorityCatalogPanel({
     ? t('catalog.createRoutineBtnNamed', { name: catalogNickname })
     : t('catalog.createRoutineBtn');
   const collapsedGroupIdsRef = useRef(collapsedGroupIds);
-  collapsedGroupIdsRef.current = collapsedGroupIds;
+  useLayoutEffect(() => {
+    collapsedGroupIdsRef.current = collapsedGroupIds;
+  });
 
   const routineHistoryPlannedKeysByDate = useDayPlanDraftStore(
     (s) => s.routineHistoryPlannedKeysByDate,
@@ -1719,14 +1720,17 @@ export function PriorityCatalogPanel({
     [groupSections],
   );
 
-  useEffect(() => {
+  useDraftReset([manageOnly, visibleGroupKeysKey], () => {
     if (!manageOnly || !visibleGroupKeysKey) return;
     const ids = visibleGroupKeysKey.split('\0').filter(Boolean);
-    const pruned = pruneRoutineCatalogCollapsedGroupIds(ids);
+    const pruned = new Set([...loadRoutineCatalogCollapsedGroupIds()].filter(id => ids.includes(id)));
     setCollapsedGroupIds((prev) => {
       if (pruned.size === prev.size && [...pruned].every((id) => prev.has(id))) return prev;
       return pruned;
     });
+  });
+  useEffect(() => {
+    if (manageOnly && visibleGroupKeysKey) pruneRoutineCatalogCollapsedGroupIds(visibleGroupKeysKey.split('\0').filter(Boolean));
   }, [manageOnly, visibleGroupKeysKey]);
 
   const onToggleGroupExpand = useCallback(

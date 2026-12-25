@@ -72,7 +72,7 @@ export function buildColorMockDiaries(locale: AppLocale, date: string): ComicDia
         ...scene,
         id: `mock-color-scene:${locale}:${index}:${sceneIndex}`,
         paper: COMIC_PAPER_COLORS[paletteIndex % COMIC_PAPER_COLORS.length],
-        pen: COMIC_PEN_COLORS[(paletteIndex + 3 + Math.floor(paletteIndex / COMIC_PAPER_COLORS.length) * 3) % COMIC_PEN_COLORS.length],
+        pen: COMIC_PEN_COLORS[(paletteIndex + 3 + Math.floor(paletteIndex / COMIC_PAPER_COLORS.length)) % COMIC_PEN_COLORS.length],
         todos: scene.todos.map((todo, todoIndex) => ({ ...todo, id: `mock-color-task:${locale}:${index}:${sceneIndex}:${todoIndex}` })),
       };
     }),

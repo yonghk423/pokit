@@ -24,7 +24,6 @@ describe('customFlowTemplateConfigs', () => {
       'healthIntake',
       'fasting',
       'counter',
-      'reminder',
     ]);
   });
 

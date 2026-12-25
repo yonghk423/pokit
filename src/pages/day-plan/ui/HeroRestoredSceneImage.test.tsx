@@ -1,12 +1,13 @@
+import { act, create } from 'react-test-renderer';
+import { ComicSceneImage } from './HeroSceneImage';
+import { ensurePremiumScene } from '../lib/heroPremiumPack';
+import { HeroImageActions } from './HeroImageActions';
 let mockPro = true;
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: (select: () => boolean) => select(),
   selectCanTestProStoreItems: () => mockPro,
 }));
 beforeEach(() => { mockPro = true; });
-import { act, create } from 'react-test-renderer';
-import { ComicSceneImage } from './HeroSceneImage';
-import { ensurePremiumScene } from '../lib/heroPremiumPack';
 jest.mock('../lib/heroPremiumPack', () => ({ ensurePremiumScene: jest.fn() }));
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
@@ -60,7 +61,6 @@ it('unmounts downloaded paid artwork on expiry and restores it on renewal', asyn
 
 jest.mock('./HeroPolaroidExport', () => ({ HeroPolaroidExport: () => null, formatHeroPolaroidDate: jest.fn() }));
 jest.mock('./HeroTrashIcon', () => ({ HeroTrashIcon: () => null }));
-import { HeroImageActions } from './HeroImageActions';
 it('blocks editing and exporting a downloaded paid scene after expiry', () => {
   mockPro = false;
   const onClose = jest.fn();

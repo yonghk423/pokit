@@ -1,10 +1,3 @@
-jest.mock('../ui/CalendarRangePlans', () => ({}));
-jest.mock('@features/subscriptions', () => ({}));
-jest.mock('../lib/calendarStoreDownload', () => ({}));
-jest.mock('../lib/illustrationCalendarAssets', () => ({}));
-jest.mock('../ui/IllustrationPlanner', () => ({}));
-jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///docs/' }));
-jest.mock('../ui/usePremiumPackPaywall', () => ({}));
 import { calendarPackThemes } from '../lib/cityCalendarPack';
 import { ILLUSTRATION_CALENDAR_CATEGORIES } from './illustrationCalendarCategories';
 import { isPlainCalendar } from './colorCalendars';
@@ -12,11 +5,18 @@ import { isPhotoCalendar } from './freePhotoCalendars';
 import { largeWidgetArtwork } from './largeWidgetArtwork';
 import { CALENDAR_DESIGNS } from '../ui/HeroCalendarDesigns';
 import { RETIRED_CALENDAR_DESIGNS } from './retiredCalendarDesigns';
+jest.mock('../ui/CalendarRangePlans', () => ({}));
+jest.mock('@features/subscriptions', () => ({}));
+jest.mock('../lib/calendarStoreDownload', () => ({}));
+jest.mock('../lib/illustrationCalendarAssets', () => ({}));
+jest.mock('../ui/IllustrationPlanner', () => ({}));
+jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///docs/' }));
+jest.mock('../ui/usePremiumPackPaywall', () => ({}));
 
 it('maps selectable designs to dedicated widget art or a live paper renderer', () => {
   const active = CALENDAR_DESIGNS.filter(({ id }) => !RETIRED_CALENDAR_DESIGNS.has(id));
   const livePapers = active.filter(({ id }) => !largeWidgetArtwork(id));
-  expect(livePapers.every(({ id }) => id === 'photo' || isPlainCalendar(id) || isPhotoCalendar(id))).toBe(true);
+  expect(livePapers.filter(({ id }) => id !== 'photo' && !isPlainCalendar(id) && !isPhotoCalendar(id)).map(({ id }) => id)).toEqual([]);
   const artwork = new Set(active.map(({ id }) => largeWidgetArtwork(id)).filter(Boolean));
   for (const category of ILLUSTRATION_CALENDAR_CATEGORIES) {
     for (const pack of category.packs) {
@@ -30,7 +30,7 @@ it('maps selectable designs to dedicated widget art or a live paper renderer', (
       artwork.add(reference);
     }
   }
-  expect(artwork.size).toBe(24);
+  expect(artwork.size).toBe(26);
 });
 
 

@@ -11,8 +11,7 @@ import {
   quickMemoPlainBody,
   resolveBlockCategoryKey,
   resolveCategoryKeyFromLabel,
-} from '@entities/day-plan';
-import { useDayPlanRuntimeStore, useDayPlanStore } from '@entities/day-plan';
+ useDayPlanRuntimeStore, useDayPlanStore } from '@entities/day-plan';
 import { t } from '@shared/lib/i18n';
 import {
   colorHexUsesLightInk,
@@ -194,6 +193,7 @@ export function buildLiveActivityPayloadForBlock(input: {
   status: PokitLiveActivityStatus;
   /** status === `paused` 일 때만 사용 */
   pausedRemainingSeconds?: number | null;
+  checklist?: ReturnType<typeof buildLiveActivityChecklistRows>;
 }): PokitLiveActivityPayload | null {
   const { blockId, status, pausedRemainingSeconds = null } = input;
 
@@ -247,7 +247,7 @@ export function buildLiveActivityPayloadForBlock(input: {
     endsAtIso = new Date(timing.endAtMs).toISOString();
   }
 
-  const checklist = buildLiveActivityChecklistRows({
+  const checklist = input.checklist ?? buildLiveActivityChecklistRows({
     focusBlockId: block.id,
     status,
   });

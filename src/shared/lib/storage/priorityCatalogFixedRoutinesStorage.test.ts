@@ -52,11 +52,24 @@ describe('priorityCatalogFixedRoutinesStorage', () => {
     const keys = loadPriorityCatalogFixedRoutineKeys();
     expect(keys).toContain('study');
     expect(keys).toContain('planning');
-    const migratedManualSet = loadFixedFlowSetsState().sets.find((set) => set.id === 'default');
+    const migratedManualSet = loadFixedFlowSetsState().sets.find((set) => set.id === 'manual-catalog');
     expect(migratedManualSet?.items.map((x) => x.categoryKey)).toEqual([
       'study',
       'planning',
     ]);
+  });
+
+  it('does not re-create a migrated group after it is intentionally removed', () => {
+    localStorageClient.setJson(StorageKeys.priorityCatalogFixedRoutines, { categoryKeys: ['reading'] });
+    expect(loadPriorityCatalogFixedRoutineKeys()).toContain('reading');
+    fixedFlowSetsStorage.saveFixedFlowSetsState({ activeSetIds: [], sets: [] });
+    expect(loadPriorityCatalogFixedRoutineKeys()).not.toContain('reading');
+  });
+
+  it('clearing the last selection does not seed examples', () => {
+    savePriorityCatalogFixedRoutineKeys(['reading']);
+    savePriorityCatalogFixedRoutineKeys([]);
+    expect(loadPriorityCatalogFixedRoutineKeys()).toEqual([]);
   });
 
   it('normalizes invalid legacy keys on migrate', () => {
@@ -87,12 +100,12 @@ describe('priorityCatalogFixedRoutinesStorage', () => {
       .mockReturnValueOnce({ ...createDefaultFixedFlowSetsState(), activeSetIds: [], sets: [] });
     const saveMock = jest.spyOn(fixedFlowSetsStorage, 'saveFixedFlowSetsState');
     loadPriorityCatalogFixedRoutineKeys();
-    expect(saveMock).toHaveBeenCalledWith({
-      activeSetIds: ['default'],
+    expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({
+      activeSetIds: ['manual-catalog'],
       sets: [
         {
-          id: 'default',
-          name: '예시 세트',
+          id: 'manual-catalog',
+          name: '내 루틴',
           applyRule: 'manual',
           items: [
             { categoryKey: 'study', enabled: true },
@@ -100,7 +113,7 @@ describe('priorityCatalogFixedRoutinesStorage', () => {
           ],
         },
       ],
-    });
+    }));
     loadMock.mockRestore();
     saveMock.mockRestore();
   });
@@ -113,12 +126,12 @@ describe('priorityCatalogFixedRoutinesStorage', () => {
     });
     const saveSpy = jest.spyOn(fixedFlowSetsStorage, 'saveFixedFlowSetsState');
     savePriorityCatalogFixedRoutineKeys(['water', '']);
-    expect(saveSpy).toHaveBeenCalledWith({
+    expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
       activeSetIds: ['orphan'],
       sets: [
         { id: 'set_a', name: '주중', applyRule: 'manual', items: [{ categoryKey: 'water', enabled: true }] },
       ],
-    });
+    }));
   });
 
   it('updates existing active set name when saving keys', () => {

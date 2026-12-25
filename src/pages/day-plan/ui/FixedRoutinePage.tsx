@@ -1,3 +1,5 @@
+import { getClockNow } from '@shared/lib/time/appClock';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { deskPaperChoices, deskInkChoices } from '@shared/ui/stationery-desk/choices';
@@ -11,7 +13,7 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { PigmentGrain } from '@shared/ui/pigment-grain';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Keyboard,
@@ -277,31 +279,31 @@ function useMeasuredAccordion(expanded: boolean, cacheKey?: string) {
   /** 접힌 동안 본문 트리를 아예 내림 — 첫 진입 비용을 헤더만으로 제한 */
   const [mounted, setMounted] = useState(expanded);
 
+  if (expanded && !mounted) setMounted(true);
   useEffect(() => {
     if (expanded) {
-      setMounted(true);
       const knownHeight = cacheKey
         ? (accordionHeightCache.get(cacheKey) ?? contentHeight.value)
         : contentHeight.value;
       if (knownHeight > 0) {
         contentHeight.value = knownHeight;
-        progress.value = withTiming(1, {
+        progress.set(withTiming(1, {
           duration: ACCORDION_OPEN_MS,
           easing: ACCORDION_EASING,
-        });
+        }));
       } else {
         // 첫 기본 펼침: 측정 전이라도 progress=1로 본문이 보이게
-        progress.value = 1;
+        progress.set(1);
       }
       return;
     }
-    progress.value = withTiming(
+    progress.set(withTiming(
       0,
       { duration: ACCORDION_CLOSE_MS, easing: ACCORDION_EASING },
       (finished) => {
         if (finished) runOnJS(setMounted)(false);
       },
-    );
+    ));
   }, [cacheKey, contentHeight, expanded, progress]);
 
   const panelStyle = useAnimatedStyle(() => {
@@ -328,15 +330,15 @@ function useMeasuredAccordion(expanded: boolean, cacheKey?: string) {
     (height: number) => {
       if (height <= 0 || Math.abs(height - contentHeight.value) <= 0.5) return;
       if (cacheKey) accordionHeightCache.set(cacheKey, height);
-      contentHeight.value = height;
+      contentHeight.set(height);
       if (!expanded) return;
       if (progress.value < 1) {
-        progress.value = withTiming(1, {
+        progress.set(withTiming(1, {
           duration: ACCORDION_OPEN_MS,
           easing: ACCORDION_EASING,
-        });
+        }));
       } else {
-        progress.value = 1;
+        progress.set(1);
       }
     },
     [cacheKey, contentHeight, expanded, progress],
@@ -784,9 +786,9 @@ function AddItemModal({
     [locale, sections],
   );
 
-  useEffect(() => {
+  useDraftReset([visible], () => {
     if (visible) setSelectedKeys(new Set());
-  }, [visible]);
+  });
 
   const selectedCount = selectedKeys.size;
 
@@ -1013,11 +1015,11 @@ function GroupAccordion({
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(displaySetName);
 
-  useEffect(() => {
+  useDraftReset([isEditingName, displaySetName], () => {
     if (!isEditingName) {
       setNameDraft(displaySetName);
     }
-  }, [isEditingName, displaySetName]);
+  });
 
   const commitRename = useCallback(() => {
     const trimmed = nameDraft.trim();
@@ -1462,9 +1464,9 @@ function RoutineSetCreateCard({
   const [triggerReady, setTriggerReady] = useState(false);
   const [formMounted, setFormMounted] = useState(false);
 
+  if (isAddingGroup && !formMounted) setFormMounted(true);
   useEffect(() => {
     if (isAddingGroup) {
-      setFormMounted(true);
       isOpen.value = 1;
       if (formHeight.value > 0) {
         reveal.value = withTiming(1, {
@@ -1490,7 +1492,7 @@ function RoutineSetCreateCard({
   const onTriggerLayout = useCallback(
     (height: number) => {
       if (height <= 0) return;
-      triggerHeight.value = height;
+      triggerHeight.set(height);
       setTriggerReady(true);
     },
     [triggerHeight],
@@ -1499,12 +1501,12 @@ function RoutineSetCreateCard({
   const onFormLayout = useCallback(
     (height: number) => {
       if (height <= 0) return;
-      formHeight.value = height;
+      formHeight.set(height);
       if (isOpen.value !== 1 || reveal.value >= 1) return;
-      reveal.value = withTiming(1, {
+      reveal.set(withTiming(1, {
         duration: ACCORDION_OPEN_MS,
         easing: ACCORDION_EASING,
-      });
+      }));
     },
     [formHeight, isOpen, reveal],
   );
@@ -1681,7 +1683,9 @@ export function FixedRoutinePage({
     loadMyRoutineCollapsedGroupIds(),
   );
   const collapsedGroupIdsRef = useRef(collapsedGroupIds);
-  collapsedGroupIdsRef.current = collapsedGroupIds;
+  useLayoutEffect(() => {
+    collapsedGroupIdsRef.current = collapsedGroupIds;
+  });
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [section, setSection] = useState<FixedRoutineView>(() => {
     const raw = Array.isArray(routeParams.section)
@@ -1761,7 +1765,7 @@ export function FixedRoutinePage({
     [windowHeight],
   );
 
-  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [windowNow, setWindowNow] = useState(getClockNow);
   const contentOpacity = useSharedValue(0);
 
   const layoutModeVisibility = useDayPlanLayoutModeVisibilityStore((s) => s.visibility);
@@ -1770,7 +1774,7 @@ export function FixedRoutinePage({
   const useSectionsRoutineLayout = layoutMode === 'sections';
   const useSpineRoutineLayout = layoutMode === 'spine';
 
-  useEffect(() => {
+  useDraftReset([routeParams.section], () => {
     const raw = Array.isArray(routeParams.section)
       ? routeParams.section[0]
       : routeParams.section;
@@ -1784,7 +1788,7 @@ export function FixedRoutinePage({
     } else if (raw === 'templates') {
       setSection('catalog');
     }
-  }, [routeParams.section]);
+  });
 
   const {
     sets,
@@ -1843,9 +1847,7 @@ export function FixedRoutinePage({
     setPriorityStart,
     setPriorityEnd,
     syncOvernightPriorityPlanDates,
-    setPriorityCategoryOrder,
     setPriorityCategoryMarkColor,
-    filterCompletedFocusKeysToPriorityOrder,
   } = useDayPlanDraftStore(
     useShallow((s) => ({
       planMode: s.planMode,
@@ -1943,7 +1945,7 @@ export function FixedRoutinePage({
   );
 
   useEffect(() => {
-    const id = setInterval(() => setNowTick(Date.now()), 10_000);
+    const id = setInterval(() => setWindowNow(getClockNow()), 10_000);
     return () => clearInterval(id);
   }, []);
 
@@ -1955,8 +1957,8 @@ export function FixedRoutinePage({
         priorityEnd,
         priorityPlanDateKey,
         priorityPlanDateKeyEnd,
-        nowKey: getLocalDateKey(),
-        nowMin: getLocalMinutesOfDayNow(),
+        nowKey: getLocalDateKey(windowNow),
+        nowMin: getLocalMinutesOfDayNow(windowNow),
       }),
     [
       planMode,
@@ -1964,7 +1966,7 @@ export function FixedRoutinePage({
       priorityEnd,
       priorityPlanDateKey,
       priorityPlanDateKeyEnd,
-      nowTick,
+      windowNow,
     ],
   );
 
@@ -1996,12 +1998,12 @@ export function FixedRoutinePage({
     return [];
   }, [customSets, embeddedPresetOnly, isMyRoutinesMode, presetSets]);
 
-  useEffect(() => {
+  useDraftReset([controlledLayoutMode, fixedRoutineApplyLayoutMode, layoutModeVisibility], () => {
     if (controlledLayoutMode !== undefined) return;
     setInternalLayoutMode((prev) =>
       coerceDayPlanLayoutMode(fixedRoutineApplyLayoutMode, layoutModeVisibility) || prev,
     );
-  }, [controlledLayoutMode, fixedRoutineApplyLayoutMode, layoutModeVisibility]);
+  });
 
   // 상위(목록·시간대·타임라인) 탭과 스토어 편집 모드를 항상 맞춤
   useEffect(() => {
@@ -2072,14 +2074,14 @@ export function FixedRoutinePage({
     visibleSets,
   ]);
 
-  useEffect(() => {
+  useDraftReset([isMyRoutinesMode, visibleSetIdsKey], () => {
     if (!visibleSetIdsKey) {
       setExpandedIds((prev) => (prev.size === 0 ? prev : new Set()));
       return;
     }
     const ids = visibleSetIdsKey.split('\0').filter(Boolean);
     if (isMyRoutinesMode) {
-      const pruned = pruneMyRoutineCollapsedGroupIds(ids);
+      const pruned = new Set([...loadMyRoutineCollapsedGroupIds()].filter(id => ids.includes(id)));
       setCollapsedGroupIds((prev) => {
         if (pruned.size === prev.size && [...pruned].every((id) => prev.has(id))) return prev;
         return pruned;
@@ -2095,19 +2097,22 @@ export function FixedRoutinePage({
       if (next.size === prev.size && [...next].every((id) => prev.has(id))) return prev;
       return next;
     });
+  });
+  useEffect(() => {
+    if (isMyRoutinesMode && visibleSetIdsKey) pruneMyRoutineCollapsedGroupIds(visibleSetIdsKey.split('\0').filter(Boolean));
   }, [isMyRoutinesMode, visibleSetIdsKey]);
 
-  useEffect(() => {
+  useDraftReset([canManageCustomGroups], () => {
     if (!canManageCustomGroups) {
       setIsAddingGroup(false);
       setNewGroupName('');
     }
-  }, [canManageCustomGroups]);
+  });
 
   /** 항목 추가 모달이 열릴 때마다 카탈로그를 최신으로 갱신 */
-  useEffect(() => {
+  useDraftReset([addItemModalOpen, reloadCatalog], () => {
     if (addItemModalOpen) reloadCatalog();
-  }, [addItemModalOpen, reloadCatalog]);
+  });
 
   const catalog = useMemo(() => {
     void catalogTick;
@@ -2237,10 +2242,9 @@ export function FixedRoutinePage({
   const ink = useBrutalSurface ? tone.text : c.onSurface;
   const muted = useBrutalSurface ? tone.textMuted : c.onVariant;
   const line = useBrutalSurface ? tone.border : c.catBorderIdle;
-  const activeSetIdsForLayout =
-    activeSetIdsByLayoutMode?.[layoutMode] ?? activeSetIds ?? [];
+  const activeSetIdsForLayout = activeSetIdsByLayoutMode?.[layoutMode] ?? activeSetIds;
   const isSetActiveForToday = useCallback(
-    (setItem: FixedFlowSet) => activeSetIdsForLayout.includes(setItem.id),
+    (setItem: FixedFlowSet) => activeSetIdsForLayout?.includes(setItem.id) ?? false,
     [activeSetIdsForLayout],
   );
   const sectionHint = sectionHintText(activeSection, layoutMode);

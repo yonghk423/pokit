@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -177,7 +177,9 @@ export function FastingSettings({
   const lastJsonRef = useRef<string | null>(null);
   const pendingLocalRef = useRef(false);
   const onChangeDataConfigRef = useRef(onChangeDataConfig);
-  onChangeDataConfigRef.current = onChangeDataConfig;
+  useLayoutEffect(() => {
+    onChangeDataConfigRef.current = onChangeDataConfig;
+  });
 
   useEffect(() => {
     const incoming = normalizeFastingDetailConfig(dataConfig ?? getInitialFastingDataConfig());

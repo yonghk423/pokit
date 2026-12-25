@@ -79,13 +79,12 @@ it('includes generated artwork so native sync can copy it into the widget shared
   expect(withCatalog.scenes[0].artworkUri).toMatch(/^file:\/\/\/catalog\//);
 });
 
-it('keeps only the empty-state scene in the widget asset catalog; used scenes sync via App Group', () => {
-  const fs = require('node:fs') as typeof import('node:fs');
-  const path = require('node:path') as typeof import('node:path');
+it('uses the system photo placeholder and syncs scenes via App Group without bundling numbered scenes', () => {
+  const fs = jest.requireActual('node:fs') as typeof import('node:fs');
+  const path = jest.requireActual('node:path') as typeof import('node:path');
   const catalog = path.resolve(__dirname, '../../../../ios/PokitLiveActivity/ComicScenes.xcassets');
-  const empty = path.join(catalog, 'comic_10-park-walk.imageset');
-  const contents = JSON.parse(fs.readFileSync(path.join(empty, 'Contents.json'), 'utf8'));
-  expect(fs.statSync(path.join(empty, contents.images[0].filename)).size).toBeGreaterThan(0);
-  const comicSets = fs.readdirSync(catalog).filter((name: string) => /^comic_\d/.test(name));
-  expect(comicSets).toEqual(['comic_10-park-walk.imageset']);
+  const swift = fs.readFileSync(path.join(catalog, '../ComicSceneWidget.swift'), 'utf8');
+  expect(swift).toContain('Image(systemName: "photo")');
+  expect(swift).toContain('appendingPathComponent("ComicArtwork")');
+  expect(fs.readdirSync(catalog).filter(name => /^comic_\d/.test(name))).toEqual([]);
 });

@@ -1,5 +1,6 @@
+import { villageAuthTransport } from './villageAuthRequest';
 import { createClient } from '@supabase/supabase-js';
-import { currentVillageUser, ensureVillageUserId, getVillageAuthClient } from './villageAuth';
+import { currentVillageUser, getVillageAuthClient } from './villageAuth';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from './heroAiAuth';
 
 const mockAuth = {
@@ -25,10 +26,10 @@ const missing = { data: { session: null }, error: null };
 const session = { user: { id: 'existing-user' }, access_token: 'access', refresh_token: 'refresh' };
 beforeEach(() => jest.clearAllMocks());
 
-it('opens the existing project, Keychain service and chunked session using the original key', async () => {
-  const key = 'pokit:hero-ai-auth-v1';
+it('uses the same secure storage for every social login', async () => {
+  const key = 'pokit:village-web-account-v1';
   const base = 'pokit.hero-ai-auth.v1/hero-auth-v1.example.supabase.co.' +
-    '70-6f-6b-69-74-3a-68-65-72-6f-2d-61-69-2d-61-75-74-68-2d-76-31';
+    Array.from(key, c => c.charCodeAt(0).toString(16)).join('-');
   mockKeychain.set(base, JSON.stringify({ revision: '123-abc', count: 2 }));
   const raw = JSON.stringify(session);
   mockKeychain.set(base + '.123-abc.0', raw.slice(0, 20));
@@ -38,37 +39,35 @@ it('opens the existing project, Keychain service and chunked session using the o
   expect(createClient).toHaveBeenCalledTimes(1);
   const [url, , options] = jest.mocked(createClient).mock.calls[0];
   expect(url).toBe('https://example.supabase.co');
+  expect(options?.global?.fetch).toEqual(expect.any(Function));
   expect(options?.auth).toMatchObject({
     storageKey: key, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false,
   });
   const stored = await options?.auth?.storage?.getItem(key);
   expect(stored).toBe(raw);
   mockAuth.getSession.mockResolvedValue({ data: { session: JSON.parse(stored ?? 'null') }, error: null });
-  expect(await ensureVillageUserId()).toBe(session.user.id);
+  expect((await currentVillageUser())?.id).toBe(session.user.id);
   expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
 });
 
 it('does not replace an identity on session read failure and allows recovery on retry', async () => {
   mockAuth.getSession.mockResolvedValueOnce({ ...missing, error: new Error('offline') });
-  await expect(ensureVillageUserId()).rejects.toThrow('offline');
+  await expect(currentVillageUser()).rejects.toThrow('offline');
   mockAuth.getSession.mockResolvedValueOnce({ data: { session }, error: null });
-  expect(await ensureVillageUserId()).toBe(session.user.id);
+  expect((await currentVillageUser())?.id).toBe(session.user.id);
   expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
 });
 
 it('does not overwrite a partially restored session with a new anonymous account', async () => {
   mockAuth.getSession.mockResolvedValueOnce({ data: { session: { user: null } }, error: null });
-  await expect(ensureVillageUserId()).rejects.toThrow('auth_unavailable');
+  await expect(currentVillageUser()).rejects.toThrow('auth_unavailable');
   expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
 });
 
-it('does not sign up for a read-only check and creates one user across simultaneous first opens', async () => {
+it('keeps concurrent guest visits anonymous without a new account', async () => {
   mockAuth.getSession.mockResolvedValue(missing);
-  expect(await currentVillageUser()).toBeNull();
+  expect(await Promise.all([currentVillageUser(), currentVillageUser()])).toEqual([null, null]);
   expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
-  mockAuth.signInAnonymously.mockResolvedValue({ data: { session }, error: null });
-  expect(await Promise.all([ensureVillageUserId(), ensureVillageUserId()])).toEqual([session.user.id, session.user.id]);
-  expect(mockAuth.signInAnonymously).toHaveBeenCalledTimes(1);
 });
 
 it('retired services cannot read Village credentials or start a session', async () => {
@@ -76,4 +75,33 @@ it('retired services cannot read Village credentials or start a session', async 
   expect(getHeroAiAuthClient).toThrow('unavailable');
   expect(mockAuth.getSession).not.toHaveBeenCalled();
   expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
+});
+
+it('returns to public reading on logout without restoring another identity', async () => {
+  const client = getVillageAuthClient();
+  mockAuth.getSession.mockResolvedValueOnce({ data: { session }, error: null }).mockResolvedValueOnce(missing);
+  expect((await currentVillageUser())?.id).toBe('existing-user');
+  expect(await currentVillageUser()).toBeNull();
+  expect(getVillageAuthClient()).toBe(client);
+  expect(mockAuth.signInAnonymously).not.toHaveBeenCalled();
+});
+
+it('aborts stalled SDK session validation without shortening deletion requests', async () => {
+  const previous = global.fetch;
+  const request = jest.fn(() => new Promise<Response>(() => {}));
+  global.fetch = request;
+  jest.useFakeTimers();
+  try {
+    const sdk = villageAuthTransport('https://example.supabase.co/');
+    const failed = expect(sdk('https://example.supabase.co/auth/v1/user')).rejects.toThrow('auth_timeout');
+    expect(request).toHaveBeenCalledWith(expect.any(String), { signal: expect.objectContaining({ aborted: false }) });
+    await jest.advanceTimersByTimeAsync(12001);
+    await failed;
+    expect(request).toHaveBeenCalledWith(expect.any(String), { signal: expect.objectContaining({ aborted: true }) });
+    const endpoint = 'https://example.supabase.co/functions/v1/village-apple-delete';
+    const response = {} as Response;
+    request.mockResolvedValueOnce(response);
+    expect(await sdk(endpoint, { method: 'POST' })).toBe(response);
+    expect(request).toHaveBeenLastCalledWith(endpoint, { method: 'POST' });
+  } finally { global.fetch = previous; jest.useRealTimers(); }
 });

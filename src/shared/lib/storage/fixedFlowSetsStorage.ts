@@ -8,7 +8,6 @@ import {
   EXAMPLE_CUSTOM_FLOW_SET_NAME,
   REMOVED_BUILTIN_PRESET_SET_IDS,
   createExampleCustomFlowSetItems,
-  isBuiltinExampleCustomFlowSet,
   isBuiltinPresetScheduleSet,
   mergeBuiltInExampleCustomSets,
   mergeBuiltInPresetSets,

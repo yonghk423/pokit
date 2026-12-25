@@ -121,7 +121,6 @@ export function DailyRhythmSettingsPage() {
       setPriorityEnd,
       setPriorityStart,
       syncOvernightPriorityPlanDates,
-      t,
     ],
   );
 

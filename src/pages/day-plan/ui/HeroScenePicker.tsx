@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintStaple } from './HeroPrintStaple';
@@ -48,8 +49,9 @@ export function ComicScenePicker({ scenes, onChange, onClose, library = SELECTAB
   const originals = useHeroGeneratedImages(true);
   const pro = useSubscriptionStore(selectCanTestProStoreItems);
   const [premium, setPremium] = useState<HeroAiLibraryImage[]>([]);
+  useDraftReset([pro], () => { if (!pro) setPremium([]); }, { onMount: false });
   useEffect(() => {
-    if (!pro) { setPremium([]); return; }
+    if (!pro) return;
     let live = true;
     void loadPremiumPack().then(images => { if (live) setPremium(images.map(image => ({ uri: image.uri, title: premiumSceneTitle(image.id) }))); });
     return () => { live = false; };

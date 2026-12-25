@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -64,22 +65,18 @@ export function MoveCustomFlowGroupSheet({
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
 
-  const [customGroups, setCustomGroups] = useState<CustomCatalogGroup[]>([]);
+  const [customGroups, setCustomGroups] = useState<CustomCatalogGroup[]>(listCustomCatalogGroups);
   const [selectedGroupKey, setSelectedGroupKey] = useState('productivity');
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupLabel, setNewGroupLabel] = useState('');
-  const sheetWasVisibleRef = useRef(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible) {
-      sheetWasVisibleRef.current = false;
-      return;
-    }
+  useDraftReset([visible, initialGroupKey], () => {
+    setWasVisible(visible);
+    if (!visible) return;
     const groups = listCustomCatalogGroups();
     setCustomGroups(groups);
-    const justOpened = !sheetWasVisibleRef.current;
-    sheetWasVisibleRef.current = true;
-    if (!justOpened) return;
+    if (wasVisible) return;
 
     setIsAddingGroup(false);
     setNewGroupLabel('');
@@ -89,7 +86,7 @@ export function MoveCustomFlowGroupSheet({
       (SYSTEM_CATALOG_GROUP_KEYS as readonly string[]).includes(fallback) ||
       groups.some((g) => g.key === fallback);
     setSelectedGroupKey(exists ? fallback : 'productivity');
-  }, [visible, initialGroupKey]);
+  });
 
   const groupOptions: GroupOption[] = useMemo(() => {
     const sys: GroupOption[] = (SYSTEM_CATALOG_GROUP_KEYS as readonly string[]).map((k) => ({

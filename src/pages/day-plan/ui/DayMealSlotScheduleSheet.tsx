@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -70,7 +71,7 @@ export function DayMealSlotScheduleSheet({
     [isDark, palette.timeField, tone.surfaceAlt],
   );
 
-  useEffect(() => {
+  useDraftReset([visible, schedule, initialExpandedSlot, priorityStart, priorityEnd], () => {
     if (!visible) return;
     const start = priorityStart?.trim() ?? '';
     const end = priorityEnd?.trim() ?? '';
@@ -85,7 +86,7 @@ export function DayMealSlotScheduleSheet({
         : schedule;
     setDraft(aligned);
     setExpandedSlot(initialExpandedSlot);
-  }, [visible, schedule, initialExpandedSlot, priorityStart, priorityEnd]);
+  });
 
   const handleSave = useCallback(() => {
     if (!isDayMealSlotScheduleValid(draft)) {

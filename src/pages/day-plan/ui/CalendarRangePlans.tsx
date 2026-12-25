@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { rangePlansKey as key, readPlans, plansOnDate, reachesPlanLimit, usedPlanColors, type CalendarPlan } from '../model/calendarRangePlans';
 import type { CalendarNoteStyle } from '../model/calendarNoteStyle';
@@ -114,7 +115,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   const l = labels[language];
   const paywall = usePremiumPackPaywall();
   const planScroll = useRef<ScrollView>(null);
-  const editVersion = useRef(0);
+  const editSession = useRef({ version: 0 });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [draft,setDraft]=useState<CalendarPlan|null>(null);
   const [field,setField]=useState<'start'|'end'|null>(null);
@@ -126,7 +127,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     setShowSavedTip(false);
     onTutorialComplete?.();
   };
-  useEffect(() => {
+  useDraftReset([open], () => {
     if (!open) {
       setShowSavedTip(false);
       setDraft(null);
@@ -134,13 +135,17 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
       setError('');
       setPaletteOpen(false);
     }
-    return () => { editVersion.current++; };
+  }, { onMount: false });
+  useEffect(() => {
+    // Invalidate color changes waiting on the paywall when this panel closes.
+    const session = editSession.current;
+    return () => { session.version++; };
   }, [open]);
   const first=getLocalDateKey(new Date(month.getFullYear(),month.getMonth(),1));
   const last=getLocalDateKey(new Date(month.getFullYear(),month.getMonth()+1,0));
   function edit(plan: CalendarPlan | null) {
     if (plan) setShowSavedTip(false);
-    editVersion.current++;
+    editSession.current.version++;
     Keyboard.dismiss();
     setField(null);
     setError('');
@@ -149,13 +154,13 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     if (plan) planScroll.current?.scrollTo({ y: 0, animated: true });
   }
   async function chooseColor(color: string, plan: CalendarPlan) {
-    const version = editVersion.current;
+    const version = editSession.current.version;
     if (proColors.includes(color) && !selectIsPro(useSubscriptionStore.getState())) {
       Keyboard.dismiss();
       await paywall.present();
       if (!selectIsPro(useSubscriptionStore.getState())) return;
     }
-    if (editVersion.current !== version) return;
+    if (editSession.current.version !== version) return;
     const stored = readPlans();
     if (plan.visibleOnCalendar !== false && !reachesPlanLimit(stored, plan) && usedPlanColors(stored, plan).has(color)) return;
     setDraft(current => current?.id === plan.id ? { ...current, color } : current);

@@ -1,8 +1,13 @@
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
+
 import {
   isPriorityPlanRangeExpiredOnDate,
   isPriorityWindowEligible,
   isPriorityWindowEndedForToday,
 } from './priorityWindowEligibility';
+jest.mock('@shared/config/featureFlags', () => ({
+  FEATURE_FLAGS: { ...jest.requireActual('@shared/config/featureFlags').FEATURE_FLAGS, dailyRhythmWindow: true },
+}));
 
 describe('priorityWindowEligibility', () => {
   const base = {
@@ -132,4 +137,17 @@ describe('priorityWindowEligibility', () => {
       }),
     ).toBe(false);
   });
+});
+
+it('keeps automatic end handling disabled when the rhythm window is off', () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'dailyRhythmWindow', false);
+  try {
+    expect(isPriorityWindowEndedForToday({
+      planMode: 'priority', priorityStart: '07:00', priorityEnd: '09:00',
+      priorityPlanDateKey: '2026-07-22', priorityPlanDateKeyEnd: '2026-07-22',
+      nowKey: '2026-07-22', nowMin: 720,
+    })).toBe(false);
+  } finally {
+    jest.restoreAllMocks();
+  }
 });

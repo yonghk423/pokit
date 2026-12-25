@@ -8,6 +8,12 @@ export type WidgetArtwork = {
   compactFocusY?: number;
 };
 
+// The two standalone café calendars ship their own illustration previews.
+const cafeArtwork = {
+  'daylight-cafe': { source: require('../../../../assets/illustration-store-previews/daylight-cafe.webp'), ink: '#392d24', compactFocusY: .22 },
+  'daylight-cafe-winter': { source: require('../../../../assets/illustration-store-previews/daylight-cafe-winter.webp'), ink: '#392d24', compactFocusY: .22 },
+} satisfies Record<string, WidgetArtwork>;
+
 const artwork = {
   'bold': { source: require('../../../../assets/widget-calendars/general/bold.webp'), ink: '#151b19' },
   'cream-kitten': { source: require('../../../../assets/widget-calendars/general/cream-kitten.webp'), ink: '#382f2c' },
@@ -47,6 +53,7 @@ const collectionKeys: Record<string, keyof typeof artwork> = {
 };
 
 export function largeWidgetArtwork(design: HeroCalendarDesign): WidgetArtwork | undefined {
+  if (design === 'daylight-cafe' || design === 'daylight-cafe-winter') return cafeArtwork[design];
   const poster = posterWidgets.get(design);
   if (poster) return { source: posterCollectionFolder(documentDirectory) + poster.themeId + '/background.webp', ink: poster.ink, compactFocusY: .22 };
   if (design === 'illustration') return artwork.city;

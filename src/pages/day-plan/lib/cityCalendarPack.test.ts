@@ -1,11 +1,11 @@
 import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
 import { premiumCalendarItems } from '../model/premiumCalendarPapers';
-jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: { DEBUG: 'DEBUG' } }));
-jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => true, useSubscriptionStore: { getState: () => ({}) } }));
 import { EVERYDAY_CINEMA_THEMES, supportsCalendarPlanner } from '../model/heroCalendarDesign';
 import { removeCityCalendarPack, isProCalendarPack, calendarPackThemes, getCalendarPackDownload, subscribeCalendarPackDownloads, isCityCalendarPackReady, downloadCityCalendarPack } from './cityCalendarPack';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { downloadIllustrationCalendarAssets, isStoredIllustrationCalendarCurrent, removeIllustrationCalendarThemes } from './illustrationCalendarAssets';
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: {}, LOG_LEVEL: { DEBUG: 'DEBUG' } }));
+jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => true, useSubscriptionStore: { getState: () => ({}) } }));
 jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn(), setJson: jest.fn(), removeItem: jest.fn() } }));
 jest.mock('./illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn(), isStoredIllustrationCalendarCurrent: jest.fn(), removeRetiredEverydayFiles: jest.fn(), removeIllustrationCalendarThemes: jest.fn() }));
 beforeEach(() => jest.resetAllMocks());

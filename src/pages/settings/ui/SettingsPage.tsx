@@ -15,7 +15,7 @@ import { restartAppSession } from '@shared/lib/app-session';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -138,7 +138,16 @@ export function SettingsPage() {
         onPress: async () => {
           try {
             const result = await deleteMyDaylightAccount();
-            Alert.alert(account[result]);
+            if (result === 'appleManual') {
+              Alert.alert(account.deleted, account.appleManual, [
+                { text: t('common.cancel', locale), style: 'cancel' },
+                {
+                  text: account.appleManage,
+                  onPress: () => void Linking.openURL('https://account.apple.com/').catch(() =>
+                    Alert.alert(account.appleManual)),
+                },
+              ]);
+            } else Alert.alert(account[result]);
           } catch {
             Alert.alert(account.failed);
           }

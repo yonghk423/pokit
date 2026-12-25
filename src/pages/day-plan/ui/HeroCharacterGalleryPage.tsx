@@ -1,3 +1,4 @@
+import { usePanResponder } from '@shared/lib/hooks/usePanResponder';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroHistorySceneDetail } from './HeroHistorySceneDetail';
 import { HeroPremiumPackDeleteButton } from './HeroPremiumPackDeleteButton';
@@ -9,7 +10,7 @@ import { saveHeroSceneTitle, useHeroSceneTitles } from '../lib/heroSceneTitle';
 import { BackChevron } from '@shared/ui/icon-symbol';
 import { loadHeroOriginalPhotoLibrary, deleteHeroOriginalPhotoLibraryImages } from '../lib/heroOriginalPhoto';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image as NativeImage, type ImageSourcePropType, Alert, AppState, Animated, BackHandler, FlatList, PanResponder, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
+import { Image as NativeImage, type ImageSourcePropType, Alert, AppState, Animated, BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -28,8 +29,6 @@ import type { ImageProps } from 'expo-image';
 import { formatHeroPolaroidDate } from './HeroPolaroidExport';
 import { ComicCheck } from './HeroCheck';
 import { ComicSceneImage } from './HeroSceneImage';
-import { HeroImageActions } from './HeroImageActions';
-import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 
 type Scene = { id: string; label: I18nKey; source: ImageProps['source']; title?: string; memo?: string; createdAt?: number; generated?: boolean };
 type GalleryCharacter = { id: string; name: I18nKey; scenes: readonly Scene[]; preview: readonly Scene[] };
@@ -150,14 +149,14 @@ export function HeroCharacterGalleryPage({ initialGenerated = false, onExit, onS
     const target = Math.min(galleryCharacters.length - 1, row * 3 + col);
     if (target !== session.target) { session.target = target; tapHaptic('select'); }
   } }; });
-  const [reorderPan] = useState(() => PanResponder.create({
+  const reorderPan = usePanResponder({
     onMoveShouldSetPanResponderCapture: () => !!drag.current,
     onPanResponderGrant: () => { dragClaimed.current = true; },
     onPanResponderMove: (_, gesture) => dragHandlers.current.move(gesture.dx, gesture.dy),
     onPanResponderRelease: () => dragHandlers.current.finishDrag(),
     onPanResponderTerminate: () => dragHandlers.current.finishDrag(true),
     onPanResponderTerminationRequest: () => false,
-  }));
+  });
 
   const name = (person: GalleryCharacter) => nameFor(person.id, person.id === PREMIUM_CHARACTER_ID ? translateUiText("시티팝 레트로") : t(person.name));
   const closeDetail = () => { if (onExit) { tapHaptic(); onExit(); return; } tapHaptic(); cancelDeletion(); setCharacter(null); };
@@ -221,7 +220,7 @@ export function HeroCharacterGalleryPage({ initialGenerated = false, onExit, onS
       ListEmptyComponent={collectionsLoaded && (character.id === GENERATED_ID || character.id === ORIGINAL_ID) ? <View testID="hero-gallery-empty" style={{ alignItems: 'center', paddingHorizontal: 24, paddingVertical: 72 }}><ThemedText style={{ color: ink, fontSize: 16, lineHeight: 24, textAlign: 'center' }}>{t(character.id === ORIGINAL_ID ? 'comicDay.gallery.emptyOriginalPhotos' : 'comicDay.gallery.emptyGenerated')}</ThemedText></View> : null}
       contentContainerStyle={s.list} columnWrapperStyle={s.row} initialNumToRender={12} maxToRenderPerBatch={6} windowSize={5}
       extraData={{ deleting, selected, sceneTitleFor, photoRatios }}
-      renderItem={({ item }) => <Pressable testID={`hero-gallery-scene-${item.id}`} accessibilityRole={deleting ? 'checkbox' : 'button'} accessibilityState={deleting ? { checked: selected.includes(item.id) } : undefined} accessibilityLabel={sceneTitle(item)} onPress={() => { tapHaptic('select'); if (deleting && item.generated) setSelected(ids => ids.includes(item.id) ? ids.filter(id => id !== item.id) : [...ids, item.id]); else if (item.generated && onSelectGenerated && typeof item.source === 'object' && item.source && 'uri' in item.source && typeof item.source.uri === 'string') onSelectGenerated({ uri: item.source.uri, title: item.title, memo: item.memo, createdAt: item.createdAt }); else setPreview(item); }} style={[s.card, { width: cardWidth, backgroundColor: printPaper, alignSelf: 'flex-start' }]}>
+      renderItem={({ item }) => <Pressable testID={`hero-gallery-scene-${item.id}`} accessibilityRole={deleting ? 'checkbox' : 'button'} accessibilityState={deleting ? { checked: selected.includes(item.id) } : undefined} accessibilityLabel={sceneTitle(item)} onPress={() => { tapHaptic('select'); if (deleting && item.generated) setSelected(ids => ids.includes(item.id) ? ids.filter(id => id !== item.id) : [...ids, item.id]); else if (item.generated && onSelectGenerated && typeof item.source === 'object' && item.source && 'uri' in item.source && typeof item.source.uri === 'string') onSelectGenerated({ uri: item.source.uri, title: item.title, memo: item.memo, createdAt: item.createdAt }); else setPreview({ ...item, createdAt: item.createdAt ?? Date.now() }); }} style={[s.card, { width: cardWidth, backgroundColor: printPaper, alignSelf: 'flex-start' }]}>
         <HeroPolaroidSurface />
         <ComicSceneImage source={(COMIC_SCENE_THUMBNAILS as Partial<Record<string, ImageProps['source']>>)[item.id] ?? item.source} imageKey={`character-gallery:${item.id}`} preserveFullImage contentFit="contain" backgroundColor={printPaper} showSkeletonOnMount transitionDuration={120} style={{ width: '100%', ...(item.generated ? { aspectRatio: photoRatios[item.id] ?? 1 } : { height: printImageHeight }) }} />
         {!item.generated && !deleting ? <Pressable testID={`hero-gallery-scene-rename-${item.id}`} accessibilityRole="button" accessibilityLabel={`${t('comicDay.sceneTitle')}: ${sceneTitle(item)}`} onPress={event => { event.stopPropagation(); editScene(item); }} style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -235,7 +234,7 @@ export function HeroCharacterGalleryPage({ initialGenerated = false, onExit, onS
     </View> : null}
     </View>
     </View>
-    {preview ? <HeroHistorySceneDetail source={preview.source as ImageSourcePropType} scene={{ title: preview.title ?? (preview.generated ? '' : sceneTitle(preview)) ?? '', memo: preview.memo ?? '', artworkUri: typeof preview.source === 'object' && preview.source && 'uri' in preview.source ? preview.source.uri : undefined }} date={preview.createdAt ?? Date.now()} onClose={() => setPreview(null)} onDelete={preview.generated ? () => {
+    {preview ? <HeroHistorySceneDetail source={preview.source as ImageSourcePropType} scene={{ title: preview.title ?? (preview.generated ? '' : sceneTitle(preview)) ?? '', memo: preview.memo ?? '', artworkUri: typeof preview.source === 'object' && preview.source && 'uri' in preview.source ? preview.source.uri : undefined }} date={preview.createdAt ?? 0} onClose={() => setPreview(null)} onDelete={preview.generated ? () => {
       const target = preview;
       Alert.alert(t('comicDay.gallery.delete'), t('comicDay.gallery.deleteMessage', { count: 1 }), [
         { text: t('common.cancel'), style: 'cancel' },

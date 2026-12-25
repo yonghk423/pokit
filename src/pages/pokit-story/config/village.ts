@@ -22,7 +22,7 @@ export function request(raw: string, viewId: string) {
     )
       return;
     const action =
-      /^daylight\.notes\.(ready|refresh|connected|painted|failed|pick|support|save|draft|renew|editing|language|reveal|backResult|close)\.v1$/.exec(
+      /^daylight\.notes\.(ready|login|logout|refresh|connected|painted|failed|pick|support|save|draft|renew|editing|language|reveal|backResult|close)\.v1$/.exec(
         m.type,
       )?.[1];
     if (

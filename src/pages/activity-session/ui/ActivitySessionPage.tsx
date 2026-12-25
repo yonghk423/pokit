@@ -1,8 +1,8 @@
-import { Linking as NativeLinking } from 'react-native';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { Linking as NativeLinking, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -76,8 +76,7 @@ const WATER_SESSION_BG = CategoryImmersionTheme.water.screenBg;
 const WATER_CYAN = '#22d3ee';
 /** 독서 진행 막대·요약 포인트 — ReadingSettings 와 동일 */
 const READING_EMERALD = GoalDetailSessionUi.readingAccent;
-const RING_SIZE = 232;
-const RING_STROKE = 14;
+
 function pickParam(value: string | string[] | undefined, fallback: string): string {
   if (typeof value === 'string' && value.length > 0) return value;
   if (Array.isArray(value) && value[0]) return value[0];
@@ -101,13 +100,6 @@ function formatClock(totalSeconds: number): string {
 }
 
 /** HH:mm:ss */
-function formatClockHMS(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
 
 function formatMeridiemClock(minuteOfDay: number): { hhmm: string; meridiem: 'AM' | 'PM' } {
   const safe = ((Math.floor(minuteOfDay) % (24 * 60)) + 24 * 60) % (24 * 60);
@@ -131,8 +123,8 @@ function buildMedicineEnabledSlots(
     dinnerTime: string;
   },
   t: TranslateFn,
-): Array<{ key: string; label: string; timeRaw: string; minutes: number }> {
-  const out: Array<{ key: string; label: string; timeRaw: string; minutes: number }> = [];
+): { key: string; label: string; timeRaw: string; minutes: number }[] {
+  const out: { key: string; label: string; timeRaw: string; minutes: number }[] = [];
   const add = (key: string, label: string, timeRaw: string) => {
     const m = parseHHmmToMinutes(timeRaw);
     const minutes = m != null ? m : 0;
@@ -151,7 +143,7 @@ export function ActivitySessionPage() {
   const blockId = pickParam(params.blockId, '');
   const liveAction = pickParam(params.liveAction, '');
 
-  const { dateKey, blocks, completedBlockIds, skippedBlockIds, completeBlock } = useDayPlanStore(
+  const { dateKey, blocks, completeBlock } = useDayPlanStore(
     useShallow((s) => ({
       dateKey: s.dateKey,
       blocks: s.blocks,
@@ -177,7 +169,6 @@ export function ActivitySessionPage() {
 
   const totalSec = block ? blockDurationSec(block) : 0;
   const startAtMs = runtimeTiming?.startAtMs ?? fallbackRuntimeTiming?.startAtMs ?? null;
-  const endAtMs = runtimeTiming?.endAtMs ?? fallbackRuntimeTiming?.endAtMs ?? null;
 
   const [phaseNowMs, setPhaseNowMs] = useState(Date.now);
   const isWaitingToStart = startAtMs != null && phaseNowMs < startAtMs;
@@ -190,8 +181,6 @@ export function ActivitySessionPage() {
   const [workTasks, setWorkTasks] = useState<{ id: string; text: string; done: boolean }[] | null>(null);
   /** 수분섭취 세션에서 목표 상세 저장과 동기화되는 섭취량(ml) */
   const [waterSessionDrankMl, setWaterSessionDrankMl] = useState<number | null>(null);
-  /** 목표 상세 저장 후 동일 categoryKey로 useMemo가 갱신되도록 함 */
-  const [goalDetailStorageTick, setGoalDetailStorageTick] = useState(0);
   const autoFinishTriggeredRef = useRef(false);
   const handledLiveActionRef = useRef<string | null>(null);
 
@@ -209,10 +198,15 @@ export function ActivitySessionPage() {
   const timeRange = block ? formatBlockTimeRange(block) : '';
   const isQuickMemoSession = block?.blockOrigin === 'quickMemo';
 
-  const customFlowRawConfig = useMemo(() => {
-    if (!block || !isCustomFlowCategoryKey(categoryKey)) return null;
-    return loadGoalDetailBlockConfig(block.id) ?? loadGoalDetailCategoryConfig(categoryKey);
-  }, [block, categoryKey, goalDetailStorageTick]);
+  const sessionBlockId = block?.id;
+  const readConfig = useCallback(() => {
+    const saved = sessionBlockId != null ? loadGoalDetailBlockConfig(sessionBlockId) : null;
+    return saved ?? loadGoalDetailCategoryConfig(categoryKey);
+  }, [categoryKey, sessionBlockId]);
+  const [rawConfig, setRawConfig] = useState(readConfig);
+  const refreshConfig = useCallback(() => setRawConfig(readConfig()), [readConfig]);
+  useDraftReset([readConfig], refreshConfig, { onMount: false });
+  const customFlowRawConfig = block && isCustomFlowCategoryKey(categoryKey) ? rawConfig : null;
 
   const usesCustomFlowSession = useMemo(
     () =>
@@ -233,17 +227,14 @@ export function ActivitySessionPage() {
   useFocusEffect(
     useCallback(() => {
       registerOtherCategoryResolverFromStorage();
-      setGoalDetailStorageTick((n) => n + 1);
-    }, []),
+      refreshConfig();
+    }, [refreshConfig]),
   );
 
   const categoryConfigs = useMemo(() => {
     const base = emptyCategorySessionConfigs();
     if (!categoryKey) return base;
-    const raw =
-      block?.id != null
-        ? loadGoalDetailBlockConfig(block.id) ?? loadGoalDetailCategoryConfig(categoryKey)
-        : loadGoalDetailCategoryConfig(categoryKey);
+    const raw = rawConfig;
     switch (categoryKey) {
       case 'reading':
         return { ...base, reading: normalizeReadingLiveActivityConfig(raw) };
@@ -267,23 +258,23 @@ export function ActivitySessionPage() {
         }
         return base;
     }
-  }, [categoryKey, block?.id, goalDetailStorageTick]);
+  }, [categoryKey, rawConfig]);
 
-  useEffect(() => {
+  useDraftReset([categoryKey, categoryConfigs.work], () => {
     if (categoryKey !== 'work' || !categoryConfigs.work) {
       setWorkTasks(null);
       return;
     }
     setWorkTasks(categoryConfigs.work.tasks);
-  }, [categoryKey, categoryConfigs.work]);
+  });
 
-  useEffect(() => {
+  useDraftReset([categoryKey, categoryConfigs.water], () => {
     if ((categoryKey !== 'water' && categoryKey !== 'healthIntake') || !categoryConfigs.water) {
       setWaterSessionDrankMl(null);
       return;
     }
     setWaterSessionDrankMl(categoryConfigs.water.drankMl);
-  }, [categoryKey, categoryConfigs.water]);
+  });
 
   const addWaterIntakeMl = useCallback(
     (deltaMl: number) => {
@@ -334,11 +325,6 @@ export function ActivitySessionPage() {
 
   const flowBlocks = useMemo(() => filterDayPlanFlowBlocks(blocks), [blocks]);
 
-  const nextBlock = useMemo(() => {
-    if (!block || block.blockOrigin === 'quickMemo') return null;
-    return getNextPendingAfter(flowBlocks, block.id, completedBlockIds, skippedBlockIds);
-  }, [block, flowBlocks, completedBlockIds, skippedBlockIds]);
-
   const progress = useMemo(() => {
     if (isQuickMemoSession) return 0;
     if (totalSec <= 0) return 0;
@@ -370,6 +356,7 @@ export function ActivitySessionPage() {
       blockId: block.id,
       status,
       pausedRemainingSeconds: isWaitingToStart ? null : pausedRemainingSeconds,
+      checklist,
     });
     if (!base) return null;
     if (categoryKey === 'reading' && categoryConfigs.reading) {
@@ -447,7 +434,7 @@ export function ActivitySessionPage() {
       void endPokitLiveActivity(block.id);
       safeRouterBack(router);
     }
-  }, [block, completeBlock, dateKey, flowBlocks, router]);
+  }, [block, completeBlock, dateKey, flowBlocks, router, categoryKey]);
 
   /** 약 복용 기록 증감(체크/취소) — 저장소 반영 */
   const updateMedicineTakenCount = useCallback(
@@ -470,9 +457,9 @@ export function ActivitySessionPage() {
         saveGoalDetailCategoryConfig('medicine', payload);
         saveGoalDetailBlockConfig(block.id, payload);
       }
-      setGoalDetailStorageTick((n) => n + 1);
+      refreshConfig();
     },
-    [block, categoryConfigs.medicine, categoryKey, isWaitingToStart, t],
+    [block, categoryConfigs.medicine, categoryKey, isWaitingToStart, refreshConfig, t],
   );
 
   const onMedicineDoseCheck = useCallback(() => {
@@ -501,7 +488,7 @@ export function ActivitySessionPage() {
     setIsPaused(true);
   }, [block, isPaused, isWaitingToStart, remainingSec, runningEndAtMs]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!block) return;
     if (!liveAction) return;
     const token = `${block.id}:${liveAction}`;
@@ -517,7 +504,7 @@ export function ActivitySessionPage() {
     if (liveAction === 'complete') {
       navigateAfterComplete();
     }
-  }, [block, liveAction, navigateAfterComplete, router, togglePause]);
+  }, [block, liveAction, navigateAfterComplete, router, togglePause]));
 
   useEffect(() => {
     if (!blockId) {
@@ -530,8 +517,7 @@ export function ActivitySessionPage() {
     }
   }, [block, blockId, router]);
 
-  useEffect(() => {
-    autoFinishTriggeredRef.current = false;
+  useDraftReset([block, runtimeTiming?.endAtMs], () => {
     setIsPaused(false);
     if (!block) {
       setRemainingSec(0);
@@ -543,12 +529,13 @@ export function ActivitySessionPage() {
       setRunningEndAtMs(null);
       return;
     }
-    const bootEndAtMs = runtimeTiming?.endAtMs ?? Date.now() + blockDurationSec(block) * 1000;
-    setRemainingSec(Math.max(0, Math.ceil((bootEndAtMs - Date.now()) / 1000)));
+    const bootEndAtMs = runtimeTiming?.endAtMs ?? phaseNowMs + blockDurationSec(block) * 1000;
+    setRemainingSec(Math.max(0, Math.ceil((bootEndAtMs - phaseNowMs) / 1000)));
     setRunningEndAtMs(
       bootEndAtMs,
     );
-  }, [block?.id, block, runtimeTiming?.endAtMs]);
+  });
+  useEffect(() => { autoFinishTriggeredRef.current = false; }, [block, runtimeTiming?.endAtMs]);
 
   useEffect(() => {
     if (!block || block.blockOrigin === 'quickMemo') return;
@@ -1678,213 +1665,13 @@ export function ActivitySessionPage() {
         rawConfig={customFlowRawConfig!}
         onBack={() => safeRouterBack(router)}
         onEndSession={navigateAfterComplete}
-        onPersist={() => setGoalDetailStorageTick((n) => n + 1)}
+        onPersist={refreshConfig}
       />
     );
   }
 
   return null;
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  safe: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
-  headerIconBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-    marginTop: 2,
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  headerTitle: {
-    marginTop: 4,
-    fontSize: 20,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  categoryChip: {
-    marginTop: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 0,
-  },
-  categoryChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  subMeta: {
-    marginTop: 6,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    gap: 16,
-    flexGrow: 1,
-  },
-  bodyMain: {
-    gap: 18,
-    paddingBottom: 4,
-  },
-  memoBlock: {
-    alignSelf: 'stretch',
-    borderRadius: 0,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 18,
-    paddingVertical: 20,
-    gap: 12,
-  },
-  memoLine: {
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-  ringBlock: {
-    alignSelf: 'center',
-    width: RING_SIZE,
-    height: RING_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ringCenter: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: RING_STROKE * 2,
-  },
-  timeLarge: {
-    fontSize: 44,
-    lineHeight: 50,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  timeHint: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  pauseBadge: {
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 0,
-  },
-  pauseBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 0,
-    borderWidth: 2,
-    borderColor: '#000000',
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  primaryBtnText: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 17,
-  },
-  secondaryRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 0,
-    borderWidth: 2,
-  },
-  secondaryBtnText: {
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  nextCard: {
-    padding: 16,
-    borderRadius: 0,
-    borderWidth: 2,
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  nextKicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 12,
-  },
-  nextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  nextIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextTextCol: {
-    flex: 1,
-    gap: 4,
-  },
-  nextTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  nextMeta: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  nextEmpty: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
 
 /* ── Full-screen work session (작업) — WorkSettings 라이트 카드 톤 ── */
 const WORK_BG = CategoryImmersionTheme.work.screenBg;
@@ -2126,239 +1913,6 @@ const workStyles = StyleSheet.create({
     shadowOpacity: 0,
   },
   btnPrimaryText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-});
-
-/* ── Full-screen reading session (독서) — 목표 상세(ReadingSettings) 라이트 에디토리얼 ── */
-const READING_SCREEN_BG = CategoryImmersionTheme.reading.screenBg;
-
-const readStyles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: READING_SCREEN_BG,
-  },
-  safe: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topBarTitle: {
-    flex: 1,
-    marginHorizontal: 8,
-    color: CategoryImmersionTheme.reading.onSurface,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    paddingBottom: 48,
-    alignItems: 'stretch',
-    justifyContent: 'flex-start',
-    maxWidth: 448,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  editorialHeader: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  brand: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    color: CategoryImmersionTheme.reading.onSurface,
-  },
-  aboutKicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    color: CategoryImmersionTheme.reading.muted,
-  },
-  listHeader: {
-    gap: 6,
-    paddingTop: 2,
-    marginBottom: 8,
-  },
-  sectionKicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    color: CategoryImmersionTheme.reading.muted,
-  },
-  mainTitle: {
-    fontSize: 42,
-    lineHeight: 46,
-    fontWeight: '700',
-    letterSpacing: -1.2,
-    color: CategoryImmersionTheme.reading.onSurface,
-  },
-  metricBar: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#000',
-    borderBottomColor: CategoryImmersionTheme.reading.border,
-    paddingVertical: 10,
-    marginBottom: 28,
-  },
-  metricItem: { flex: 1, alignItems: 'center', gap: 2 },
-  metricValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    color: CategoryImmersionTheme.reading.onSurface,
-  },
-  metricLabel: { fontSize: 11, fontWeight: '600', color: CategoryImmersionTheme.reading.muted },
-
-  bookIconWrap: {
-    marginBottom: 32,
-    alignItems: 'center',
-  },
-  bookCircle: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(16,185,129,0.10)',
-    borderWidth: 2,
-    borderColor: 'rgba(16,185,129,0.22)',
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-
-  infoBlock: {
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: 40,
-    gap: 16,
-  },
-  bookKicker: {
-    color: CategoryImmersionTheme.reading.muted,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
-    letterSpacing: 2.4,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-  },
-  bookTitle: {
-    fontSize: 28,
-    lineHeight: 36,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    textAlign: 'center',
-    paddingHorizontal: 8,
-  },
-  rangeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 2,
-    borderColor: 'rgba(16,185,129,0.25)',
-    borderRadius: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginTop: 4,
-    alignSelf: 'stretch',
-    maxWidth: 360,
-  },
-  rangeCardText: {
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-
-  timerSection: {
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: 36,
-    gap: 10,
-  },
-  timerHMS: {
-    fontSize: 52,
-    lineHeight: 58,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -2,
-    textAlign: 'center',
-  },
-  readingStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pulseDotReading: {
-    width: 8,
-    height: 8,
-    borderRadius: 0,
-    backgroundColor: READING_EMERALD,
-  },
-  readingStatusText: {
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-
-  actionRow: {
-    flexDirection: 'row',
-    gap: 14,
-    width: '100%',
-    marginTop: 8,
-  },
-  btnSecondary: {
-    flex: 1,
-    height: 56,
-    borderRadius: 0,
-    borderWidth: 2,
-    borderColor: CategoryImmersionTheme.reading.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    backgroundColor: 'transparent',
-  },
-  btnSecondaryText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  btnPrimaryReading: {
-    flex: 1,
-    height: 56,
-    borderRadius: 0,
-    borderWidth: 2,
-    borderColor: '#000000',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    backgroundColor: READING_EMERALD,
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  btnPrimaryReadingText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -75,9 +76,9 @@ export function RoutineInlineSettingsPanel({
   const activeBlockId = useDayPlanRuntimeStore((s) => s.activeBlockId);
   const goalDetailRevision = useGoalDetailSettingsStore((s) => s.revision);
 
-  useEffect(() => {
+  useDraftReset([key, goalDetailRevision], () => {
     setDataConfig(loadGoalDetailCategoryConfig(key) ?? {});
-  }, [key, goalDetailRevision]);
+  });
 
   /** 실제 activity-session 활성 블록만 ‘실행 중’ — 오늘 담기 자동 집중(isFocusStarted)과 구분 */
   const isCategoryRunning = useCallback(

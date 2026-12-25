@@ -1,6 +1,6 @@
-jest.mock('./calendarProAccess', () => ({ hasGoogleCalendarAccess: jest.fn(() => true) }));
 import { connectGoogleCalendar, selectGoogleCalendar, useGoogleCalendar } from './googleCalendar';
 import { googleSdk } from '../googleSignin';
+jest.mock('./calendarProAccess', () => ({ hasGoogleCalendarAccess: jest.fn(() => true) }));
 
 jest.mock('../googleSignin', () => ({ googleSdk: jest.fn() }));
 jest.mock('@shared/lib/storage/localStorageClient', () => ({

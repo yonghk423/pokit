@@ -83,38 +83,31 @@ it('keeps the draft when dismissing the keyboard and focuses the summary from th
   dismiss.mockRestore();
 });
 
-it('shows a live date and time only while both title and memo are empty', () => {
-  jest.useFakeTimers();
-  jest.setSystemTime(new Date(2026, 9, 31, 13, 40, 59));
+it('shows the empty prompt only while both title and memo are blank', () => {
   let tree!: ReactTestRenderer;
   const render = (title = '', memo = '') => <HeroCardCaption title={title} memo={memo} number={1} ink="#222" muted="#777" />;
   act(() => { tree = create(render()); });
-  const timestamp = () => tree.root.findAllByProps({ testID: 'hero-empty-card-timestamp' });
-  expect(timestamp()[0].props.children.join('')).toBe('Oct 31 · 13:40');
-  act(() => jest.advanceTimersByTime(1000));
-  expect(timestamp()[0].props.children.join('')).toBe('Oct 31 · 13:41');
+  const prompt = () => tree.root.findAllByProps({ testID: 'hero-card-empty-prompt' });
+  expect(prompt().length).toBeGreaterThan(0);
   act(() => tree.update(render('Title')));
-  expect(timestamp()).toHaveLength(0);
+  expect(prompt()).toHaveLength(0);
   act(() => tree.update(render('', 'Memo only')));
-  expect(timestamp()).toHaveLength(0);
+  expect(prompt()).toHaveLength(0);
   act(() => tree.update(render('  ', '  ')));
-  expect(timestamp().length).toBeGreaterThan(0);
+  expect(prompt().length).toBeGreaterThan(0);
   act(() => tree.unmount());
-  jest.useRealTimers();
 });
 
-it('fills the remaining caption height with as many memo lines as fit', () => {
- let tree!: ReactTestRenderer;
- act(()=>{tree=create(<HeroCardCaption title="My day" memo="A long diary entry that should fill all available space." number={1} ink="#222" muted="#777"/>);});
- const memo=()=>tree.root.findAllByProps({testID:'hero-card-memo'})[0];
- const space=()=>tree.root.findAllByProps({testID:'hero-card-memo-space'})[0];
- act(()=>space().props.onLayout({nativeEvent:{layout:{height:90}}}));
- expect(memo().props.numberOfLines).toBe(5);
- act(()=>memo().props.onTextLayout({nativeEvent:{lines:[{height:24}]}}));
- expect(memo().props.numberOfLines).toBe(3);
- act(()=>space().props.onLayout({nativeEvent:{layout:{height:144}}}));
- expect(memo().props.numberOfLines).toBe(6);
- act(()=>tree.unmount());
+it('keeps the full memo scrollable without truncating lines', () => {
+  const memo = 'Reading notes '.repeat(40).trim();
+  let tree!: ReactTestRenderer;
+  act(() => { tree = create(<HeroCardCaption title="Title" memo={memo} number={1} ink="#222" muted="#777" />); });
+  const space = tree.root.findAllByProps({ testID: 'hero-card-memo-space' })[0];
+  const text = space.findAllByProps({ testID: 'hero-card-memo' })[0];
+  expect(space.props.nestedScrollEnabled).toBe(true);
+  expect(text.props.children).toBe(memo);
+  expect(text.props.numberOfLines).toBeUndefined();
+  act(() => tree.unmount());
 });
 
 it('opens the same editor from the empty-day prompt as from the pencil', () => {

@@ -1,5 +1,15 @@
 import { defaultDiaryItemIds } from './defaultDiaryItems';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { applyTheme, useDiaryTheme, type ThemeSlot } from './diaryTheme';
+import { proDiaryCatalog } from './proDiaryCatalog';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
+
+import { HERO_CAMERA_STORE_ITEMS, applyHeroCameraStyle, isProCameraStyle, useHeroCameraStyle } from './heroCameraStyle';
+import { HERO_TRASH_BIN_ITEMS, applyHeroTrashBinStyle, isProTrashBinStyle, useHeroTrashBinStyle } from './heroTrashBinStyle';
+
+import { DIARY_CLIPS, applyHeroDiaryClip, useHeroDiaryClip } from './heroDiaryClip';
+import { PHOTO_CALENDARS } from './freePhotoCalendars';
+import { applyHeroCalendarDesign, useHeroCalendarDesign } from './heroCalendarDesign';
 let mockPro = false;
 let mockInstalled = false;
 jest.mock('@features/subscriptions', () => ({
@@ -10,9 +20,6 @@ jest.mock('../lib/calendarStoreDownload', () => ({
   diaryImages: (id: string) => mockInstalled ? {image: 'file:///qa/' + id + '.webp'} : undefined,
   installDiaryItem: jest.fn(async () => {}),
 }));
-import { applyTheme, useDiaryTheme, type ThemeSlot } from './diaryTheme';
-import { proDiaryCatalog } from './proDiaryCatalog';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 beforeEach(() => { mockPro = false; mockInstalled = false; localStorageClient.removeItem('pokit:diary-theme-items'); });
 it.each(proDiaryCatalog)('gates and restores paid diary item $id in $category', item => {
@@ -43,9 +50,6 @@ it.each(proDiaryCatalog)('gates and restores paid diary item $id in $category', 
   expect(selected?.id).toBe(defaultId);
   act(() => tree.unmount());
 });
-
-import { HERO_CAMERA_STORE_ITEMS, applyHeroCameraStyle, isProCameraStyle, useHeroCameraStyle } from './heroCameraStyle';
-import { HERO_TRASH_BIN_ITEMS, applyHeroTrashBinStyle, isProTrashBinStyle, useHeroTrashBinStyle } from './heroTrashBinStyle';
 
 it.each(HERO_CAMERA_STORE_ITEMS)('keeps camera $id selection across expiry and renewal', ({id}) => {
   mockPro = true;
@@ -82,10 +86,6 @@ it.each(HERO_TRASH_BIN_ITEMS)('keeps bin $id selection across expiry and renewal
   expect(selected!).toBe(id);
   act(() => tree.unmount());
 });
-
-import { DIARY_CLIPS, applyHeroDiaryClip, useHeroDiaryClip } from './heroDiaryClip';
-import { PHOTO_CALENDARS } from './freePhotoCalendars';
-import { applyHeroCalendarDesign, useHeroCalendarDesign } from './heroCalendarDesign';
 
 const selections = [
   ...DIARY_CLIPS.map(item => ({ id: item.id, paid: item.pro, key: 'yourday:diary-clip', fallback: 'cherry-binder', apply: () => applyHeroDiaryClip(item.id), useSelected: useHeroDiaryClip })),

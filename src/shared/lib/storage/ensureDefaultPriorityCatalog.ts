@@ -592,7 +592,7 @@ function migrateExerciseDisplayNameToWeekendRun(): void {
   const row = cfg as Record<string, unknown>;
   const displayName = typeof row.displayName === 'string' ? row.displayName.trim() : '';
   const checklist = Array.isArray(row.checklist)
-    ? (row.checklist as Array<{ id?: unknown; text?: unknown; done?: unknown }>)
+    ? (row.checklist as { id?: unknown; text?: unknown; done?: unknown }[])
     : [];
   const shouldRenameTitle = LEGACY_EXERCISE_DISPLAY_NAMES.has(displayName);
   const nextChecklist = checklist.map((item, index) => {

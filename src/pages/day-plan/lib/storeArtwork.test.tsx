@@ -1,8 +1,8 @@
-jest.mock('../model/heroDiaryClip', () => ({ DIARY_CLIP_IMAGES: {} }));
-jest.mock('expo-image', () => ({ Image: { loadAsync: jest.fn(async (source: unknown) => ({ source })) } }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Image } from 'expo-image';
 import { useStoreArtwork } from './storeArtwork';
+jest.mock('../model/heroDiaryClip', () => ({ DIARY_CLIP_IMAGES: {} }));
+jest.mock('expo-image', () => ({ Image: { loadAsync: jest.fn(async (source: unknown) => ({ source })) } }));
 
 it('loads calendar cover originals without a decode size cap', async () => {
   function Probe() { useStoreArtwork(); return null; }

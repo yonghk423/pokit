@@ -1,13 +1,14 @@
-jest.mock('../lib/heroPremiumPack', () => ({ PREMIUM_CHARACTER_ID: 'protagonist-7', premiumSceneTitle: () => '햇살 아래 버스 정류장', loadPremiumPack: jest.fn().mockResolvedValue([]), loadPremiumPackPreview: jest.fn().mockRejectedValue(new Error('offline')), downloadPremiumPack: jest.fn() }));
+import { Image as NativeImage , Alert, FlatList } from 'react-native';
 import { loadHeroOriginalPhotoLibrary } from '../lib/heroOriginalPhoto';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Alert, FlatList } from 'react-native';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { loadComicCharacterName } from '../lib/heroCharacterName';
 import { deleteHeroAiLibraryImages, loadHeroAiLibrary, notifyHeroAiLibraryChanged } from '../lib/heroAiLibrary';
 import { COMIC_CHARACTERS } from '../lib/heroCharacters';
 import { HeroCharacterGalleryPage } from './HeroCharacterGalleryPage';
 import { HeroImageActions } from './HeroImageActions';
+jest.mock('./HeroImageActions', () => ({ HeroImageActions: () => null }));
+jest.mock('../lib/heroPremiumPack', () => ({ PREMIUM_CHARACTER_ID: 'protagonist-7', premiumSceneTitle: () => '햇살 아래 버스 정류장', loadPremiumPack: jest.fn().mockResolvedValue([]), loadPremiumPackPreview: jest.fn().mockRejectedValue(new Error('offline')), downloadPremiumPack: jest.fn() }));
 
 jest.mock('../lib/heroOriginalPhoto', () => ({ loadHeroOriginalPhotoLibrary: jest.fn(async () => []), deleteHeroOriginalPhotoLibraryImages: jest.fn() }));
 jest.mock('../lib/heroAiLibrary', () => ({ ...jest.requireActual('../lib/heroAiLibrary'), loadHeroAiLibrary: jest.fn(), deleteHeroAiLibraryImages: jest.fn() }));
@@ -24,6 +25,10 @@ jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-n
 jest.mock('./HeroSceneImage', () => ({ ComicSceneImage: jest.requireActual('react-native').View }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
 
+beforeEach(() => {
+  jest.spyOn(NativeImage, 'getSize').mockImplementation((_uri, success) => { success(800, 600); });
+});
+afterEach(() => jest.restoreAllMocks());
 beforeEach(() => { jest.mocked(loadHeroOriginalPhotoLibrary).mockResolvedValue([]); jest.mocked(loadHeroAiLibrary).mockResolvedValue([]); for (const id of ['protagonist-1', 'protagonist-6']) localStorageClient.removeItem(`pokit:comic-character-name:${id}`); });
 afterEach(() => { for (const id of ['protagonist-1', 'protagonist-6']) localStorageClient.removeItem(`pokit:comic-character-name:${id}`); });
 it('opens only the selected character artwork, previews an image, and returns to the list', async () => {
@@ -31,26 +36,28 @@ it('opens only the selected character artwork, previews an image, and returns to
   await act(async () => { tree = create(<HeroCharacterGalleryPage />); });
   const originalList = tree.root.findAllByType(FlatList)[0];
   const original = tree.root.findAllByType(FlatList).at(-1)!.props.data;
-  expect(original).toHaveLength(7);
+  expect(original.map((entry: { id: string }) => entry.id)).toEqual(COMIC_CHARACTERS.map(entry => entry.id));
   expect(tree.root.findAllByProps({ testID: 'hero-gallery-character-personal' })).toHaveLength(0);
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-character-protagonist-1' })[0].props.onPress());
   expect(tree.root.findAllByType(FlatList)[0]).toBe(originalList);
   expect(tree.root.findAllByType(FlatList).at(-1)!.props.data).toBe(COMIC_CHARACTERS[0].scenes);
   const scene = COMIC_CHARACTERS[0].scenes[0];
   act(() => tree.root.findAllByProps({ testID: `hero-gallery-scene-${scene.id}` })[0].props.onPress());
-  expect(tree.root.findAllByProps({ testID: 'hero-gallery-preview-close' }).length).toBeGreaterThan(0);
-  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-preview-close' })[0].props.onPress());
+  expect(tree.root.findAllByType(HeroImageActions).length).toBeGreaterThan(0);
+  act(() => tree.root.findAllByType(HeroImageActions)[0].props.onEditorClose());
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-back' })[0].props.onPress());
-  expect(tree.root.findAllByType(FlatList).at(-1)!.props.data.filter(Boolean)).toHaveLength(7);
+  expect(tree.root.findAllByType(FlatList).at(-1)!.props.data.filter(Boolean)).toHaveLength(COMIC_CHARACTERS.length);
   act(() => tree.unmount());
 });
 it('updates the sixth character name immediately in its grid cell and detail header', async () => {
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroCharacterGalleryPage />); });
-  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-edit-protagonist-6' })[0].props.onPress());
+  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-character-protagonist-6' })[0].props.onPress());
+  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-rename' })[0].props.onPress());
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-name-input' })[0].props.onChangeText('나의 여섯 번째 주인공'));
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-name-save' })[0].props.onPress());
   expect(loadComicCharacterName('protagonist-6')).toBe('나의 여섯 번째 주인공');
+  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-back' })[0].props.onPress());
   expect(tree.root.findAllByType(FlatList).at(-1)!.props.data.find((item: { id: string }) => item.id === 'protagonist-6').displayName).toBe('나의 여섯 번째 주인공');
   const card = tree.root.findAllByProps({ testID: 'hero-gallery-character-protagonist-6' })[0];
   expect(card.props.accessibilityLabel).toBe('나의 여섯 번째 주인공');
@@ -62,7 +69,8 @@ it('updates the sixth character name immediately in its grid cell and detail hea
 it('persists a trimmed name, rejects a blank name, and restores it after remounting', async () => {
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroCharacterGalleryPage />); });
-  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-edit-protagonist-1' })[0].props.onPress());
+  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-character-protagonist-1' })[0].props.onPress());
+  act(() => tree.root.findAllByProps({ testID: 'hero-gallery-rename' })[0].props.onPress());
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-name-input' })[0].props.onChangeText('  '));
   expect(tree.root.findAllByProps({ testID: 'hero-gallery-name-save' })[0].props.disabled).toBe(true);
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-name-input' })[0].props.onChangeText('  나의 주인공  '));
@@ -80,20 +88,19 @@ it('collects existing local generations and refreshes the open collection after 
   jest.mocked(loadHeroAiLibrary).mockResolvedValue([first]);
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroCharacterGalleryPage />); });
-  expect(tree.root.findAllByType(FlatList).at(-1)!.props.data).toHaveLength(8);
+  expect(tree.root.findAllByType(FlatList).at(-1)!.props.data).toHaveLength(COMIC_CHARACTERS.length + 1);
   act(() => tree.root.findAllByProps({ testID: 'hero-gallery-character-generated-illustrations' })[0].props.onPress());
   expect(tree.root.findAllByType(FlatList).at(-1)!.props.data[0].source).toEqual(first);
   jest.mocked(loadHeroAiLibrary).mockResolvedValue([second, first]);
   await act(async () => { notifyHeroAiLibraryChanged(); });
   expect(tree.root.findAllByType(FlatList).at(-1)!.props.data.map((item: { source: unknown }) => item.source)).toEqual([{ uri: second.uri }, first]);
   act(() => tree.root.findAllByProps({ testID: `hero-gallery-scene-${second.uri}` })[0].props.onPress());
-  expect(tree.root.findAllByProps({ imageKey: `gallery-polaroid:${second.uri}` })[0].props.source).toEqual({ uri: second.uri });
-  expect(tree.root.findAllByProps({ testID: 'hero-gallery-polaroid-title' })[0].props.children).toBe('해변');
-  expect(tree.root.findAllByProps({ testID: 'hero-gallery-polaroid-memo' })[0].props.children).toBe('태닝하고 싶다');
-  expect(tree.root.findAllByProps({ testID: 'hero-gallery-polaroid-date' })[0].props.children).toBe('2026. 11. 03');
-  expect(tree.root.findByType(HeroImageActions).props).toMatchObject({ uri: second.uri, title: second.title, memo: second.memo, exportDate: second.createdAt, saveOnly: true });
-  expect(tree.root.findAllByProps({ testID: 'hero-image-save' }).length).toBeGreaterThan(0);
-  expect(tree.root.findAllByProps({ testID: 'hero-image-share' })).toHaveLength(0);
+  expect(tree.root.findByType(HeroImageActions).props).toMatchObject({
+    uri: second.uri, title: second.title, memo: second.memo, exportDate: second.createdAt,
+    editorOnly: true, disableApply: true, onDelete: expect.any(Function),
+  });
+  act(() => tree.root.findByType(HeroImageActions).props.onEditorClose());
+  expect(tree.root.findAllByType(HeroImageActions)).toHaveLength(0);
   act(() => tree.unmount());
 });
 
@@ -109,7 +116,7 @@ it('selects generated illustrations for deletion, supports cancel, and removes o
   press('hero-gallery-delete');
   expect(tree.root.findAllByProps({ testID: 'hero-gallery-delete-selected' })[0].props.disabled).toBe(true);
   press(`hero-gallery-scene-${images[0].uri}`);
-  expect(tree.root.findAllByProps({ testID: 'hero-gallery-preview-close' })).toHaveLength(0);
+  expect(tree.root.findAllByType(HeroImageActions)).toHaveLength(0);
   press('hero-gallery-delete');
   expect(tree.root.findAllByProps({ testID: 'hero-gallery-delete-selected' })).toHaveLength(0);
   press('hero-gallery-delete');
@@ -161,7 +168,7 @@ it('groups every uploaded original in one live My Photos collection while keepin
 });
 
 it('renames a single character image, persists it and does not open its preview', async () => {
-  const { loadHeroSceneTitle } = require('../lib/heroSceneTitle');
+  const { loadHeroSceneTitle } = jest.requireActual('../lib/heroSceneTitle');
   const scene = COMIC_CHARACTERS[0].scenes[0];
   const storageKey = `pokit:comic-scene-title:protagonist-1:${encodeURIComponent(scene.id)}`;
   localStorageClient.removeItem(storageKey);
@@ -172,7 +179,7 @@ it('renames a single character image, persists it and does not open its preview'
     const stopPropagation = jest.fn();
     act(() => tree.root.findAllByProps({ testID: `hero-gallery-scene-rename-${scene.id}` })[0].props.onPress({ stopPropagation }));
     expect(stopPropagation).toHaveBeenCalled();
-    expect(tree.root.findAllByProps({ testID: 'hero-gallery-preview-close' })).toHaveLength(0);
+    expect(tree.root.findAllByType(HeroImageActions)).toHaveLength(0);
     act(() => tree.root.findAllByProps({ testID: 'hero-gallery-scene-title-input' })[0].props.onChangeText('  나의 아침 운동  '));
     act(() => tree.root.findAllByProps({ testID: 'hero-gallery-scene-title-save' })[0].props.onPress());
     expect(loadHeroSceneTitle('protagonist-1', scene.id)).toBe('나의 아침 운동');
@@ -185,7 +192,7 @@ it('renames a single character image, persists it and does not open its preview'
 });
 
 it('hides uninstalled packs without requesting previews or downloads', async () => {
-  const pack = require('../lib/heroPremiumPack');
+  const pack = jest.requireMock('../lib/heroPremiumPack');
   pack.loadPremiumPackPreview.mockClear();
   pack.downloadPremiumPack.mockClear();
   let tree!: ReactTestRenderer;

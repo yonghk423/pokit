@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
+import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Animated, useAnimatedValue } from 'react-native';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
@@ -11,7 +12,7 @@ export function HeroDraggablePrint({ children, enabled, scrollGesture, dismissGe
   left: number; top: number; width: number; boardWidth: number; bottom: number; rotation: number;
   minTop?: number; anchorLeft?: number; anchorTop?: number; anchorRotation?: number;
 }) {
-  const initial = useRef({ left, top, rotation }).current;
+  const [initial] = useState({ left, top, rotation });
   const base = { left: anchorLeft ?? initial.left, top: anchorTop ?? initial.top, rotation: anchorRotation ?? initial.rotation };
   const localOffset = (px: number, py: number) => {
     const angle = base.rotation * Math.PI / 180;
@@ -58,37 +59,37 @@ export function HeroDraggablePrint({ children, enabled, scrollGesture, dismissGe
   // Do not claim it as a drag before the nested photo Pressable can receive release.
   const pan = Gesture.Pan().enabled(enabled).activateAfterLongPress(350).minDistance(8).shouldCancelWhenOutside(false)
     .blocksExternalGesture(scrollGesture, dismissGesture).runOnJS(true)
-    .onStart(() => { if (active.current !== 'rotation') start('pan'); })
-    .onUpdate(event => {
+    .onStart(useNativeCallback(() => { if (active.current !== 'rotation') start('pan'); }))
+    .onUpdate(useNativeCallback(event => {
       if (active.current !== 'pan' || event.numberOfPointers > 1) return;
       delta.current.x = Math.max(-left + 4, Math.min(boardWidth - width - left - 4, event.translationX));
       delta.current.y = Math.max(minTop - top, Math.min(bottom - top, event.translationY));
       paint(left + delta.current.x, top + delta.current.y, rotation);
-    })
-    .onEnd((_event, success) => { if (success && active.current === 'pan') { committed.current = true; pending.current = { left: left + delta.current.x, top: top + delta.current.y, rotation }; onDrop(left + delta.current.x, top + delta.current.y); } })
-    .onFinalize(() => finish('pan'));
+    }))
+    .onEnd(useNativeCallback((_event, success) => { if (success && active.current === 'pan') { committed.current = true; pending.current = { left: left + delta.current.x, top: top + delta.current.y, rotation }; onDrop(left + delta.current.x, top + delta.current.y); } }))
+    .onFinalize(useNativeCallback(() => finish('pan')));
   const rotate = Gesture.Rotation().enabled(enabled && !!onRotate)
     .shouldCancelWhenOutside(false)
     .blocksExternalGesture(scrollGesture, dismissGesture).runOnJS(true)
-    .onStart(() => {
+    .onStart(useNativeCallback(() => {
       // A second finger can join an already active drag without losing its position.
       rotationOrigin.current = { ...visual.current };
       start('rotation');
-    })
-    .onUpdate(event => {
+    }))
+    .onUpdate(useNativeCallback(event => {
       const origin = rotationOrigin.current;
       delta.current.angle = event.rotation * 180 / Math.PI;
       paint(origin.left, origin.top, origin.rotation + delta.current.angle);
-    })
-    .onEnd((_event, success) => {
+    }))
+    .onEnd(useNativeCallback((_event, success) => {
       if (!success) return;
       const origin = rotationOrigin.current;
       committed.current = true;
       pending.current = { left: origin.left, top: origin.top, rotation: origin.rotation + delta.current.angle };
       onRotate?.(pending.current.rotation);
       if (origin.left !== left || origin.top !== top) onDrop(origin.left, origin.top);
-    })
-    .onFinalize(() => finish('rotation'));
+    }))
+    .onFinalize(useNativeCallback(() => finish('rotation')));
   const style = { transform: [{ translateX: x }, { translateY: y }, { rotate: angleValue.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }, { scale: lifted.interpolate({ inputRange: [0, 1], outputRange: [1, 1.065] }) }] };
   return <GestureDetector gesture={Gesture.Simultaneous(rotate, pan)}><Animated.View collapsable={false} style={[{ padding: 18, margin: -18 }, style]}>{children}</Animated.View></GestureDetector>;
 }

@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useServiceTutorial, tutorialRoutineVisible, completeTutorialMateCreation } from '../../welcome-intro/model/serviceTutorial';
@@ -10,10 +11,9 @@ import { AppModal as Modal } from '@shared/ui/app-modal';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 // @ts-nocheck — RN Web에서 StyleSheet.create 타입이 TextStyle|ViewStyle로 합쳐져 Reanimated·제스처와 충돌함
-import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
   Keyboard,
@@ -22,7 +22,6 @@ import {
   Pressable,
   StyleSheet,
   UIManager,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
@@ -86,6 +85,7 @@ import {
   resolveSpinePriorityWindow,
   sortDayPlanBlocks,
   useDayPlanChromeSettingsStore,
+  useDayPlanDraftStore,
   useDayPlanStore,
   useFixedFlowSetsStore,
   useGoalDetailSettingsStore,
@@ -124,6 +124,8 @@ import {
   subscribeCustomFlowCatalog,
   type CategoryMealSlotOverride,
   type DayMealSlot,
+  type CustomCatalogGroup,
+  type CustomFlowCatalogEntry,
 } from '@shared/lib/storage';
 import { useAppClockEpoch } from '@shared/lib/time/appClock';
 import { BrutalConfirmButton } from '@shared/ui/brutal-confirm-button';
@@ -175,7 +177,6 @@ import {
 } from './PriorityRoutinePickerSheet';
 import { ScheduledRoutineCalendarSheet } from './ScheduledRoutineCalendarSheet';
 import { SpineBlockEditSheet, type SpineBlockEditDraft } from './SpineBlockEditSheet';
-import { DAY_PLAN_TAB_BAR_ROW_HEIGHT } from './DayPlanCustomTabBar';
 
 function resolveCatalogGroupKeyForPersist(raw: string): string {
   const t = typeof raw === 'string' ? raw.trim() : '';
@@ -185,9 +186,6 @@ function resolveCatalogGroupKeyForPersist(raw: string): string {
   if (isCustomCatalogGroupKey(t)) return t;
   return DEFAULT_CUSTOM_FLOW_GROUP_KEY;
 }
-
-import { useDayPlanDraftStore } from '@entities/day-plan';
-import type { CustomCatalogGroup, CustomFlowCatalogEntry } from '@shared/lib/storage';
 
 /** 타임라인 내부 스크롤 하단 — 리스트와 카드 둥근 하단 사이 최소만 */
 const TIMELINE_SCROLL_CONTENT_PADDING_BOTTOM = 8;
@@ -453,12 +451,10 @@ export function PriorityBasedPlanSection({
   const hideDailyQuoteSetting = useDayPlanChromeSettingsStore((s) => s.settings.hideDailyQuote);
   const hideDailyQuote = !FEATURE_FLAGS.dailyQuote || hideDailyQuoteSetting;
   const insets = useSafeAreaInsets();
-  const bottomTabBarHeight = useBottomTabBarHeight();
-  const { height: windowHeight } = useWindowDimensions();
   const bc = bookColors(c, isDark);
 
-  const clockEpoch = useAppClockEpoch();
-  const todayKey = useMemo(() => getLocalDateKey(), [clockEpoch]);
+  useAppClockEpoch();
+  const todayKey = getLocalDateKey();
 
   const [iosDateModalOpen, setIosDateModalOpen] = useState(false);
   const [scheduledRoutineSheetOpen, setScheduledRoutineSheetOpen] = useState(false);
@@ -494,20 +490,6 @@ export function PriorityBasedPlanSection({
     () => toMonthStart(normalizeToDate(monthCursor, monthFallbackDate)),
     [monthCursor, monthFallbackDate],
   );
-
-  const openPlanDatePicker = useCallback(() => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const lo =
-      priorityPlanDateKey <= priorityPlanDateKeyEnd ? priorityPlanDateKey : priorityPlanDateKeyEnd;
-    const hi =
-      priorityPlanDateKey <= priorityPlanDateKeyEnd ? priorityPlanDateKeyEnd : priorityPlanDateKey;
-    setDraftRangeStart(lo);
-    setDraftRangeEnd(hi);
-    /** 하루만 잡혀 있으면 열자마자 「시작」 단계로 두어, 바로 시작 UI가 보이게 함 */
-    setCalendarRangeAnchor(lo === hi ? lo : null);
-    setMonthCursor(toMonthStart(parseLocalDateKeyToDate(lo) ?? new Date()));
-    setIosDateModalOpen(true);
-  }, [priorityPlanDateKey, priorityPlanDateKeyEnd]);
 
   const onDraftDayPress = useCallback(
     (dateKey: string) => {
@@ -568,7 +550,7 @@ export function PriorityBasedPlanSection({
     };
   }, [draftRangeStart, draftRangeEnd, locale]);
 
-  useEffect(() => {
+  useDraftReset([priorityPlanDateKey, priorityPlanDateKeyEnd, iosDateModalOpen], () => {
     if (iosDateModalOpen) return;
     const lo =
       priorityPlanDateKey <= priorityPlanDateKeyEnd ? priorityPlanDateKey : priorityPlanDateKeyEnd;
@@ -577,7 +559,7 @@ export function PriorityBasedPlanSection({
     setDraftRangeStart(lo);
     setDraftRangeEnd(hi);
     setCalendarRangeAnchor(null);
-  }, [priorityPlanDateKey, priorityPlanDateKeyEnd, iosDateModalOpen]);
+  });
 
   const calendarDays = useMemo(() => buildCalendarDays(safeMonthCursor), [safeMonthCursor]);
   const monthTitle = t('dayPlan.monthTitle', {
@@ -589,12 +571,10 @@ export function PriorityBasedPlanSection({
     return order.map((index) => formatWeekdayLabel(index, locale));
   }, [locale]);
 
-  /** 목표 상세·커스텀 라벨 갱신 — 설정 화면에서 돌아올 때 */
-  const [categoryHintTick, setCategoryHintTick] = useState(0);
   /** 구간별 `isCurrent` / 타임라인 「지금」 — 분 단위로 갱신 */
-  const [mealSlotNowTick, setMealSlotNowTick] = useState(0);
+  const [spineNowMinutes, setSpineNowMinutes] = useState(() => getLocalMinutesOfDayNow());
   useEffect(() => {
-    const bump = () => setMealSlotNowTick((n) => n + 1);
+    const bump = () => setSpineNowMinutes(getLocalMinutesOfDayNow());
     // 다음 분 경계에 맞춘 뒤 60초마다 갱신
     const msToNextMinute = 60_000 - (Date.now() % 60_000) + 50;
     let intervalId: ReturnType<typeof setInterval> | null = null;
@@ -622,7 +602,6 @@ export function PriorityBasedPlanSection({
   const selectedItems = useMemo(
     () => {
       void categoryLabelEpoch;
-      void categoryHintTick;
       return (
         priorityCategoryOrder
           .map((key) => {
@@ -637,7 +616,7 @@ export function PriorityBasedPlanSection({
           .filter(Boolean) as (typeof PICKER_CATEGORIES)[number][]
       );
     },
-    [priorityCategoryOrder, categoryHintTick, categoryLabelEpoch],
+    [priorityCategoryOrder, categoryLabelEpoch],
   );
 
   const bagCount = selectedItems.length;
@@ -652,13 +631,9 @@ export function PriorityBasedPlanSection({
     clearPlanCompletionDismissedKeys,
     setPriorityCategoryOrder,
     priorityMealSlotLayoutEnabled,
-    setPriorityMealSlotLayoutEnabled,
-    prioritySpineLayoutEnabled,
-    setPrioritySpineLayoutEnabled,
     priorityMealSlotOverrides,
     setPriorityMealSlotOverride,
     prioritySectionsMealSlots,
-    mergePrioritySectionsMealSlots,
     addPrioritySectionMealSlot,
     setPrioritySectionsMealSlots,
     migrateSectionCompletionOnSlotMove,
@@ -733,7 +708,6 @@ export function PriorityBasedPlanSection({
     schedule: mealSlotSchedule,
     persistSchedule: persistMealSlotSchedule,
     syncWithPriorityWindow: syncMealSlotScheduleWithPriorityWindow,
-    revision: mealSlotScheduleRevision,
   } = useDayMealSlotSchedule();
 
   useEffect(() => {
@@ -819,9 +793,9 @@ export function PriorityBasedPlanSection({
     return () => clearTimeout(timer);
   }, [lastAddedCategoryKey]);
 
-  useEffect(() => {
+  useDraftReset([layoutMode], () => {
     setPriorityRowLayoutAnim(false);
-  }, [layoutMode]);
+  });
 
   useEffect(() => {
     if (spineDragActive) {
@@ -891,7 +865,6 @@ export function PriorityBasedPlanSection({
   const sectionsCatalogItems = useMemo(
     () => {
       void categoryLabelEpoch;
-      void categoryHintTick;
       return (
         prioritySectionsCategoryOrder
           .map((key) => {
@@ -906,7 +879,7 @@ export function PriorityBasedPlanSection({
           .filter(Boolean) as (typeof PICKER_CATEGORIES)[number][]
       );
     },
-    [prioritySectionsCategoryOrder, categoryHintTick, categoryLabelEpoch],
+    [prioritySectionsCategoryOrder, categoryLabelEpoch],
   );
 
   const sectionsCount = sectionsCatalogItems.length;
@@ -968,7 +941,7 @@ export function PriorityBasedPlanSection({
       ? sectionsLayoutItems
       : orderedSelectedItemsForDisplay;
     return splitPriorityMealSlotSections(layoutItems, {
-      nowMin: getLocalMinutesOfDayNow(),
+      nowMin: spineNowMinutes,
       mealSlotOverrides: layoutMealSlotOverrides,
       schedule: mealSlotSchedule,
       orderIndexByKey: priorityOrderIndexByKey,
@@ -979,11 +952,9 @@ export function PriorityBasedPlanSection({
     orderedSelectedItemsForDisplay,
     sectionsLayoutItems,
     priorityOrderIndexByKey,
-    categoryHintTick,
-    mealSlotNowTick,
+    spineNowMinutes,
     layoutMealSlotOverrides,
     mealSlotSchedule,
-    mealSlotScheduleRevision,
     hasExplicitMealSlots,
     priorityMealSlotLayoutEnabled,
   ]);
@@ -993,7 +964,6 @@ export function PriorityBasedPlanSection({
     () => flattenPriorityMealSlotSectionEntries(priorityMealSlotSections),
     [priorityMealSlotSections],
   );
-  const fullBagCount = orderedSelectedItemsForDisplay.length;
 
   const openMealSlotScheduleEditor = useCallback((slot?: DayMealSlot | null) => {
     setMealSlotScheduleFocusSlot(slot ?? null);
@@ -1045,10 +1015,10 @@ export function PriorityBasedPlanSection({
     [reloadRoutineCatalog],
   );
 
-  useEffect(() => {
+  useDraftReset([addRoutineSheetOpen, reloadRoutineCatalog], () => {
     if (!addRoutineSheetOpen) return;
     reloadRoutineCatalog();
-  }, [addRoutineSheetOpen, reloadRoutineCatalog]);
+  });
 
   const addableRoutineSections = useMemo(() => {
     void catalogTick;
@@ -1276,7 +1246,6 @@ export function PriorityBasedPlanSection({
       prioritySectionsCategoryOrder,
       priorityStart,
       setPriorityCategoryOrder,
-      t,
     ],
   );
 
@@ -1386,9 +1355,9 @@ export function PriorityBasedPlanSection({
     ],
   );
 
+  useDraftReset([tutorialActive, tutorialMode, tutorialStep], () => { if (tutorialActive && tutorialMode === 'rhythm' && tutorialStep === 'rhythmForm') setAddRoutineSheetOpen(false); });
   useEffect(() => {
     if (!tutorialActive || tutorialMode !== 'rhythm' || tutorialStep !== 'rhythmForm') return;
-    setAddRoutineSheetOpen(false);
     const timer = setTimeout(() => setCreateSheetOpen(true), 400);
     return () => clearTimeout(timer);
   }, [tutorialActive, tutorialMode, tutorialStep]);
@@ -1630,7 +1599,6 @@ export function PriorityBasedPlanSection({
       movePriorityCategoryToSectionSlot,
       orderedSelectedItemsForDisplay,
       prioritySectionsCategoryOrder,
-      sectionsMealSlotMap,
       setPriorityCategoryOrder,
       setPrioritySectionsCategoryOrder,
       showSectionsView,
@@ -1725,7 +1693,7 @@ export function PriorityBasedPlanSection({
         ],
       );
     },
-    [],
+    [t],
   );
 
   const resolveTimelineItemCompleted = useCallback(
@@ -1886,11 +1854,6 @@ export function PriorityBasedPlanSection({
     updatePlanBlock,
   ]);
 
-  const spineNowMinutes = useMemo(() => {
-    void mealSlotNowTick;
-    return getLocalMinutesOfDayNow();
-  }, [mealSlotNowTick]);
-
   const rhythmTimeEnded = useMemo(() => {
     if (!FEATURE_FLAGS.dailyRhythmWindow) return false;
     const endMinutes = parseHHmmToMinutes(priorityEnd.trim());
@@ -1991,7 +1954,7 @@ export function PriorityBasedPlanSection({
           },
         ]);
     },
-    [planBlocks, removePlanBlock],
+    [planBlocks, removePlanBlock, t],
   );
 
   const handleSpineAddBlockInGap = useCallback((fromMinutes: number, toMinutes: number) => {
@@ -2199,33 +2162,6 @@ export function PriorityBasedPlanSection({
     [priorityPlanDateKey, priorityPlanDateKeyEnd],
   );
 
-  /**
-   * 타임라인 카드 높이 = 사용 가능한 세로를 거의 꽉 채움(리스트·탭 사이 빈 면 최소화).
-   * 내부 ScrollView가 긴 목록을 스크롤하고, 카드는 항상 이 높이를 씀.
-   *
-   * `useWindowDimensions`는 **전체 창** 높이라 탭바 실제 높이를 반영하지 않으면
-   * 실기기에서 카드가 탭 터치 영역을 덮을 수 있다.
-   * `useBottomTabBarHeight()`를 우선 사용하고, 초기 측정 전에는 보수적인 fallback을 쓴다.
-   */
-  const timelineCardHeight = useMemo(() => {
-    const aboveCard =
-      insets.top +
-      /** DayPlan: scroll paddingTop·문의·모드 스위치·섹션 간격 */
-      110;
-    const tabBarReserve = Math.max(
-      bottomTabBarHeight,
-      DAY_PLAN_TAB_BAR_ROW_HEIGHT + insets.bottom,
-    );
-    /** 실기기 탭 hit area는 보존하면서, 본문 하단의 과한 빈 여백을 줄인다. */
-    const belowCard = tabBarReserve + 14;
-    /** `priorityTimelineOuter` 상·하 패딩 합과 동기화 */
-    const outerVertical = 0;
-    const availableHeight = windowHeight - aboveCard - belowCard - outerVertical;
-    /** 큰 기기에서 카드가 과도하게 커져 하단이 비어 보이지 않도록 상한을 둔다. */
-    const cappedHeight = Math.min(availableHeight, 410);
-    return Math.max(240, cappedHeight);
-  }, [windowHeight, insets.top, insets.bottom, bottomTabBarHeight]);
-
   const timelineDateIntro = useMemo(
     () => planDayIntroFromRange(todayKey, priorityPlanDateKey, priorityPlanDateKeyEnd),
     [todayKey, priorityPlanDateKey, priorityPlanDateKeyEnd],
@@ -2315,53 +2251,55 @@ export function PriorityBasedPlanSection({
     }),
     [],
   );
-  bagRowActionsImplRef.current = {
-    onEditTime: (rowKey, categoryKey, label) => {
-      openBagRowTimeModal({ rowKey, categoryKey, label });
-    },
-    onSelectItemMarkColor: (categoryKey, color) => {
-      setPriorityCategoryMarkColor(categoryKey, color);
-    },
-    onSelectItemFaceColor: (categoryKey, color) => {
-      setPriorityCategoryFaceColor(categoryKey, color);
-    },
-    onSelectItemInkColor: (categoryKey, color) => {
-      setPriorityCategoryInkColor(categoryKey, color);
-    },
-    onToggleComplete: (categoryKey, fromSlot) => {
-      if (fromSlot) {
-        handleTogglePrioritySectionItemComplete(categoryKey, fromSlot);
-        return;
-      }
-      handleTogglePriorityRowComplete(categoryKey);
-    },
-    onReorderEnd: (categoryKey, translationY, fromSlot) => {
-      commitPriorityDisplayReorderFromDrag(categoryKey, translationY, fromSlot);
-    },
-    onReorderActive: (categoryKey, active) => {
-      handleBagReorderDragActiveChange(categoryKey, active);
-    },
-    onOpenSettings: onOpenCategorySettings
-      ? (categoryKey) => onOpenCategorySettings(resolvePriorityRoutineCategoryKey(categoryKey))
-      : undefined,
-    onFinishForToday: (categoryKey, label) => {
-      handleFinishPriorityCategoryForToday(categoryKey, label);
-    },
-    onOpenFocusDetail: onOpenFocusDetail
-      ? (categoryKey) => onOpenFocusDetail(resolvePriorityRoutineCategoryKey(categoryKey))
-      : undefined,
-    onToggleExpand: (rowKey) => {
-      setExpandedBagRowKeys((prev) => {
-        const next = new Set(prev);
-        if (next.has(rowKey)) next.delete(rowKey);
-        else next.add(rowKey);
-        return next;
-      });
-    },
-    onRowLayoutHeight: (height) => {
-      if (height > 0) priorityBagRowHeightRef.current = height;
-    },
-  };
+  useLayoutEffect(() => {
+    bagRowActionsImplRef.current = {
+      onEditTime: (rowKey, categoryKey, label) => {
+        openBagRowTimeModal({ rowKey, categoryKey, label });
+      },
+      onSelectItemMarkColor: (categoryKey, color) => {
+        setPriorityCategoryMarkColor(categoryKey, color);
+      },
+      onSelectItemFaceColor: (categoryKey, color) => {
+        setPriorityCategoryFaceColor(categoryKey, color);
+      },
+      onSelectItemInkColor: (categoryKey, color) => {
+        setPriorityCategoryInkColor(categoryKey, color);
+      },
+      onToggleComplete: (categoryKey, fromSlot) => {
+        if (fromSlot) {
+          handleTogglePrioritySectionItemComplete(categoryKey, fromSlot);
+          return;
+        }
+        handleTogglePriorityRowComplete(categoryKey);
+      },
+      onReorderEnd: (categoryKey, translationY, fromSlot) => {
+        commitPriorityDisplayReorderFromDrag(categoryKey, translationY, fromSlot);
+      },
+      onReorderActive: (categoryKey, active) => {
+        handleBagReorderDragActiveChange(categoryKey, active);
+      },
+      onOpenSettings: onOpenCategorySettings
+        ? (categoryKey) => onOpenCategorySettings(resolvePriorityRoutineCategoryKey(categoryKey))
+        : undefined,
+      onFinishForToday: (categoryKey, label) => {
+        handleFinishPriorityCategoryForToday(categoryKey, label);
+      },
+      onOpenFocusDetail: onOpenFocusDetail
+        ? (categoryKey) => onOpenFocusDetail(resolvePriorityRoutineCategoryKey(categoryKey))
+        : undefined,
+      onToggleExpand: (rowKey) => {
+        setExpandedBagRowKeys((prev) => {
+          const next = new Set(prev);
+          if (next.has(rowKey)) next.delete(rowKey);
+          else next.add(rowKey);
+          return next;
+        });
+      },
+      onRowLayoutHeight: (height) => {
+        if (height > 0) priorityBagRowHeightRef.current = height;
+      },
+    };
+  });
 
   const closeBagRowTimeModal = useCallback(() => {
     Keyboard.dismiss();
@@ -3184,8 +3122,6 @@ export function PriorityBasedPlanSection({
                   const showPriorityInMainTimeline =
                     (bagCount > 0 || priorityMealSlotLayoutEnabled) && isMainDay;
                   const showOvernightPriorityContinuation = isOvernightTailDay && bagCount > 0;
-                  const showPriorityListBelow =
-                    showPriorityInMainTimeline || showOvernightPriorityContinuation;
                   /** 오늘 + 자정 넘김 종료일(꼬리) — 동일한 ‘활성’ 톤·레이아웃 */
                   const isPriorityStripPrimary = isMainDay || showOvernightPriorityContinuation;
                   const eventTitleColor = isPastDay

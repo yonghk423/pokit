@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { cameraMotionProfiles } from '../model/heroCameraMotionProfiles';
 import Svg, { Path } from 'react-native-svg';
@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 /** Each camera gets a material-appropriate response and its own decorative motif. */
 export function HeroCameraMotion({ active, children, cameraId = 'mini-evo' }: { active: boolean; children: ReactNode; cameraId?: string }) {
   const profile = cameraMotionProfiles[cameraId as keyof typeof cameraMotionProfiles] ?? cameraMotionProfiles['mini-evo'];
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
     let mounted = true;

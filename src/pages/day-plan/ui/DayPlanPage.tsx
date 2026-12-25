@@ -1,5 +1,4 @@
 import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
-import { useServiceTutorial } from '../../welcome-intro/model/serviceTutorial';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -12,7 +11,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
 import {
@@ -74,7 +72,7 @@ import { palette } from '../lib/dayPlanPalette';
 import { useDayPlanTabBridge } from '../model/dayPlanTabBridge';
 import { DailyRhythmOnboardingGate } from './DailyMateOnboardingGate';
 import { DayNotePlanSection } from './DayNotePlanSection';
-import { tabBarScrollBottomInset } from './DayPlanCustomTabBar';
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import type { DayPlanLayoutMode } from './DayPlanLayoutModeTabs';
 import { PriorityBasedPlanSection } from './PriorityBasedPlanSection';
 import { QuickMemoPlanSection } from './QuickMemoPlanSection';
@@ -110,7 +108,6 @@ export function DayPlanPage({
 
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const insets = useSafeAreaInsets();
   const [rhythmGateOpen, setRhythmGateOpen] = useState(
     () => FEATURE_FLAGS.dailyRhythmWindow && !loadDailyRhythmOnboardingCompleted(),
   );
@@ -319,6 +316,9 @@ export function DayPlanPage({
   }, [nowTick, clockEpoch, planMode, rollPriorityPlanForwardIfEnded]);
 
   /** 우선순위 적용일·집중 구간 안이면 true — FAB 노출·자동 종료 판단에 공통 사용 */
+  const windowNow = getClockNow();
+  const nowKey = getLocalDateKey(windowNow);
+  const nowMin = getLocalMinutesOfDayNow(windowNow);
   const priorityWindowCtx = useMemo(
     () => ({
       planMode,
@@ -326,10 +326,10 @@ export function DayPlanPage({
       priorityEnd,
       priorityPlanDateKey,
       priorityPlanDateKeyEnd,
-      nowKey: getLocalDateKey(),
-      nowMin: getLocalMinutesOfDayNow(),
+      nowKey,
+      nowMin,
     }),
-    [planMode, priorityStart, priorityEnd, priorityPlanDateKey, priorityPlanDateKeyEnd, nowTick, clockEpoch],
+    [planMode, priorityStart, priorityEnd, priorityPlanDateKey, priorityPlanDateKeyEnd, nowKey, nowMin],
   );
 
   const priorityWindowEligible = useMemo(
@@ -352,7 +352,7 @@ export function DayPlanPage({
       completeBlocks: s.completeBlocks,
     })),
   );
-  const { dayPlanBlocks, completedBlockIds, skippedBlockIds } = useDayPlanStore(
+  useDayPlanStore(
     useShallow((s) => ({
       dayPlanBlocks: s.blocks,
       completedBlockIds: s.completedBlockIds,
@@ -412,9 +412,6 @@ export function DayPlanPage({
     },
     [applyPriorityPlanCalendarRange, setPriorityEnd, setPriorityStart, syncOvernightPriorityPlanDates],
   );
-
-  /** 씬은 탭 아래까지 이미 분리됨 — 스크롤 말줄임만 최소(기본 6px) */
-  const scrollContentBottomPad = useMemo(() => tabBarScrollBottomInset(insets.bottom), [insets.bottom]);
 
   const handlePriorityCategoryPress = useCallback(
     (key: string) => {
@@ -487,7 +484,7 @@ export function DayPlanPage({
     }
   }, []);
 
-  const onSave = (options?: { silent?: boolean }) => {
+  const onSave = useNativeCallback((options?: { silent?: boolean }) => {
     if (planMode === 'quickMemo') {
       const blockTitle = quickMemoPlainBody(parseQuickMemoChecklist(quickMemoDraft));
       if (blockTitle.length === 0) {
@@ -634,10 +631,8 @@ export function DayPlanPage({
       setIsFocusStarted(true);
       return;
     }
-  };
+  });
 
-  const onSaveRef = useRef(onSave);
-  useEffect(() => { onSaveRef.current = onSave; }, [onSave]);
   const quickMemoSaveLockRef = useRef(false);
   const quickMemoSaveUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -651,7 +646,7 @@ export function DayPlanPage({
     quickMemoInputRef.current?.blur();
     Keyboard.dismiss();
     try {
-      onSaveRef.current();
+      onSave();
     } finally {
       // 더블 탭/중복 onPress 방지: 짧은 윈도우 동안 저장 재진입 잠금
       quickMemoSaveUnlockTimerRef.current = setTimeout(() => {
@@ -659,7 +654,7 @@ export function DayPlanPage({
         quickMemoSaveUnlockTimerRef.current = null;
       }, 500);
     }
-  }, []);
+  }, [onSave]);
 
   useEffect(() => {
     return () => {
@@ -679,8 +674,8 @@ export function DayPlanPage({
     if (priorityCategoryOrder.length === 0) return;
     if (!priorityWindowEligible) return;
 
-    onSaveRef.current({ silent: true });
-  }, [planMode, isFocusStarted, priorityCategoryOrder, priorityWindowEligible]);
+    onSave({ silent: true });
+  }, [planMode, isFocusStarted, priorityCategoryOrder, priorityWindowEligible, onSave]);
 
 
   useEffect(() => {

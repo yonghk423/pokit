@@ -1,3 +1,7 @@
+import { useDayPlanStore } from '@entities/day-plan';
+
+import { buildLiveActivityChecklistRows } from './buildLiveActivityPayloadForBlock';
+
 jest.mock('@entities/day-plan', () => {
   const flow = jest.requireActual('@entities/day-plan/lib/dayPlanFlowBlock');
   const time = jest.requireActual('@entities/day-plan/lib/dayPlanTime');
@@ -10,10 +14,6 @@ jest.mock('@entities/day-plan', () => {
     useDayPlanStore: { getState: jest.fn() },
   };
 });
-
-import { useDayPlanStore } from '@entities/day-plan';
-
-import { buildLiveActivityChecklistRows } from './buildLiveActivityPayloadForBlock';
 
 const mockPlanGetState = useDayPlanStore.getState as jest.MockedFunction<
   typeof useDayPlanStore.getState
@@ -61,7 +61,7 @@ describe('buildLiveActivityChecklistRows', () => {
       status: 'active',
     });
 
-    expect(result.checklistTitle).toBe('오늘 루틴 목록');
+    expect(result.checklistTitle).toBe('오늘의 주인공 목록');
     expect(result.checklistSummaryLine1).toBe('완료 1개 · 건너뜀 0개 · 남은 1개');
     expect(result.checklistSummaryLine2).toContain('공부');
     expect(result.checklistRows.some((row) => row.blockId === 'memo')).toBe(false);

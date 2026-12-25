@@ -291,9 +291,11 @@ const ACTIVE_BUILTIN_CUSTOM_FLOW_ICON_BY_ID = Object.fromEntries(
 ) as Record<string, string>;
 
 
-const LEGACY_BUILTIN_CUSTOM_FLOW_ICON_BY_ID = Object.fromEntries(
-  LEGACY_REMOVED_BUILTIN_CUSTOM_FLOWS.map((flow) => [flow.id, flow.icon]),
-) as Record<string, string>;
+const LEGACY_BUILTIN_CUSTOM_FLOW_ICON_BY_ID: Record<string, string> = {
+  ...Object.fromEntries(LEGACY_REMOVED_BUILTIN_CUSTOM_FLOWS.map(flow => [flow.id, flow.icon])),
+  // Keep the retired tour recognizable in saved plans without adding it back to the catalog.
+  [BUILTIN_POKIT_WEEK_TOUR_FLOW_ID]: 'routine:planning',
+};
 
 
 function readStoredCustomFlowIcon(categoryKey: string): string | undefined {

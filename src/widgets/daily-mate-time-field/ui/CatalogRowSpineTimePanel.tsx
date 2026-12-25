@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import * as Haptics from 'expo-haptics';
-import {
+import { useLayoutEffect,
   forwardRef,
   useCallback,
   useEffect,
@@ -216,16 +217,18 @@ export const CatalogRowSpineTimePanel = forwardRef<CatalogRowSpineTimePanelHandl
   const startPickerRef = useRef<SnappedTimePickerFieldHandle>(null);
   const endPickerRef = useRef<SnappedTimePickerFieldHandle>(null);
   const expandedRef = useRef(expanded);
-  expandedRef.current = expanded;
+  useLayoutEffect(() => {
+    expandedRef.current = expanded;
+  });
 
-  useEffect(() => {
+  useDraftReset([startMinutes, endMinutes, endsNextCalendarDay], () => {
     // 피커를 접는 것만으로 초안을 되돌리지 않는다.
     // 「확인」 후 접으면 expanded가 null이 되는데, 그때 props(옛 시각)로 덮으면 저장이 무시된다.
     if (expanded !== null) return;
     setDraftStart(formatMinutesToHHmm(startMinutes));
     setDraftEnd(formatMinutesToHHmm(endMinutes));
     setDraftEndsNext(endsNextCalendarDay);
-  }, [startMinutes, endMinutes, endsNextCalendarDay]);
+  }, { onMount: false });
 
   useEffect(() => {
     onPickerExpandedChange?.(expanded !== null);
@@ -294,7 +297,7 @@ export const CatalogRowSpineTimePanel = forwardRef<CatalogRowSpineTimePanelHandl
     setDraftStart(formatMinutesToHHmm(startMinutes));
     setDraftEnd(formatMinutesToHHmm(endMinutes));
     setDraftEndsNext(endsNextCalendarDay);
-  }, [endMinutes, endsNextCalendarDay, startMinutes]);
+  }, [endMinutes, endsNextCalendarDay, startMinutes, setDraftStart, setDraftEnd, setDraftEndsNext]);
 
   const alertInvalidSameDayRange = useCallback(() => {
     Alert.alert(t('catalog.checkTimeTitle'), t('dayPlan.blockEndAfterStart'));

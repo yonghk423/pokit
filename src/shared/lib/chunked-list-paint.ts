@@ -1,6 +1,6 @@
 import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
 import { useNavigation } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 
 /** 첫 프레임은 스켈레톤만. 전환이 끝난 뒤 실제 행을 붙인다. */
 export const CHUNKED_LIST_FIRST_PAINT = 0;
@@ -19,9 +19,11 @@ export function useChunkedPaintLimit(total: number, active = true): number {
   const totalRef = useRef(total);
   const enabledRef = useRef(true);
   const activeRef = useRef(active);
-  limitRef.current = limit;
-  totalRef.current = total;
-  activeRef.current = active;
+  useLayoutEffect(() => {
+    limitRef.current = limit;
+    totalRef.current = total;
+    activeRef.current = active;
+  });
 
   useEffect(() => {
     let cancelled = false;

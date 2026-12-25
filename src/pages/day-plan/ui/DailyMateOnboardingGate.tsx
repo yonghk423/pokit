@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, StatusBar, StyleSheet, View } from 'react-native';
@@ -37,7 +38,7 @@ export function DailyRhythmOnboardingGate({
         ? 54
         : Math.max(Number(StatusBar.currentHeight) || 0, 24);
   const [seedKey, setSeedKey] = useState(0);
-  const todayKey = useMemo(() => getLocalDateKey(), [seedKey]);
+  const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
   const todayChoiceLabel = useMemo(
     () => t('dayRhythm.todayChoice', { date: formatDateKeyCompact(todayKey, locale) }),
     [locale, t, todayKey],
@@ -50,9 +51,13 @@ export function DailyRhythmOnboardingGate({
     [locale, t, todayKey],
   );
 
+  useDraftReset([visible], () => {
+    if (!visible) return;
+    setTodayKey(getLocalDateKey());
+    setSeedKey(k => k + 1);
+  });
   useEffect(() => {
     if (!visible) return;
-    setSeedKey((k) => k + 1);
     void prefetchDailyRhythmOnboardingAssets();
   }, [visible]);
 

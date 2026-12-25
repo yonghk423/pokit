@@ -5,7 +5,7 @@ import { calendarDisplayTitle } from './calendarDisplayTitle';
 import { CalendarProviderIcon } from './CalendarProviderIcon';
 import type { DeviceEvent } from './calendarDates';
 import { calendarSourceLabel } from './calendarSourceLabel';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
@@ -22,7 +22,7 @@ export function AppleCalendarSection({ isDark }: { isDark: boolean }) {
   const [monthEvents, setMonthEvents] = useState<DeviceEvent[] | null>(null);
   const loaded = useRef(false);
   const loading = useRef(false);
-  const load = async (request = false) => {
+  const load = useCallback(async (request = false) => {
     if (loading.current || (!request && useAppleCalendar.getState().disconnected)) return;
     loading.current = true;
     setBusy(true); setError(''); setMonthEvents(null);
@@ -37,11 +37,11 @@ export function AppleCalendarSection({ isDark }: { isDark: boolean }) {
     }
     catch (e) { setError(calendarError(e, ko)); }
     finally { loading.current = false; setBusy(false); }
-  };
+  }, [ko]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active' && open) void load(); });
     return () => subscription.remove();
-  }, [open, ko]);
+  }, [open, load]);
   if (Platform.OS !== 'ios') return null;
   return <View>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, busy }}

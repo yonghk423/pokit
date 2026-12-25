@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 const HERO_SOURCE = require('../../../../assets/splash-artwork.webp');
@@ -8,8 +8,8 @@ const SHELF_ROWS = 7;
 /** Intro artwork with a paper skeleton that holds its frame until the artwork decodes on device. */
 export function TutorialHeroImage({ width, height }: { width: number; height: number }) {
   const [loaded, setLoaded] = useState(false);
-  const pulse = useRef(new Animated.Value(0.55)).current;
-  const skeletonOpacity = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(0.55));
+  const [skeletonOpacity] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (loaded) return;

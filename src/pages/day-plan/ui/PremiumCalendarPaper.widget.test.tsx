@@ -13,21 +13,21 @@ it.each(Object.keys(premiumPapers) as PremiumPaper[])('hides notes and checklist
   expect(tree.root.findAllByType(CalendarPlannerNotes)).toHaveLength(0);
   act(() => tree.unmount());
 });
-it.each(['mint-planner', 'spiral-plan'] as const)('preserves planner content in the large %s widget', design => {
+it.each(['mint-planner', 'spiral-plan'] as const)('renders the date grid without an interactive planner in the large %s widget', design => {
   let tree!: ReturnType<typeof create>;
   act(() => { tree = create(<PremiumCalendarPaper {...props} height={346} design={design} widgetSize="large" />); });
-  expect(tree.root.findAllByType(CalendarPlannerNotes)).toHaveLength(1);
-  expect(tree.root.findByType(CalendarPlannerNotes).props.readOnly).toBe(true);
+  expect(tree.root.findAllByType(CalendarPlannerNotes)).toHaveLength(0);
+  expect(JSON.stringify(tree.toJSON())).toContain('12');
   act(() => tree.unmount());
 });
 
-it.each(Object.keys(premiumPapers) as PremiumPaper[])('excludes diary photos from both %s widget sizes while retaining them in the app', design => {
-  const { HeroCalendarPhoto } = require('./HeroCalendarPhoto');
+it.each(Object.keys(premiumPapers) as PremiumPaper[])('shows the same day photo in the %s app calendar and widgets', design => {
+  const { HeroCalendarPhoto } = jest.requireMock('./HeroCalendarPhoto');
   const diaries = [{ id: 'photo-day', date: '2026-11-09', createdAt: 1, scenes: [{ id: 'photo', artworkUri: 'file:///saved.jpg' }] }] as any;
   for (const widgetSize of [undefined, 'small', 'large'] as const) {
     let tree!: ReturnType<typeof create>;
     act(() => { tree = create(<PremiumCalendarPaper {...props} diaries={diaries} design={design} widgetSize={widgetSize} />); });
-    expect(tree.root.findAllByType(HeroCalendarPhoto)).toHaveLength(widgetSize ? 0 : 1);
+    expect(tree.root.findAllByType(HeroCalendarPhoto)).toHaveLength(1);
     act(() => tree.unmount());
   }
 });

@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { BrandColors } from '@shared/config/retroFlat';
 import { removeSavedPickerFile } from '@shared/lib/media/removeSavedPickerFile';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -168,7 +169,7 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
     : selectedStyle.id === 'protagonist-5' ? 'p5-01-platform'
     : selectedStyle.id === 'protagonist-6' ? 'p6-01-rush-hour-commute'
     : selectedStyle.scenes.some(scene => scene.id === sceneId) ? sceneId : selectedStyle.preview[0].id;
-  useEffect(() => { if (!visible) { setHelpOpen(false); setStylesOpen(false); } }, [visible]);
+  useDraftReset([visible], () => { if (!visible) { setHelpOpen(false); setStylesOpen(false); } }, { onMount: false });
   const styleReveal = useAnimatedValue(0);
   useEffect(() => {
     const animation = Animated.timing(styleReveal, { toValue: stylesOpen ? 1 : 0, duration: stylesOpen ? 220 : 160, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -239,8 +240,9 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
   const [resultReady, setResultReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const aiQuotaVisible = visible && mode !== 'original';
+  useDraftReset([aiQuotaVisible, busy, quotaRevision], () => { if (!aiQuotaVisible) setQuotaLoading(true); }, { onMount: false });
   useEffect(() => {
-    if (!aiQuotaVisible) { setQuotaLoading(true); return; }
+    if (!aiQuotaVisible) return;
     if (busy) return;
     let current = true;
     const refresh = () => {
@@ -286,7 +288,9 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
   };
   const cancelPromptOpen = useRef(false);
   const resultReadyRef = useRef(resultReady);
-  resultReadyRef.current = resultReady;
+  useLayoutEffect(() => {
+    resultReadyRef.current = resultReady;
+  });
   const confirmCancelGeneration = () => {
     const controller = operation.current;
     if (!controller || controller.signal.aborted || resultReadyRef.current || cancelPromptOpen.current) return;
@@ -359,6 +363,7 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
       if (alive.current) setImportingPhoto(false);
     }
   };
+  const canGenerate = !!job || remaining !== 0 && !!(draftTitle.trim() || text.trim()) && (mode === 'character' ? !!face && !facesLoading : !!photo);
   const generate = async () => {
     if (mode === 'original') return;
     if (locked.current) return;
@@ -406,7 +411,6 @@ export function HeroInlineComposer({ visible = true, sceneId, title = '', memo =
   const addFaceLabel = t(needsFirstFace ? 'comicDay.inline.addFirstFace' : 'comicDay.inline.addFace');
   const needsFace = !job && mode === 'character' && !face && !facesLoading;
   const missingFaceHint = draftTitle.trim() || text.trim() ? 'comicDay.inline.faceRequired' : 'comicDay.inline.textAndFaceRequired';
-  const canGenerate = !!job || remaining !== 0 && !!(draftTitle.trim() || text.trim()) && (mode === 'character' ? !!face && !facesLoading : !!photo);
   if (initialOriginalPhoto && mode === 'original' && originalPhoto) return <HeroPhotoImportPreview embedded={importedPhotoEmbedded} photo={originalPhoto} title={draftTitle} memo={text} ink={uiInk} onTitleChange={setDraftTitle} onMemoChange={setText} onPick={() => { void chooseOriginalPhoto(); }} visible={visible} busy={importingPhoto} error={error} onSave={saveOriginalPhoto} onClose={onClose} />;
   return <View ref={root} collapsable={false} testID="hero-inline-composer" style={s.root} onLayout={() => root.current?.measureInWindow((_x, y, _width, height) => setWorkspaceBottom(y + height))}>
     {/* Measure the unpadded workspace in screen coordinates so collapsing the header

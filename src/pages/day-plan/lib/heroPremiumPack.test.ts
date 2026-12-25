@@ -1,9 +1,9 @@
-jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => require('@shared/lib/supabase/heroAiAuth').getHeroAiAuthClient().functions.invoke(...args) }));
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn() } }));
 import * as fs from 'expo-file-system/legacy';
 import { getHeroAiAccessToken, getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
 import { loadPremiumPack, deletePremiumPack, downloadPremiumPack } from './heroPremiumPack';
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => jest.requireMock('@shared/lib/supabase/heroAiAuth').getHeroAiAuthClient().functions.invoke(...args) }));
+jest.mock('@shared/lib/storage/localStorageClient', () => ({ localStorageClient: { getJson: jest.fn() } }));
 jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///documents/', makeDirectoryAsync: jest.fn(), downloadAsync: jest.fn(), moveAsync: jest.fn(), writeAsStringAsync: jest.fn(), readAsStringAsync: jest.fn(), getInfoAsync: jest.fn(), readDirectoryAsync: jest.fn(), deleteAsync: jest.fn() }));
 jest.mock('react-native-purchases', () => ({ logIn: jest.fn() }));
 jest.mock('@shared/lib/supabase/heroAiAuth', () => ({ getHeroAiAccessToken: jest.fn(), getHeroAiAuthClient: jest.fn() }));

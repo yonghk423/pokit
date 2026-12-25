@@ -4,7 +4,7 @@ import { AppAlert as Alert } from '@shared/lib/app-alert';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LayoutAnimation, Platform, ScrollView, StyleSheet, UIManager, View } from 'react-native';
+import { LayoutAnimation, Platform, ScrollView, StyleSheet, UIManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {

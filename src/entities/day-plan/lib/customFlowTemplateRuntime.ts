@@ -15,8 +15,6 @@ import type {
   MeasurementHistoryEntry,
 } from './goalCategorySessionConfig';
 import {
-  formatMeasurementDelta,
-  measurementQuickDeltas,
   roundMeasurementValue,
 } from './measurementUnits';
 import { parseHHmmToMinutes } from './parseTime';

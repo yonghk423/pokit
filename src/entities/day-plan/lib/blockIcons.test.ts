@@ -17,10 +17,10 @@ function block(partial: Partial<DayPlanBlock>): DayPlanBlock {
 describe('getBlockTimelineIcon', () => {
   it('uses categoryKey catalog icon when present', () => {
     expect(getBlockTimelineIcon(block({ categoryKey: 'reading', category: '독서' }))).toBe(
-      'book.closed.fill',
+      'routine:reading',
     );
     expect(getBlockTimelineIcon(block({ categoryKey: 'medicine', category: '약 복용' }))).toBe(
-      'cross.case.fill',
+      'routine:medicine',
     );
   });
 

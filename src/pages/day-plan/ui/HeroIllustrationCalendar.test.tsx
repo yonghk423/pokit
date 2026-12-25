@@ -1,3 +1,6 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { CALENDAR_ARTWORK_SIZES } from '../lib/illustrationCalendarGeometry';
+import { HeroIllustrationCalendar, illustrationMonthCells, illustrationCellFrame } from './HeroIllustrationCalendar';
 jest.mock('./usePremiumPackPaywall', () => ({ usePremiumPackPaywall: () => ({ modal: null }) }));
 jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 jest.mock('../ui/CalendarRangePlans', () => ({ DateInk: () => null }));
@@ -11,8 +14,6 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 jest.mock('../lib/illustrationCalendarAssets', () => ({ getLoadedIllustrationCalendarAssets: () => ({ background: 'file:///background.webp', paper: 'file:///paper.webp', leaf: 'file:///leaf.webp' }), loadIllustrationCalendarAssets: jest.fn(async () => ({ background: 'file:///background.webp', paper: 'file:///paper.webp', leaf: 'file:///leaf.webp' })) }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { HeroIllustrationCalendar, illustrationMonthCells, illustrationCellFrame } from './HeroIllustrationCalendar';
 it('places November 1 on Sunday and keeps the last Monday in the sixth week', () => {
   const cells = illustrationMonthCells(new Date(2026, 10, 1));
   expect(cells.slice(0, 6)).toEqual(Array(6).fill(null));
@@ -52,7 +53,7 @@ it.each([[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [844, 390]
   }
 });
 it('separates month, weekdays and six date rows in the revised artwork', () => {
-  const { CALENDAR_ARTWORK_LAYOUTS } = require('../lib/illustrationCalendarLayouts');
+  const { CALENDAR_ARTWORK_LAYOUTS } = jest.requireActual('../lib/illustrationCalendarLayouts');
   for (const layout of Object.values(CALENDAR_ARTWORK_LAYOUTS) as any[]) {
     expect(layout.month[1] + layout.month[3]).toBeLessThanOrEqual(layout.weekdays[1] + .002);
     expect(layout.weekdays[1] + layout.weekdays[3]).toBeLessThanOrEqual(layout.grid[1] + .002);
@@ -61,7 +62,7 @@ it('separates month, weekdays and six date rows in the revised artwork', () => {
 });
 
 it.each([[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [844, 390]])('keeps date coordinates attached to the cover-scaled artwork at %s × %s', async (width, height) => {
-  const { StyleSheet } = require('react-native');
+  const { StyleSheet } = jest.requireActual('react-native');
   const bottomInset = 110;
   for (const themeId of ['01-rush-hour-commute', '02-office-presentation', '03-spilled-coffee-report', '04-lunch-rooftop', '05-proud-promotion']) {
     let tree!: ReactTestRenderer;
@@ -69,7 +70,7 @@ it.each([[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [844, 390]
     try {
       const date = tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-30' })[0];
       const frame = StyleSheet.flatten(date.props.style({ pressed: false }));
-      const { fitCalendarArtwork } = require('../lib/illustrationCalendarGeometry');
+      const { fitCalendarArtwork } = jest.requireActual('../lib/illustrationCalendarGeometry');
       const artwork = fitCalendarArtwork(themeId, width, height, 0, bottomInset);
       expect(frame.top + frame.height).toBeLessThanOrEqual(artwork.height);
     } finally { act(() => tree.unmount()); }
@@ -99,9 +100,9 @@ it.each(['01-rush-hour-commute', '04-lunch-rooftop'])('marks linked event dates 
   act(() => tree.unmount());
 });
 
-it('renders and opens event dates across all illustration themes with a photo present', async () => {
-  const { CALENDAR_ARTWORK_SIZES } = require('../lib/illustrationCalendarGeometry');
-  for (const themeId of Object.keys(CALENDAR_ARTWORK_SIZES)) {
+it.each(Object.keys(CALENDAR_ARTWORK_SIZES))(
+  'renders and opens an event date with a photo on %s',
+  async themeId => {
     const select = jest.fn();
     let tree!: ReactTestRenderer;
     const diaries = [{ id: 'test', title: 'test', date: '2026-11-09', characterId: 'test', createdAt: 0, updatedAt: 0, scenes: [{ id: 'scene', artworkUri: 'file:///test-photo.jpg' }] }] as any;
@@ -113,12 +114,12 @@ it('renders and opens event dates across all illustration themes with a photo pr
       act(() => tree.root.findAllByProps({ testID: 'illustration-calendar-day-2026-11-09' })[0].props.onPress());
       expect(select).toHaveBeenCalledWith('2026-11-09');
     } finally { act(() => tree.unmount()); }
-  }
-});
+  },
+);
 
 it('restores the default calendar when the selected illustration files are missing', async () => {
-  const { loadIllustrationCalendarAssets } = require('../lib/illustrationCalendarAssets');
-  const { applyHeroCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign');
+  const { loadIllustrationCalendarAssets } = jest.requireMock('../lib/illustrationCalendarAssets');
+  const { applyHeroCalendarDesign, readHeroCalendarDesign } = jest.requireActual('../model/heroCalendarDesign');
   applyHeroCalendarDesign('city-animation-04');
   (loadIllustrationCalendarAssets as jest.Mock).mockRejectedValueOnce(new Error('theme_not_downloaded'));
   let tree!: ReactTestRenderer;
@@ -165,7 +166,7 @@ it('renders a poster date mark and an event dot on the same tappable date', () =
 });
 
 it('gives every seasonal range planner the space between the header and bottom tabs', async () => {
-  const { CALENDAR_ARTWORK_LAYOUTS } = require('../lib/illustrationCalendarLayouts');
+  const { CALENDAR_ARTWORK_LAYOUTS } = jest.requireActual('../lib/illustrationCalendarLayouts');
   const seasons = Object.keys(CALENDAR_ARTWORK_LAYOUTS).filter(id => id.startsWith('season-'));
   expect(seasons.length).toBeGreaterThanOrEqual(20);
   const month = new Date(2026, 11, 1);

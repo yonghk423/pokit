@@ -1,5 +1,4 @@
 import { HeroPolaroidSurface } from './HeroPolaroidSurface';
-export { useHeroGeneratedImages } from './useHeroGeneratedImages';
 import type { ComicSceneId } from '../lib/heroSceneImages';
 import { useState } from 'react';
 import { Pressable, View, type PressableProps } from 'react-native';
@@ -12,6 +11,7 @@ import { useComicCharacterNames } from '../lib/heroCharacterName';
 import { ComicSceneImage } from './HeroSceneImage';
 import { PenFrame } from '@shared/ui/pen-frame';
 import { HeroGeneratedArtworkPicker } from './HeroGeneratedArtworkPicker';
+export { useHeroGeneratedImages } from './useHeroGeneratedImages';
 
 /** Select a saved illustration for a new blank entry, leaving its original intact. */
 export function HeroGeneratedCollectionCard({ width, height, ink, paper, onChoose, onChooseScene, images, compact = false, original = false, ...press }: {

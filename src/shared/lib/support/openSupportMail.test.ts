@@ -3,6 +3,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as MailComposer from 'expo-mail-composer';
 import { Linking, Share } from 'react-native';
 
+import { openSupportMailComposer } from './openSupportMail';
+
 jest.mock('expo-application', () => ({
   nativeApplicationVersion: '1.1.8',
 }));
@@ -34,8 +36,6 @@ jest.mock('expo-mail-composer', () => ({
   composeAsync: jest.fn(),
 }));
 jest.mock('expo-clipboard');
-
-import { openSupportMailComposer } from './openSupportMail';
 
 const mockIsAvailableAsync = MailComposer.isAvailableAsync as jest.MockedFunction<
   typeof MailComposer.isAvailableAsync
@@ -86,10 +86,10 @@ describe('openSupportMailComposer', () => {
     (Linking.openURL as jest.Mock).mockRejectedValue(new Error('no mail'));
 
     await openSupportMailComposer();
-    const buttons = (Alert.alert as jest.Mock).mock.calls[0]![2] as Array<{
+    const buttons = (Alert.alert as jest.Mock).mock.calls[0]![2] as {
       text: string;
       onPress?: () => void | Promise<void>;
-    }>;
+    }[];
     const shareBtn = buttons.find((b) => b.text === '공유하기');
     await Promise.resolve(shareBtn?.onPress?.());
     expect(Share.share).toHaveBeenCalled();
@@ -101,10 +101,10 @@ describe('openSupportMailComposer', () => {
     mockSetStringAsync.mockRejectedValue(new Error('no clipboard'));
 
     await openSupportMailComposer();
-    const buttons = (Alert.alert as jest.Mock).mock.calls[0]![2] as Array<{
+    const buttons = (Alert.alert as jest.Mock).mock.calls[0]![2] as {
       text: string;
       onPress?: () => void | Promise<void>;
-    }>;
+    }[];
     const copyBtn = buttons.find((b) => b.text === '주소 복사');
     await Promise.resolve(copyBtn?.onPress?.());
     await Promise.resolve();

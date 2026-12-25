@@ -1,4 +1,8 @@
 import { deleteNoteArchiveMonth } from '../lib/heroNoteArchive';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { AppAlert } from '@shared/lib/app-alert';
+import { HeroHistoryPackets } from './HeroHistoryPackets';
+import { SettingsIconButton } from './SettingsIconButton';
 jest.mock('../lib/heroNoteArchive', () => ({ deleteNoteArchiveMonth: jest.fn() }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 jest.mock('react-native-purchases-ui', () => ({}));
@@ -8,17 +12,13 @@ jest.mock('./HeroCanvasNote', () => ({ HeroCanvasNote: () => null }));
 jest.mock('./HeroNoteArchive', () => ({ HeroNoteArchive: 'NoteArchive' }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppAlert } from '@shared/lib/app-alert';
-import { HeroHistoryPackets } from './HeroHistoryPackets';
-import { SettingsIconButton } from './SettingsIconButton';
 const mockSettingsPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: mockSettingsPush }),
 }));
 jest.mock('./HeroDayBoard', () => ({ ComicDayBoard: 'SceneDeck' }));
-jest.mock('./HeroHistorySceneDetail', () => ({ HeroHistorySceneDetail: () => <>{require('react').createElement(require('react-native').View, { testID: 'history-scene-detail' })}</> }));
+jest.mock('./HeroHistorySceneDetail', () => ({ HeroHistorySceneDetail: () => <>{jest.requireActual('react').createElement(jest.requireActual('react-native').View, { testID: 'history-scene-detail' })}</> }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').Modal }));
 
 it('opens settings from both archive tabs', () => {
@@ -58,7 +58,7 @@ it('keeps a month intact until deletion is confirmed and deletes only its record
 });
 
 it('opens scene detail inside history and keeps its card browser mounted', () => {
-  const { newComicScene } = require('../lib/heroDayStorage');
+  const { newComicScene } = jest.requireActual('../lib/heroDayStorage');
   const scene = { ...newComicScene(''), title: '기록', memo: '메모', image: '01-wakeup' };
   const diary = { id: 'past', title: '지난 기록', characterId: 'protagonist-1', scenes: [scene], createdAt: new Date(2026, 10, 6, 12).getTime(), updatedAt: 0 };
   let tree!: ReactTestRenderer;
@@ -75,7 +75,7 @@ it('opens scene detail inside history and keeps its card browser mounted', () =>
 });
 
 it('combines different dates and protagonists into one photo list for the month', () => {
-  const { newComicScene } = require('../lib/heroDayStorage');
+  const { newComicScene } = jest.requireActual('../lib/heroDayStorage');
   const createdAt = new Date(2026, 10, 10, 12).getTime();
   const diaries = ['protagonist-1', 'protagonist-2', 'protagonist-3'].map((characterId, index) => ({ id: `diary-${index}`, title: `Record ${index}`, characterId, scenes: [{ ...newComicScene(`Photo ${index}`), image: '01-wakeup' }], createdAt: createdAt + index * 86400000, updatedAt: createdAt }));
   let tree!: ReactTestRenderer;

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useRef } from 'react';
+import { useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -183,7 +183,9 @@ export function FixedRoutineDraftOrderList({
   const tabColors = useMemo(() => tabPillColors(isDark), [isDark]);
   const keysRef = useRef(orderedKeys);
   const rowHeightRef = useRef(52);
-  keysRef.current = orderedKeys;
+  useLayoutEffect(() => {
+    keysRef.current = orderedKeys;
+  });
 
   const onRowMeasured = useCallback((height: number) => {
     if (height > 0 && Math.abs(height - rowHeightRef.current) > 2) {

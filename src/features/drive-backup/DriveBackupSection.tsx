@@ -1,6 +1,6 @@
 import { DriveStorageMeter } from './DriveStorageMeter';
 import { useTranslation } from '@shared/lib/i18n';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, StyleSheet } from 'react-native';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -28,6 +28,7 @@ export function DriveBackupSection({ isDark }: { isDark: boolean }) {
   const [listError, setListError] = useState(false);
   const [backups, setBackups] = useState<DriveBackup[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const showStatusCheck = useEffectEvent(() => setBusy(t('drive.backup.checkingStatus')));
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -37,7 +38,7 @@ export function DriveBackupSection({ isDark }: { isDark: boolean }) {
         setEmail(account);
         if (account) {
           setQuotaLoading(true);
-          setBusy(t('drive.backup.checkingStatus'));
+          showStatusCheck();
           const [rows, quota] = await Promise.allSettled([listBackups(), getDriveStorageQuota()]);
           if (active && rows.status === 'fulfilled') { setBackups(rows.value); setLoaded(true); setListError(false); }
           else if (active) setListError(true);
@@ -60,7 +61,7 @@ export function DriveBackupSection({ isDark }: { isDark: boolean }) {
     setBusy(label);
     try { await task(); } catch (e) { Alert.alert(t('drive.backup.title'), e instanceof Error ? e.message : t('drive.backup.failed')); }
     finally { running.current = false; setBusy(''); }
-  }, []);
+  }, [t]);
   async function refresh() {
     setLoaded(false);
     setListError(false);

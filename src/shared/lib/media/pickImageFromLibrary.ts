@@ -1,5 +1,5 @@
 import { removeSavedPickerFile } from '@shared/lib/media/removeSavedPickerFile';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 import {
   copyAsync,
   documentDirectory,

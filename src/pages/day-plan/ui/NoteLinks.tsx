@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ActivityIndicator, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { EditorPaperFrame, editorPaper } from '@shared/ui/editor-paper';
@@ -61,18 +61,16 @@ function changeLinks(id: string, transform: (items: NoteLink[]) => NoteLink[], p
 
 function LinkEditorPanel({ open, children }: { open: boolean; children: ReactNode }) {
   const { mounted, panelStyle, onContentLayout } = useMeasuredAccordion(open, 0);
-  const closingContent = useRef<ReactNode>(null);
-  useLayoutEffect(() => {
-    if (open) closingContent.current = children;
-    else if (!mounted) closingContent.current = null;
-  }, [children, mounted, open]);
+  const [closingContent, setClosingContent] = useState<ReactNode>(null);
+  if (open && children !== closingContent) setClosingContent(children);
+  if (!open && !mounted && closingContent !== null) setClosingContent(null);
 
   if (!mounted) return null;
   return (
     <Animated.View style={panelStyle} pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
       <View style={s.editor} onLayout={event => onContentLayout(event.nativeEvent.layout.height)}>
-        {open ? children : closingContent.current}
+        {open ? children : closingContent}
       </View>
     </Animated.View>
   );

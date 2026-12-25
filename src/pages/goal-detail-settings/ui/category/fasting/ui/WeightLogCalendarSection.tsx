@@ -3,7 +3,7 @@ import { RoutineActionIcon } from '@shared/ui/routine-action-icon';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -73,7 +73,9 @@ export function WeightLogCalendarSection({
   const monthTitle = useMemo(() => formatMonthTitleKo(monthStart), [monthStart]);
   const hasLogs = Object.keys(weightLogs).length > 0;
   const weightLogsRef = useRef(weightLogs);
-  weightLogsRef.current = weightLogs;
+  useLayoutEffect(() => {
+    weightLogsRef.current = weightLogs;
+  });
 
   const resolveFallbackKg = useCallback(
     (logs: FastingWeightLogs) => {

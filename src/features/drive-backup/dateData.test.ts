@@ -159,7 +159,7 @@ it('rejects invalid note tasks and duplicate note IDs before restoring', () => {
 });
 
 it('restores calendar highlights across months and keeps hidden plans hidden', () => {
-  const { readPlans, plansOnDate, rangePlansKey } = require('../../pages/day-plan/model/calendarRangePlans');
+  const { readPlans, plansOnDate, rangePlansKey } = jest.requireActual('../../pages/day-plan/model/calendarRangePlans');
   const visible = { id: 'one', name: 'file:///literal', start: '2026-11-29', end: '2026-12-02', color: '#E6E0F6', visibleOnCalendar: true };
   const hidden = { ...visible, id: 'two', color: '#E4B3AD', visibleOnCalendar: false };
   storage.setJson(rangePlansKey, [visible, hidden]);

@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { PencilCheckbox } from '@shared/ui/pencil-checkbox';
 import { PaperActionIcon } from '@shared/ui/paper-action-icon';
 import * as Clipboard from 'expo-clipboard';
@@ -58,8 +59,8 @@ type Props = {
 
 function TourChecklistTapNudge({ color }: { color: string }) {
   const { t } = useTranslation();
-  const bounce = useRef(new Animated.Value(0)).current;
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [bounce] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const bounceLoop = Animated.loop(
@@ -199,7 +200,7 @@ export function PriorityBagRowAccordionPanel({
   const [summaryDraft, setSummaryDraft] = useState('');
   const [revision, setRevision] = useState(0);
   const [tourTipStep, setTourTipStep] = useState<number | null>(null);
-  const [tourTipTaskId, setTourTipTaskId] = useState<string | null>(null);
+  const [, setTourTipTaskId] = useState<string | null>(null);
   const goalKey = asGoalDetailCategoryKey(categoryKey);
   const summaryPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSummaryCommitRef = useRef<(() => void) | null>(null);
@@ -227,9 +228,9 @@ export function PriorityBagRowAccordionPanel({
     return readRoutineSummaryFromConfig(rawConfig);
   }, [checklistTemplate, rawConfig]);
 
-  useEffect(() => {
+  useDraftReset([summaryText], () => {
     setSummaryDraft(summaryText);
-  }, [summaryText]);
+  });
 
   useEffect(() => {
     return () => {
@@ -272,7 +273,7 @@ export function PriorityBagRowAccordionPanel({
   const showTourTapNudge =
     isWeekTour && tourTipStep == null && firstUndoneTourIndex >= 0;
 
-  const nudgePulse = useRef(new Animated.Value(1)).current;
+  const [nudgePulse] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (!showTourTapNudge) {
       nudgePulse.setValue(1);

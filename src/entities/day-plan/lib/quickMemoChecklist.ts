@@ -64,7 +64,7 @@ export function createEmptyQuickMemoLine(): QuickMemoChecklistLine {
 /** 블록 title에서 LA용 체크 행만 추출 */
 export function checklistRowsFromQuickMemoTitle(
   title: string,
-): Array<{ id: string; text: string; checked: boolean }> {
+): { id: string; text: string; checked: boolean }[] {
   return parseQuickMemoChecklist(title)
     .filter((line) => line.text.trim().length > 0)
     .map((line, index) => ({

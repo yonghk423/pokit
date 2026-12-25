@@ -2,7 +2,7 @@ import { ThemedTextInput } from '@shared/ui/themed-text-input';
 import { ThemedText as Text } from '@shared/ui/themed-text';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -171,7 +171,9 @@ export function WaterSettings({
     summary,
   ]);
 
-  draftPayloadRef.current = buildDraftPayload();
+  useLayoutEffect(() => {
+    draftPayloadRef.current = buildDraftPayload();
+  });
 
   const persistCatalogAppearanceNow = useCallback(
     (cosmetic: Partial<Pick<WaterDetailDataConfig, 'displayName' | 'summary'>>) => {

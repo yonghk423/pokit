@@ -30,6 +30,8 @@ import {
   normalizeReminderScheduleItems,
   type ReminderScheduleItem,
 } from './reminderSchedule';
+import { normalizeRoutineDisplayName } from './routineDisplayName';
+import { normalizeRoutineSummary } from './routineSummary';
 
 export {
   COUNTER_ACTIVITY_PRESETS,
@@ -57,8 +59,6 @@ export {
   type ReminderScheduleItem,
   type ReminderSchedulePreset,
 } from './reminderSchedule';
-import { normalizeRoutineDisplayName } from './routineDisplayName';
-import { normalizeRoutineSummary } from './routineSummary';
 
 function asObj(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};

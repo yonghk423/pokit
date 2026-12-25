@@ -1,6 +1,4 @@
-jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => false, useSubscriptionStore: (select: () => boolean) => select() }));
 import { HeroPolaroidEditor } from './HeroPolaroidEditor';
-jest.mock('./HeroPolaroidEditor', () => ({ HeroPolaroidEditor: 'PolaroidEditor' }));
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Alert } from 'react-native';
@@ -8,6 +6,8 @@ import * as media from 'expo-media-library/legacy';
 import * as sharing from 'expo-sharing';
 import { HeroImageActions } from './HeroImageActions';
 import { HeroPolaroidExport } from './HeroPolaroidExport';
+jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => false, useSubscriptionStore: (select: () => boolean) => select() }));
+jest.mock('./HeroPolaroidEditor', () => ({ HeroPolaroidEditor: 'PolaroidEditor' }));
 jest.mock('./HeroPolaroidExport', () => ({ ...jest.requireActual('./HeroPolaroidExport'), HeroPolaroidExport: jest.fn(({ onComplete }: { onComplete: (uri: string) => void }) => { jest.requireActual('react').useEffect(() => { onComplete('file:///polaroid.png'); }, [onComplete]); return null; }) }));
 jest.mock('react-native-view-shot', () => ({ releaseCapture: jest.fn() }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));
@@ -74,7 +74,7 @@ it('saves and shares a bundled illustration without any written title or AI resu
   await openEditor();
   await act(async () => { void save(); });
   expect(media.saveToLibraryAsync).toHaveBeenCalledWith('file:///polaroid.png');
-  const fs = require('expo-file-system/legacy');
+  const fs = jest.requireMock('expo-file-system/legacy');
   expect(fs.deleteAsync).toHaveBeenCalledWith('file:///export.png', { idempotent: true });
 });
 

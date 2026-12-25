@@ -1,6 +1,6 @@
 import { proDiaryCatalog } from '../model/proDiaryCatalog';
 import { useDiaryTheme } from '../model/diaryTheme';
-import { useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
 import { HERO_CAMERA_IMAGES, useHeroCameraStyle, type HeroCameraStyle } from '../model/heroCameraStyle';
 
@@ -56,7 +56,7 @@ const themedLamps: Record<string, { x: number; y: number }> = {
 export function HeroCameraPrintLight({ width, height, testID }: { width: number; height: number; testID?: string }) {
   const theme = useDiaryTheme('camera');
   const camera = useHeroCameraStyle();
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 0.25, duration: 160, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),

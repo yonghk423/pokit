@@ -1,3 +1,5 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { ComicRhythmTimeLayout } from './HeroMateTimeLayout';
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: jest.requireActual('react-native').View,
   GestureDetector: ({ children }: { children: unknown }) => children,
@@ -18,8 +20,6 @@ jest.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (fn: () => unknown) => fn(),
   runOnJS: (fn: unknown) => fn,
 }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { ComicRhythmTimeLayout } from './HeroMateTimeLayout';
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker', () => ({ NativeHhmmWheelPicker: jest.requireActual('react-native').View }));
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').Modal }));
@@ -32,7 +32,7 @@ it('edits the existing time window from compact controls and retains the primary
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<ComicRhythmTimeLayout start="07:00" end="23:00" nextDay={false} onChange={onChange} endDateControls={null} primaryLabel="Start my day" onPrimary={onPrimary} />); });
   const circularContent = tree.root.findByProps({ testID: 'rhythm-circle-content' });
-  const circleStyle = require('react-native').StyleSheet.flatten(circularContent.props.style);
+  const circleStyle = jest.requireActual('react-native').StyleSheet.flatten(circularContent.props.style);
   expect(circleStyle.overflow).toBe('hidden');
   expect(circleStyle.width).toBe(circleStyle.height);
   expect(circleStyle.borderRadius).toBeCloseTo(circleStyle.width / 2);

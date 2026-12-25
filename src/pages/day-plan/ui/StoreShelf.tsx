@@ -1,4 +1,4 @@
-import { Children, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 export function StoreShelfRows({ children, columns = 3, gap = 12 }: { children: ReactNode; columns?: number; gap?: number }) {
@@ -14,7 +14,7 @@ export function StoreShelfRows({ children, columns = 3, gap = 12 }: { children: 
 // across calendar switches, but release them when leaving the calendar section.
 export function CalendarShelf({ active, children }: { active: boolean; children: ReactNode }) {
   const [visited, setVisited] = useState(active);
-  useLayoutEffect(() => { if (active) setVisited(true); }, [active]);
+  if (active && !visited) setVisited(true);
   if (!active && !visited) return null;
   return <ScrollView testID={active ? 'store-product-list' : undefined}
     style={{ flex: 1, display: active ? 'flex' : 'none' }}

@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -91,13 +92,13 @@ export function SpineBlockEditSheet({
   const [endsNextCalendarDay, setEndsNextCalendarDay] = useState(false);
   const timePanelRef = useRef<CatalogRowSpineTimePanelHandle>(null);
 
-  useEffect(() => {
+  useDraftReset([visible, draft], () => {
     if (!visible || !draft) return;
     setCategoryKey(draft.categoryKey);
     setStartMinutes(draft.startMinutes);
     setEndMinutes(draft.endMinutes);
     setEndsNextCalendarDay(Boolean(draft.endsNextCalendarDay));
-  }, [visible, draft]);
+  });
 
   const handleScheduleChange = useCallback((start: number, end: number, endsNext: boolean) => {
     let nextEnd = end;
@@ -153,6 +154,8 @@ export function SpineBlockEditSheet({
     priorityEnd,
     priorityStart,
     startMinutes,
+    locale,
+    t,
   ]);
 
   if (!draft) return null;

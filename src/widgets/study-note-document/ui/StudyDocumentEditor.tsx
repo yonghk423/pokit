@@ -1,10 +1,11 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { SketchNewPageIcon } from './SketchNewPageIcon';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffectEvent, useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import {
   Animated,
   InputAccessoryView,
@@ -304,9 +305,13 @@ function BlockText({
   const backspaceLockRef = useRef(0);
   const localInputRef = useRef<TextInput | null>(null);
   const onEnterKeyRef = useRef(onEnterKey);
-  onEnterKeyRef.current = onEnterKey;
+  useLayoutEffect(() => {
+    onEnterKeyRef.current = onEnterKey;
+  });
   const onBackspaceAtStartRef = useRef(onBackspaceAtStart);
-  onBackspaceAtStartRef.current = onBackspaceAtStart;
+  useLayoutEffect(() => {
+    onBackspaceAtStartRef.current = onBackspaceAtStart;
+  });
   const [isFocused, setIsFocused] = useState(false);
   const [draftText, setDraftText] = useState(block.text);
   const [contentHeight, setContentHeight] = useState(0);
@@ -321,18 +326,19 @@ function BlockText({
     [inputRef],
   );
 
-  useEffect(() => {
+  useDraftReset([block.id, contentRevision], () => { setDraftText(block.text); setContentHeight(0); }, { onMount: false });
+  // Reset the input on a structural edit, while normal typing stays local.
+  const resetInput = useEffectEvent(() => {
     draftTextRef.current = block.text;
-    setDraftText(block.text);
     committedTextRef.current = block.text;
-    setContentHeight(0);
-  }, [block.id, contentRevision]);
+  });
+  useEffect(() => { resetInput(); }, [block.id, contentRevision]);
 
+  useDraftReset([block.id, block.text, isFocused], () => { if (!isFocused) setDraftText(block.text); }, { onMount: false });
   useEffect(() => {
     committedTextRef.current = block.text;
     if (!isFocused) {
       draftTextRef.current = block.text;
-      setDraftText(block.text);
     }
   }, [block.id, block.text, isFocused]);
 
@@ -356,17 +362,6 @@ function BlockText({
   const useBackspaceSentinel = Boolean(onBackspaceAtStart) && isEmpty && !isFocused;
   const displayValue = useBackspaceSentinel ? EMPTY_BACKSPACE_SENTINEL : effectiveText;
 
-  const commitDraft = useCallback(
-    (text: string) => {
-      draftTextRef.current = text;
-      setDraftText(text);
-      if (text !== committedTextRef.current) {
-        committedTextRef.current = text;
-        onChangeText(text);
-      }
-    },
-    [onChangeText],
-  );
 
   const triggerBackspaceAtStart = useCallback(() => {
     if (!onBackspaceAtStartRef.current) return;
@@ -998,7 +993,7 @@ export function StudyDocumentEditor({
   const [linkDraft, setLinkDraft] = useState('');
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const [historyTick, setHistoryTick] = useState(0);
+  const [{ canUndo, canRedo }, setHistoryAvailability] = useState({ canUndo: false, canRedo: false });
   const [contentRevision, setContentRevision] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -1027,14 +1022,14 @@ export function StudyDocumentEditor({
   const scrollViewportLayoutHeightRef = useRef(0);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const drawerWidth = Math.min(DRAWER_MAX_WIDTH, Math.round(windowWidth * DRAWER_WIDTH_RATIO));
-  const drawerSlideX = useRef(new Animated.Value(-drawerWidth)).current;
-  const drawerBackdropOpacity = useRef(new Animated.Value(0)).current;
+  const [drawerSlideX] = useState(() => new Animated.Value(-drawerWidth));
+  const [drawerBackdropOpacity] = useState(() => new Animated.Value(0));
   const documentRef = useRef(document);
-  documentRef.current = document;
-  activeBlockIdRef.current = activeBlockId;
+  useLayoutEffect(() => {
+    documentRef.current = document;
+    activeBlockIdRef.current = activeBlockId;
+  });
 
-  const canUndo = historyTick >= 0 && undoStack.current.length > 0;
-  const canRedo = historyTick >= 0 && redoStack.current.length > 0;
 
   const resolvePendingMarks = useCallback((): WorkStudyBlockMarks | undefined => {
     return normalizeBlockMarks(pendingMarksRef.current);
@@ -1072,7 +1067,7 @@ export function StudyDocumentEditor({
   );
 
   const retainEditorKeyboardFocus = useCallback(
-    (options?: { retries?: number }) => {
+    function focusEditor(options?: { retries?: number }) {
       const retries = options?.retries ?? 0;
       const gen = retainFocusGenRef.current;
       const blockId = activeBlockIdRef.current ?? pendingFocusBlockIdRef.current;
@@ -1082,7 +1077,7 @@ export function StudyDocumentEditor({
         if (retries > 0) {
           requestAnimationFrame(() => {
             if (retainFocusGenRef.current !== gen) return;
-            retainEditorKeyboardFocus({ retries: retries - 1 });
+            focusEditor({ retries: retries - 1 });
           });
         }
         return;
@@ -1095,14 +1090,16 @@ export function StudyDocumentEditor({
       if (retries > 0) {
         requestAnimationFrame(() => {
           if (retainFocusGenRef.current !== gen) return;
-          retainEditorKeyboardFocus({ retries: retries - 1 });
+          focusEditor({ retries: retries - 1 });
         });
       }
     },
     [applyInputSelection],
   );
   const retainEditorKeyboardFocusRef = useRef(retainEditorKeyboardFocus);
-  retainEditorKeyboardFocusRef.current = retainEditorKeyboardFocus;
+  useLayoutEffect(() => {
+    retainEditorKeyboardFocusRef.current = retainEditorKeyboardFocus;
+  });
 
   const beginToolbarInteraction = useCallback(() => {
     toolbarInteractionRef.current = true;
@@ -1158,7 +1155,9 @@ export function StudyDocumentEditor({
   );
 
   const scrollActiveBlockIntoViewRef = useRef(scrollActiveBlockIntoView);
-  scrollActiveBlockIntoViewRef.current = scrollActiveBlockIntoView;
+  useLayoutEffect(() => {
+    scrollActiveBlockIntoViewRef.current = scrollActiveBlockIntoView;
+  });
 
   const registerBlockLayout = useCallback(
     (blockId: string, y: number) => {
@@ -1205,7 +1204,7 @@ export function StudyDocumentEditor({
       cloneDocument(documentRef.current),
     ];
     redoStack.current = [];
-    setHistoryTick((n) => n + 1);
+    setHistoryAvailability({ canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0 });
   }, []);
 
   const armTextEditHistory = useCallback(() => {
@@ -1234,7 +1233,7 @@ export function StudyDocumentEditor({
   );
 
   const activePage = getWorkStudyActivePage(document);
-  const activeBlocks = activePage?.blocks ?? [];
+  const activeBlocks = useMemo(() => activePage?.blocks ?? [], [activePage?.blocks]);
   const tailFixKeyRef = useRef('');
 
   useLayoutEffect(() => {
@@ -1402,7 +1401,7 @@ export function StudyDocumentEditor({
         cloneDocument(setWorkStudyActivePageBlocks(withPage, flushedBlocks)),
       ];
       redoStack.current = [];
-      setHistoryTick((n) => n + 1);
+      setHistoryAvailability({ canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0 });
       replaceActiveBlocks(nextBlocks);
     },
     [clearTextEditSession, ensurePageDocument, replaceActiveBlocks],
@@ -1490,31 +1489,6 @@ export function StudyDocumentEditor({
     [],
   );
 
-  const insertBlockAfter = useCallback(
-    (
-      afterBlockId: string,
-      kind: WorkStudyDocBlock['kind'],
-      marks?: WorkStudyBlockMarks,
-    ) => {
-      const index = activeBlocks.findIndex((b) => b.id === afterBlockId);
-      if (index < 0) return;
-      const source = activeBlocks[index]!;
-      const block = createWorkStudyDocBlock(kind);
-      // 다음 줄로 이어갈 때 링크는 복제하지 않는다
-      const resolvedMarks = marksForContinuedBlock(
-        normalizeBlockMarks(marks ?? source.marks ?? resolvePendingMarks()),
-      );
-      if (resolvedMarks) block.marks = resolvedMarks;
-      if (kind === 'checklist') block.checked = false;
-      const next = [...activeBlocks];
-      next.splice(index + 1, 0, block);
-      commitStructuralChange(next);
-      if (isListBlockKind(kind)) setActiveListKind(kind);
-      pendingFocusBlockIdRef.current = block.id;
-      setActiveBlockId(block.id);
-    },
-    [activeBlocks, commitStructuralChange, resolvePendingMarks],
-  );
 
   const continueParagraph = useCallback(
     (blockId: string, textOverride?: string) => {
@@ -1785,7 +1759,7 @@ export function StudyDocumentEditor({
         }
       }
     },
-    [activeBlocks, pushHistory, replaceActiveBlocks, transferFocusToBlock],
+    [activeBlocks, pushHistory, replaceActiveBlocks, transferFocusToBlock, t],
   );
 
   const pickImageUri = useCallback(async (): Promise<string | null> => {
@@ -1816,7 +1790,7 @@ export function StudyDocumentEditor({
 
     Alert.alert(t('studyNote.photoLoadFailedTitle'), t('studyNote.photoLoadFailedMessage'));
     return null;
-  }, []);
+  }, [t]);
 
   const pickImageForBlock = useCallback(
     async (blockId: string) => {
@@ -1828,7 +1802,7 @@ export function StudyDocumentEditor({
         cloneDocument(documentRef.current),
       ];
       redoStack.current = [];
-      setHistoryTick((n) => n + 1);
+      setHistoryAvailability({ canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0 });
       onChangeDocument((prev) => {
         const withPage = prev.pages.length > 0 ? prev : ensurePageDocument(prev);
         const page = getWorkStudyActivePage(withPage);
@@ -1944,7 +1918,7 @@ export function StudyDocumentEditor({
         },
       },
     ]);
-  }, [activeBlocks.length, pushHistory, replaceActiveBlocks]);
+  }, [activeBlocks.length, pushHistory, replaceActiveBlocks, t]);
 
   const selectPage = useCallback(
     (pageId: string) => {
@@ -2358,7 +2332,7 @@ export function StudyDocumentEditor({
     if (!opened) {
       Alert.alert(t('studyNote.openLinkFailedTitle'), t('studyNote.openLinkFailedMessage'));
     }
-  }, []);
+  }, [t]);
 
   const dismissEditorKeyboard = useCallback(() => {
     const cleanupEmptyFocusedListBlock = () => {
@@ -2424,7 +2398,7 @@ export function StudyDocumentEditor({
             clearTextEditSession();
             redoStack.current.push(cloneDocument(documentRef.current));
             replaceDocument(prev);
-            setHistoryTick((n) => n + 1);
+            setHistoryAvailability({ canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0 });
             setContentRevision((n) => n + 1);
           }
           break;
@@ -2435,7 +2409,7 @@ export function StudyDocumentEditor({
             clearTextEditSession();
             undoStack.current.push(cloneDocument(documentRef.current));
             replaceDocument(next);
-            setHistoryTick((n) => n + 1);
+            setHistoryAvailability({ canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0 });
             setContentRevision((n) => n + 1);
           }
           break;
@@ -2508,18 +2482,14 @@ export function StudyDocumentEditor({
       }
     },
     [
-      activeBlockId,
-      activeBlocks,
       beginToolbarInteraction,
       clearTextEditSession,
       commitStructuralChange,
       dismissEditorKeyboard,
       endToolbarInteraction,
       ensurePageDocument,
-      insertBlock,
       insertEdgeParagraph,
       keyboardInset,
-      keyboardToolbarMode,
       openColorPicker,
       openLinkEditor,
       pickAndInsertImageBlock,

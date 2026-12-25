@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useTranslation } from '@shared/lib/i18n';
@@ -24,7 +24,7 @@ function TimeColumn({ label, values, selected, onSelect, rowHeight, ink, selecte
   const lastIndex = useRef(selected);
   const middle = wrap ? values.length : 0;
   const rows = wrap ? [...values, ...values, ...values] : values;
-  const initialOffset = useRef({ x: 0, y: (middle + selected) * rowHeight });
+  const [initialOffset] = useState({ x: 0, y: (middle + selected) * rowHeight });
   const moveTo = (index: number) => {
     if (index === lastIndex.current) return;
     lastIndex.current = index;
@@ -41,7 +41,7 @@ function TimeColumn({ label, values, selected, onSelect, rowHeight, ink, selecte
       if (wrap) select((next + values.length) % values.length);
       else if (next >= 0 && next < values.length) select(next);
     }}>
-    <ScrollView ref={scroll} style={{ height: rowHeight * 5 }} contentOffset={initialOffset.current}
+    <ScrollView ref={scroll} style={{ height: rowHeight * 5 }} contentOffset={initialOffset}
       contentContainerStyle={{ paddingVertical: rowHeight * 2 }}
       showsVerticalScrollIndicator={false} snapToInterval={rowHeight} decelerationRate="fast"
       bounces={false} overScrollMode="never" nestedScrollEnabled contentInsetAdjustmentBehavior="never"

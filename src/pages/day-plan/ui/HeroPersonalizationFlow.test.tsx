@@ -1,3 +1,4 @@
+// Exercise the archived multi-scene flow independently of the reduced store catalog.
 import { HeroSavedPhotos } from './HeroSavedPhotos';
 import { AppAlert } from '@shared/lib/app-alert';
 import { HeroPhotoPreview } from './HeroPhotoPreview';
@@ -7,6 +8,11 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { HeroPersonalizationFlow } from './HeroPersonalizationFlow';
 import { HeroPhotoSource } from './HeroPhotoSource';
 import { ComicGalleryCard } from './HeroGalleryCard';
+jest.mock('../lib/heroCharacters', () => ({
+  ...jest.requireActual('../lib/heroCharacters'),
+  SELECTABLE_COMIC_CHARACTERS: [{ ...jest.requireActual('../lib/heroCharacters').COMIC_CHARACTERS[0],
+    scenes: jest.requireActual('../lib/heroSceneImages').COMIC_SCENES.filter((scene: { id: string }) => /^\d+-/.test(scene.id)) }],
+}));
 jest.mock('../lib/heroAiClient', () => ({ ...jest.requireActual('../lib/heroAiClient'), getHeroAiRemaining: jest.fn().mockRejectedValue(new Error('offline')), resumeHeroAiJob: jest.fn(), generateHeroImages: jest.fn() }));
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));

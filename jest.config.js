@@ -1,7 +1,23 @@
+const expoPreset = require('jest-expo/jest-preset');
+const sourcePattern = '\\.[jt]sx?$';
+const [transformer, babelOptions] = expoPreset.transform[sourcePattern];
+
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  // RevenueCat ships untranspiled exports alongside its React Native SDK.
+  transformIgnorePatterns: expoPreset.transformIgnorePatterns.map(pattern =>
+    pattern.replace('(?!(.pnpm|', '(?!(@revenuecat/|.pnpm|'),
+  ),
+  // Let Jest resolve lazy native imports through its existing module mocks.
+  transform: {
+    ...expoPreset.transform,
+    [sourcePattern]: [transformer, {
+      ...babelOptions,
+      plugins: [...(babelOptions.plugins ?? []), require.resolve('@babel/plugin-transform-dynamic-import')],
+    }],
+  },
   watchman: false,
   testMatch: ['**/*.test.ts', '**/*.test.tsx'],
   testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],

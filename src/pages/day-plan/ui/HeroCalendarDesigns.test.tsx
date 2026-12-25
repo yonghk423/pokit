@@ -1,4 +1,9 @@
 import { StyleSheet, View } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { CalendarPaper, HeroCalendarDesigns, calendarPaperDays } from './HeroCalendarDesigns';
+import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
+import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('../lib/illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn() }));
 jest.mock('@features/subscriptions', () => ({
@@ -6,11 +11,6 @@ jest.mock('@features/subscriptions', () => ({
   selectCanTestProStoreItems: jest.fn(() => false),
 }));
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { CalendarPaper, HeroCalendarDesigns, calendarPaperDays } from './HeroCalendarDesigns';
-import { FreePhotoCalendarPaper } from './FreePhotoCalendarPaper';
-import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
-import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ useSubscriptionStore: () => false, selectIsPro: () => false }));
 jest.mock('../lib/storeArtwork', () => ({ useStoreArtwork: () => ({ artwork: { board: 1 } }) }));
@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 it('defaults to the basic cream calendar without a saved choice and respects a saved kitten calendar', () => {
-  const { applyHeroCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign');
+  const { applyHeroCalendarDesign, readHeroCalendarDesign } = jest.requireActual('../model/heroCalendarDesign');
   expect(readHeroCalendarDesign()).toBe('basic-cream');
   applyHeroCalendarDesign('cream-kitten');
   expect(readHeroCalendarDesign()).toBe('cream-kitten');
@@ -213,12 +213,12 @@ it('offers a weather calendar and persists it across reads', () => {
   const card = tree.root.findByProps({ accessibilityLabel: 'Weather Calendar, 무료 · 적용하기, 현재 날씨와 날짜를 함께 보는 달력' });
   act(() => { void card.props.onPress(); });
   expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:calendar-design', 'weather');
-  expect(require('../model/heroCalendarDesign').readHeroCalendarDesign()).toBe('weather');
+  expect(jest.requireActual('../model/heroCalendarDesign').readHeroCalendarDesign()).toBe('weather');
   act(() => tree.unmount());
 });
 
 it('loads current weather only on the applied weather calendar', () => {
-  const { WeatherSummary } = require('./WeatherSummary');
+  const { WeatherSummary } = jest.requireMock('./WeatherSummary');
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<CalendarPaper design="weather" month={new Date(2026, 10, 1)} today={new Date(2026, 10, 13)} diaries={[]} onSelectDate={jest.fn()} />); });
   expect(tree.root.findAllByType(WeatherSummary)).toHaveLength(1);
@@ -230,14 +230,14 @@ it('loads current weather only on the applied weather calendar', () => {
 
 // The sync layer removes artwork URIs when the calendar layout hides photos.
 it.each(['bold', 'grid', 'photo', 'clipboard', 'weather'] as const)('keeps hidden photo records in both %s widget sizes', design => {
-  const { HeroCalendarPhoto } = require('./HeroCalendarPhoto');
+  const { HeroCalendarPhoto } = jest.requireActual('./HeroCalendarPhoto');
   const diaries = [{ id: 'photo-day', date: '2026-11-09', createdAt: 1, scenes: [{ id: 'photo' }] }] as any;
   for (const widgetSize of ['small', 'large'] as const) {
     let tree!: ReactTestRenderer;
     act(() => { tree = create(<CalendarPaper design={design} widgetSize={widgetSize} layoutWidth={330} layoutHeight={widgetSize === 'small' ? 330 : 346} month={new Date(2026, 10, 1)} today={new Date(2026, 10, 9)} diaries={diaries} eventDates={['2026-11-09']} />); });
     expect(tree.root.findAllByType(HeroCalendarPhoto)).toHaveLength(0);
     if (design === 'clipboard') {
-      const { HeroClipboardCalendar } = require('./HeroClipboardCalendar');
+      const { HeroClipboardCalendar } = jest.requireActual('./HeroClipboardCalendar');
       const calendar = tree.root.findByType(HeroClipboardCalendar);
       expect(calendar.props.photos).toEqual({});
       expect(calendar.props.recordDates).toContain('2026-11-09');
@@ -261,7 +261,7 @@ it('uses the selected monthly cover in Photo Paper and leaves an unselected mont
 });
 
 it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻한 겨울 너와']])('keeps %s exclusive to Pro and the default calendar free', async (id, title) => {
-  const { isProCalendarDesign, readHeroCalendarDesign } = require('../model/heroCalendarDesign');
+  const { isProCalendarDesign, readHeroCalendarDesign } = jest.requireActual('../model/heroCalendarDesign');
   expect(isProCalendarDesign(id)).toBe(true);
   expect(isProCalendarDesign('basic-cream')).toBe(false);
   let tree!: ReactTestRenderer;
@@ -271,15 +271,15 @@ it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻�
   const item = tree.root.findByProps({ testID: 'calendar-store-item-' + id });
   expect(item.props.accessibilityLabel).toContain(title + ', Pro');
   await act(async () => { await item.props.onPress(); });
-  expect(require('../lib/illustrationCalendarAssets').downloadIllustrationCalendarAssets).not.toHaveBeenCalled();
+  expect(jest.requireMock('../lib/illustrationCalendarAssets').downloadIllustrationCalendarAssets).not.toHaveBeenCalled();
   expect(readHeroCalendarDesign()).toBe('basic-cream');
   act(() => tree.unmount());
 });
 
 it.each(['daylight-cafe', 'daylight-cafe-winter'])('applies %s from the Pro store using the illustration file alone', async id => {
-  const { useSubscriptionStore, selectCanTestProStoreItems } = require('@features/subscriptions');
-  const { downloadIllustrationCalendarAssets } = require('../lib/illustrationCalendarAssets');
-  const { installDiaryItem, installPaper } = require('../lib/calendarStoreDownload');
+  const { useSubscriptionStore, selectCanTestProStoreItems } = jest.requireMock('@features/subscriptions');
+  const { downloadIllustrationCalendarAssets } = jest.requireMock('../lib/illustrationCalendarAssets');
+  const { installDiaryItem, installPaper } = jest.requireMock('../lib/calendarStoreDownload');
   useSubscriptionStore.mockReturnValue(true);
   selectCanTestProStoreItems.mockReturnValue(true);
   jest.clearAllMocks();

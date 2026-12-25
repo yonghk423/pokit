@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { formatDateKeyCompact, formatHhmmClock } from '@shared/lib/i18n';
-import { useTranslation } from '@shared/lib/i18n';
+import { formatDateKeyCompact, formatHhmmClock, useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 
 import {

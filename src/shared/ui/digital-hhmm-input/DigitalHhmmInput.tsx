@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import * as Haptics from 'expo-haptics';
-import {
+import { useLayoutEffect,
   forwardRef,
-  useEffect,
+
   useImperativeHandle,
   useMemo,
   useRef,
@@ -278,12 +279,14 @@ export const DigitalHhmmInput = forwardRef<DigitalHhmmInputHandle, DigitalHhmmIn
     const [draftTotal, setDraftTotal] = useState<number>(synced);
     const draftTotalRef = useRef(draftTotal);
     const onChangeRef = useRef(onChangeHhmm);
-    draftTotalRef.current = draftTotal;
-    onChangeRef.current = onChangeHhmm;
+    useLayoutEffect(() => {
+      draftTotalRef.current = draftTotal;
+      onChangeRef.current = onChangeHhmm;
+    });
 
-    useEffect(() => {
+    useDraftReset([synced], () => {
       setDraftTotal(synced);
-    }, [synced]);
+    }, { onMount: false });
 
     const prefix = accessibilityLabelPrefix?.trim() || t('common.time');
     const display = useMemo(() => draftsFromValue(formatHhmm(draftTotal)), [draftTotal]);

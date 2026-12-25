@@ -44,7 +44,7 @@ describe('importStoryAsRoutine', () => {
     const saved = loadGoalDetailCategoryConfig(second.categoryKey) as {
       displayName?: string;
       summary?: string;
-      checklist?: Array<{ text?: string }>;
+      checklist?: { text?: string }[];
       icon?: string;
       accentColor?: string;
     } | null;

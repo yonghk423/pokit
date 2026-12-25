@@ -23,7 +23,6 @@ import { WeatherSummary, getCalendarWeatherReport } from './WeatherSummary';
 import { weatherCalendarLayout } from '../lib/weatherCalendarLayout';
 import { WeatherCalendarHeader } from './WeatherCalendarHeader';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
-import { useCalendarWidgetImageReady } from '../model/calendarWidgetRenderReady';
 import { HeroClipboardCalendar } from './HeroClipboardCalendar';
 import { HeroPolaroidSurface, HeroPhotoEmulsion } from './HeroPolaroidSurface';
 import { resolveHeroArtworkUri } from '../lib/heroArtworkUri';
@@ -40,7 +39,7 @@ import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 export const CALENDAR_DESIGNS = [
   { id: 'basic-cream', get name() { return t('calendar.basicCream.name'); }, get description() { return t('calendar.basicCream.description'); } },
   { id: 'daylight-cafe', name: 'Daylight Café' },
-  { id: WINTER_CAFE, name: WINTER_CAFE_TITLE },
+  { id: WINTER_CAFE, get name() { return translateUiText(WINTER_CAFE_TITLE); } },
   ...colorCalendars,
   ...PHOTO_CALENDARS,
   { id: 'clipboard', name: 'Blue Clipboard', description: translateUiText("주황 보드와 파란 클립의 달력") },
@@ -57,7 +56,6 @@ export { calendarPaperDays } from '../lib/heroCalendar';
 export function CalendarPaper({ agendaControl, renderRange, viewportHeight, paperCenterProgress, widgetSize, selectedPreview = false, eventDates = [], design, month, today, diaries, onSelectDate, miniature = false, previewSavedCover = false, layoutHeight, layoutWidth, wallpaper = false, hideMonthHeading = false, onPreviousMonth, onNextMonth }: {
   agendaControl?: CalendarAgendaControl; renderRange?: RenderCalendarRange; viewportHeight?: number; paperCenterProgress?: Animated.AnimatedInterpolation<number>; widgetSize?: 'small' | 'large'; selectedPreview?: boolean; eventDates?: string[]; previewSavedCover?: boolean; wallpaper?: boolean; hideMonthHeading?: boolean; onPreviousMonth?: () => void; onNextMonth?: () => void; layoutHeight?: number; layoutWidth?: number; design: Design; month: Date; today: Date; diaries: ComicDiary[]; onSelectDate?: (date: string) => void; miniature?: boolean;
 }) {
-  const widgetImageReady = useCalendarWidgetImageReady();
   const [measuredWidth, setWidth] = useState(miniature ? 100 : 330);
   const frameWidth = layoutWidth ?? measuredWidth;
   const palette = colorCalendar(design);
@@ -87,7 +85,7 @@ export function CalendarPaper({ agendaControl, renderRange, viewportHeight, pape
     if (picking.current || miniature) return;
     picking.current = true; setBusy(true);
     try {
-      const picker = require('expo-image-picker') as typeof import('expo-image-picker');
+      const picker = await import('expo-image-picker');
       const result = await picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1, presentationStyle: picker.UIImagePickerPresentationStyle.FULL_SCREEN });
       const asset = result.assets?.[0];
       if (!result.canceled && asset) await saveHeroCalendarCover(monthKey, asset.uri, asset.fileName);

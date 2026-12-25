@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('@shared/lib/hooks/use-color-scheme', () => ({ useColorScheme: () => 'light' }));
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@shared/ui/app-modal', () => ({ AppModal: (props: { children?: unknown }) => require('react').createElement(jest.requireActual('react-native').View, props) }));
+jest.mock('@shared/ui/app-modal', () => ({ AppModal: (props: { children?: unknown }) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, props) }));
 jest.mock('@shared/ui/handdrawn-frame', () => ({ HanddrawnFrame: () => null }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));
 jest.mock('./AnnouncementHomeNudge', () => ({ AnnouncementHomeNudge: () => null }));

@@ -1,7 +1,8 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatHhmmClock, useTranslation } from '@shared/lib/i18n';
@@ -69,10 +70,10 @@ export function ReminderTimePickerPill({
   );
 
   // 펼칠 때만 props → draft 동기화. 스크롤 중에는 부모가 바뀌지 않음.
-  useEffect(() => {
+  useDraftReset([expanded, hasValue, valueHhmm], () => {
     if (!expanded) return;
     setDraftHhmm(hasValue ? valueHhmm.trim() : DEFAULT_DRAFT);
-  }, [expanded, hasValue, valueHhmm]);
+  });
 
   const displayHhmm = expanded ? draftHhmm : valueHhmm;
   const showPlaceholder = !expanded && !hasValue;

@@ -56,7 +56,7 @@ describe('supportMailContent platform branches', () => {
     jest.doMock('expo-application', () => ({ nativeApplicationVersion: '1.1.8' }));
     jest.doMock('expo-constants', () => ({ expoConfig: { version: '1.1.8' } }));
 
-    const { getSupportMailBody } = require('./supportMailContent');
+    const { getSupportMailBody } = jest.requireActual('./supportMailContent');
     expect(getSupportMailBody()).toContain('기기: Google Pixel 8');
   });
 
@@ -74,7 +74,7 @@ describe('supportMailContent platform branches', () => {
     jest.doMock('expo-application', () => ({ nativeApplicationVersion: null }));
     jest.doMock('expo-constants', () => ({ expoConfig: { version: '1.1.8' } }));
 
-    const { getSupportMailBody } = require('./supportMailContent');
+    const { getSupportMailBody } = jest.requireActual('./supportMailContent');
     expect(getSupportMailBody()).toContain('기기: iPhone16,1');
     expect(getSupportMailBody()).toContain('App 버전: 1.1.8');
   });

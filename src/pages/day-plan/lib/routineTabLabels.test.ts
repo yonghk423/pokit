@@ -11,7 +11,7 @@ it('uses 을 after a batchim and 를 after an open syllable', () => {
 });
 
 it('notifies readers when a tab nickname is saved or cleared', () => {
-  const seen: Array<string | undefined> = [];
+  const seen: (string | undefined)[] = [];
   const stop = subscribeRoutineTabLabels(() => seen.push(readRoutineTabLabels().catalog));
   writeRoutineTabLabels({ catalog: '  도우미  ' });
   writeRoutineTabLabels({});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 import { useTranslation } from '@shared/lib/i18n';
@@ -19,7 +19,7 @@ type Props = {
 export function DayCycleEmojiMark({ size = 22, color }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     let cancelled = false;

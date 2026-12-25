@@ -1,10 +1,10 @@
+import { usePanResponder } from '@shared/lib/hooks/usePanResponder';
 import { scaleTypeSize, useAppFontSizeScale } from '@shared/lib/ui-font';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
 import {
   LayoutChangeEvent,
-  PanResponder,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -149,8 +149,10 @@ export function DayCycleDial({
   const onInteractionChangeRef = useRef(onInteractionChange);
   const draftFlushRafRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<DraftRange | null>(null);
-  onChangeRef.current = onChange;
-  onInteractionChangeRef.current = onInteractionChange;
+  useLayoutEffect(() => {
+    onChangeRef.current = onChange;
+    onInteractionChangeRef.current = onInteractionChange;
+  });
 
   /** 첫 페인트부터 최종 크기에 가깝게 — layout 전 300 폴백으로 커지는 점프 방지 */
   const estimatedContentW = Math.max(260, windowWidth - DIAL_CONTENT_INSET);
@@ -159,7 +161,9 @@ export function DayCycleDial({
   const [draft, setDraft] = useState<DraftRange | null>(null);
 
   const size = sizeProp ?? clampDialSize(layoutW);
-  sizeRef.current = size;
+  useLayoutEffect(() => {
+    sizeRef.current = size;
+  });
   const cx = size / 2;
   const cy = size / 2;
   // 바깥 라벨(0·24 + 날짜)이 사각 테두리에 잘리지 않도록 링을 안쪽으로
@@ -167,7 +171,9 @@ export function DayCycleDial({
   const outerR = size / 2 - labelInset;
   const innerR = outerR * 0.58;
   const ringMidR = (outerR + innerR) / 2;
-  ringMidRRef.current = ringMidR;
+  useLayoutEffect(() => {
+    ringMidRRef.current = ringMidR;
+  });
   const handleR = Math.max(10, size * 0.055);
   const labelR = outerR + labelInset * 0.42;
   const meridiemR = outerR + labelInset * 0.70;
@@ -209,26 +215,19 @@ export function DayCycleDial({
   const activityDuration = formatBalanceDuration(activitySpanMin, locale);
   const sleepDuration = formatBalanceDuration(sleepSpanMin, locale);
 
-  const cycleSegments = useMemo(
-    () => buildDayCycleSegments(startU, endU),
-    [endU, startU],
-  );
-  const segmentPaths = useMemo(
-    () =>
-      cycleSegments.map((seg) => ({
-        ...seg,
-        path: describeDonutSegment(cx, cy, outerR, innerR, seg.startDisplay, seg.endDisplay),
-        span: clockwiseSpanMinutes(seg.startDisplay, seg.endDisplay),
-        mid: polarToCartesian(
-          cx,
-          cy,
-          ringMidR,
-          (seg.startDisplay + clockwiseSpanMinutes(seg.startDisplay, seg.endDisplay) / 2) %
-          CYCLE_MINUTES,
-        ),
-      })),
-    [cx, cy, cycleSegments, innerR, outerR, ringMidR],
-  );
+  const cycleSegments = buildDayCycleSegments(startU, endU);
+  const segmentPaths = cycleSegments.map((seg) => ({
+    ...seg,
+    path: describeDonutSegment(cx, cy, outerR, innerR, seg.startDisplay, seg.endDisplay),
+    span: clockwiseSpanMinutes(seg.startDisplay, seg.endDisplay),
+    mid: polarToCartesian(
+      cx,
+      cy,
+      ringMidR,
+      (seg.startDisplay + clockwiseSpanMinutes(seg.startDisplay, seg.endDisplay) / 2) %
+      CYCLE_MINUTES,
+    ),
+  }));
 
   /** 둘째 해 — 시작과 같은 시계 시각의 다음날(48h 다이얼 맞은편). 활동이 길어도 숨기지 않음 */
   const displayWake = cycleDisplayMinutes(startU + DAY_MINUTES);
@@ -466,95 +465,97 @@ export function DayCycleDial({
   const isDialGestureTargetRef = useRef(isDialGestureTarget);
   const measureOriginSyncRef = useRef(measureOriginSync);
   const commitDragRef = useRef(commitDrag);
-  applyLocalPointRef.current = applyLocalPoint;
-  localFromEventRef.current = localFromEvent;
-  pickNearestHandleRef.current = pickNearestHandle;
-  isDialGestureTargetRef.current = isDialGestureTarget;
-  measureOriginSyncRef.current = measureOriginSync;
-  commitDragRef.current = commitDrag;
+  useLayoutEffect(() => {
+    applyLocalPointRef.current = applyLocalPoint;
+    localFromEventRef.current = localFromEvent;
+    pickNearestHandleRef.current = pickNearestHandle;
+    isDialGestureTargetRef.current = isDialGestureTarget;
+    measureOriginSyncRef.current = measureOriginSync;
+    commitDragRef.current = commitDrag;
+  });
 
   const finishGestureRef = useRef<(commit: boolean) => void>(() => undefined);
-  finishGestureRef.current = (commit: boolean) => {
-    const moved = dragMovedRef.current;
-    draggingRef.current = false;
-    lastHapticHourRef.current = null;
-    grantPtRef.current = null;
-    if (draftFlushRafRef.current != null) {
-      cancelAnimationFrame(draftFlushRafRef.current);
-      draftFlushRafRef.current = null;
-    }
-    if (commit && moved) {
-      commitDragRef.current();
-    } else {
-      setDraft(null);
-    }
-    dragMovedRef.current = false;
-    setActiveHandle(null);
-    onInteractionChangeRef.current?.(false);
-  };
+  useLayoutEffect(() => {
+    finishGestureRef.current = (commit: boolean) => {
+      const moved = dragMovedRef.current;
+      draggingRef.current = false;
+      lastHapticHourRef.current = null;
+      grantPtRef.current = null;
+      if (draftFlushRafRef.current != null) {
+        cancelAnimationFrame(draftFlushRafRef.current);
+        draftFlushRafRef.current = null;
+      }
+      if (commit && moved) {
+        commitDragRef.current();
+      } else {
+        setDraft(null);
+      }
+      dragMovedRef.current = false;
+      setActiveHandle(null);
+      onInteractionChangeRef.current?.(false);
+    };
+  });
 
   /** PanResponder는 마운트 시 1회만 — 핸들러는 ref로 최신 로직 참조 */
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (e) => {
-        const { locationX, locationY } = e.nativeEvent;
-        if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) return false;
-        return isDialGestureTargetRef.current(locationX, locationY);
-      },
-      onStartShouldSetPanResponderCapture: () => false,
-      onMoveShouldSetPanResponder: (e, g) => {
-        if (Math.abs(g.dx) + Math.abs(g.dy) < 8) return false;
-        const { locationX, locationY } = e.nativeEvent;
-        if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) return false;
-        return isDialGestureTargetRef.current(locationX, locationY);
-      },
-      onMoveShouldSetPanResponderCapture: () => false,
-      onPanResponderTerminationRequest: () => true,
-      onShouldBlockNativeResponder: () => true,
-      onPanResponderGrant: (e) => {
-        draggingRef.current = true;
-        dragMovedRef.current = false;
-        lastHapticHourRef.current = null;
-        onInteractionChangeRef.current?.(true);
-        const { locationX, locationY } = e.nativeEvent;
-        if (Number.isFinite(locationX) && Number.isFinite(locationY)) {
-          grantPtRef.current = { x: locationX, y: locationY };
-          pickNearestHandleRef.current(locationX, locationY);
-          setActiveHandle(handleKindRef.current);
-        }
-        measureOriginSyncRef.current(() => {
-          const pt = localFromEventRef.current(e);
-          if (!pt) return;
-          grantPtRef.current = pt;
-          if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) {
-            pickNearestHandleRef.current(pt.x, pt.y);
-            setActiveHandle(handleKindRef.current);
-          }
-        });
-      },
-      onPanResponderMove: (e) => {
-        if (!draggingRef.current) return;
+  const panResponder = usePanResponder({
+    onStartShouldSetPanResponder: (e) => {
+      const { locationX, locationY } = e.nativeEvent;
+      if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) return false;
+      return isDialGestureTargetRef.current(locationX, locationY);
+    },
+    onStartShouldSetPanResponderCapture: () => false,
+    onMoveShouldSetPanResponder: (e, g) => {
+      if (Math.abs(g.dx) + Math.abs(g.dy) < 8) return false;
+      const { locationX, locationY } = e.nativeEvent;
+      if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) return false;
+      return isDialGestureTargetRef.current(locationX, locationY);
+    },
+    onMoveShouldSetPanResponderCapture: () => false,
+    onPanResponderTerminationRequest: () => true,
+    onShouldBlockNativeResponder: () => true,
+    onPanResponderGrant: (e) => {
+      draggingRef.current = true;
+      dragMovedRef.current = false;
+      lastHapticHourRef.current = null;
+      onInteractionChangeRef.current?.(true);
+      const { locationX, locationY } = e.nativeEvent;
+      if (Number.isFinite(locationX) && Number.isFinite(locationY)) {
+        grantPtRef.current = { x: locationX, y: locationY };
+        pickNearestHandleRef.current(locationX, locationY);
+        setActiveHandle(handleKindRef.current);
+      }
+      measureOriginSyncRef.current(() => {
         const pt = localFromEventRef.current(e);
         if (!pt) return;
-        const grant = grantPtRef.current;
-        if (!dragMovedRef.current) {
-          if (grant && Math.hypot(pt.x - grant.x, pt.y - grant.y) < 12) return;
-          dragMovedRef.current = true;
+        grantPtRef.current = pt;
+        if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) {
+          pickNearestHandleRef.current(pt.x, pt.y);
+          setActiveHandle(handleKindRef.current);
         }
-        applyLocalPointRef.current(pt.x, pt.y);
-      },
-      onPanResponderRelease: () => {
-        const moved = dragMovedRef.current;
-        finishGestureRef.current(true);
-        if (moved) {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-        }
-      },
-      onPanResponderTerminate: () => {
-        finishGestureRef.current(false);
-      },
-    }),
-  ).current;
+      });
+    },
+    onPanResponderMove: (e) => {
+      if (!draggingRef.current) return;
+      const pt = localFromEventRef.current(e);
+      if (!pt) return;
+      const grant = grantPtRef.current;
+      if (!dragMovedRef.current) {
+        if (grant && Math.hypot(pt.x - grant.x, pt.y - grant.y) < 12) return;
+        dragMovedRef.current = true;
+      }
+      applyLocalPointRef.current(pt.x, pt.y);
+    },
+    onPanResponderRelease: () => {
+      const moved = dragMovedRef.current;
+      finishGestureRef.current(true);
+      if (moved) {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+      }
+    },
+    onPanResponderTerminate: () => {
+      finishGestureRef.current(false);
+    },
+  });
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;

@@ -40,7 +40,7 @@ export function RoutineTemplateListPanel({
   onPressTemplate,
 }: Props) {
   const { t, locale } = useTranslation();
-  const entries = useMemo(() => listCustomFlowTemplateCatalogEntries(), [locale]);
+  const entries = useMemo(() => listCustomFlowTemplateCatalogEntries(locale), [locale]);
   const tone = isDark ? RetroFlatColors.dark : RetroFlatColors.light;
   const sectionSurface = tone.bg;
   const sectionShadow = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.10)';

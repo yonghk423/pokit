@@ -251,8 +251,8 @@ describe('fixedFlowSetsStore', () => {
     jest.setSystemTime(new Date(2026, 8, 16, 13, 0, 0));
     try {
       appendRoutineCatalogSelectionKeys(['healthIntake', 'fasting']);
-      const { useDayPlanDraftStore } = require('./dayPlanDraftStore') as typeof import('./dayPlanDraftStore');
-      const { useDayPlanStore } = require('./dayPlanStore') as typeof import('./dayPlanStore');
+      const { useDayPlanDraftStore } = jest.requireActual('./dayPlanDraftStore') as typeof import('./dayPlanDraftStore');
+      const { useDayPlanStore } = jest.requireActual('./dayPlanStore') as typeof import('./dayPlanStore');
       useDayPlanDraftStore.setState({
         ...useDayPlanDraftStore.getState(),
         isHydrated: true,
@@ -553,8 +553,8 @@ describe('fixedFlowSetsStore', () => {
   });
 
   it('removes unapplied set items from today bag order even if catalog protected them', () => {
-    const { useDayPlanDraftStore } = require('./dayPlanDraftStore') as typeof import('./dayPlanDraftStore');
-    const { useDayPlanStore } = require('./dayPlanStore') as typeof import('./dayPlanStore');
+    const { useDayPlanDraftStore } = jest.requireActual('./dayPlanDraftStore') as typeof import('./dayPlanDraftStore');
+    const { useDayPlanStore } = jest.requireActual('./dayPlanStore') as typeof import('./dayPlanStore');
 
     appendRoutineCatalogSelectionKeys(['healthIntake', 'fasting']);
     useDayPlanDraftStore.setState({

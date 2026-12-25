@@ -1,15 +1,15 @@
-jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
-jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 import { CALENDAR_ARTWORK_LAYOUTS, CALENDAR_GRID_LAYOUTS } from './illustrationCalendarLayouts';
 import { CALENDAR_ARTWORK_SIZES, fitCalendarArtwork, calendarCellContents } from './illustrationCalendarGeometry';
 import { illustrationCellFrame, illustrationMonthCells } from '../ui/HeroIllustrationCalendar';
+jest.mock('../ui/IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
+jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: () => false, selectCanTestProStoreItems: () => false }));
 jest.mock('../ui/HeroCalendarDesigns', () => ({}));
 jest.mock('./calendarStoreDownload', () => ({}));
 jest.mock('../ui/CalendarRangePlans', () => ({ DateInk: () => null }));
 jest.mock('./illustrationCalendarAssets', () => ({}));
 
 it('uses the registered artwork size and date grid for every selectable illustration', () => {
-  const { CITY_CALENDAR_THEMES } = require('../model/heroCalendarDesign');
+  const { CITY_CALENDAR_THEMES } = jest.requireActual('../model/heroCalendarDesign');
   const ids = CITY_CALENDAR_THEMES.map((theme: { themeId: string }) => theme.themeId).sort();
   expect(Object.keys(CALENDAR_ARTWORK_SIZES).sort()).toEqual(ids);
   expect(Object.keys(CALENDAR_GRID_LAYOUTS).sort()).toEqual(ids);
@@ -64,7 +64,7 @@ it('keeps every date in its correct Monday-first column for all months, includin
 });
 
 it('defines a text color for every heading, weekday and date on every artwork', () => {
-  const { CALENDAR_CONTRAST } = require('./illustrationCalendarContrast');
+  const { CALENDAR_CONTRAST } = jest.requireActual('./illustrationCalendarContrast');
   expect(Object.keys(CALENDAR_CONTRAST).sort()).toEqual(Object.keys(CALENDAR_ARTWORK_SIZES).sort());
   for (const [id, palette] of Object.entries(CALENDAR_CONTRAST) as [string, { dates: string[]; weekdays: string[]; title: string }][]) {
     expect(palette.dates).toHaveLength(42);

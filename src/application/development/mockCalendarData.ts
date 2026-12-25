@@ -136,14 +136,9 @@ export function addDevelopmentCalendarMockData(date = getLocalDateKey()): boolea
   const sampleById = new Map(samples.map(diary => [diary.id, diary]));
   const datasetVersion = `${CALENDAR_MOCK_CHARACTER_VERSION}:${date}`;
   const upgrade = localStorageClient.getItemRaw(CALENDAR_MOCK_CHARACTER_VERSION_KEY) !== datasetVersion;
-  if (upgrade) {
-    // Replace only the old generated calendar fixtures. Real and hand-made diaries stay intact.
-    const diaries = [...library.diaries.filter(diary => !diary.id.startsWith('mock-calendar:')), ...samples];
-    localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { ...library, diaries });
-    localStorageClient.setItemRaw(CALENDAR_MOCK_CHARACTER_VERSION_KEY, datasetVersion);
-    return true;
-  }
-  let updated = false;
+  // Merge matching IDs even across version changes to preserve edited captions,
+  // extra scenes and the active diary. Append only missing samples below.
+  let updated = upgrade;
   const diaries = library.diaries.map(diary => {
     const sample = sampleById.get(diary.id);
     if (!sample) return diary;

@@ -9,14 +9,15 @@ import {
   normalizeOtherDetailConfig,
   parseHHmmToMinutes,
   getPriorityCatalogPickerLabel,
-  PRIORITY_CATALOG_PICKER_LABELS,
   resolveStandardCatalogDisplayLabel,
   resolveCategoryCatalogIcon,
-  resolveCustomFlowCategoryLabelKo,
   resolveCustomFlowDisplayLabel,
   resolvePriorityRoutineCategoryKey,
 } from '@entities/day-plan';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage';
+
+import { RetroFlatColors } from '@shared/config/retroFlat';
+import { t } from '@shared/lib/i18n';
 
 export {
   defaultEditorBlockTimesFromNow,
@@ -28,9 +29,6 @@ export {
   TIME_SNAP_MINUTES,
 } from '@entities/day-plan';
 export type { PlanMode } from '@entities/day-plan';
-
-import { RetroFlatColors } from '@shared/config/retroFlat';
-import { t } from '@shared/lib/i18n';
 
 export const PRIMARY = RetroFlatColors.light.primary;
 

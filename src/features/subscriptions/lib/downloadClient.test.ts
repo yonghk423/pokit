@@ -1,7 +1,7 @@
-jest.mock('expo-device', () => ({ isDevice: false }));
-jest.mock('react-native-purchases', () => ({ __esModule: true, default: { getAppUserID: jest.fn(async () => 'simulator-customer') } }));
 import { Platform } from 'react-native';
 import { invokeDownload } from './downloadClient';
+jest.mock('expo-device', () => ({ isDevice: false }));
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: { getAppUserID: jest.fn(async () => 'simulator-customer') } }));
 const mockProofs = jest.fn();
 jest.mock('expo-modules-core', () => ({ ...jest.requireActual('expo-modules-core'), requireOptionalNativeModule: () => ({ getSignedTransactions: mockProofs }) }));
 jest.mock('@shared/config/supabase', () => ({ getSupabaseUrl: () => 'https://storage.example', getSupabasePublishableKey: () => 'public-key' }));

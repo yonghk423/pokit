@@ -1,9 +1,9 @@
-jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///docs/', getInfoAsync: jest.fn(), makeDirectoryAsync: jest.fn(), downloadAsync: jest.fn(), moveAsync: jest.fn(), deleteAsync: jest.fn(), readDirectoryAsync: jest.fn() }));
-jest.mock('expo-image', () => ({ Image: { clearDiskCache: jest.fn(), clearMemoryCache: jest.fn() } }));
-jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => mockInvoke(...args) }));
 import * as fs from 'expo-file-system/legacy';
 import { CALENDAR_ARTWORK_LAYOUTS } from './illustrationCalendarLayouts';
 import { storedIllustrationThemes, removeIllustrationCalendarThemes, isIllustrationCalendarInstalled, downloadIllustrationCalendarAssets, removeRetiredEverydayFiles, CALENDAR_ASSET_REVISION } from './illustrationCalendarAssets';
+jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///docs/', getInfoAsync: jest.fn(), makeDirectoryAsync: jest.fn(), downloadAsync: jest.fn(), moveAsync: jest.fn(), deleteAsync: jest.fn(), readDirectoryAsync: jest.fn() }));
+jest.mock('expo-image', () => ({ Image: { clearDiskCache: jest.fn(), clearMemoryCache: jest.fn() } }));
+jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: (...args: unknown[]) => mockInvoke(...args) }));
 const mockInvoke = jest.fn();
 const themeId = '04-lunch-rooftop';
 const response = (revision = 'fullbleed-v2') => ({ data: { themeId, revision, files: ['background'].map(name => ({ name: `${name}.webp`, url: `https://example.com/calendar-themes/city-animation/${name === 'background' ? themeId : 'shared'}/${name}.webp` })) } });

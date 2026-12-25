@@ -25,7 +25,6 @@ import {
   type WorkStudyDocument,
 } from './workStudyDocument';
 import {
-  MEASUREMENT_UNIT_OPTIONS,
   normalizeMeasurementCustomUnitLabel,
   normalizeMeasurementUnit,
   type MeasurementUnitKey,

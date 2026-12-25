@@ -1,10 +1,11 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { SketchNewPageIcon } from './SketchNewPageIcon';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
 import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { RoutineActionIcon } from '@shared/ui/routine-action-icon';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -91,16 +92,18 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
   const [fabOpen, setFabOpen] = useState(false);
   const [draft, setDraft] = useState(() => documentToDraft(document));
   const [selection, setSelection] = useState({ start: 0, end: 0 });
-  const [historyTick, setHistoryTick] = useState(0);
+  const [{ canUndo, canRedo }, setHistoryAvailability] = useState({ canUndo: false, canRedo: false });
   const inputRef = useRef<TextInput>(null);
   const keyboardInsetRef = useRef(0);
   const draftRef = useRef(draft);
   const undoStackRef = useRef<string[]>([]);
   const redoStackRef = useRef<string[]>([]);
   const programmaticEchoRef = useRef<{ expected: string; stale: string; until: number } | null>(null);
-  const fabProgress = useRef(new Animated.Value(0)).current;
-  const listProgress = useRef(new Animated.Value(0)).current;
-  draftRef.current = draft;
+  const [fabProgress] = useState(() => new Animated.Value(0));
+  const [listProgress] = useState(() => new Animated.Value(0));
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  });
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -124,11 +127,13 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
     onChangeDocument((prev) => ensurePageDocument(prev));
   }, [document.pages.length, onChangeDocument]);
 
-  useEffect(() => {
+  useDraftReset([document.activePageId, document.pages.length], () => {
     setDraft(documentToDraft(document));
+    setHistoryAvailability({ canUndo: false, canRedo: false });
+  }, { onMount: false });
+  useEffect(() => {
     undoStackRef.current = [];
     redoStackRef.current = [];
-    setHistoryTick((n) => n + 1);
   }, [document.activePageId, document.pages.length]);
 
   const persistDraft = useCallback(
@@ -168,7 +173,7 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
     stack.push(snapshot);
     if (stack.length > 40) stack.shift();
     redoStackRef.current = [];
-    setHistoryTick((n) => n + 1);
+    setHistoryAvailability({ canUndo: undoStackRef.current.length > 0, canRedo: redoStackRef.current.length > 0 });
   }, []);
 
   const animateFab = useCallback(
@@ -283,7 +288,7 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
         if (prev == null) return;
         redoStackRef.current.push(draftRef.current);
         persistDraft(prev, { programmatic: true });
-        setHistoryTick((n) => n + 1);
+        setHistoryAvailability({ canUndo: undoStackRef.current.length > 0, canRedo: redoStackRef.current.length > 0 });
         void Haptics.selectionAsync();
         return;
       }
@@ -292,7 +297,7 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
         if (next == null) return;
         undoStackRef.current.push(draftRef.current);
         persistDraft(next, { programmatic: true });
-        setHistoryTick((n) => n + 1);
+        setHistoryAvailability({ canUndo: undoStackRef.current.length > 0, canRedo: redoStackRef.current.length > 0 });
         void Haptics.selectionAsync();
         return;
       }
@@ -345,9 +350,6 @@ export function StudyNoteCanvas({ document, onChangeDocument, palette }: Props) 
   const lineHeight = Math.round(fontSize * 1.45);
   const keyboardPad = studyNoteKeyboardBottomPad(keyboardInset, bottomTabBarHeight);
   const currentLine = canvasLineRange(draft, selection.start).line;
-  const canUndo = undoStackRef.current.length > 0;
-  const canRedo = redoStackRef.current.length > 0;
-  void historyTick;
 
   const inputStyle = useMemo(
     () => [

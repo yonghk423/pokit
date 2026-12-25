@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { loadAppReviewPrompt, saveAppReviewPrompt } from '@shared/lib/storage/appReviewPromptStorage';

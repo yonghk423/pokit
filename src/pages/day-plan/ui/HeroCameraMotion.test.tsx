@@ -1,7 +1,7 @@
-jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: jest.fn(), selectCanTestProStoreItems: () => false }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AccessibilityInfo, Animated, View } from 'react-native';
 import { HeroCameraMotion } from './HeroCameraMotion';
+jest.mock('@features/subscriptions', () => ({ useSubscriptionStore: jest.fn(), selectCanTestProStoreItems: () => false }));
 
 afterEach(() => jest.restoreAllMocks());
 it('plays one camera response on activation and stops the animation on unmount', async () => {
@@ -29,9 +29,9 @@ it('honors the device reduce-motion setting', async () => {
 });
 
 it('gives all 14 camera designs distinct motifs and motion timing', async () => {
-  const { cameraMotionProfiles } = require('../model/heroCameraMotionProfiles');
-  const { proDiaryCatalog } = require('../model/proDiaryCatalog');
-  const { HERO_CAMERA_STORE_ITEMS } = require('../model/heroCameraStyle');
+  const { cameraMotionProfiles } = jest.requireActual('../model/heroCameraMotionProfiles');
+  const { proDiaryCatalog } = jest.requireActual('../model/proDiaryCatalog');
+  const { HERO_CAMERA_STORE_ITEMS } = jest.requireActual('../model/heroCameraStyle');
   const ids = [...HERO_CAMERA_STORE_ITEMS.map((item: { id: string }) => item.id), ...proDiaryCatalog.filter((item: { category: string }) => item.category === 'camera').map((item: { id: string }) => item.id)];
   expect(Object.keys(cameraMotionProfiles).sort()).toEqual(ids.sort());
   expect(new Set(Object.values(cameraMotionProfiles).map(profile => (profile as { path: string }).path)).size).toBe(14);

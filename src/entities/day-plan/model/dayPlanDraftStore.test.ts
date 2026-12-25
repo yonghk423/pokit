@@ -1,3 +1,14 @@
+import {
+  loadDayPlanDraft,
+  saveDayPlanDraft,
+  savePriorityDayRollMode,
+} from '@shared/lib/storage';
+
+import {
+  appendPriorityCategoryKeysIfMissing,
+  useDayPlanDraftStore,
+} from './dayPlanDraftStore';
+
 jest.mock('@shared/lib/storage', () => ({
   ...jest.requireActual('@shared/lib/storage'),
   loadDayPlanDraft: jest.fn(),
@@ -13,17 +24,6 @@ jest.mock('../lib/localDateKey', () => ({
   addDaysToLocalDateKey: jest.requireActual('../lib/localDateKey').addDaysToLocalDateKey,
   parseLocalDateKeyToDate: jest.requireActual('../lib/localDateKey').parseLocalDateKeyToDate,
 }));
-
-import {
-  loadDayPlanDraft,
-  saveDayPlanDraft,
-  savePriorityDayRollMode,
-} from '@shared/lib/storage';
-
-import {
-  appendPriorityCategoryKeysIfMissing,
-  useDayPlanDraftStore,
-} from './dayPlanDraftStore';
 
 const mockLoadDayPlanDraft = loadDayPlanDraft as jest.MockedFunction<typeof loadDayPlanDraft>;
 const mockSaveDayPlanDraft = saveDayPlanDraft as jest.MockedFunction<typeof saveDayPlanDraft>;

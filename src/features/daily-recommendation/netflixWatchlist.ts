@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppState } from 'react-native';
 import { useEffect, useState } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
@@ -59,19 +60,18 @@ export function useNetflixWatchlist(enabled: boolean) {
     return () => { clearTimeout(timer); sub.remove(); };
   }, [now, week]);
 
-  useEffect(() => {
+  useDraftReset([enabled], () => {
     if (!enabled) return;
     setNow(new Date());
-  }, [enabled]);
+  });
 
+  useDraftReset([enabled, week, attempt], () => { if (enabled) { setErrorWeek(undefined); const stored = readWeek(week); if (stored) setList(stored); } });
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setErrorWeek(undefined);
     const stored = readWeek(week);
     if (stored) {
-      setList(stored);
       return;
     }
     let task = requests.get(week);

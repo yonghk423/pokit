@@ -71,7 +71,7 @@ export function TutorialOffPathShield({ enabled }: { enabled: boolean }) {
   const [regions, setRegions] = useState<Rect[]>([]);
   const [host, setHost] = useState<View | null>(null);
   useEffect(() => {
-    if (!armed || !host || allowed.length === 0) { setRegions([]); return; }
+    if (!armed || !host || allowed.length === 0) return;
     let live = true;
     const sample = () => {
       if (typeof host.measureInWindow !== 'function') return;
@@ -90,7 +90,7 @@ export function TutorialOffPathShield({ enabled }: { enabled: boolean }) {
     const timer = setInterval(sample, 250);
     return () => { live = false; clearInterval(timer); };
   }, [armed, host, allowed]);
-  if (!armed) return null;
+  if (!armed || allowed.length === 0) return null;
   return <View ref={setHost} collapsable={false} pointerEvents="box-none" style={s.shield}>
     {regions.map(rect => <Pressable key={`${Math.round(rect.x)}:${Math.round(rect.y)}:${Math.round(rect.width)}:${Math.round(rect.height)}`} accessible={false} onPress={() => { tapHaptic('warn'); tutorialOffPathAsk(); }} style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />)}
   </View>;

@@ -1,5 +1,6 @@
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, View, type View as RNView } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -474,11 +475,13 @@ function ReorderableCheckboxRow({
   const translateY = useSharedValue(0);
   const reorderDragging = useSharedValue(0);
 
-  itemKeyRef.current = item.key;
-  fromSlotRef.current = fromSlot;
-  onReorderDragActiveChangeRef.current = onReorderDragActiveChange;
-  onRowDragEndRef.current = onRowDragEnd;
-  onToggleCompleteRef.current = onToggleComplete;
+  useLayoutEffect(() => {
+    itemKeyRef.current = item.key;
+    fromSlotRef.current = fromSlot;
+    onReorderDragActiveChangeRef.current = onReorderDragActiveChange;
+    onRowDragEndRef.current = onRowDragEnd;
+    onToggleCompleteRef.current = onToggleComplete;
+  });
 
   const measureRowAnchor = useCallback(() => {
     const row = rowRef.current;
@@ -489,7 +492,9 @@ function ReorderableCheckboxRow({
     });
   }, [timelineTrackRef]);
 
-  measureRowAnchorRef.current = measureRowAnchor;
+  useLayoutEffect(() => {
+    measureRowAnchorRef.current = measureRowAnchor;
+  });
 
   const gestureBridgeRef = useRef({
     start: () => {},
@@ -497,36 +502,38 @@ function ReorderableCheckboxRow({
     clear: () => {},
   });
 
-  gestureBridgeRef.current = {
-    start: () => {
-      measureRowAnchorRef.current();
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      onReorderDragActiveChangeRef.current?.(itemKeyRef.current, true);
-    },
-    end: (translationYValue: number) => {
-      onRowDragEndRef.current?.(
-        itemKeyRef.current,
-        translationYValue,
-        fromSlotRef.current,
-        rowAnchorYRef.current,
-      );
-    },
-    clear: () => {
-      onReorderDragActiveChangeRef.current?.(itemKeyRef.current, false);
-    },
-  };
+  useLayoutEffect(() => {
+    gestureBridgeRef.current = {
+      start: () => {
+        measureRowAnchorRef.current();
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onReorderDragActiveChangeRef.current?.(itemKeyRef.current, true);
+      },
+      end: (translationYValue: number) => {
+        onRowDragEndRef.current?.(
+          itemKeyRef.current,
+          translationYValue,
+          fromSlotRef.current,
+          rowAnchorYRef.current,
+        );
+      },
+      clear: () => {
+        onReorderDragActiveChangeRef.current?.(itemKeyRef.current, false);
+      },
+    };
+  });
 
-  const bridgeReorderStart = useCallback(() => {
+  const bridgeReorderStart = useNativeCallback(() => {
     gestureBridgeRef.current.start();
-  }, []);
+  });
 
-  const bridgeReorderEnd = useCallback((translationYValue: number) => {
+  const bridgeReorderEnd = useNativeCallback((translationYValue: number) => {
     gestureBridgeRef.current.end(translationYValue);
-  }, []);
+  });
 
-  const bridgeReorderClear = useCallback(() => {
+  const bridgeReorderClear = useNativeCallback(() => {
     gestureBridgeRef.current.clear();
-  }, []);
+  });
 
   const reorderGesture = useMemo(() => {
     if (!reorderEnabled) return null;
@@ -535,18 +542,18 @@ function ReorderableCheckboxRow({
       .maxPointers(1)
       .activeOffsetY([-4, 4])
       .onStart(() => {
-        reorderDragging.value = 1;
+        reorderDragging.set(1);
         runOnJS(bridgeReorderStart)();
       })
       .onUpdate((e) => {
-        translateY.value = e.translationY;
+        translateY.set(e.translationY);
       })
       .onEnd((e) => {
         runOnJS(bridgeReorderEnd)(e.translationY);
       })
       .onFinalize(() => {
-        translateY.value = withSpring(0, REORDER_SPRING);
-        reorderDragging.value = 0;
+        translateY.set(withSpring(0, REORDER_SPRING));
+        reorderDragging.set(0);
         runOnJS(bridgeReorderClear)();
       });
   }, [bridgeReorderClear, bridgeReorderEnd, bridgeReorderStart, reorderDragging, reorderEnabled, translateY]);
@@ -755,7 +762,7 @@ function TimelineSectionBlock<T extends MealSlotTimelineItem>({
     rowAnchorY: number,
   ) => void;
 }) {
-  const { t, locale } = useTranslation();
+  const { locale } = useTranslation();
   const badge = slotBadgeTheme(section.slot, isDark);
   const isCurrent = section.isCurrent;
   const timeEmphasis = isCurrent || isPast;

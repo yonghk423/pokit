@@ -1,3 +1,4 @@
+import type { AppLocale } from '@shared/lib/i18n';
 import {
   resolveCustomFlowTemplateDescription,
   resolveCustomFlowTemplateLabel,
@@ -54,19 +55,20 @@ export type CustomFlowTemplateCatalogEntry = {
   previewLines: string[];
 };
 
-export function listCustomFlowTemplateCatalogEntries(): CustomFlowTemplateCatalogEntry[] {
-  return CREATABLE_CUSTOM_FLOW_TEMPLATE_KEYS.map((key) => resolveCustomFlowTemplateCatalogEntry(key));
+export function listCustomFlowTemplateCatalogEntries(locale?: AppLocale): CustomFlowTemplateCatalogEntry[] {
+  return CREATABLE_CUSTOM_FLOW_TEMPLATE_KEYS.map((key) => resolveCustomFlowTemplateCatalogEntry(key, locale));
 }
 
 export function resolveCustomFlowTemplateCatalogEntry(
   key: CustomFlowTemplateKey,
+  locale?: AppLocale,
 ): CustomFlowTemplateCatalogEntry {
   return {
     key,
-    label: resolveCustomFlowTemplateLabel(key),
-    description: resolveCustomFlowTemplateDescription(key),
-    summary: resolveCustomFlowTemplateSummary(key),
+    label: resolveCustomFlowTemplateLabel(key, locale),
+    description: resolveCustomFlowTemplateDescription(key, locale),
+    summary: resolveCustomFlowTemplateSummary(key, locale),
     icon: CUSTOM_FLOW_TEMPLATE_ICONS[key],
-    previewLines: [...getTemplateDemoCopy().previewLines[key]],
+    previewLines: [...getTemplateDemoCopy(locale).previewLines[key]],
   };
 }

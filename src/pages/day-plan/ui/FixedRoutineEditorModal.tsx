@@ -1,6 +1,7 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,9 +46,9 @@ export function FixedRoutineEditorModal({
 
   const tabColors = useMemo(() => tabPillColors(isDark), [isDark]);
   const [catalogLabelTick, setCatalogLabelTick] = useState(0);
-  useEffect(() => {
+  useDraftReset([visible], () => {
     if (visible) setCatalogLabelTick((n) => n + 1);
-  }, [visible]);
+  });
 
   const catalogCategories = useMemo(() => {
     void catalogLabelTick;
@@ -68,9 +69,9 @@ export function FixedRoutineEditorModal({
   const [draft, setDraft] = useState<string[]>([]);
   const [fixedOrderDragging, setFixedOrderDragging] = useState(false);
 
-  useEffect(() => {
+  useDraftReset([visible, initialKeys, catalogCategoryKeySet], () => {
     if (visible) setDraft(initialKeys.filter((k) => catalogCategoryKeySet.has(k)));
-  }, [visible, initialKeys, catalogCategoryKeySet]);
+  });
 
   const byKey = useMemo(() => new Map(catalogCategories.map((c) => [c.key, c])), [catalogCategories]);
   const addable = useMemo(

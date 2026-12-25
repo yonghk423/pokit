@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useImperativeHandle, useEffect, useRef, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useAppFontSizeScale, useEffectiveAppFontId } from '@shared/lib/ui-font';
@@ -36,6 +36,7 @@ export function EventTitleField({ editing, ...props }: EventTitleProps & { editi
 
 function EventTitleEditor({ webRef, initialText, ids, sources, ink, promptColor, hint, onFocus, onText }: EventTitleProps) {
   const web = useRef<WebView>(null);
+  useImperativeHandle(webRef, () => web.current!, []);
   const initialDocument = useRef({text: initialText, icons: ids});
   const initialized = useRef(false);
   const [ready, setReady] = useState(false);
@@ -65,7 +66,7 @@ function EventTitleEditor({ webRef, initialText, ids, sources, ink, promptColor,
     return () => { active = false; };
   }, [ready, ids, sources, ink, promptColor, hint, fontId, scale]);
   return <View style={{height: Math.min(180, Math.max(48,height))}}>
-    <WebView ref={node => { web.current=node; if(typeof webRef==='function') webRef(node); else if(webRef) webRef.current=node; }}
+    <WebView ref={web}
       testID="hero-event-title" source={source} originWhitelist={['*']} keyboardDisplayRequiresUserAction={false} hideKeyboardAccessoryView
       style={[StyleSheet.absoluteFill,{backgroundColor:'transparent'}]} onLoadEnd={()=>setReady(true)}
       onMessage={({nativeEvent})=>{

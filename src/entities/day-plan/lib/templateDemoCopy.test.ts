@@ -14,7 +14,7 @@ describe('template demo locale copy', () => {
     expect(memo.lastEntry).toMatch(/charger|earbuds/i);
 
     const checklist = buildTemplateDemoConfig('checklist') as {
-      checklist?: Array<{ text?: string }>;
+      checklist?: { text?: string }[];
     };
     expect(checklist.checklist?.[0]?.text).toMatch(/water/i);
 
@@ -29,7 +29,7 @@ describe('template demo locale copy', () => {
   it('builds Japanese sample fields', () => {
     useAppLocaleStore.setState({ locale: 'ja' });
     const reminder = buildTemplateDemoConfig('reminder') as {
-      reminderItems?: Array<{ label?: string }>;
+      reminderItems?: { label?: string }[];
     };
     expect(reminder.reminderItems?.[0]?.label).toMatch(/サプリ|朝/);
     expect(reminder.reminderItems?.[0]?.label).not.toMatch(/[가-힣]/);

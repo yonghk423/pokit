@@ -1,4 +1,6 @@
-import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
+import { VILLAGE_ENABLED, POKIT_STORY_URL } from '@pages/pokit-story/config/pokitStoryUrl';
 import { publicBook, villageTransfer } from '@pages/pokit-story/config/village';
 import { LibraryReadingSummary, ProLabel, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
 import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
@@ -21,7 +23,6 @@ import Reanimated, { FadeIn, FadeOut, FadeInDown, ReduceMotion, useReducedMotion
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { POKIT_STORY_URL } from '@pages/pokit-story/config/pokitStoryUrl';
 import { AppleBookPicker, type RecommendedAppleBook } from '@pages/pokit-story/ui/AppleBookPicker';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { LibraryPicker, type LibrarySelection } from '@pages/pokit-story/ui/LibraryPicker';
@@ -29,7 +30,6 @@ import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useTranslation, type AppLocale } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
 import { PaperGrain } from '@shared/ui/paper-grain';
-import { controlIllustrationArtwork } from '@shared/ui/icon-symbol/controlIllustrationSources';
 import { IconSymbol } from '@shared/ui/icon-symbol';
 
 import { libraryBooksKey as key, type Book, type Placement } from '@entities/day-plan/lib/libraryBooks';
@@ -71,22 +71,23 @@ function MovableBook({ children, placement, arrangeVersion, locked, selected, wi
   const origin = useRef(placement);
   const gestureKind = useRef<'drag' | 'rotate' | null>(null);
 
-  function paint(next: Placement) {
+  const paint = useCallback((next: Placement) => {
     current.current = next;
     x.setValue(next.x);
     y.setValue(next.y);
     angle.setValue(next.angle);
-  }
+  }, [angle, x, y]);
 
   useLayoutEffect(() => {
     const arranging = previousArrange.current !== arrangeVersion;
     previousArrange.current = arrangeVersion;
     if (gestureKind.current) return;
+    const next = { x: placement.x, y: placement.y, angle: placement.angle };
     if (!arranging || reduceMotion) {
-      paint(placement);
+      paint(next);
       return;
     }
-    current.current = placement;
+    current.current = next;
     const timing = { duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true };
     const motion = Animated.parallel([
       Animated.timing(x, { ...timing, toValue: placement.x }),
@@ -95,7 +96,7 @@ function MovableBook({ children, placement, arrangeVersion, locked, selected, wi
     ]);
     motion.start();
     return () => motion.stop();
-  }, [placement.x, placement.y, placement.angle, arrangeVersion, reduceMotion]);
+  }, [placement.x, placement.y, placement.angle, arrangeVersion, reduceMotion, paint, x, y, angle]);
 
   function start(kind: 'drag' | 'rotate') {
     gestureKind.current = kind;
@@ -118,27 +119,27 @@ function MovableBook({ children, placement, arrangeVersion, locked, selected, wi
     .activateAfterLongPress(250)
     .blocksExternalGesture(scroll)
     .runOnJS(true)
-    .onStart(() => { if (!gestureKind.current) start('drag'); })
-    .onUpdate(event => {
+    .onStart(useNativeCallback(() => { if (!gestureKind.current) start('drag'); }))
+    .onUpdate(useNativeCallback(event => {
       if (gestureKind.current !== 'drag' || event.numberOfPointers !== 1) return;
       paint({
         ...origin.current,
         x: clamp(origin.current.x + event.translationX, maxX),
         y: clamp(origin.current.y + event.translationY, maxY),
       });
-    })
-    .onFinalize((_event, success) => finish('drag', success));
+    }))
+    .onFinalize(useNativeCallback((_event, success) => finish('drag', success)));
 
   const rotation = Gesture.Rotation()
     .enabled(!locked)
     .blocksExternalGesture(scroll)
     .runOnJS(true)
-    .onStart(() => start('rotate'))
-    .onUpdate(event => {
+    .onStart(useNativeCallback(() => start('rotate')))
+    .onUpdate(useNativeCallback(event => {
       const degrees = origin.current.angle + event.rotation * 180 / Math.PI;
       paint({ ...origin.current, angle: ((degrees % 360) + 540) % 360 - 180 });
-    })
-    .onFinalize((_event, success) => finish('rotate', success));
+    }))
+    .onFinalize(useNativeCallback((_event, success) => finish('rotate', success)));
 
   const tap = Gesture.Tap().maxDuration(250).maxDistance(8).runOnJS(true)
     .onTouchesDown((event, manager) => { if (event.numberOfTouches > 1) manager.fail(); })
@@ -237,6 +238,12 @@ export default function Library() {
   const [period, setPeriod] = useState<'Monthly' | 'Yearly'>('Monthly');
   const [cursor, setCursor] = useState(() => new Date());
   const [books, setBooks] = useState(() => localStorageClient.getJson<Book[]>(key) ?? []);
+  const booksRef = useRef(books);
+  const save = useCallback((next: Book[]) => {
+    booksRef.current = next;
+    localStorageClient.setJson(key, next);
+    setBooks(next);
+  }, []);
   const isPro = useSubscriptionStore(selectIsPro);
   const paywall = usePremiumPackPaywall();
   const [addedBookId, setAddedBookId] = useState<string | null>(null);
@@ -285,12 +292,14 @@ export default function Library() {
   const { bookId, recommendedBookTitle, recommendedBookAuthor, recommendedAppleBook } = useLocalSearchParams<{
     bookId?: string; recommendedBookTitle?: string; recommendedBookAuthor?: string; recommendedAppleBook?: string;
   }>();
-  useEffect(() => {
+  useDraftReset([bookId, books], () => {
     if (!bookId) return;
     const target=books.find(b=>b.id===bookId);
     if(target) {setDraft(target.review??'');setSelectedId(target.id);}
-    router.setParams({bookId:undefined});
-  }, [bookId, books, router]);
+  });
+  useEffect(() => {
+    if (bookId) router.setParams({bookId:undefined});
+  }, [bookId, router]);
   const reviewScrollRef = useRef<ScrollView>(null);
   const reviewPaperY = useRef(0);
   const reviewInputFocused = useRef(false);
@@ -300,7 +309,7 @@ export default function Library() {
   const [picker, setPicker] = useState<'browse' | 'search' | 'categories' | null>(null);
   const [pickerQuery, setPickerQuery] = useState<string>();
   const [appleBook, setAppleBook] = useState<RecommendedAppleBook | null>(null);
-  useEffect(() => {
+  useDraftReset([recommendedAppleBook, recommendedBookAuthor, recommendedBookTitle], () => {
     if (!recommendedBookTitle) return;
     const edition = parseAppleBookEdition(recommendedAppleBook);
     if (edition) {
@@ -312,8 +321,10 @@ export default function Library() {
       setPickerQuery(recommendedBookTitle);
       setPicker('search');
     }
-    router.setParams({ recommendedBookTitle: undefined, recommendedBookAuthor: undefined, recommendedAppleBook: undefined });
-  }, [recommendedAppleBook, recommendedBookAuthor, recommendedBookTitle, router]);
+  });
+  useEffect(() => {
+    if (recommendedBookTitle) router.setParams({ recommendedBookTitle: undefined, recommendedBookAuthor: undefined, recommendedAppleBook: undefined });
+  }, [recommendedBookTitle, router]);
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [viewport, setViewport] = useState(() => ({
@@ -321,7 +332,6 @@ export default function Library() {
     height: 0,
   }));
   const [scroll] = useState(() => Gesture.Native());
-  const booksRef = useRef(books);
   useFocusEffect(useCallback(() => {
     if (!VILLAGE_ENABLED) return;
     const latest = localStorageClient.getJson<Book[]>(key);
@@ -358,11 +368,6 @@ export default function Library() {
     const subscription = Keyboard.addListener('keyboardDidShow', revealReview);
     return () => subscription.remove();
   }, [revealReview]);
-  const save = useCallback((next: Book[]) => {
-    booksRef.current = next;
-    localStorageClient.setJson(key, next);
-    setBooks(next);
-  }, []);
   useLayoutEffect(() => {
     const stored = booksRef.current;
     if (stored.some(book => !book.addedMonth)) {

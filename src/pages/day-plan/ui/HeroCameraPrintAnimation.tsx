@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
 export const CAMERA_PRINT_DURATION = 1150;
 
@@ -6,7 +6,7 @@ export const CAMERA_PRINT_DURATION = 1150;
 export const heroCameraBottom = (safeBottom: number) => Math.max(100, safeBottom + 72) + 124;
 
 export function HeroCameraPrintAnimation({ uri }: { uri: string }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const animation = Animated.timing(progress, { toValue: 1, duration: CAMERA_PRINT_DURATION, easing: Easing.inOut(Easing.cubic), useNativeDriver: true });
     animation.start();

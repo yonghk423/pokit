@@ -1,6 +1,5 @@
 import type { HistoryDailyStat } from '@entities/history/model/types';
 import { categoryReminderLabelKo } from '@entities/day-plan';
-import { getCategoryCompletions } from '@entities/history/lib/historyCompletionMetrics';
 
 import {
   buildWeeklyFlowHistory,

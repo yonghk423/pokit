@@ -177,7 +177,7 @@ export function FlowReviewPage() {
         },
       ]);
     },
-    [removeBlock],
+    [removeBlock, t],
   );
 
   if (rows.length === 0) {

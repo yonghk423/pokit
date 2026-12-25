@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { catalogCategoryDestination } from '../lib/catalogCategoryDestination';
 import { isNonDeletableCatalogKey } from '@entities/day-plan';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
@@ -230,7 +231,7 @@ export function PriorityCatalogContent({
     [catalogLayoutMode, controlledLayoutMode, visibility],
   );
 
-  useEffect(() => {
+  useDraftReset([effectiveCatalogLayoutMode, mealSlotSchedule], () => {
     if (effectiveCatalogLayoutMode !== 'sections') return;
     setCatalogTargetMealSlot(
       resolveCatalogTargetMealSlot({
@@ -238,7 +239,7 @@ export function PriorityCatalogContent({
         nowMinutes: getLocalMinutesOfDayNow(),
       }),
     );
-  }, [effectiveCatalogLayoutMode, mealSlotSchedule]);
+  });
 
   const visibleLayoutModes = useMemo(
     () => (['bag', 'sections', 'spine'] as const).filter((mode) => visibility[mode]),
@@ -421,6 +422,7 @@ export function PriorityCatalogContent({
       selectedCategoryKeys,
       updatePlanBlock,
       addPlanBlock,
+      t,
     ],
   );
 
@@ -451,17 +453,15 @@ export function PriorityCatalogContent({
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [createChoiceSheetOpen, setCreateChoiceSheetOpen] = useState(false);
   const [createGroupSheetOpen, setCreateGroupSheetOpen] = useState(false);
-  const [customFlowEntries, setCustomFlowEntries] = useState<CustomFlowCatalogEntry[]>([]);
-  const [customGroups, setCustomGroups] = useState<CustomCatalogGroup[]>([]);
+  const [customFlowEntries, setCustomFlowEntries] = useState<CustomFlowCatalogEntry[]>(listAllCustomFlowCatalogEntries);
+  const [customGroups, setCustomGroups] = useState<CustomCatalogGroup[]>(listCustomCatalogGroups);
 
   const reloadCatalogData = useCallback(() => {
     setCustomFlowEntries(listAllCustomFlowCatalogEntries());
     setCustomGroups(listCustomCatalogGroups());
   }, []);
 
-  useEffect(() => {
-    reloadCatalogData();
-  }, [reloadCatalogData]);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -622,6 +622,7 @@ export function PriorityCatalogContent({
       priorityPlanDateKeyEnd,
       priorityStart,
       selectedCategoryKeys,
+      t,
     ],
   );
 
@@ -717,7 +718,7 @@ export function PriorityCatalogContent({
       setEditGroupSheet(null);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
-    [editGroupSheet, reloadCatalogData],
+    [editGroupSheet, reloadCatalogData, t],
   );
 
   const onSaveCreateCatalogGroup = useCallback(
@@ -739,7 +740,7 @@ export function PriorityCatalogContent({
       setCreateGroupSheetOpen(false);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
-    [reloadCatalogData],
+    [reloadCatalogData, t],
   );
 
   const performDeleteCatalogGroup = useCallback(
@@ -756,7 +757,7 @@ export function PriorityCatalogContent({
       setEditGroupSheet(null);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
-    [animateListMutation, reloadCatalogData],
+    [animateListMutation, reloadCatalogData, t],
   );
 
   const onDeleteCatalogGroup = useCallback(
@@ -780,7 +781,7 @@ export function PriorityCatalogContent({
         ],
       );
     },
-    [performDeleteCatalogGroup],
+    [performDeleteCatalogGroup, t],
   );
 
   const onDeleteCatalogItem = useCallback(

@@ -372,7 +372,7 @@ describe('readEditableCategoryAppearance', () => {
 });
 
 
-it('uses title-appropriate illustrations for all six active defaults even with stored system symbols', () => {
+it('uses title-appropriate illustrations for active and retired defaults even with stored system symbols', () => {
   const cases = [
     ['customFlow:preset_pokit_week_tour', 'headphones', 'routine:planning'],
     ['healthIntake', 'pills.fill', 'routine:medicine'],

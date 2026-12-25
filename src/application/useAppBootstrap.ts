@@ -36,10 +36,7 @@ import {
 import { useHistoryStore } from '@entities/history';
 import { useHorizonCompletionStore } from '@entities/horizon-completion';
 import { useAppSessionStore } from '@shared/lib/app-session';
-import {
-  reconcileLiveActivityFromPlan,
-  syncLiveActivityIfSessionInProgress,
-} from '@features/live-activity-sync';
+import { syncLiveActivityIfSessionInProgress } from '@features/live-activity-sync';
 import { registerOtherCategoryResolverFromStorage } from '@features/other-category-resolve';
 import { useSubscriptionStore } from '@features/subscriptions';
 import { logAppOpen } from '@shared/lib/analytics';

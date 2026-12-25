@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -309,9 +310,9 @@ export function GoalDetailSettingsPage() {
   );
   const [patchByBlockId, setPatchByBlockId] = useState<Record<string, unknown>>({});
 
-  useEffect(() => {
+  useDraftReset([targetBlockIdsKey], () => {
     setPatchByBlockId({});
-  }, [targetBlockIdsKey]);
+  });
 
   const dataByBlockId = useMemo(
     () => ({ ...loadedDataByBlockId, ...patchByBlockId }),

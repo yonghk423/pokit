@@ -16,16 +16,17 @@ export function readCanvasEvents(date: string): CanvasEvent[] {
   const saved = localStorageClient.getJson<CanvasEvent[]>(`pokit:canvas-events:${date}`);
   return Array.isArray(saved) ? saved : [];
 }
+function makeRangeSnapshot(keys: string[]) {
+  let previous: (string | null)[] = [];
+  return () => {
+    const days = keys.map(date => localStorageClient.getItemRaw(`pokit:canvas-events:${date}`));
+    if (days.length === previous.length && days.every((raw, index) => raw === previous[index])) return previous;
+    previous = days;
+    return days;
+  };
+}
 export function useRangeCanvasEvents(keys: string[]) {
-  const snapshot = useMemo(() => {
-    let previous: (string | null)[] = [];
-    return () => {
-      const days = keys.map(date => localStorageClient.getItemRaw(`pokit:canvas-events:${date}`));
-      if (days.length === previous.length && days.every((raw, index) => raw === previous[index])) return previous;
-      previous = days;
-      return days;
-    };
-  }, [keys]);
+  const snapshot = useMemo(() => makeRangeSnapshot(keys), [keys]);
   const days = useSyncExternalStore(subscribeCanvasEvents, snapshot, snapshot);
   return useMemo(() => days.flatMap((raw, index) => {
     if (!raw) return [];

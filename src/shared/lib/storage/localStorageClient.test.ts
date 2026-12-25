@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearPokitLocalStorage,
   flushLocalStorageClientWrites,
-  initLocalStorageClient,
   localStorageClient,
 } from './localStorageClient';
 import { STORAGE_MIGRATION_FLAG_KEY, StorageKeys } from './storageKeys';
@@ -84,8 +83,8 @@ describe('initLocalStorageClient', () => {
     let mod: typeof import('./localStorageClient');
     let isolatedStorage!: typeof AsyncStorage;
     jest.isolateModules(() => {
-      isolatedStorage = require('@react-native-async-storage/async-storage').default;
-      mod = require('./localStorageClient');
+      isolatedStorage = jest.requireMock('@react-native-async-storage/async-storage').default;
+      mod = jest.requireActual('./localStorageClient');
     });
     // Seed the same isolated AsyncStorage instance that the client reads.
     await isolatedStorage.clear();
@@ -103,7 +102,7 @@ describe('initLocalStorageClient', () => {
       jest.doMock('react-native', () => ({
         Platform: { OS: 'web' },
       }));
-      mod = require('./localStorageClient');
+      mod = jest.requireActual('./localStorageClient');
     });
     await mod!.initLocalStorageClient();
     mod!.localStorageClient.setItemRaw('pokit:web-only', 'x');

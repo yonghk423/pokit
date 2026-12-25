@@ -1,3 +1,15 @@
+import {
+  formatDateKeyDisplayKo,
+  formatEndHhmmFrom12hParts,
+  endsOnNextCalendarDay,
+  isInvalidSameDayEnd,
+  pickPlanDateKeyForBlock,
+  planDayIntroFromRange,
+  priorityClockCaptionDateKeyEnd,
+  sortedPlanDateRange,
+  toggleEndMeridiemHhmm,
+} from './dayPlanEditorShared';
+
 jest.mock('@shared/lib/storage', () => ({
   loadGoalDetailCategoryConfig: jest.fn(() => null),
 }));
@@ -24,18 +36,6 @@ jest.mock('@entities/day-plan', () => {
     normalizeOtherDetailConfig: (v: unknown) => v,
   };
 });
-
-import {
-  formatDateKeyDisplayKo,
-  formatEndHhmmFrom12hParts,
-  endsOnNextCalendarDay,
-  isInvalidSameDayEnd,
-  pickPlanDateKeyForBlock,
-  planDayIntroFromRange,
-  priorityClockCaptionDateKeyEnd,
-  sortedPlanDateRange,
-  toggleEndMeridiemHhmm,
-} from './dayPlanEditorShared';
 
 describe('dayPlanEditorShared', () => {
   it('formats date key in korean', () => {

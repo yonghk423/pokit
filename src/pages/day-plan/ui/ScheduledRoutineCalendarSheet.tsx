@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { CalendarPencilCheckbox } from '@shared/ui/calendar-pencil-checkbox/CalendarPencilCheckbox';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { PaperGrain } from '@shared/ui/paper-grain';
@@ -182,14 +183,14 @@ export function ScheduledRoutineCalendarSheet({
     return flattenAddablePriorityCatalogItems(sections, locale);
   }, [customFlowEntries, customGroups, locale]);
 
-  useEffect(() => {
+  useDraftReset([visible, todayKey], () => {
     if (!visible) return;
-    setMonthCursor(toMonthStart(new Date()));
+    setMonthCursor(toMonthStart(new Date(todayKey + 'T12:00:00')));
     setSelectedDateKey(todayKey);
     setDraftKeys(
       useScheduledRoutinePlanStore.getState().getKeysForDate(todayKey),
     );
-  }, [visible, todayKey]);
+  });
 
   const selectDate = useCallback(
     (dateKey: string) => {

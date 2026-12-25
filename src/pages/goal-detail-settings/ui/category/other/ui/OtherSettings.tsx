@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -41,7 +42,10 @@ export function OtherSettings({
 }) {
   const scheme = useColorScheme();
   const c = useGoalDetailSettingsPalette(scheme === 'dark');
-  const seed = () => normalizeOtherDetailConfig(dataConfig ?? getInitialOtherDataConfig());
+  const seed = useCallback(
+    () => normalizeOtherDetailConfig(dataConfig ?? getInitialOtherDataConfig()),
+    [dataConfig],
+  );
   const templateKey = resolveCustomFlowTemplateKey(dataConfig ?? getInitialOtherDataConfig());
   const isAbstain = templateKey === 'abstain';
 
@@ -70,12 +74,15 @@ export function OtherSettings({
     [categoryKey, dataConfig, displayName, isAbstain],
   );
 
+  useDraftReset([dataConfig], () => {
+    const next = seed();
+    setDisplayName(next.displayName);
+  });
   useEffect(() => {
     const next = seed();
     isSyncingFromPropsRef.current = true;
-    setDisplayName(next.displayName);
     lastPersistedRef.current = JSON.stringify(next);
-  }, [dataConfig]);
+  }, [seed]);
 
   useEffect(() => {
     if (isSyncingFromPropsRef.current) {

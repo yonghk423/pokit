@@ -5,18 +5,17 @@ import { normalizeComicScenes } from '@pages/day-plan/lib/heroDayStorage';
 import { COMIC_DIARY_STORAGE_KEY, type ComicDiaryLibrary } from '@pages/day-plan/lib/heroDiaryStorage';
 import { loadDayPlanDraft, saveDayPlanDraft } from '@shared/lib/storage/dayPlanDraftStorage';
 import { loadRoutineCatalogSelectionKeys } from '@shared/lib/storage/priorityCatalogFixedRoutinesStorage';
-import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
 import { type AppLocale } from '@shared/lib/i18n';
 
 afterEach(() => setDevelopmentStorageProfile(null));
-it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds editable %s color samples with distinct ids and all ten paper and ink colors', locale => {
+it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds editable %s color samples with distinct ids and the full paper and ink palettes', locale => {
   const original = buildMockDiaries(locale, '2026-10-27');
   const colored = buildColorMockDiaries(locale, '2026-10-27');
   const scenes = colored.diaries.flatMap(diary => diary.scenes);
-  expect(colored.diaries).toHaveLength(6);
+  expect(colored.diaries).toHaveLength(9);
   expect(normalizeComicScenes(scenes)).toEqual(scenes);
-  expect(new Set(scenes.map(scene => scene.paper)).size).toBe(10);
-  expect(new Set(scenes.map(scene => scene.pen)).size).toBe(10);
+  expect(new Set(scenes.map(scene => scene.paper)).size).toBe(12);
+  expect(new Set(scenes.map(scene => scene.pen)).size).toBe(9);
   expect(new Set(scenes.map(scene => `${scene.paper}:${scene.pen}`)).size).toBe(scenes.length);
   for (const paper of new Set(scenes.map(scene => scene.paper))) {
     expect(new Set(scenes.filter(scene => scene.paper === paper).map(scene => scene.pen)).size).toBeGreaterThanOrEqual(3);
@@ -24,7 +23,7 @@ it.each<AppLocale>(['ko', 'en', 'ja', 'zh-TW'])('builds editable %s color sample
   const allIds = [...original.diaries, ...colored.diaries].flatMap(diary => [diary.id, ...diary.scenes.flatMap(scene => [scene.id, ...scene.todos.map(todo => todo.id)])]);
   expect(new Set(allIds).size).toBe(allIds.length);
   const memos = original.diaries.flatMap(diary => diary.scenes.map(scene => scene.memo));
-  expect(scenes.map(scene => scene.memo)).toEqual([...memos, ...memos]);
+  expect(scenes.map(scene => scene.memo)).toEqual([...memos, ...memos, ...memos]);
 });
 
 it('adds color samples only to the mock profile and preserves original and edited color diaries on repeat and reload', () => {
@@ -38,7 +37,7 @@ it('adds color samples only to the mock profile and preserves original and edite
   const draft = loadDayPlanDraft();
   expect(addDevelopmentColorMockData('2026-10-27')).toBe(true);
   const added = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY)!;
-  expect(added.diaries).toHaveLength(9);
+  expect(added.diaries).toHaveLength(12);
   expect(added.diaries.slice(0, 3)).toEqual(original.diaries);
   expect(added.activeId).toBe(added.diaries[3].id);
   expect(localStorageClient.getJson('pokit:comic-navigation')).toEqual({ characterId: added.diaries[3].characterId, screen: 'board', diaryId: added.activeId });
@@ -60,13 +59,13 @@ it('upgrades existing color samples once, preserving their titles, memos, tasks 
   const legacy = samples.diaries.slice(0, 3).map(diary => ({ ...diary, scenes: diary.scenes.map(scene => ({ ...scene, paper: '#FFFFFF', pen: '#202020' })) }));
   legacy[0].title = 'Keep this title';
   legacy[0].scenes[0].memo = 'Keep this memo';
-  legacy[0].scenes[0].todos[0].completed = false;
+  legacy[0].scenes[0].todos.push({ id: 'edited', text: 'Keep this', completed: false });
   const customScene = { ...legacy[0].scenes[0], id: 'user-added-scene', paper: '#ABCDEF', pen: '#123456' };
   legacy[0].scenes.push(customScene);
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { ...original, diaries: [...original.diaries, ...legacy] });
   expect(addDevelopmentColorMockData('2026-10-27')).toBe(true);
   const upgraded = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY)!;
-  expect(upgraded.diaries).toHaveLength(9);
+  expect(upgraded.diaries).toHaveLength(12);
   expect(upgraded.diaries.slice(0, 3)).toEqual(original.diaries);
   expect(upgraded.diaries[3].title).toBe('Keep this title');
   expect(upgraded.diaries[3].scenes[0]).toEqual({ ...legacy[0].scenes[0], paper: samples.diaries[0].scenes[0].paper, pen: samples.diaries[0].scenes[0].pen });
@@ -80,11 +79,11 @@ it.each<AppLocale>(['ko', 'en', 'ja'])('builds a complete, usable %s dataset wit
   const date = '2026-10-26';
   const library = buildMockDiaries(locale, date);
   expect(library.diaries).toHaveLength(3);
-  expect(library.diaries.map(diary => diary.characterId)).toEqual(['protagonist-1', 'protagonist-2', 'protagonist-3']);
+  expect(library.diaries.map(diary => diary.characterId)).toEqual(Array(3).fill('protagonist-6'));
   const scenes = library.diaries.flatMap(diary => diary.scenes);
-  expect(scenes).toHaveLength(16);
+  expect(scenes).toHaveLength(15);
   expect(normalizeComicScenes(scenes)).toEqual(scenes);
-  expect(scenes.every(scene => scene.memo.length > 50 && scene.todos.length >= 2)).toBe(true);
+  expect(scenes.every(scene => scene.memo.trim().length > 0 && scene.image.startsWith('p6-') && scene.todos.length === 0)).toBe(true);
   const mates = buildMockMates(locale, date);
   expect(mates).toHaveLength(8);
   expect(mates.every(mate => mate.config.displayName.length > 2 && mate.config.summary.length > 5)).toBe(true);
@@ -99,10 +98,9 @@ it('seeds only the active sandbox, makes the mates visible, and preserves edits 
   expect(ensureDevelopmentMockData(true, '2026-10-26')).toBe(true);
   const library = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY)!;
   expect(library.diaries).toHaveLength(3);
-  const keys = loadDayPlanDraft()!.priorityCategoryOrder;
-  expect(keys).toHaveLength(8);
-  expect(loadRoutineCatalogSelectionKeys()).toEqual(keys);
-  expect(loadGoalDetailCategoryConfig(keys[0])).toBeTruthy();
+  // Photo fixtures must not replace a personal daily plan or add routines.
+  expect(loadDayPlanDraft()).toBeNull();
+  expect(loadRoutineCatalogSelectionKeys()).toEqual([]);
   const edited = { ...library, diaries: library.diaries.map(diary => ({ ...diary, title: 'My edited title' })) };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, edited);
   expect(ensureDevelopmentMockData(false, '2026-10-26')).toBe(false);
@@ -112,22 +110,22 @@ it('seeds only the active sandbox, makes the mates visible, and preserves edits 
   expect(ensureDevelopmentMockData(true, '2026-10-26')).toBe(false);
 });
 
-it.each<AppLocale>(['ko', 'en', 'ja'])('adds the bookstore to an existing %s mock without resetting edits or adding duplicates', locale => {
+it.each<AppLocale>(['ko', 'en', 'ja'])('preserves scene deletions and edits when reopening an existing %s profile', locale => {
   setDevelopmentStorageProfile(locale);
   ensureDevelopmentMockData(true, '2026-10-26');
   const library = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY)!;
   const daily = library.diaries[0];
-  daily.scenes = daily.scenes.filter(scene => scene.id !== `mock-scene:${locale}:bookstore-daily`);
+  const removed = daily.scenes.pop()!;
   daily.scenes[0].memo = 'My edited memo';
   daily.title = 'My edited title';
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, library);
   const draft = loadDayPlanDraft();
-  expect(ensureDevelopmentMockData(false, '2026-10-26')).toBe(true);
+  expect(ensureDevelopmentMockData(false, '2026-10-26')).toBe(false);
   const updated = localStorageClient.getJson<ComicDiaryLibrary>(COMIC_DIARY_STORAGE_KEY)!;
   expect(updated.activeId).toBe(library.activeId);
   expect(updated.diaries[0].title).toBe('My edited title');
   expect(updated.diaries[0].scenes[0].memo).toBe('My edited memo');
-  expect(updated.diaries[0].scenes.filter(scene => scene.image === '01-exercise')).toHaveLength(1);
+  expect(updated.diaries[0].scenes.filter(scene => scene.id === removed.id)).toHaveLength(0);
   expect(updated.diaries.slice(1)).toEqual(library.diaries.slice(1));
   expect(loadDayPlanDraft()).toEqual(draft);
   expect(ensureDevelopmentMockData(false, '2026-10-26')).toBe(false);

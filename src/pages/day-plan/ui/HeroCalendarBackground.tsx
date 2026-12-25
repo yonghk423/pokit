@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { WINTER_CAFE } from '../model/winterCafe';
 import { AgendaGuideEnabled } from './CalendarAgendaToggle';
 import { colorCalendar, isPlainCalendar } from '../model/colorCalendars';
@@ -31,11 +32,18 @@ import { isIllustrationCalendarDesign, CITY_CALENDAR_THEMES, useHeroCalendarDesi
 import type { ComicDiary } from '../lib/heroDiaryStorage';
 
 /** Measure the available canvas before painting, avoiding a provisional calendar size. */
+function rememberViewport(target: { current: { width: number; height: number } }, size: { width: number; height: number }) {
+  target.current = size;
+}
+
 export function HeroCalendarBackground({ visible = true, focused = true, planner, lastVisibleSize, date, month, selectedDate, diaries, onSelectDate, onPreviousMonth, onNextMonth, bottomInset = 0 }: { planner?: PlannerControls; focused?: boolean; lastVisibleSize?: { current: { width: number; height: number } }; visible?: boolean; date: Date; month: Date; selectedDate?: string; isDark: boolean; diaries: ComicDiary[]; onSelectDate: (date: string) => void; bottomInset?: number; onPreviousMonth?: () => void; onNextMonth?: () => void }) {
   const { locale } = useTranslation();
   const [plans,setPlans]=useState(readPlans);
   const [plansOpen,setPlansOpen]=useState(false);
-  useEffect(()=>{if(visible && focused)setPlans(readPlans());else setPlansOpen(false)},[visible,focused]);
+  useDraftReset([visible, focused], () => {
+    if (visible && focused) setPlans(readPlans());
+    else setPlansOpen(false);
+  }, { onMount: false });
   const hidePhotos = useCalendarPhotosHidden();
   const displayDiaries = useMemo(() => hidePhotos
     ? diaries.map(diary => ({ ...diary, scenes: diary.scenes.map(scene => ({ ...scene, artworkUri: undefined })) }))
@@ -115,16 +123,18 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
   const [calendarCentered, setCalendarCentered] = useState(true);
   const [notesRevealed, setNotesRevealed] = useState(false);
   const [scrollY] = useState(() => new Animated.Value(0));
-  useLayoutEffect(() => {
+  useDraftReset([visible, panelHeight, scrollY], () => {
     if (!visible) {
       setKeyboardHeight(0);
       setKeyboardTop(null);
       setNotesRevealed(false);
     }
-    userDrag.current = false;
-    notesDrag.current = false;
     setPlansOpen(false);
     setCalendarCentered(true);
+  }, { onMount: false });
+  useLayoutEffect(() => {
+    userDrag.current = false;
+    notesDrag.current = false;
     scrollY.setValue(panelHeight);
     scroll.current?.scrollTo({ y: panelHeight, animated: false });
   }, [visible, panelHeight, scrollY]);
@@ -252,7 +262,7 @@ export function HeroCalendarBackground({ visible = true, focused = true, planner
       if (layout.width <= 0 || layout.height <= 0) return;
       const size = { width: layout.width, height: layout.height };
       root.current?.measureInWindow((_x, y) => setRootTop(y));
-      if (lastVisibleSize) lastVisibleSize.current = size;
+      if (lastVisibleSize) rememberViewport(lastVisibleSize, size);
       setPaperSize(previous => previous.width === size.width && previous.height === size.height ? previous : size);
     }} />}
     {lastVisibleSize && <CompactCalendarWidgetSync design={design} today={date} />}

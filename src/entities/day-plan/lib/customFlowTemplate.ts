@@ -1,4 +1,4 @@
-import { t, type I18nKey } from '@shared/lib/i18n';
+import { t, type AppLocale, type I18nKey } from '@shared/lib/i18n';
 
 import { applyCounterActivityPreset, pickCounterSettingsForCreate } from './counterPresetSamples';
 import { COUNTER_ACTIVITY_PRESETS } from './counterUnits';
@@ -147,16 +147,16 @@ const TEMPLATE_SUMMARY_KEYS: Record<CustomFlowTemplateKey, I18nKey> = {
   reminder: 'customFlowTemplate.summary.reminder',
 };
 
-export function resolveCustomFlowTemplateLabel(templateKey: CustomFlowTemplateKey): string {
-  return t(TEMPLATE_NAME_KEYS[templateKey]);
+export function resolveCustomFlowTemplateLabel(templateKey: CustomFlowTemplateKey, locale?: AppLocale): string {
+  return t(TEMPLATE_NAME_KEYS[templateKey], locale);
 }
 
-export function resolveCustomFlowTemplateDescription(templateKey: CustomFlowTemplateKey): string {
-  return t(TEMPLATE_DESC_KEYS[templateKey]);
+export function resolveCustomFlowTemplateDescription(templateKey: CustomFlowTemplateKey, locale?: AppLocale): string {
+  return t(TEMPLATE_DESC_KEYS[templateKey], locale);
 }
 
-export function resolveCustomFlowTemplateSummary(templateKey: CustomFlowTemplateKey): string {
-  return t(TEMPLATE_SUMMARY_KEYS[templateKey]);
+export function resolveCustomFlowTemplateSummary(templateKey: CustomFlowTemplateKey, locale?: AppLocale): string {
+  return t(TEMPLATE_SUMMARY_KEYS[templateKey], locale);
 }
 
 export function resolveCustomFlowTemplateKey(raw: unknown): CustomFlowTemplateKey {

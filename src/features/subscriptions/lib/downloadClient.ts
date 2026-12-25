@@ -1,7 +1,7 @@
 import { isDevice } from 'expo-device';
 import Purchases from 'react-native-purchases';
 import { Platform } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 import { getSupabasePublishableKey, getSupabaseUrl } from '@shared/config/supabase';
 
 type ProofModule = { getSignedTransactions(): Promise<string[]> };

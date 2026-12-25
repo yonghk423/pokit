@@ -29,9 +29,9 @@ export async function resetAppLocalData(): Promise<void> {
     }
   }
   if (Platform.OS !== 'web' && !getDevelopmentStorageProfile()) {
-    const { clearCityCalendarDownloads } = require('../../../pages/day-plan/lib/cityCalendarPack') as typeof import('../../../pages/day-plan/lib/cityCalendarPack');
+    const { clearCityCalendarDownloads } = await import('../../../pages/day-plan/lib/cityCalendarPack');
     await clearCityCalendarDownloads();
-    const { clearHeroPhotoPreviews } = require('../../../pages/day-plan/lib/heroPhotoPreview') as typeof import('../../../pages/day-plan/lib/heroPhotoPreview');
+    const { clearHeroPhotoPreviews } = await import('../../../pages/day-plan/lib/heroPhotoPreview');
     await clearHeroPhotoPreviews();
     if (fs.documentDirectory) {
       for (const directory of ['hero-photos', 'calendar-covers', 'drive-backups', 'hero-faces', 'character-packs']) {

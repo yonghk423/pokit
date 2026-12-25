@@ -1,5 +1,8 @@
 import { syncRoutineWindowCompletionsToHistory } from './syncRoutineWindowCompletionsToHistory';
 
+import { useDayPlanDraftStore, useDayPlanStore } from '@entities/day-plan';
+import { getCategoryCompletions, useHistoryStore } from '@entities/history';
+
 jest.mock('@shared/lib/storage', () => {
   const actual = jest.requireActual<typeof import('@shared/lib/storage')>('@shared/lib/storage');
   return {
@@ -18,9 +21,6 @@ jest.mock('@entities/day-plan/lib/localDateKey', () => ({
   getLocalDateKey: () => '2025-06-14',
   addDaysToLocalDateKey: jest.requireActual('@entities/day-plan/lib/localDateKey').addDaysToLocalDateKey,
 }));
-
-import { useDayPlanDraftStore, useDayPlanStore } from '@entities/day-plan';
-import { getCategoryCompletions, useHistoryStore } from '@entities/history';
 
 describe('syncRoutineWindowCompletionsToHistory', () => {
   beforeEach(() => {

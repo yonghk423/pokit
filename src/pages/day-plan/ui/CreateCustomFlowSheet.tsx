@@ -1,9 +1,10 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { useServiceTutorial } from '../../welcome-intro/model/serviceTutorial';
 import { ServiceTutorialTarget } from '../../welcome-intro/ui/ServiceTutorialTarget';
 import { ServiceTutorialCoach } from '../../welcome-intro/ui/ServiceTutorialCoach';
 import { AppModal as Modal } from '@shared/ui/app-modal';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Platform,
@@ -118,7 +119,7 @@ export function CreateCustomFlowSheet({
   const insets = useSafeAreaInsets();
   const templateOptions = useMemo(
     () =>
-      listCustomFlowTemplateCatalogEntries().map((entry) => ({
+      listCustomFlowTemplateCatalogEntries(locale).map((entry) => ({
         key: entry.key,
         title: entry.label,
         summary: entry.summary,
@@ -146,11 +147,13 @@ export function CreateCustomFlowSheet({
   });
   const sheetWasVisibleRef = useRef(false);
   const placementRef = useRef(placement);
-  placementRef.current = placement;
+  useLayoutEffect(() => {
+    placementRef.current = placement;
+  });
 
+  useDraftReset([visible], () => { if (!visible) setKeyboardInset(0); }, { onMount: false });
   useEffect(() => {
     if (!visible) {
-      setKeyboardInset(0);
       return;
     }
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';

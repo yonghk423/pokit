@@ -9,6 +9,8 @@ import {
   type DayMealSlotSchedule,
 } from './dayMealSlotScheduleStorage';
 
+import { getAppLocale, t, type AppLocale } from '@shared/lib/i18n';
+
 export type { DayMealSlot, DayMealSlotSchedule };
 export {
   DAY_MEAL_SLOT_ORDER,
@@ -21,8 +23,6 @@ export {
   resolveCurrentMealSlotFromSchedule,
   saveDayMealSlotSchedule,
 } from './dayMealSlotScheduleStorage';
-
-import { getAppLocale, t, type AppLocale } from '@shared/lib/i18n';
 
 const MEAL_SLOT_I18N_KEY = {
   dawn: 'mealSlot.dawn',

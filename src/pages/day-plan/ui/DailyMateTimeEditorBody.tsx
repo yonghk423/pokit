@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { ComicEndDateChoice } from './HeroEndDateChoice';
 import { ComicRhythmTimeLayout } from './HeroMateTimeLayout';
 import { AppAlert as Alert } from '@shared/lib/app-alert';
@@ -5,7 +6,7 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -483,24 +484,19 @@ export function DailyRhythmTimeEditorBody({
     ? { ...dayBalanceSegmentPalette(false), selectedFill: '#F1E8D5', selectedInk: '#202020', unselectedInk: '#666666' }
     : dayBalanceSegmentPalette(isDark);
 
-  useEffect(() => {
-    endDateTargetRef.current = endDateTarget;
-  }, [endDateTarget]);
-
-  useEffect(() => {
+  useDraftReset([seedKey, seedStart, seedEnd], () => {
     setStartHhmm(seedStart);
     setEndHhmm(seedEnd);
     setPickerTarget(null);
-  }, [seedKey, seedStart, seedEnd]);
+  }, { onMount: false });
 
-  useEffect(() => {
+  useDraftReset([seedKey], () => {
     // 화면이 다시 열릴 때만 구간에 맞춘다. 편집 중 스토어 날짜가 바뀌어도
     // 당일/다음 날 선택을 덮어쓰지 않는다.
     const initial = initialEndDateTargetFromRange(priorityPlanRangeLo, priorityPlanRangeHi);
-    endDateTargetRef.current = initial;
     setEndDateTarget(initial);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seedKey 재시드 전용
-  }, [seedKey]);
+  }, { onMount: false });
+  useLayoutEffect(() => { endDateTargetRef.current = endDateTarget; }, [endDateTarget]);
 
   const applyEndDateTarget = useCallback((target: 'today' | 'nextDay') => {
     endDateTargetRef.current = target;

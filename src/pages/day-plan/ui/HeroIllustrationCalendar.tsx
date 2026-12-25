@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { WINTER_CAFE, winterCafeColors } from '../model/winterCafe';
 import { WinterCafeArtwork } from './WinterCafeArtwork';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -80,9 +81,9 @@ export function HeroIllustrationCalendar(props: Props) {
   const [loaded, setLoaded] = useState(() => ({ themeId, assets: getLoadedIllustrationCalendarAssets(themeId) }));
   const [cafeSpace, setCafeSpace] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  useDraftReset([themeId], () => { setFailed(false); }, { onMount: false });
   useEffect(() => {
     let active = true;
-    setFailed(false);
     loadIllustrationCalendarAssets(themeId).then(assets => { if (active) setLoaded({ themeId, assets }); }).catch(() => {
       if (!active) return;
       setFailed(true);

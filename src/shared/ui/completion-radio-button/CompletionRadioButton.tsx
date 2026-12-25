@@ -219,16 +219,16 @@ export function CompletionRadioButton({
       hitSlop={6}
       onPress={handlePress}
       onPressIn={() => {
-        scale.value = withTiming(0.94, {
+        scale.set(withTiming(0.94, {
           duration: timing.pressInMs,
           easing: timing.easing,
-        });
+        }));
       }}
       onPressOut={() => {
-        scale.value = withTiming(1, {
+        scale.set(withTiming(1, {
           duration: timing.pressOutMs,
           easing: timing.easing,
-        });
+        }));
       }}
       style={[styles.hit, { width: hitSize, height: hitSize }]}>
       <View

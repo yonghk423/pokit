@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { POLAROID_PHOTO_HEIGHT } from '../lib/heroPolaroidFraming';
 import { formatHeroPolaroidDate } from './HeroPolaroidExport';
@@ -11,10 +12,11 @@ import { ComicSceneImage } from './HeroSceneImage';
 
 /** White print with the same filled photo window as the downloadable card. */
 export function HeroPolaroidPreview({ source, title, memo, pen, fontId, date }: { source?: ImageSourcePropType; title: string; memo?: string; pen?: string; fontId?: AppFontId; date?: string | number }) {
-  const turn = useRef(new Animated.Value(0)).current;
+  const [turn] = useState(() => new Animated.Value(0));
   const [flipped, setFlipped] = useState(false);
   const turning = useRef(false);
-  useEffect(() => { turn.stopAnimation(); turn.setValue(0); setFlipped(false); turning.current = false; }, [title, memo, date, turn]);
+  useDraftReset([title, memo, date, turn], () => { setFlipped(false); }, { onMount: false });
+  useEffect(() => { turn.stopAnimation(); turn.setValue(0);  turning.current = false; }, [title, memo, date, turn]);
   const flip = () => {
     if (turning.current) return;
     turning.current = true;

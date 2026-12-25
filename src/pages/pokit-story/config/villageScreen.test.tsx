@@ -62,13 +62,18 @@ jest.mock('./pokitStoryUrl', () => ({
   ...jest.requireActual('./pokitStoryUrl'),
   VILLAGE_ENABLED: true,
 }));
-const mockEnsureUser = jest.fn(async () => 'owner');
-const mockCurrentUser = jest.fn<Promise<{ id: string } | null>, []>(async () => ({ id: 'owner' }));
+const mockLogin = jest.fn<Promise<string>, [string]>(async () => 'cancelled');
+jest.mock('@shared/lib/supabase/villageSocial', () => ({
+  ...jest.requireActual('@shared/lib/supabase/villageSocial'),
+  villageLogin: (...args: [string]) => mockLogin(...args),
+}));
+const mockCurrentUser = jest.fn<Promise<{ id: string; is_anonymous?: boolean; identities?: {provider:string}[] } | null>, []>(
+  async () => ({ id: 'owner', is_anonymous: false, identities: [{ provider: 'google' }] }),
+);
 const mockRpc = jest.fn(async (name: string) => ({
   data: name === 'issue_village_ticket' ? 'test-code' : null,
 }));
 jest.mock('@shared/lib/supabase/villageAuth', () => ({
-  ensureVillageUserId: () => mockEnsureUser(),
   currentVillageUser: () => mockCurrentUser(),
   getVillageAuthClient: () => ({ rpc: mockRpc }),
 }));
@@ -433,10 +438,9 @@ test('only a current deployment check may remount a retained tab', async () => {
 
 test('renewal uses the same account and sends only a ticket to the WebView', async () => {
   await start();
-  mockEnsureUser.mockClear();
   mockRpc.mockClear();
   await receive('renew');
-  expect(mockEnsureUser).not.toHaveBeenCalled();
+  expect(mockLogin).not.toHaveBeenCalled();
   expect(mockRpc).toHaveBeenCalledWith('issue_village_ticket', { document_id: viewId });
   expect(last().type).toBe('daylight.notes.ticket.v1');
   expect(last().payload).toEqual({ code: 'test-code' });
@@ -444,11 +448,44 @@ test('renewal uses the same account and sends only a ticket to the WebView', asy
 
 test.each([null, { id: 'another-reader' }])('renewal stops if the original session is lost or replaced (%j)', async user => {
   await start();
-  mockEnsureUser.mockClear();
   mockRpc.mockClear();
   mockCurrentUser.mockResolvedValueOnce(user);
   await receive('renew');
-  expect(mockEnsureUser).not.toHaveBeenCalled();
+  expect(mockLogin).not.toHaveBeenCalled();
   expect(mockRpc).not.toHaveBeenCalled();
   expect(last().type).not.toBe('daylight.notes.ticket.v1');
+});
+
+test.each([null, { id: 'old', is_anonymous: true }, {
+  id: 'unsupported', is_anonymous: false, identities: [{provider:'email'}],
+}])('guests read without a ticket or picker %j', async user => {
+  mockCurrentUser.mockResolvedValueOnce(user);
+  mockRpc.mockClear();
+  await openWebView();
+  expect(last().payload).toMatchObject({ guest: true });
+  expect(last().payload).not.toHaveProperty('link');
+  expect(last().payload.features).not.toContain('webAccount');
+  expect(last().payload.features).toContain('authAck');
+  expect(last().payload.code).toBeUndefined();
+  expect(mockRpc).not.toHaveBeenCalled();
+  await receive('connected');
+  await receive('pick');
+  expect(tree.root.findAllByType(VillageBookPicker)).toHaveLength(0);
+  await receive('login', { provider: 'google' });
+  expect(mockLogin).toHaveBeenCalledWith('google');
+  const received = JSON.parse(mockWeb.postMessage.mock.calls.at(-2)![0]);
+  expect(received.type).toBe('daylight.notes.authPending.v1');
+  expect(received.requestId).toBe(last().requestId);
+  expect(last().payload).toEqual({ result: 'cancelled' });
+});
+
+test.each(['google', 'apple'])('only the provider is used for login with %s', async provider => {
+  mockCurrentUser.mockResolvedValueOnce(null);
+  await openWebView();
+  await receive('connected');
+  mockLogin.mockClear();
+  await receive('login', {provider, intent:'existing'});
+  expect(mockLogin).toHaveBeenCalledTimes(1);
+  expect(mockLogin).toHaveBeenCalledWith(provider);
+  expect(last().payload).toEqual({result:'cancelled'});
 });

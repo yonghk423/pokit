@@ -4,6 +4,7 @@ import { Keyboard, StyleSheet, View } from 'react-native';
 import { Path } from 'react-native-svg';
 import { CircularRoutineTimetable, type CircularRoutineItem } from './CircularRoutineTimetable';
 import { ThemedText } from '@shared/ui/themed-text';
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));

@@ -1,3 +1,4 @@
+import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPolaroidSurface, HeroPhotoEmulsion } from './HeroPolaroidSurface';
@@ -6,7 +7,7 @@ import { HeroGeneratedCollectionCard, useHeroGeneratedImages } from './HeroGener
 import type { HeroAiLibraryImage } from '../lib/heroAiLibrary';
 import { useComicCharacterNames } from '../lib/heroCharacterName';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, View, useAnimatedValue, useWindowDimensions } from 'react-native';
 import { Image, type ImageSource } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppModal } from '@shared/ui/app-modal';
@@ -66,8 +67,9 @@ export function HeroCharacterPickerOverlay({ selectedId, isDark, onSelect, onClo
   const pro = useSubscriptionStore(selectCanTestProStoreItems);
   const [premiumImages, setPremiumImages] = useState<{ id: string; uri: string }[]>([]);
   const [premiumOpen, setPremiumOpen] = useState(false);
+  useDraftReset([pro], () => { if (!pro) { setPremiumImages([]); setPremiumOpen(false); } }, { onMount: false });
   useEffect(() => {
-    if (!pro) { setPremiumImages([]); setPremiumOpen(false); return; }
+    if (!pro) return;
     let mounted = true;
     void loadPremiumPack().then(images => { if (mounted) setPremiumImages(images); });
     return () => { mounted = false; };

@@ -8,7 +8,7 @@ import { HeroCalendarBackground } from './HeroCalendarBackground';
 jest.mock('./IllustrationPlanner', () => ({ IllustrationPlanner: () => null }));
 jest.mock('../model/calendarWidgetSnapshot', () => ({ updateCalendarWidget: jest.fn() }));
 jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key: string) => key }) }));
-jest.mock('@shared/ui/themed-text', () => ({ ThemedText: require('react-native').Text }));
+jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 jest.mock('@features/apple-calendar/useDeviceEvents', () => ({ useDeviceEvents: () => ({ events: [] }) }));
 jest.mock('../model/heroCanvasEvents', () => ({ useCanvasEventDates: () => [] }));
@@ -23,7 +23,7 @@ jest.mock('./CompactCalendarWidgetSync', () => ({ CompactCalendarWidgetSync: () 
 jest.mock('./HeroCalendarNote', () => ({ HeroCalendarNote: () => null }));
 
 jest.mock('./CalendarRangePlans', () => {
-  const { createContext } = require('react');
+  const { createContext } = jest.requireActual('react');
   return { CalendarPlansPanel: () => null, PlanAccentContext: createContext(null), PlanContext: createContext([]), readPlans: () => [] };
 });
 
@@ -152,9 +152,9 @@ it.each(['tap', 'swipe'])('shows the hint once and dismisses it on %s', action =
 jest.mock('@shared/ui/native-hhmm-wheel-picker/NativeHhmmWheelPicker', () => ({ NativeHhmmWheelPicker: () => null }));
 jest.mock('react-native-reanimated', () => ({
   Easing: { inOut: () => undefined, cubic: () => undefined },
-  __esModule: true, default: { View: require('react-native').View },
+  __esModule: true, default: { View: jest.requireActual('react-native').View },
   FadeInDown: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => undefined }) }) },
-  useSharedValue: () => require('react').useMemo(() => ({ value: 0 }), []),
+  useSharedValue: () => jest.requireActual('react').useMemo(() => ({ value: 0 }), []),
   useAnimatedStyle: (style: () => unknown) => style(),
   withTiming: jest.fn(), withRepeat: jest.fn(), ReduceMotion: { System: 'system' },
 }));
