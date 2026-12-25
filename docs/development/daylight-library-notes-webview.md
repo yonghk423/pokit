@@ -17,7 +17,7 @@
 | pokit | `src/pages/pokit-story/config/pokitStoryUrl.ts` | `resolveDaylightLibraryUrl` 유지. 별도 함수로 `https://www.pokitstory.com/app/village`만 생성. |
 | pokit | `src/pages/pokit-story/ui/LibraryPicker.tsx`와 신규 `VillageScreen` | 기존 `picker=1`과 `daylight.selectBook.v1`은 단건 선택 전용. 선택 데이터 검사만 공유하고 Village 탭은 반복 요청과 응답을 처리한다. |
 | pokit | `src/shared/ui/web-view/WebViewScreen.tsx` | 새 화면에만 엄격한 탐색 정책, 앱의 응답 전송, 초기 로딩 제한과 닫기 처리 추가. 기존 외부 브라우저 전환과 공용 쿠키 설정을 그대로 상속하지 않는다. |
-| pokit | `src/shared/lib/supabase/heroAiAuth.ts`, `heroAiSecureStorage.ts` | 공용 인증을 감싼 함수만 사용. 기존 저장 키·세션 유지. 폐기한 사진 기능, 별도 계정, 구독 ID와 연결하지 않는다. |
+| pokit | `src/shared/lib/supabase/villageAuth.ts`, `authSessionStorage.ts` | 마을 진입 시에만 계정 생성. 갱신·수정·탈퇴에서는 현재 계정만 확인. 기존 저장 키·세션 유지. 폐기한 사진 기능, 별도 계정, 구독 ID와 연결하지 않는다. |
 | pokit-web | `src/app/[locale]/(site)/(pages)/app/library/library-experience.tsx`, `book-cover.tsx` | 검색과 결과 전달은 유지. 표지 지연 로딩, 대체 표시, 서재 용지와 글꼴 등 공통 표현만 분리해 재사용한다. |
 | pokit-web | 신규 `src/app/app/village/page.tsx` | `(site)` 바깥에 별도 페이지를 둔다. 사이트 헤더·푸터, SiteGuide, 운영자 채팅, UI 검토 도구, 검색 차트와 추천 서가를 마운트하지 않는다. |
 | pokit-web | `src/app/app/village/layout.tsx`, `src/middleware.ts`, `src/i18n/` | 현재 공통 레이아웃의 GoogleAnalytics를 이 경로에서 제외한다. 앱의 init 메시지로 화면 언어를 정한다. 언어 리소스·로딩·오류·noindex를 별도 관리한다. |
@@ -184,7 +184,7 @@ iOS 개발 앱과 기존 pokit-web의 `/app/village`를 연결했다. 개발 앱
 앱에서 검증에 사용한 명령은 다음과 같다. 기존 다이어리 테스트에서 불러오는 RevenueCat ESM도 변환하도록 실행 옵션을 줬다.
 
 ```sh
-node_modules/.bin/jest --runInBand 'village|library|heroAiAuth|heroAiSecureStorage|localStorageClient|pokitStoryUrl' --transformIgnorePatterns='/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@revenuecat))'
+node_modules/.bin/jest --runInBand 'village|library|villageAuth|authSessionStorage|localStorageClient|pokitStoryUrl' --transformIgnorePatterns='/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@revenuecat))'
 ```
 
 이번 단계에 실물 iPhone의 강제 종료 후 복구·VoiceOver 재검증은 포함하지 않았다. 신고·차단·공개 활동 삭제·이용량 제한·점검과 운영자 도구는 3단계, 운영 배포와 TestFlight는 4단계로 남아 있다.

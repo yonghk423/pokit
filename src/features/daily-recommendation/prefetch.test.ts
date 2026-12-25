@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { AppState } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { prefetchExhibitions } from './exhibitions';
 import { refreshPlansOnEntry } from './planRefresh';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import {
@@ -17,16 +18,13 @@ import {
   resetPrefetchState,
   useDailyRecommendationPrefetch,
 } from './prefetch';
-import { ensureDefaultReminder } from './reminder';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 jest.mock('./planRefresh', () => ({ refreshPlansOnEntry: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./nearbyArea', () => ({ readNearbyArea: jest.fn() }));
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: jest.fn() }));
 jest.mock('./exhibitions', () => ({ prefetchExhibitions: jest.fn(), readExhibitionRegion: () => '' }));
-jest.mock('./reminder', () => ({
-  ensureDefaultReminder: jest.fn().mockResolvedValue(undefined),
-}));
 jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn(), cleanAssistantCopy: (value: string) => value }));
 
 beforeEach(() => {
@@ -40,15 +38,37 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   resetPrefetchState();
   jest.useRealTimers();
 });
 
+it('never subscribes to plans or starts requests with the shipped settings', async () => {
+  expect(FEATURE_FLAGS.dailyRecommendations).toBe(false);
+  localStorageClient.setJson(assistantLocationChoiceKey, true);
+  const subscribe = jest.spyOn(AppState, 'addEventListener');
+  function Root() {
+    useDailyRecommendationPrefetch(true);
+    return null;
+  }
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(createElement(Root)); });
+    await prefetchDailyRecommendation();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(refreshPlansOnEntry).not.toHaveBeenCalled();
+    expect(requestDailyRecommendation).not.toHaveBeenCalled();
+    expect(prefetchExhibitions).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
 it('skips prefetch when consent is unset or cache already exists', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'dailyRecommendations', true);
   const now = new Date(2026, 10, 30, 14, 0, 0);
   jest.useFakeTimers().setSystemTime(now);
   await prefetchDailyRecommendation(now);
-  expect(ensureDefaultReminder).toHaveBeenCalledWith({ requestIfUndecided: false });
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
   expect(fetchRecommendationCacheRevision).not.toHaveBeenCalled();
 
@@ -58,14 +78,13 @@ it('skips prefetch when consent is unset or cache already exists', async () => {
   ], '', 'ko', currentRecommendationCacheVersion, '', 1);
   await prefetchDailyRecommendation(now);
   expect(requestDailyRecommendation).not.toHaveBeenCalled();
-  expect(ensureDefaultReminder).toHaveBeenCalledTimes(2);
 });
 
 it('updates once per local date across repeated launches, independently of reminders', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'dailyRecommendations', true);
   const now = new Date(2026, 11, 4, 2);
   jest.useFakeTimers().setSystemTime(now);
   localStorageClient.setJson(assistantLocationChoiceKey, false);
-  jest.mocked(ensureDefaultReminder).mockRejectedValueOnce(new Error('scheduler unavailable'));
   jest.mocked(requestDailyRecommendation).mockImplementation(async (_events, _area, options) => {
     const day = options!.day!;
     saveCachedDailyRecommendation(day, [], '', 'ko');
@@ -83,7 +102,8 @@ it('updates once per local date across repeated launches, independently of remin
   expect(requestDailyRecommendation).toHaveBeenLastCalledWith(undefined, '', { day: '2026-12-05', background: true });
 });
 
-it('checks plans and first-time reminder permission on active entry without rescheduling new alarms', async () => {
+it('checks plans on each active entry when explicitly enabled', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'dailyRecommendations', true);
   const subscribe = jest.spyOn(AppState, 'addEventListener');
   const previousState = AppState.currentState;
   function Root() {
@@ -93,15 +113,12 @@ it('checks plans and first-time reminder permission on active entry without resc
   let tree!: ReactTestRenderer;
   try {
     AppState.currentState = 'active';
-    jest.mocked(ensureDefaultReminder).mockResolvedValueOnce(true);
     await act(async () => { tree = create(createElement(Root)); });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(1);
-    expect(ensureDefaultReminder).toHaveBeenCalledWith({ requestIfUndecided: true });
     await act(async () => {
       for (const [type, listener] of subscribe.mock.calls) if (type === 'change') listener('active');
     });
     expect(refreshPlansOnEntry).toHaveBeenCalledTimes(2);
-    expect(ensureDefaultReminder).toHaveBeenCalledTimes(2);
   } finally {
     AppState.currentState = previousState;
     act(() => tree?.unmount());

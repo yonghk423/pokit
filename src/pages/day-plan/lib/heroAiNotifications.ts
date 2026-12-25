@@ -28,3 +28,10 @@ export async function prepareHeroAiNotification(): Promise<HeroAiNotification | 
     } finally { if (timer) clearTimeout(timer); }
   } catch { return; }
 }
+
+// Archived photo route. The app notification listener no longer dispatches to it.
+export function heroAiNotificationTarget(data: Record<string, unknown>) {
+  if (!FEATURE_FLAGS.heroAiCameraTab || data.type !== 'hero-ai-complete') return;
+  if (typeof data.jobId !== 'string' || !/^hero-[a-zA-Z0-9-]+$/.test(data.jobId)) return;
+  return { pathname: '/(tabs)' as const, params: { generationJob: data.jobId } };
+}

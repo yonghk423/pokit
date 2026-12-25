@@ -48,7 +48,8 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.daily-recommendation]
-# Validates the bearer token with auth.getUser before reading or claiming a daily result.
+# Keep the generator in source only. All legacy routes return HTTP 410.
+entrypoint = "./functions/daily-recommendation/disabled.ts"
 verify_jwt = false
 
 [functions.music-recommendations]

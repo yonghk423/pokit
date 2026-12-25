@@ -11,13 +11,9 @@ import { readNearbyArea } from './nearbyArea';
 import { refreshPlansOnEntry } from './planRefresh';
 import { createPlanAgenda, daylight, planAgenda, type PlanSource } from './planSources';
 import { resetPrefetchState, useDailyRecommendationPrefetch } from './prefetch';
-import { ensureDefaultReminder } from './reminder';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
-jest.mock('./reminder', () => ({
-  ensureDefaultReminder: jest.fn().mockResolvedValue(true),
-  readReminder: jest.fn().mockResolvedValue({ enabled: true, time: '08:00', blocked: false }),
-}));
 jest.mock('./exhibitions', () => ({ prefetchExhibitions: jest.fn() }));
 jest.mock('./requestDailyRecommendation', () => ({ requestDailyRecommendation: jest.fn(), cleanAssistantCopy: (s: string) => s }));
 jest.mock('./cachePolicy', () => ({ fetchRecommendationCacheRevision: jest.fn() }));
@@ -45,6 +41,7 @@ beforeEach(() => {
   saveCanvasEvents(date, []);
 });
 afterEach(() => {
+  jest.restoreAllMocks();
   saveCanvasEvents(date, []);
   storage.removeItem(key);
   storage.removeItem(assistantLocationChoiceKey);
@@ -55,7 +52,8 @@ function Root() {
   return null;
 }
 
-it('updates on save after the 08:00 reminder without opening AI, including late changes from another registered source', async () => {
+it('updates on save when prefetch is enabled, including late changes from another registered source', async () => {
+  jest.replaceProperty(FEATURE_FLAGS, 'dailyRecommendations', true);
   jest.useFakeTimers().setSystemTime(new Date(2026, 11, 10, 8));
   resetPrefetchState();
   jest.clearAllMocks();
@@ -100,7 +98,6 @@ it('updates on save after the 08:00 reminder without opening AI, including late 
     expect(mockInvoke.mock.calls[2][1].body.events[0].title).toBe('동기화된 일정');
     expect(Object.keys(storage.getJson(key)!)).toHaveLength(2);
     expect(requestDailyRecommendation).not.toHaveBeenCalled();
-    expect(ensureDefaultReminder).toHaveBeenCalledTimes(1);
     act(() => tree?.unmount());
     tree = undefined;
     expect(stop).toHaveBeenCalledTimes(1);

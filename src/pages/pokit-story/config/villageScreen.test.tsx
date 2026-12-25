@@ -62,18 +62,15 @@ jest.mock('./pokitStoryUrl', () => ({
   ...jest.requireActual('./pokitStoryUrl'),
   VILLAGE_ENABLED: true,
 }));
-jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
-  getHeroAiAccessToken: jest.fn(async () => 'access-token'),
-  getHeroAiAuthClient: () => ({
-    auth: {
-      getSession: async () => ({
-        data: { session: { user: { id: 'owner' } } },
-      }),
-    },
-    rpc: async (name: string) => ({
-      data: name === 'issue_village_ticket' ? 'test-code' : null,
-    }),
-  }),
+const mockEnsureUser = jest.fn(async () => 'owner');
+const mockCurrentUser = jest.fn<Promise<{ id: string } | null>, []>(async () => ({ id: 'owner' }));
+const mockRpc = jest.fn(async (name: string) => ({
+  data: name === 'issue_village_ticket' ? 'test-code' : null,
+}));
+jest.mock('@shared/lib/supabase/villageAuth', () => ({
+  ensureVillageUserId: () => mockEnsureUser(),
+  currentVillageUser: () => mockCurrentUser(),
+  getVillageAuthClient: () => ({ rpc: mockRpc }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 10 }),
@@ -432,4 +429,26 @@ test('only a current deployment check may remount a retained tab', async () => {
   expect(tree.root.findByType(WebView)).toBe(original);
   expect(web().pullToRefreshEnabled).toBe(true);
   expect(loaders()).toHaveLength(0);
+});
+
+test('renewal uses the same account and sends only a ticket to the WebView', async () => {
+  await start();
+  mockEnsureUser.mockClear();
+  mockRpc.mockClear();
+  await receive('renew');
+  expect(mockEnsureUser).not.toHaveBeenCalled();
+  expect(mockRpc).toHaveBeenCalledWith('issue_village_ticket', { document_id: viewId });
+  expect(last().type).toBe('daylight.notes.ticket.v1');
+  expect(last().payload).toEqual({ code: 'test-code' });
+});
+
+test.each([null, { id: 'another-reader' }])('renewal stops if the original session is lost or replaced (%j)', async user => {
+  await start();
+  mockEnsureUser.mockClear();
+  mockRpc.mockClear();
+  mockCurrentUser.mockResolvedValueOnce(user);
+  await receive('renew');
+  expect(mockEnsureUser).not.toHaveBeenCalled();
+  expect(mockRpc).not.toHaveBeenCalled();
+  expect(last().type).not.toBe('daylight.notes.ticket.v1');
 });

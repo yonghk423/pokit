@@ -1,10 +1,9 @@
 import '../src/application/prepareAssetCache';
 import { CalendarWidgetHost } from '../src/pages/day-plan/ui/HeroCalendarWidgetSync';
 import { useSharedNoteLinks } from '@app/useSharedNoteLinks';
-import { useHeroAiNotifications } from '@app/useHeroAiNotifications';
-import { useDailyReminder } from '@features/daily-recommendation/reminder';
+import { useDaylightNotifications } from '@app/useDaylightNotifications';
+import { useDailyReminder } from '@features/daily-reminder/reminder';
 import { useAnnouncementRefreshOnAppOpen } from '@features/announcement-home-nudge';
-// import { useDailyRecommendationPrefetch } from '@features/daily-recommendation/prefetch';
 import '@app/silenceKnownLogs';
 import { TutorialGuideLayer } from '@shared/ui/tutorial-guide-layer';
 import { useAppAlertStore } from '@shared/lib/app-alert';
@@ -98,10 +97,8 @@ export default function RootLayout() {
   }, []);
   const contentReady = appReady && fontsReady && iconsReady;
   const showSplash = !contentReady || (Platform.OS !== 'ios' && !splashMinimumElapsed);
-  useHeroAiNotifications(contentReady && !showSplash);
+  useDaylightNotifications(contentReady && !showSplash);
   useDailyReminder(appPresented && !showSplash);
-  // AI 추천 일시 중지. 일정 변경 구독과 추천 요청도 시작하지 않는다.
-  // useDailyRecommendationPrefetch(appPresented && !showSplash);
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashMinimumElapsed(true), MIN_SPLASH_MS);

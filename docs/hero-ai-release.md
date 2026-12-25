@@ -1,6 +1,8 @@
 # Hero AI release connection
 
-> Photo AI was retired on 2026-12-21. The `heroAiCameraTab` flag disables camera entry, job recovery, photo push registration and photo API calls. Ordinary photo imports and recommendation authentication remain available. Both `daylight-ai` and `yourday-ai` use the static `disabled.ts` handler in `supabase/config.toml`. The `yourday-ai-result-cleanup` schedule is paused by migration `20261221100000`. The implementation and deployment notes below are historical.
+> Photo AI was retired on 2026-12-21. The `heroAiCameraTab` flag disables camera entry, job recovery, photo push registration and photo API calls. Ordinary photo imports remain available. The former AI client has no access to Village sessions. Both `daylight-ai` and `yourday-ai` use the static `disabled.ts` handler in `supabase/config.toml`. The `yourday-ai-result-cleanup` schedule is paused by migration `20261221100000`. Daily recommendations also return HTTP 410 from `daily-recommendation/disabled.ts`. Migration `20261225010000` pauses the weekly Netflix refresh. The local daily reminder runs independently.
+>
+> The implementation and deployment notes below are historical.
 
 Project: `yourday` (`wvvtyaxsedpqiscogrwk`, Seoul). The app uses the existing public Supabase URL and publishable key. Release builds use no Mac relay, developer credential, or OpenAI key. Local development builds can send a narrowly scoped developer credential as described below.
 

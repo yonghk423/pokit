@@ -1,4 +1,4 @@
-import { prepareHeroAiNotification } from './heroAiNotifications';
+import { heroAiNotificationTarget, prepareHeroAiNotification } from './heroAiNotifications';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -38,4 +38,12 @@ it('skips simulator push registration', async () => {
   await expect(prepareHeroAiNotification()).resolves.toBeUndefined();
   expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
   Object.defineProperty(jest.requireMock('expo-device'), 'isDevice', { value: true, configurable: true });
+});
+
+it('keeps the archived photo route disabled and validates job IDs', () => {
+  const data = { type: 'hero-ai-complete', jobId: 'hero-test-123' };
+  expect(heroAiNotificationTarget(data)).toBeUndefined();
+  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
+  expect(heroAiNotificationTarget({ ...data, jobId: 'invalid' })).toBeUndefined();
+  expect(heroAiNotificationTarget(data)).toEqual({ pathname: '/(tabs)', params: { generationJob: data.jobId } });
 });

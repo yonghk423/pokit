@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { getSupabaseUrl } from '@shared/config/supabase';
-import { getHeroAiAuthClient } from '@shared/lib/supabase/heroAiAuth';
+import { currentVillageUser, getVillageAuthClient } from '@shared/lib/supabase/villageAuth';
 import { clearReaderDrafts } from './villageDrafts';
 import { VILLAGE_PROJECT_URL, VILLAGE_ENABLED } from './pokitStoryUrl';
 import { villageTransfer } from './village';
@@ -28,11 +28,9 @@ async function finishCleanup(owner: string, live: boolean, fixture: boolean) {
     if ((await SecureStore.getItemAsync(localReaderKey)) === owner)
       await SecureStore.deleteItemAsync(localReaderKey);
   } else if (live) {
-    const client = getHeroAiAuthClient();
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    if (data.session?.user.id === owner) {
-      const signedOut = await client.auth.signOut({ scope: 'local' });
+    const user = await currentVillageUser();
+    if (user?.id === owner) {
+      const signedOut = await getVillageAuthClient().auth.signOut({ scope: 'local' });
       if (signedOut.error) throw signedOut.error;
     }
   }
@@ -60,13 +58,11 @@ export async function deleteMyDaylightAccount() {
       await finishCleanup(record.owner, record.live === true, record.fixture === true);
       return 'deleted';
     }
-    const client = getHeroAiAuthClient();
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    if (!data.session) return 'empty';
-    if (!data.session.user.is_anonymous) throw Error('not_anonymous');
-    const owner = data.session.user.id;
-    const result = await client.rpc('delete_my_daylight_account', {
+    const user = await currentVillageUser();
+    if (!user) return 'empty';
+    if (!user.is_anonymous) throw Error('not_anonymous');
+    const owner = user.id;
+    const result = await getVillageAuthClient().rpc('delete_my_daylight_account', {
       confirm_deletion: true,
     });
     if (result.error || result.data !== true) throw Error('delete_failed');
@@ -94,7 +90,7 @@ export const accountCopy = {
     label: '익명 계정 삭제',
     desc: '마을과 연결된 계정과 서버 기록을 삭제합니다.',
     confirm: '익명 계정을 영구 삭제할까요?',
-    body: '추천, 공감, 닉네임, 차단 내역과 초안이 지워져요. 이 계정에 연결된 AI 생성·추천 기록도 삭제돼요. 서재, 일기와 구독은 유지돼요. 신고 내용은 30일, 운영 이력은 90일 동안 별도 보관한 뒤 정리해요. 삭제는 되돌릴 수 없어요.',
+    body: '마을에 올린 글, 공감, 북마크, 닉네임, 차단 내역과 초안이 지워져요. 이 계정에 남아 있는 과거 AI 생성 및 추천 기록도 함께 삭제돼요. 서재, 일기와 구독은 유지돼요. 신고 내용은 30일, 운영 이력은 90일 동안 별도 보관한 뒤 정리해요. 삭제는 되돌릴 수 없어요.',
     deleted: '익명 계정을 삭제했어요.',
     empty: '연결된 익명 계정이 없어요.',
     failed: '삭제를 확인하지 못했어요. 다시 시도해 주세요.',
@@ -106,7 +102,7 @@ export const accountCopy = {
     label: 'Delete anonymous account',
     desc: 'Remove your account and linked server records.',
     confirm: 'Permanently delete this anonymous account?',
-    body: 'This removes picks, likes, nickname, blocks, drafts and AI generation and recommendation records linked to this account. Your library, diary and subscriptions remain. Report evidence is kept for 30 days and moderation logs for 90 days before cleanup. This cannot be undone.',
+    body: 'This deletes your Village posts, likes, bookmarks, nickname, blocks and drafts, along with any past AI generation and recommendation records linked to this account. Your library, diary and subscriptions remain. Report evidence is kept for 30 days and moderation logs for 90 days before cleanup. This cannot be undone.',
     deleted: 'Anonymous account deleted.',
     empty: 'No anonymous account is connected.',
     failed: 'Deletion could not be confirmed. Try again.',
@@ -118,7 +114,7 @@ export const accountCopy = {
     label: '匿名アカウントを削除',
     desc: 'アカウントと関連するサーバー記録を削除します。',
     confirm: '匿名アカウントを完全に削除しますか？',
-    body: '投稿、共感、名前、ブロック、下書き、同じアカウントのAI生成とおすすめの履歴を削除します。本棚、日記、契約は残ります。通報内容は30日、対応履歴は90日の保存後に削除します。元に戻せません。',
+    body: 'Villageの投稿、共感、ブックマーク、ニックネーム、ブロック、下書きと、このアカウントに残っている過去のAI生成やおすすめの履歴を削除します。本棚、日記、契約は残ります。通報内容は30日、対応履歴は90日の保存後に削除します。元に戻せません。',
     deleted: '匿名アカウントを削除しました。',
     empty: '匿名アカウントはありません。',
     failed: '削除を確認できません。再試行してください。',
@@ -130,7 +126,7 @@ export const accountCopy = {
     label: '刪除匿名帳號',
     desc: '刪除帳號及相關伺服器紀錄。',
     confirm: '永久刪除此匿名帳號？',
-    body: '將刪除推薦、愛心、暱稱、封鎖、草稿及同一帳號的 AI 生成與推薦紀錄。書櫃、日記和訂閱會保留。檢舉內容保留 30 天，處理紀錄保留 90 天後清除。此操作無法復原。',
+    body: '將刪除 Village 的貼文、愛心、書籤、暱稱、封鎖紀錄和草稿，以及此帳號保留的過往 AI 生成與推薦紀錄。書櫃、日記和訂閱會保留。檢舉內容保留 30 天，處理紀錄保留 90 天後清除。此操作無法復原。',
     deleted: '已刪除匿名帳號。',
     empty: '沒有連結的匿名帳號。',
     failed: '無法確認刪除，請重試。',

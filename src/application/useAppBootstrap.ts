@@ -4,7 +4,7 @@ import { hydrateGoogleCalendar } from '@features/apple-calendar/googleCalendar';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { getSupabaseUrl } from '@shared/config/supabase';
 import { configureImageCache } from './imageCachePolicy';
-import { migrateHeroAiAuthSession } from '@shared/lib/supabase/heroAiSecureStorage';
+import { migrateAuthSession } from '@shared/lib/supabase/authSessionStorage';
 import { initializeHeroCardEditHint } from '@shared/lib/storage/heroCardEditHintStorage';
 import { initializeDiaryWritingGuide } from '@shared/lib/storage/diaryWritingGuideStorage';
 import { initializeHeroCharacterNameHint } from '@shared/lib/storage/heroCharacterNameHintStorage';
@@ -110,7 +110,7 @@ export function useAppBootstrap() {
       await initLocalStorageClient();
       if (cancelled) return;
       // Best-effort launch migration; AI requests retry securely if storage is temporarily unavailable.
-      void migrateHeroAiAuthSession(getSupabaseUrl()).catch(() => undefined);
+      void migrateAuthSession(getSupabaseUrl()).catch(() => undefined);
       initializeDiaryWritingGuide();
       initializeHeroCardEditHint();
       initializeHeroCharacterNameHint();

@@ -2,8 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, View } from 'react-native';
 import { SettingsPenIcon } from '../lib/settingsPen';
-import { cancelReminder, defaultReminderTime, ensureDefaultReminder, readReminder, scheduleReminder } from '@features/daily-recommendation/reminder';
-// import { prefetchDailyRecommendation } from '@features/daily-recommendation/prefetch';
+import { cancelReminder, defaultReminderTime, ensureDefaultReminder, readReminder, scheduleReminder } from '@features/daily-reminder/reminder';
 import { AppAlert } from '@shared/lib/app-alert';
 import { useTranslation } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -57,8 +56,6 @@ export function AssistantReminderSection({ isDark }: { isDark: boolean }) {
           ]);
           return;
         }
-        // AI 추천 일시 중지. 알림을 켜거나 시간을 바꿔도 추천을 요청하지 않는다.
-        // void prefetchDailyRecommendation();
       } else await cancelReminder();
       setSetting({ enabled, time, blocked: false });
       setExpanded(false);

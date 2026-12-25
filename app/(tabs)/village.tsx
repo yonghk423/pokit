@@ -42,9 +42,10 @@ import {
   villageTransfer,
 } from '@pages/pokit-story/config/village';
 import {
-  getHeroAiAuthClient,
-  getHeroAiAccessToken,
-} from '@shared/lib/supabase/heroAiAuth';
+  currentVillageUser,
+  ensureVillageUserId,
+  getVillageAuthClient,
+} from '@shared/lib/supabase/villageAuth';
 
 const languageKey = 'pokit:village:locale';
 const supportedLocale = (value: unknown) =>
@@ -185,9 +186,9 @@ function Visit({
   const selected = useRef('');
   const editAccess = useRef<Promise<string> | null>(null);
   async function ownedEdition(postId: string): Promise<string> {
-    const client = getHeroAiAuthClient();
-    const session = (await client.auth.getSession()).data.session;
-    if (session?.user.id !== owner.current) return '';
+    const client = getVillageAuthClient();
+    const user = await currentVillageUser();
+    if (user?.id !== owner.current) return '';
     const { data, error } = await client.rpc('village_edit_edition', {
       post_id: postId,
     });
@@ -311,18 +312,17 @@ function Visit({
           useVillageAccount.setState({ status: 'cleanup' });
           return;
         }
-        await getHeroAiAccessToken();
-        const client = getHeroAiAuthClient();
-        const session = (await client.auth.getSession()).data.session;
-        if (!session) throw Error();
-        const account = session.user.id;
+        const account = action === 'ready'
+          ? await ensureVillageUserId()
+          : (await currentVillageUser())?.id;
+        if (!account || (action === 'renew' && account !== owner.current)) throw Error();
+        const client = getVillageAuthClient();
         const result = await client.rpc('issue_village_ticket', {
           document_id: viewId,
         });
         if (result.error || typeof result.data !== 'string') throw Error();
         const code = result.data;
         if (!loaded.current) return;
-        if (owner.current && account !== owner.current) throw Error();
         owner.current = account;
         if (action === 'renew') {
           send('ticket', id, { code });

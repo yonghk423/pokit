@@ -28,9 +28,10 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('@shared/config/supabase', () => ({
   getSupabaseUrl: () => mockUrl(),
 }));
-jest.mock('@shared/lib/supabase/heroAiAuth', () => ({
-  getHeroAiAuthClient: () => ({
-    auth: { getSession: mockGetSession, signOut: mockSignOut },
+jest.mock('@shared/lib/supabase/villageAuth', () => ({
+  currentVillageUser: async () => (await mockGetSession()).data.session?.user ?? null,
+  getVillageAuthClient: () => ({
+    auth: { signOut: mockSignOut },
     rpc: mockRpc,
   }),
 }));
@@ -127,4 +128,12 @@ test('official Village only deletes the current anonymous user on the matching p
     mockUrl.mockReturnValue('https://wvvtyaxsedpqiscogrwk.supabase.co');
     expect(await deleteMyDaylightAccount()).toBe('deleted');
     expect(mockRpc).toHaveBeenCalledWith('delete_my_daylight_account', { confirm_deletion: true });
+});
+
+test('device cleanup after deletion cannot sign out a different active owner', async () => {
+  mockGetSession.mockResolvedValueOnce({
+    data: { session: { user: { id: 'prior', is_anonymous: true } } },
+  });
+  expect(await deleteMyDaylightAccount()).toBe('deleted');
+  expect(mockSignOut).not.toHaveBeenCalled();
 });

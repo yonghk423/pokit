@@ -1,10 +1,9 @@
-import { reminderId } from '@features/daily-recommendation/reminder';
-import { FEATURE_FLAGS } from '@shared/config/featureFlags';
+import { reminderId } from '@features/daily-reminder/reminder';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 
-export function useHeroAiNotifications(enabled: boolean) {
+export function useDaylightNotifications(enabled: boolean) {
   const router = useRouter();
   useEffect(() => {
     if (!enabled || Platform.OS === 'web') return;
@@ -12,19 +11,19 @@ export function useHeroAiNotifications(enabled: boolean) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const notifications = require('expo-notifications') as typeof import('expo-notifications');
-      notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
+      notifications.setNotificationHandler({
+        handleNotification: async notification => {
+          const show = notification.request.content.data?.type !== 'hero-ai-complete';
+          return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+        },
+      });
       let handled: string | undefined;
       const open = (response: import('expo-notifications').NotificationResponse) => {
-        const data = response.notification.request.content.data;
-        if (!live) return;
+        if (!live || response.notification.request.content.data?.type !== reminderId) return;
         // A repeating notification reuses its request ID; each day's delivery has a new date.
         const delivery = response.notification.request.identifier + ':' + response.notification.date;
         if (handled === delivery) return;
-        if (data?.type === reminderId) {
-          router.navigate({ pathname: '/(tabs)', params: { dailyReminder: delivery } });
-        } else if (FEATURE_FLAGS.heroAiCameraTab && data?.type === 'hero-ai-complete' && typeof data.jobId === 'string' && /^hero-[a-zA-Z0-9-]+$/.test(data.jobId)) {
-          router.push({ pathname: '/(tabs)', params: { generationJob: data.jobId } });
-        } else return;
+        router.navigate({ pathname: '/(tabs)', params: { dailyReminder: delivery } });
         handled = delivery;
         void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       };

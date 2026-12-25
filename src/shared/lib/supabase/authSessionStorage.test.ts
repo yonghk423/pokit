@@ -1,4 +1,4 @@
-import { createChunkedAuthStorage } from './heroAiSecureStorage';
+import { createChunkedAuthStorage } from './authSessionStorage';
 function store() {
   const data = new Map<string, string>();
   return { data, getItem: jest.fn(async (key: string) => data.get(key) ?? null), setItem: jest.fn(async (key: string, value: string) => { data.set(key, value); }), removeItem: jest.fn(async (key: string) => { data.delete(key); }) };

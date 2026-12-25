@@ -5,7 +5,7 @@ import { recordCrashlyticsError } from '@shared/lib/crashlytics';
 import { configurePurchases, isPurchasesConfigured, onPurchasesCustomerReady, resetPurchasesConfiguredForTests } from './configurePurchases';
 const mockConfig = { enabled: true, key: 'appl_test' as string | null };
 jest.mock('@shared/config/revenueCat', () => ({ get REVENUECAT_ENABLED() { return mockConfig.enabled; }, getRevenueCatApiKey: () => mockConfig.key }));
-jest.mock('@shared/lib/supabase/heroAiAuth', () => { throw new Error('Subscription must not import Supabase auth'); });
+jest.mock('@shared/lib/supabase/villageAuth', () => { throw new Error('Subscription must not import Supabase auth'); });
 jest.mock('@shared/lib/crashlytics', () => ({ recordCrashlyticsError: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,

@@ -12,7 +12,7 @@ import {
   readWeekCache,
   readCachedDailyRecommendation,
 } from './cache';
-import { ensureDefaultReminder } from './reminder';
+import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { requestDailyRecommendation } from './requestDailyRecommendation';
 
 const cooldownMs = 10 * 60_000;
@@ -50,9 +50,8 @@ async function prepareDay(day: string, step = 0) {
   }
 }
 
-export async function prefetchDailyRecommendation(now = new Date(), { requestIfUndecided = false } = {}): Promise<void> {
-  if (Platform.OS === 'web') return;
-  void ensureDefaultReminder({ requestIfUndecided }).catch(() => undefined);
+export async function prefetchDailyRecommendation(now = new Date()): Promise<void> {
+  if (!FEATURE_FLAGS.dailyRecommendations || Platform.OS === 'web') return;
   prefetchExhibitions(getAppLocale(), now);
   if (localStorageClient.getJson<boolean>(assistantLocationChoiceKey) === null) return;
   const today = recommendationDay(now);
@@ -61,7 +60,7 @@ export async function prefetchDailyRecommendation(now = new Date(), { requestIfU
 
 export function useDailyRecommendationPrefetch(enabled: boolean) {
   useEffect(() => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!enabled || !FEATURE_FLAGS.dailyRecommendations || Platform.OS === 'web') return;
     let rollover: ReturnType<typeof setTimeout>;
     const signatures = new Map<string, string>();
     function onEntry() {
@@ -74,7 +73,7 @@ export function useDailyRecommendationPrefetch(enabled: boolean) {
       readWeekCache();
       signatures.clear();
       for (const event of planAgenda.read(planWeekDates(now))) signatures.set(event.id, event.signature);
-      void prefetchDailyRecommendation(now, { requestIfUndecided: AppState.currentState === 'active' });
+      void prefetchDailyRecommendation(now);
       void refreshPlansOnEntry(now).catch(() => undefined);
     }
     onEntry();

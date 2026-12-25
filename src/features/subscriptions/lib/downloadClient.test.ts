@@ -5,7 +5,7 @@ import { invokeDownload } from './downloadClient';
 const mockProofs = jest.fn();
 jest.mock('expo-modules-core', () => ({ ...jest.requireActual('expo-modules-core'), requireOptionalNativeModule: () => ({ getSignedTransactions: mockProofs }) }));
 jest.mock('@shared/config/supabase', () => ({ getSupabaseUrl: () => 'https://storage.example', getSupabasePublishableKey: () => 'public-key' }));
-jest.mock('@shared/lib/supabase/heroAiAuth', () => { throw new Error('Download must not import Supabase auth'); });
+jest.mock('@shared/lib/supabase/villageAuth', () => { throw new Error('Download must not import Supabase auth'); });
 const originalFetch = Object.getOwnPropertyDescriptor(global, 'fetch');
 const originalToken = process.env.EXPO_PUBLIC_SIMULATOR_DOWNLOAD_TOKEN;
 const originalDev = __DEV__;

@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
+// Existing installations depend on this key, the Keychain service and the host prefix below.
+export const SESSION_STORAGE_KEY = 'pokit:hero-ai-auth-v1';
+
 type Store = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
 type Manifest = { revision: string; count: number };
 
@@ -55,11 +58,11 @@ export function createChunkedAuthStorage(secure: Store, legacy: Store, namespace
 }
 
 const nativeStores = new Map<string, Store>();
-export function createHeroAiAuthStorage(projectUrl: string): Store {
+export function createAuthStorage(projectUrl: string): Store {
   if (Platform.OS === 'web') return AsyncStorage;
   const cached = nativeStores.get(projectUrl);
   if (cached) return cached;
-  // Loading on first AI use also lets older native builds open the rest of the app safely.
+  // Load SecureStore lazily for older native builds.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const secure = require('expo-secure-store') as typeof import('expo-secure-store');
   const options = { keychainService: 'pokit.hero-ai-auth.v1', keychainAccessible: secure.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, requireAuthentication: false };
@@ -74,7 +77,6 @@ export function createHeroAiAuthStorage(projectUrl: string): Store {
 }
 
 /** Migrate an existing identity at launch, without creating an account or sending a network request. */
-export async function migrateHeroAiAuthSession(projectUrl: string | null) {
-  if (projectUrl && Platform.OS !== 'web') await createHeroAiAuthStorage(projectUrl).getItem('pokit:hero-ai-auth-v1');
+export async function migrateAuthSession(projectUrl: string | null) {
+  if (projectUrl && Platform.OS !== 'web') await createAuthStorage(projectUrl).getItem(SESSION_STORAGE_KEY);
 }
-
