@@ -8,7 +8,7 @@ jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string)
 jest.mock('@shared/ui/themed-text', () => ({ ThemedText: jest.requireActual('react-native').Text }));
 jest.mock('@shared/ui/paper-grain', () => ({ PaperGrain: () => null }));
 
-it.each([3, 2, 1, 0])('configures the actual photo picker for the remaining quota: %s', async limit => {
+it.each([3, 2, 1, 0])('configures the actual photo picker for the selection limit: %s', async limit => {
   jest.mocked(launchImageLibraryAsync).mockReset().mockResolvedValue({ canceled: false, assets: ['one', 'two', 'three', 'four'].map(id => ({ uri: `file:///${id}.jpg`, width: 100, height: 100 })) });
   const onSelect = jest.fn();
   let tree!: ReactTestRenderer;

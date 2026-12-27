@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as fs from 'expo-file-system/legacy';
 export type HeroSavedFace = { id: string; uri: string };
 const key = 'pokit:hero-saved-faces:v1';
-export async function loadHeroSavedFaces(): Promise<HeroSavedFace[]> {
+// Cleanup only. Settings can still delete files saved by earlier versions.
+async function loadHeroSavedFaces(): Promise<HeroSavedFace[]> {
   const raw = await AsyncStorage.getItem(key);
   if (!raw) return [];
   try {
@@ -12,21 +13,6 @@ export async function loadHeroSavedFaces(): Promise<HeroSavedFace[]> {
     const files = await Promise.all(valid.map(value => fs.getInfoAsync(value.uri)));
     return valid.filter((_, index) => files[index].exists);
   } catch { return []; }
-}
-export async function saveHeroFace(uri: string): Promise<HeroSavedFace[]> {
-  if (!fs.documentDirectory) throw new Error('save_failed');
-  const folder = `${fs.documentDirectory}hero-faces/`;
-  await fs.makeDirectoryAsync(folder, { intermediates: true });
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  const destination = `${folder}${id}.jpg`;
-  const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
-  const normalized = await manipulateAsync(uri, [{ resize: { width: 1024 } }], { format: SaveFormat.JPEG, compress: 0.85 });
-  try { await fs.copyAsync({ from: normalized.uri, to: destination }); }
-  finally { await fs.deleteAsync(normalized.uri, { idempotent: true }).catch(() => undefined); }
-  const faces = [...await loadHeroSavedFaces(), { id, uri: destination }];
-  try { await AsyncStorage.setItem(key, JSON.stringify(faces)); }
-  catch (error) { await fs.deleteAsync(destination, { idempotent: true }).catch(() => undefined); throw error; }
-  return faces;
 }
 export async function deleteHeroFace(id: string): Promise<HeroSavedFace[]> {
   const faces = await loadHeroSavedFaces();

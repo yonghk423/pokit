@@ -1,3 +1,5 @@
+// @refresh reset
+// After a code edit, remount the WebView so it can repeat the bridge handshake.
 import { isVillageProvider, socialReader, villageLogin, villageLogout } from '@shared/lib/supabase/villageSocial';
 import { villageDeploymentCheck } from '@pages/pokit-story/config/villageDeployment';
 import type { LibrarySelection } from '@pages/pokit-story/config/librarySelection';
@@ -527,7 +529,13 @@ function Visit({
       if (result === 'added' || result === 'exists')
         saved.current.set(id, payload.source + ':' + payload.book.itemId);
       send('saved', id, { result });
-    } else if (action === 'close') leave();
+    } else if (action === 'close') {
+      if (payload.library === 'browse') {
+        if (editing || pending || retained || saving.current || renewing.current) return;
+        villageTransfer.picker = { section: 'browse', locale };
+      }
+      leave();
+    }
   }
   function finish(selection?: LibrarySelection) {
     if (selection) selected.current = selection.source + ':' + selection.book.itemId;
@@ -637,8 +645,7 @@ function Visit({
           onSelect={finish}
           onSearch={() => {
             finish();
-            villageTransfer.search = true;
-            villageTransfer.searchLocale = locale;
+            villageTransfer.picker = { section: 'search', locale };
             leave();
           }}
         />

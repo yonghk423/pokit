@@ -9,9 +9,6 @@ export const FEATURE_FLAGS = {
   /** 유료 필름의 적용·저장·공유는 Pro. 원본·따뜻한 필름·흑백 감성·크림톤과 수동 보정은 무료다. */
   proPolaroidExport: true,
   proIllustrationPacks: true,
-  proAiUpgrade: false,
-  /** AI 사진 탭과 생성·복구·알림·서버 요청을 함께 제어한다. 일반 사진과 추천은 별도다. */
-  heroAiCameraTab: false,
   /** 종료된 AI 추천의 자동 요청과 일정 구독. 하루 준비 알림은 독립적으로 동작한다. */
   dailyRecommendations: false,
   archiveTab: false,

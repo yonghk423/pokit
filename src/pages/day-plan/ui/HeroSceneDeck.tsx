@@ -3,7 +3,6 @@ import { POLAROID_PHOTO_WIDTH, POLAROID_PHOTO_HEIGHT, getPolaroidPrintLayout } f
 import { HeroDiaryCardSides } from './HeroDiaryCardSides';
 import { HeroPolaroidSurface, HeroPhotoEmulsion } from './HeroPolaroidSurface';
 import type { AppFontId } from '@shared/lib/ui-font';
-import { rememberHeroGenerationCardSize } from '../lib/heroGenerationFrame';
 import { createCardTapGuard } from '../lib/cardTapGuard';
 import { useTranslation } from '@shared/lib/i18n';
 import { HeroCardCaption, type HeroCardText } from './HeroCardCaption';
@@ -149,10 +148,9 @@ export function ComicSceneDeck({ syncMainState = true, presentationOverride, foc
   const cardTop = Math.max(8, ((syncMainState ? availableHeight : size.height) - cardHeight) / 2);
   useEffect(() => {
     if (size.width > 0) {
-      if (syncMainState) rememberHeroGenerationCardSize(currentFrame.width, cardHeight);
       onFrameChange?.({ active: safeActive, width: currentFrame.width, height: cardHeight, top: cardTop });
     }
-  }, [syncMainState, safeActive, currentFrame.width, cardHeight, cardTop, onFrameChange, size.width]);
+  }, [safeActive, currentFrame.width, cardHeight, cardTop, onFrameChange, size.width]);
   useEffect(() => { if (syncMainState) lastActive = active; }, [active, syncMainState]);
   const verticalSwipe = Gesture.Pan().enabled(focused && interactive && !detailOpen && !editingKey && items.length > 0 && !!onShowOverview)
     .activateAfterLongPress(350)

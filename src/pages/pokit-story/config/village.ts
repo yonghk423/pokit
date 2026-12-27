@@ -111,7 +111,6 @@ export const villageTransfer: {
   month?: string;
   compose?: NonNullable<ReturnType<typeof publicBook>>;
   reveal?: string;
-  search?: boolean;
-  searchLocale?: AppLocale;
+  picker?: { section: 'browse' | 'search'; locale: AppLocale };
   returnToBook?: string;
 } = {};

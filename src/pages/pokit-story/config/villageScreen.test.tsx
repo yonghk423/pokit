@@ -149,8 +149,7 @@ afterEach(() => {
   mockFocused = true;
   mockLoadReading.mockReset();
   mockRouter.navigate.mockClear();
-  villageTransfer.search = undefined;
-  villageTransfer.searchLocale = undefined;
+  villageTransfer.picker = undefined;
 });
 function tap(label: string) {
   const button = tree.root
@@ -164,6 +163,22 @@ const visibleText = () =>
     .findAllByType(Text)
     .map((node) => node.props.children)
     .join(' ');
+test('a guest can go straight to Library browse in the Village language', async () => {
+  mockCurrentUser.mockResolvedValueOnce(null);
+  await start();
+  await receive('language', { locale: 'ja' });
+  await receive('close', { library: 'browse' });
+  expect(villageTransfer.picker).toEqual({ section: 'browse', locale: 'ja' });
+  expect(mockRouter.navigate).toHaveBeenCalledWith('/library');
+});
+
+test('closing without the browse request only returns to the shelf', async () => {
+  await start();
+  await receive('close');
+  expect(villageTransfer.picker).toBeUndefined();
+  expect(mockRouter.navigate).toHaveBeenCalledWith('/library');
+});
+
 test('Village language persists without reloading and follows a book search', async () => {
   await openWebView();
   expect(last().payload.locale).toBe('ko');
@@ -178,7 +193,7 @@ test('Village language persists without reloading and follows a book search', as
   expect(tree.root.findByType(WebView)).toBe(instance);
   await receive('pick');
   tap('本を探す');
-  expect(villageTransfer.searchLocale).toBe('ja');
+  expect(villageTransfer.picker).toEqual({ section: 'search', locale: 'ja' });
   act(() => tree.unmount());
   await openWebView();
   expect(last().payload.locale).toBe('ja');
@@ -230,7 +245,7 @@ test('sample-only shelf explains why and takes the reader to book search', async
   expect(visibleText()).toContain('샘플 도서');
   tap('책 검색하기');
   expect(last().payload).toEqual({ result: 'cancelled' });
-  expect(villageTransfer.search).toBe(true);
+  expect(villageTransfer.picker?.section).toBe('search');
   expect(mockRouter.navigate).toHaveBeenCalledWith('/library');
 });
 test('empty picker closes without navigation', async () => {
@@ -352,7 +367,7 @@ test('opening the picker skips reading records and re-reads the saved shelf', as
   expect(visibleText()).not.toContain(entry.book.title);
   expect(visibleText()).not.toContain('기록 전용');
   expect(mockLoadReading).not.toHaveBeenCalled();
-  expect(villageTransfer.search).toBeUndefined();
+  expect(villageTransfer.picker).toBeUndefined();
 });
 
 test('only book taps open outside Village without changing the active WebView', async () => {

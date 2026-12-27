@@ -6,12 +6,11 @@ import { useTranslation } from '@shared/lib/i18n';
 import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { ThemedText } from '@shared/ui/themed-text';
-import { loadHeroAiLibrary } from '../lib/heroAiLibrary';
-import type { HeroAiResult } from '../lib/heroAiClient';
+import { loadHeroAiLibrary, type HeroAiLibraryImage } from '../lib/heroAiLibrary';
 
-export function HeroSavedPhotos({ onBack, onApply }: { onBack: () => void; onApply: (images: HeroAiResult[]) => void }) {
+export function HeroSavedPhotos({ onBack, onApply }: { onBack: () => void; onApply: (images: HeroAiLibraryImage[]) => void }) {
   const { t } = useTranslation();
-  const [images, setImages] = useState<HeroAiResult[]>([]);
+  const [images, setImages] = useState<HeroAiLibraryImage[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);

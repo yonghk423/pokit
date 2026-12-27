@@ -16,8 +16,7 @@ import {
   type BottomTabBarProps,
 } from 'expo-router/js-tabs';
 import * as Haptics from 'expo-haptics';
-import { Fragment, useCallback, useContext, useEffect, useMemo } from 'react';
-import { HeroPhotoEntryIcon } from './HeroPhotoEntryIcon';
+import { useCallback, useContext, useEffect, useMemo } from 'react';
 import { Image, LayoutChangeEvent, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, ReduceMotion } from 'react-native-reanimated';
 import type { ImageSourcePropType, PressableProps } from 'react-native';
@@ -122,16 +121,11 @@ export function DayPlanCustomTabBar({ state, navigation, descriptors }: BottomTa
     (FEATURE_FLAGS.routinesManageTab || tab.route !== 'fixed-routines')
     && (FEATURE_FLAGS.archiveTab || tab.route !== 'history')
     && (FEATURE_FLAGS.pokitStory || tab.route !== 'pokit-story'));
-  const slotCount = visibleTabs.length + (FEATURE_FLAGS.heroAiCameraTab ? 1 : 0);
+  const slotCount = visibleTabs.length;
   const winterCafe = calendarDesign === WINTER_CAFE && calendarBackdrop && focusedRoute === 'index' && !characterPicker?.photoActive;
   const itemWidth = Math.min(winterCafe ? 112 : 88, (width - 48 - 12 - (slotCount - 1) * 2) / slotCount);
-  const photoSelected = FEATURE_FLAGS.heroAiCameraTab && focusedRoute === 'index' && !!characterPicker?.photoActive;
-  useEffect(() => {
-    if (!FEATURE_FLAGS.heroAiCameraTab && focusedRoute === 'index' && characterPicker?.photoActive) characterPicker.open();
-  }, [focusedRoute, characterPicker]);
-
-  const tabSlots = visibleTabs.flatMap(tab => tab.route === 'index' && FEATURE_FLAGS.heroAiCameraTab ? [tab.route, 'camera-mode'] : [tab.route]);
-  const selectedSlot = tabSlots.indexOf(photoSelected ? 'camera-mode' : focusedRoute ?? '');
+  const tabSlots = visibleTabs.map(tab => tab.route);
+  const selectedSlot = tabSlots.indexOf(focusedRoute ?? '');
   const indicatorX = useSharedValue(Math.max(0, selectedSlot) * (itemWidth + 2));
   useEffect(() => {
     indicatorX.value = withSpring(Math.max(0, selectedSlot) * (itemWidth + 2), TAB_SPRING);
@@ -169,11 +163,11 @@ export function DayPlanCustomTabBar({ state, navigation, descriptors }: BottomTa
               (tab.route === 'day-plan' && focusedRoute === 'index');
 
             return (
-              <Fragment key={tab.route}><TabButton
+              <TabButton
                 key={tab.route}
                 accessibilityRole="tab"
                 testID={`hero-tab-${tab.route}`}
-                accessibilityState={{ selected: isFocused && !photoSelected }}
+                accessibilityState={{ selected: isFocused }}
                 accessibilityLabel={tab.route === 'village' ? 'Village' : tab.route === 'library' ? 'Library' : tab.route === 'history' ? 'Archive' : tab.route === 'index' ? 'Diary' : tab.route === 'calendar' ? 'Store' : t(tab.labelKey)}
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -189,24 +183,8 @@ export function DayPlanCustomTabBar({ state, navigation, descriptors }: BottomTa
                   { width: itemWidth },
                   pressed && { opacity: 0.8 },
                 ]}>
-                {tab.route === 'village' || tab.route === 'library' || tab.route === 'calendar' || tab.route === 'history' || tab.route === 'index' ? <ThemedText numberOfLines={1} style={{ fontSize: itemWidth < 66 ? 13 : winterCafe ? 17 : tab.route === 'calendar' ? 14 : 16, lineHeight: 23, color: winterCafe ? (isFocused ? winterCafeColors.lit : winterCafeColors.ink) : village ? '#373127' : isFocused && !photoSelected ? (theme ? '#412D27' : colors.selectedText) : colors.text, textAlign: 'center' }}>{tab.route === 'village' ? 'Village' : tab.route === 'library' ? 'Library' : tab.route === 'history' ? 'Archive' : tab.route === 'calendar' ? 'Store' : 'Diary'}</ThemedText> : <Image source={tab.icon!} style={[styles.icon, { tintColor: isFocused ? colors.selectedIcon : colors.icon }]} resizeMode="contain" />}
-              </TabButton>{tab.route === 'index' && FEATURE_FLAGS.heroAiCameraTab ? <>
-                <TabButton
-                  testID="hero-ai-mode-tab"
-                  accessibilityRole="tab"
-                  accessibilityLabel={t('comicDay.photo.choose')}
-                  accessibilityState={{ selected: photoSelected }}
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    if (focusedRoute !== 'index') {
-                      characterPicker?.openPhoto(true);
-                      navigation.navigate('index');
-                    } else characterPicker?.openPhoto();
-                  }}
-                  style={({ pressed }) => [styles.tabItem, { width: itemWidth }, pressed && { opacity: 0.8 }]}>
-                  <HeroPhotoEntryIcon ink={photoSelected ? colors.selectedIcon : colors.icon} size={34} selected={photoSelected} />
-                </TabButton>
-              </> : null}</Fragment>
+                {tab.route === 'village' || tab.route === 'library' || tab.route === 'calendar' || tab.route === 'history' || tab.route === 'index' ? <ThemedText numberOfLines={1} style={{ fontSize: itemWidth < 66 ? 13 : winterCafe ? 17 : tab.route === 'calendar' ? 14 : 16, lineHeight: 23, color: winterCafe ? (isFocused ? winterCafeColors.lit : winterCafeColors.ink) : village ? '#373127' : isFocused ? (theme ? '#412D27' : colors.selectedText) : colors.text, textAlign: 'center' }}>{tab.route === 'village' ? 'Village' : tab.route === 'library' ? 'Library' : tab.route === 'history' ? 'Archive' : tab.route === 'calendar' ? 'Store' : 'Diary'}</ThemedText> : <Image source={tab.icon!} style={[styles.icon, { tintColor: isFocused ? colors.selectedIcon : colors.icon }]} resizeMode="contain" />}
+              </TabButton>
             );
           })}
         </View>

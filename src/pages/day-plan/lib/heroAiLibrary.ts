@@ -2,9 +2,9 @@ import { cleanupDeletedHeroArtwork, clearLegacyHeroImageCache } from './heroArtw
 import { resolveHeroArtworkUri } from './heroArtworkUri';
 import * as fs from 'expo-file-system/legacy';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import type { PendingHeroAiJob, HeroAiResult } from './heroAiClient';
+import type { ComicSceneId } from './heroSceneImages';
 
-export type HeroAiLibraryImage = HeroAiResult & { title?: string; memo?: string; createdAt?: number };
+export type HeroAiLibraryImage = { uri: string; sceneId?: ComicSceneId; title?: string; memo?: string; createdAt?: number };
 const metadataKey = (uri: string) => `pokit:hero-ai-caption:${uri.split('/').pop()}`;
 const deletedKey = 'pokit:hero-ai-library-deleted:v1';
 /** Hide immediately, then reclaim the file when no diary or other saved record uses it. */
@@ -14,9 +14,6 @@ export function deleteHeroAiLibraryImages(uris: readonly string[]) {
   localStorageClient.setJson(deletedKey, [...deleted]);
   void cleanupDeletedHeroArtwork();
   notifyHeroAiLibraryChanged();
-}
-export function saveHeroAiLibraryMetadata(uri: string, job: PendingHeroAiJob) {
-  localStorageClient.setJson(metadataKey(uri), { title: job.story?.title ?? '', memo: job.story?.text ?? '', createdAt: job.createdAt });
 }
 function metadataFor(uri: string): Partial<HeroAiLibraryImage> {
   const saved = localStorageClient.getJson<Partial<HeroAiLibraryImage>>(metadataKey(uri));

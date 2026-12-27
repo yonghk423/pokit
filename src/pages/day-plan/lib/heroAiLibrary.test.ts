@@ -1,6 +1,6 @@
 import * as fs from 'expo-file-system/legacy';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { deleteHeroAiLibraryImages, loadHeroAiLibrary, saveHeroAiLibraryMetadata, subscribeHeroAiLibrary } from './heroAiLibrary';
+import { deleteHeroAiLibraryImages, loadHeroAiLibrary, subscribeHeroAiLibrary } from './heroAiLibrary';
 jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///new-container/Documents/', getInfoAsync: jest.fn(), readDirectoryAsync: jest.fn() }));
 it('recovers older finished photos independently of diary records and ignores inputs and incomplete files', async () => {
   jest.mocked(fs.readDirectoryAsync).mockResolvedValue(['hero-old-0.png', 'hero-new-1.png', 'hero-new-inputs.json', 'hero-new-2.png.download', 'hero-empty-0.png']);
@@ -14,7 +14,7 @@ it('returns an empty library before the first generation', async () => {
 
 it('keeps original generation captions independently of diary changes and container paths', async () => {
   const uri = 'file:///old/Documents/hero-ai/hero-caption-0.png';
-  saveHeroAiLibraryMetadata(uri, { id: 'hero-caption', mode: 'photo', scenes: [], count: 1, inputsPath: '', createdAt: 123456, story: { source: 'photo', title: '해변', text: '태닝하고 싶다' } });
+  localStorageClient.setJson('pokit:hero-ai-caption:' + uri.split('/').pop(), { createdAt: 123456, title: '해변', memo: '태닝하고 싶다' });
   jest.mocked(fs.readDirectoryAsync).mockResolvedValue(['hero-caption-0.png']);
   jest.mocked(fs.getInfoAsync).mockImplementation(async uri => ({ exists: true, isDirectory: uri.endsWith('/'), uri, size: 100, modificationTime: 20 }));
   expect(await loadHeroAiLibrary()).toEqual([{ uri: 'file:///new-container/Documents/hero-ai/hero-caption-0.png', title: '해변', memo: '태닝하고 싶다', createdAt: 123456 }]);

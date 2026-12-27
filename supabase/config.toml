@@ -75,3 +75,7 @@ verify_jwt = false
 # No login is required for crashes. The handler validates the publishable key,
 # accepts only structured reports and reserves a server-side notification slot.
 verify_jwt = false
+
+[functions.village-translation-usage]
+# The n8n usage reader sends a server-only bearer token, not a Supabase user JWT.
+verify_jwt = false

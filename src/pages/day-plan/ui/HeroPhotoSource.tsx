@@ -29,7 +29,7 @@ export function HeroPhotoIcon({ camera = false, portrait = false, size = 25, col
   </Svg>;
 }
 
-/** Selection is local only. Never upload a photo before a generation service is configured. */
+/** The picker returns a local URI to the photo editor. */
 export function HeroPhotoSource({ variant = 'standard', mode, uri, onChange, selectionLimit = 1, onSelect, actionsOnly = false, compactPreview = false, previewHeight = 145, selectedUris = [], onOpenSaved }: { variant?: 'standard' | 'toolbar' | 'strip'; onOpenSaved?: () => void; mode: 'face' | 'photo'; uri: string | null; onChange: (uri: string) => void; selectionLimit?: number; onSelect?: (uris: string[]) => void; actionsOnly?: boolean; compactPreview?: boolean; previewHeight?: number; selectedUris?: string[] }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);

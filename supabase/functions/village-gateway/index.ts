@@ -1,3 +1,4 @@
+import { translatePost } from '../daylight-ai/translation.ts';
 import { createRemoteJWKSet, jwtVerify } from 'npm:jose@6.1.0';
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -30,24 +31,30 @@ export async function gateway(req: Request) {
     const base = Deno.env.get('SUPABASE_URL');
     if (!service || !apikey || base !== 'https://wvvtyaxsedpqiscogrwk.supabase.co') return deny(503);
     const { name, body, address } = await req.json();
-    if (name !== 'exchange_village_ticket' && name !== 'village_feed') return deny();
+    if (name !== 'exchange_village_ticket' && name !== 'village_feed' && name !== 'village_translate') return deny();
     const network = typeof address === 'string' && isIP(address)
       ? createHmac('sha256', service).update('village-network/' + address).digest('hex')
       : undefined;
-    const response = await fetch(base + '/rest/v1/rpc/' + name, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey,
-        'x-village-service': service,
-        ...(network ? { 'x-village-network': network } : {}),
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) return deny(503);
-    return Response.json(await response.json(), { headers: { 'Cache-Control': 'private, no-store' } });
+    const rpc = async (args: object) => {
+      const response = await fetch(base + '/rest/v1/rpc/' + name, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey,
+          'x-village-service': service,
+          ...(network ? { 'x-village-network': network } : {}),
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
+        body: JSON.stringify(args),
+      });
+      if (!response.ok) throw Error('rpc');
+      return response.json();
+    };
+    const result = name === 'village_translate'
+      ? await translatePost(body, rpc, Deno.env.get('OPENAI_API_KEY'))
+      : await rpc(body);
+    return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return deny(503);
   }

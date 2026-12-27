@@ -161,7 +161,7 @@ export function ComicDayPage() {
   // Other tabs queue the camera intent before navigating. Consume it only
   // after the main screen has focus and its planner ref is mounted again.
   useFocusEffect(useCallback(() => {
-    registerPhoto?.(() => plannerRef.current?.openPhotoEntry());
+    registerPhoto?.(() => plannerRef.current?.openCharacterPicker());
     return () => registerPhoto?.(null);
   }, [registerPhoto]));
   const registerHome = characterPicker?.register;

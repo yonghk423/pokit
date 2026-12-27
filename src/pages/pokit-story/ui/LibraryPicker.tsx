@@ -48,7 +48,7 @@ export function LibraryPicker({ section, initialLocale, initialQuery, onSelect, 
       {Platform.OS === 'ios' && <View accessible={false} style={{ alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: '#C9C5BF', marginVertical: 4 }} />}
       <WebViewScreen
       injectedJavaScript={initialQuery ? initialSearchScript(initialQuery) : undefined}
-      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader library progress={progress} />} uri={uri} topInset={Platform.OS !== 'ios'} pullToRefreshEnabled={false} allowedHostSuffixes={['www.pokitstory.com']} onMessage={(data, sender) => {
+      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader library progress={progress} />} uri={uri} topInset={Platform.OS !== 'ios'} pullToRefreshEnabled={section === 'browse'} allowedHostSuffixes={['www.pokitstory.com']} onMessage={(data, sender) => {
         if (consumed.current) return;
         const url = new URL(sender);
         if (url.origin !== POKIT_STORY_URL || !/^\/(ko|en|ja|zh-TW)\/app\/library\/?$/.test(url.pathname)) return;

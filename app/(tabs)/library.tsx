@@ -339,14 +339,13 @@ export default function Library() {
     const back = villageTransfer.returnToBook;
     const target = Array.isArray(latest) && latest.find(book => book.id === (reveal ?? back));
     villageTransfer.reveal = villageTransfer.returnToBook = undefined;
-    if (villageTransfer.search) {
+    const destination = villageTransfer.picker;
+    villageTransfer.picker = undefined;
+    if (destination) {
       setPickerQuery(undefined);
-      villageTransfer.search = false;
-      setVillageSearchLocale(villageTransfer.searchLocale ?? locale);
-      villageTransfer.searchLocale = undefined;
-      setPicker('search');
-    }
-    if (target) {
+      setVillageSearchLocale(destination.locale);
+      setPicker(destination.section);
+    } else if (target) {
       if (reveal) {
         const [year, number] = (target.addedMonth ?? monthKey(new Date())).split('-').map(Number);
         setCursor(new Date(year, number - 1, 1));
@@ -362,7 +361,7 @@ export default function Library() {
       booksRef.current = latest;
       setBooks(latest);
     }
-  }, [locale, setPicker, setPickerQuery, setDraft, setSelectedId]));
+  }, [setPicker, setPickerQuery, setDraft, setSelectedId]));
   const [arrangeVersion, setArrangeVersion] = useState(0);
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidShow', revealReview);
@@ -701,7 +700,8 @@ export default function Library() {
       setPicker(null);
     }} onSelect={selection => {
       add(selection);
-      if (villageSearchLocale) {
+      // Only an explicit recommendation search should return to the composer.
+      if (picker === 'search' && villageSearchLocale) {
         villageTransfer.compose = selection;
         router.navigate('/village');
       }

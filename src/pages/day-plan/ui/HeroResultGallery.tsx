@@ -5,15 +5,15 @@ import { tapHaptic } from '@shared/lib/haptics/tapHaptic';
 import { useTranslation } from '@shared/lib/i18n';
 import { HanddrawnFrame } from '@shared/ui/handdrawn-frame';
 import { ThemedText } from '@shared/ui/themed-text';
-import type { HeroAiResult } from '../lib/heroAiClient';
+import type { HeroAiLibraryImage } from '../lib/heroAiLibrary';
 import { HeroImageActions } from './HeroImageActions';
 
-export function HeroResultGallery({ images }: { images: HeroAiResult[] }) {
+export function HeroResultGallery({ images }: { images: HeroAiLibraryImage[] }) {
   const { t } = useTranslation();
   const [columns, setColumns] = useState(images.length > 1 ? 3 : 1);
   const [index, setIndex] = useState(0);
   const [size, setSize] = useState({ width: 320, height: 400 });
-  const pager = useRef<FlatList<HeroAiResult>>(null);
+  const pager = useRef<FlatList<HeroAiLibraryImage>>(null);
   const go = (next: number) => {
     if (next < 0 || next >= images.length) return;
     tapHaptic('select'); setIndex(next); pager.current?.scrollToIndex({ index: next, animated: true });

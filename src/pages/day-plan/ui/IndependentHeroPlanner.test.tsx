@@ -1,6 +1,4 @@
 import { launchImageLibraryAsync } from 'expo-image-picker';
-import { FEATURE_FLAGS } from '@shared/config/featureFlags';
-import * as heroAiClient from '../lib/heroAiClient';
 import * as originalPhotoLibrary from '../lib/heroOriginalPhoto';
 import { ComicSceneDeck } from './HeroSceneDeck';
 import { HeroImageActions } from './HeroImageActions';
@@ -342,64 +340,6 @@ it.each(['hero-duvet-camera', 'hero-empty-photo-print'])('creates only one diary
   } finally { act(() => tree.unmount()); }
 });
 
-it('keeps source cards unchanged and saves generated writing only on a new focused card', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
-  const first = { ...newComicScene(''), memo: '', todos: [{ id: 'keep-task', text: 'Existing task', completed: false }] };
-  const second = newComicScene('Second');
-  const diary = { id: 'inline-diary', title: 'Diary', characterId: COMIC_CHARACTERS[0].id, scenes: [first, second], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 1 };
-  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [diary], activeId: diary.id, migratedLegacyKeys: [] });
-  saveComicNavigation(COMIC_CHARACTERS[0].id, 'board', diary.id);
-  const ref = createRef<ComicDiaryHandle>();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  act(() => tree.root.findByType(ComicDayBoard).props.onActiveSceneChange(first.id));
-  await act(async () => ref.current!.openPhotoEntry());
-  const flow = tree.root.findByType(HeroInlineComposer);
-  expect(flow.props.targetSceneId).toBe(first.id);
-  await act(async () => flow.props.onApply({ title: 'New', memo: 'A new story', paper: '#F5E8CF', pen: '#222' }, 'file:///inline-result.png', 'hero-test'));
-  const scenes = loadComicDay('2026-10-21');
-  expect(scenes).toHaveLength(3);
-  expect(scenes[0]).toEqual(first);
-  expect(scenes[1]).toEqual(second);
-  expect(scenes[2]).toMatchObject({ title: 'New', memo: 'A new story', artworkUri: 'file:///inline-result.png', todos: [] });
-  expect(scenes[2].id).not.toBe(first.id);
-  expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
-  expect(tree.root.findByType(ComicDayBoard).props.items).toHaveLength(3);
-  expect(tree.root.findByType(ComicDayBoard).props.focusSceneId).toBe(scenes[2].id);
-  act(() => tree.unmount());
-});
-
-it('keeps generated variations with identical writing as separate cards and applies retries only once', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
-  const original = { ...newComicScene('Same title'), memo: 'Same story', artworkUri: 'file:///hero-original-0.png', todos: [{ id: 'original-task', text: 'Keep task', completed: false }] };
-  const diary = { id: 'variations-diary', title: 'Diary', characterId: COMIC_CHARACTERS[0].id, scenes: [original], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 1 };
-  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [diary], activeId: diary.id, migratedLegacyKeys: [] });
-  saveComicNavigation(COMIC_CHARACTERS[0].id, 'board', diary.id);
-  const ref = createRef<ComicDiaryHandle>();
-  const render = () => <IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />;
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(render()); });
-  for (const index of [1, 2]) {
-    await act(async () => ref.current!.openPhotoEntry());
-    const apply = tree.root.findByType(HeroInlineComposer).props.onApply;
-    const uri = `file:///hero-variation-${index}-0.png`;
-    await act(async () => apply({ title: 'Same title', memo: 'Same story' }, uri, `hero-variation-${index}`));
-    await act(async () => apply({ title: 'Same title', memo: 'Same story' }, uri, `hero-variation-${index}`));
-  }
-  const scenes = loadComicDay('2026-10-21');
-  expect(scenes).toHaveLength(3);
-  expect(scenes[0]).toEqual(original);
-  expect(new Set(scenes.map(scene => scene.id)).size).toBe(3);
-  expect(scenes.map(scene => scene.artworkUri)).toEqual(['file:///hero-original-0.png', 'file:///hero-variation-1-0.png', 'file:///hero-variation-2-0.png']);
-  expect(scenes[1].todos).toEqual([]);
-  act(() => tree.unmount());
-  await act(async () => { tree = create(render()); });
-  expect(tree.root.findByType(ComicDayBoard).props.items).toHaveLength(3);
-  act(() => tree.unmount());
-});
-
 it('remaps a saved retired scene id to a kept scene when opening diary detail', async () => {
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const remappedImage = 'p3-46-cook-ramen' as const;
@@ -444,73 +384,6 @@ it('saves the edited print separately without overwriting the source writing, ta
     })]);
     expect(tree.root.findAllByType(HeroImageActions)).toHaveLength(0);
   } finally { act(() => tree.unmount()); }
-});
-
-it('starts new AI entries empty instead of copying the viewed card or a previously closed entry', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
-  const card = { ...newComicScene('Previous Halloween title'), memo: 'Previous card story', artworkUri: 'file:///old-card.png' };
-  const diary = { id: 'empty-composer-diary', title: 'Diary', characterId: COMIC_CHARACTERS[0].id, scenes: [card], createdAt: new Date(2026, 9, 21, 8).getTime(), updatedAt: 1 };
-  localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [diary], activeId: diary.id, migratedLegacyKeys: [] });
-  saveComicNavigation(COMIC_CHARACTERS[0].id, 'board', diary.id);
-  const ref = createRef<ComicDiaryHandle>();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  await act(async () => ref.current!.openPhotoEntry());
-  const title = () => tree.root.findAllByProps({ testID: 'hero-inline-title' })[0];
-  const story = () => tree.root.findAllByProps({ testID: 'hero-inline-story' })[0];
-  expect(title().props.value).toBe('');
-  expect(story().props.value).toBe('');
-  act(() => title().props.onChangeText('Closed draft title'));
-  act(() => story().props.onChangeText('Closed draft story'));
-  act(() => tree.root.findByType(HeroInlineComposer).props.onClose());
-  await act(async () => ref.current!.openPhotoEntry());
-  expect(title().props.value).toBe('');
-  expect(story().props.value).toBe('');
-  expect(loadComicDay('2026-10-21')).toEqual([card]);
-  act(() => tree.unmount());
-});
-
-it('starts AI generation empty after leaving a photo draft without saving', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  const ref = createRef<ComicDiaryHandle>();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  await pickPhoto(tree, 'file:///draft.jpg');
-  expect(tree.root.findByType(HeroInlineComposer).props.initialMode).toBe('original');
-  act(() => tree.root.findByType(HeroInlineComposer).props.onClose());
-  expect(loadComicDay('2026-10-21')).toEqual([]);
-  await act(async () => ref.current!.openPhotoEntry());
-  expect(tree.root.findAllByProps({ testID: 'hero-inline-title' })[0].props.value).toBe('');
-  expect(tree.root.findAllByProps({ testID: 'hero-inline-story' })[0].props.value).toBe('');
-  act(() => tree.unmount());
-});
-
-it('retains the AI mode, title and writing when switching header entries', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  const ref = createRef<ComicDiaryHandle>();
-  const onPhotoEntryChange = jest.fn();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} onPhotoEntryChange={onPhotoEntryChange} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  await act(async () => ref.current!.openPhotoEntry());
-  expect(onPhotoEntryChange).toHaveBeenLastCalledWith(true);
-  act(() => tree.root.findAllByProps({ testID: 'hero-inline-mode-photo' })[0].props.onPress());
-  act(() => tree.root.findAllByProps({ testID: 'hero-inline-title' })[0].props.onChangeText('Keep title'));
-  act(() => tree.root.findAllByProps({ testID: 'hero-inline-story' })[0].props.onChangeText('Keep story'));
-  act(() => ref.current!.openSceneEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
-  expect(tree.root.findAllByProps({ testID: 'hero-header-character-list' })[0].props.pointerEvents).toBe('none');
-  act(() => ref.current!.openSceneEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
-  expect(onPhotoEntryChange).toHaveBeenLastCalledWith(false);
-  await act(async () => ref.current!.openPhotoEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(true);
-  expect(tree.root.findAllByProps({ testID: 'hero-inline-mode-photo' })[0].props.accessibilityState.selected).toBe(true);
-  expect(tree.root.findAllByProps({ testID: 'hero-inline-title' })[0].props.value).toBe('Keep title');
-  expect(tree.root.findAllByProps({ testID: 'hero-inline-story' })[0].props.value).toBe('Keep story');
-  act(() => tree.root.findByType(HeroInlineComposer).props.onClose());
-  expect(onPhotoEntryChange).toHaveBeenLastCalledWith(false);
-  act(() => tree.unmount());
 });
 
 it('reorders a long-pressed character without selecting it and restores order after reopening', () => {
@@ -654,53 +527,6 @@ it.each([1, 2])('keeps all %s existing photos when cancelling or adding a select
   } finally { act(() => tree.unmount()); }
 });
 
-it('returns from the camera to the diary without opening the photo upload form', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  const ref = createRef<ComicDiaryHandle>();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  await act(async () => ref.current!.openPhotoEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(true);
-  act(() => ref.current!.openSceneEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
-  act(() => ref.current!.openSceneEntry());
-  expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
-  act(() => tree.unmount());
-});
-
-it('does not check for pending photo AI jobs or reopen the old camera when disabled', async () => {
-  const pending = jest.spyOn(heroAiClient, 'getPendingHeroAiJob').mockResolvedValue(null);
-  const ref = createRef<ComicDiaryHandle>();
-  let tree!: ReactTestRenderer;
-  await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-  try {
-    await act(async () => ref.current!.openPhotoEntry());
-    expect(pending).not.toHaveBeenCalled();
-    expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
-  } finally { act(() => tree.unmount()); }
-});
-
-it('lets the diary tab hide a recoverable AI workspace without discarding its job', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
-  const pending = { id: 'recoverable-tab-job', story: { source: 'character', text: 'Draft', title: 'Title' }, scenes: ['01-wakeup'], createdAt: Date.now() };
-  const getPending = jest.spyOn(heroAiClient, 'getPendingHeroAiJob').mockResolvedValue(pending as never);
-  const resume = jest.spyOn(heroAiClient, 'resumeHeroAiJob').mockImplementation(() => new Promise(() => {}));
-  const ref = createRef<ComicDiaryHandle>();
-  const change = jest.fn();
-  let tree!: ReactTestRenderer;
-  try {
-    await act(async () => { tree = create(<IndependentComicPlanner ref={ref} onPhotoEntryChange={change} date="2026-10-21" ink="#222" muted="#888" isDark={false} />); });
-    expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(true);
-    act(() => ref.current!.openSceneEntry(true));
-    expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(false);
-    expect(change).toHaveBeenLastCalledWith(false);
-    expect(tree.root.findAllByProps({ testID: 'hero-inline-workspace' })[0].props.pointerEvents).toBe('none');
-    await act(async () => ref.current!.openPhotoEntry());
-    expect(tree.root.findByType(HeroInlineComposer).props.visible).toBe(true);
-    expect(tree.root.findByType(HeroInlineComposer).props.recoveryJob.id).toBe(pending.id);
-  } finally { if (tree) act(() => tree.unmount()); getPending.mockRestore(); resume.mockRestore(); }
-});
-
 it('only opens locally installed premium artwork for an eligible account', async () => {
   const pack = jest.requireMock('../lib/heroPremiumPack');
   const images = [{ id: 'p7-01', uri: 'file:///pack/p7-01.webp' }];
@@ -758,7 +584,6 @@ it.each([false, true])('keeps one preview host underneath the native album throu
     expect(tree.root.findAllByType(HeroInlineComposer)).toHaveLength(0);
   } else {
     expect(tree.root.findByType(HeroInlineComposer).props.initialOriginalPhoto).toEqual({ uri: 'file:///selected.jpg', fileName: 'selected.jpg' });
-    expect(tree.root.findByType(HeroInlineComposer).props.initialMode).toBe('original');
     expect(tree.root.findByType(HeroInlineComposer).props.importedPhotoEmbedded).toBe(true);
     expect(tree.root.findAll(node => node.props.embedded === true && node.props.uri === 'file:///selected.jpg').length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'hero-camera-import-host' })[0]).toBe(host);
@@ -840,7 +665,6 @@ it('renders the interactive home calendar instead of a photo board when supplied
 });
 
 it('saves camera writing to the selected calendar day without mixing another day’s photos', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const old = { id: 'older-photo-diary', date: '2026-11-01', title: 'Older', artworkCollection: 'original', characterId: COMIC_CHARACTERS[0].id, scenes: [{ ...newComicScene('Older photo'), artworkUri: 'file:///Documents/hero-photos/photo-old.jpg' }], createdAt: 1, updatedAt: 1 };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [old], activeId: null, migratedLegacyKeys: [] });
@@ -848,7 +672,7 @@ it('saves camera writing to the selected calendar day without mixing another day
   const saved = jest.fn();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-11-02" ink="#222" muted="#888" isDark={false} onDiarySaved={saved} homeCalendar={() => null} />); });
-  await act(async () => ref.current!.openPhotoEntry());
+  await pickPhoto(tree, 'file:///selected.jpg', () => ref.current!.openCharacterPicker());
   await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'November memory', memo: 'Writing for November 2' }, 'file:///Documents/hero-photos/photo-new.jpg'));
   const library = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;
   const created = library.diaries.find(diary => diary.id !== old.id)!;
@@ -917,7 +741,6 @@ it('passes deletion to the main card editor and waits for confirmation', () => {
 });
 
 it('appends an imported photo to the current mixed diary without hiding existing cards', async () => {
-  jest.replaceProperty(FEATURE_FLAGS, 'heroAiCameraTab', true);
   useServiceTutorial.setState({ ...initialServiceProgress, active: false, step: 'finish', completed: ['comic', 'rhythm'] });
   const existing = { id: 'mock-diary', date: '2026-11-17', title: 'Memories', characterId: COMIC_CHARACTERS[0].id, scenes: [newComicScene('Keep original')], createdAt: 1, updatedAt: 1 };
   localStorageClient.setJson(COMIC_DIARY_STORAGE_KEY, { version: 1, diaries: [existing], activeId: existing.id, migratedLegacyKeys: [] });
@@ -925,7 +748,7 @@ it('appends an imported photo to the current mixed diary without hiding existing
   const saved = jest.fn();
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<IndependentComicPlanner ref={ref} date="2026-11-17" ink="#222" muted="#888" isDark={false} onDiarySaved={saved} />); });
-  await act(async () => ref.current!.openPhotoEntry());
+  await pickPhoto(tree, 'file:///selected.jpg', () => ref.current!.openCharacterPicker());
   const uri = 'file:///Documents/hero-photos/photo-imported.jpg';
   await act(async () => tree.root.findByType(HeroInlineComposer).props.onApply({ title: 'New photo', memo: '' }, uri));
   const library = localStorageClient.getJson<DiaryState>(COMIC_DIARY_STORAGE_KEY)!;

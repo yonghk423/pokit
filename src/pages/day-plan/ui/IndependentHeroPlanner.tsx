@@ -2,7 +2,6 @@ import type { PolaroidDraft } from './HeroPolaroidEditor';
 import { applyPolaroidDraft } from '../lib/applyPolaroidDraft';
 import { HeroPhotoImportPending, type ImportedHeroPhoto } from './HeroPhotoImportPreview';
 import { launchImageLibraryAsync, UIImagePickerPresentationStyle } from 'expo-image-picker';
-import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { useWallpaperStore } from '@shared/lib/wallpaper/wallpaperStore';
 import { HeroGeneratedArtworkPicker } from './HeroGeneratedArtworkPicker';
 import { saveHeroOriginalPhoto } from '../lib/heroOriginalPhoto';
@@ -11,14 +10,11 @@ import { useHeroTabArtwork } from '../model/heroTabArtwork';
 import { HeroCharacterPickerOverlay } from './HeroCharacterPickerOverlay';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { HeroInlineComposer, type HeroImportedCardText } from './HeroInlineComposer';
-import { localStorageClient, flushLocalStorageClientWrites, getDevelopmentStorageProfile } from '@shared/lib/storage/localStorageClient';
-import type { HeroCardText } from './HeroCardCaption';
-import { COMIC_SCENES, type ComicSceneId } from '../lib/heroSceneImages';
+import { localStorageClient, flushLocalStorageClientWrites } from '@shared/lib/storage/localStorageClient';
+import { COMIC_SCENES } from '../lib/heroSceneImages';
 import { comicDiaryDate } from '../lib/heroCalendar';
 import { loadComicDiaryHome, rememberComicDiaryHistorySelection } from '../lib/heroDiaryHome';
 import { HeroDiaryCalendar } from './HeroDiaryCalendar';
-import { getPendingHeroAiJob, type PendingHeroAiJob, type HeroAiResult } from '../lib/heroAiClient';
-import { HeroPersonalizationFlow } from './HeroPersonalizationFlow';
 import { TutorialGuideLayer } from '@shared/ui/tutorial-guide-layer';
 import { useServiceTutorial, tutorialDiaryId } from '../../welcome-intro/model/serviceTutorial';
 import { ServiceTutorialCoach } from '../../welcome-intro/ui/ServiceTutorialCoach';
@@ -47,7 +43,7 @@ function photoBoardKey(diaryId: string, sceneId: string, monthly: boolean) {
 }
 
 type PlannerProps = { extraNoteHeight?: number; showMonthPhotos?: boolean; pendingPrintUri?: string | null; onDiarySaved?: (uri: string) => void; homeCalendar?: (diaries: ComicDiary[]) => ReactNode; homeCalendarVisible?: boolean; overviewOpen?: boolean; onOverviewChange?: (open: boolean) => void; onPhotoEntryChange?: (active: boolean) => void; onHeaderCharacterListChange?: (content: ReactNode | null) => void; onCharacterChange?: (character: ComicCharacter) => void; onDateChange?: (date: string) => void; entryActionsInHeader?: boolean; onOpenBag?: () => void; date: string; ink: string; muted: string; isDark: boolean; onTitleChange?: (title: string | null) => void; onCharacterNameChange?: (name: string | null) => void; hideCharacterHeading?: boolean };
-export type ComicDiaryHandle = { openNewDiary: () => void; openLibrary: () => void; openCalendar: () => void; openToday: () => void; openPhotoEntry: () => void; openSceneEntry: (restoreOnly?: boolean) => void; openCharacterPicker: () => void; renameDiary: () => void };
+export type ComicDiaryHandle = { openNewDiary: () => void; openLibrary: () => void; openCalendar: () => void; openToday: () => void; openSceneEntry: (restoreOnly?: boolean) => void; openCharacterPicker: () => void; renameDiary: () => void };
 export const IndependentComicPlanner = forwardRef<ComicDiaryHandle, PlannerProps>(function IndependentComicPlanner(props, ref) {
   return <ComicPlannerForDate key={props.date} {...props} ref={ref} />;
 });
@@ -59,20 +55,16 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
   const tabFocused = useContext(DayPlanTabFocusContext);
   const { onTitleChange, onCharacterNameChange, onCharacterChange, onDateChange, onHeaderCharacterListChange,
     onPhotoEntryChange, overviewOpen, onOverviewChange } = props;
-  const activeSceneRef = useRef<string | null>(null);
-
   const [writingSceneId, setWritingSceneId] = useState<string | null>(null);
   const [focusSceneId, setFocusSceneId] = useState<string | null>(null);
   const captureActiveScene = useCallback((id: string) => {
-    activeSceneRef.current = id;
     setFocusSceneId(pending => pending === id ? null : pending);
   }, []);
-  const [inlineTarget, setInlineTarget] = useState<{ diaryId?: string; sceneId?: string; image: ComicSceneId; text: HeroCardText; original?: boolean; selectedPhoto?: ImportedHeroPhoto } | null>(null);
+  const [inlineTarget, setInlineTarget] = useState<{ diaryId?: string; selectedPhoto: ImportedHeroPhoto } | null>(null);
   const [photoEntryOpen, setPhotoEntryOpen] = useState(false);
   const albumOpening = useRef(false);
   const pickerStarted = useRef(false);
   const [cameraImportOpen, setCameraImportOpen] = useState(false);
-  const explicitEntry = useRef(false);
   const { t } = useTranslation();
   const [library, setLibrary] = useState(() => loadComicDiaryHome(props.date, number => t('comicDiary.defaultTitle', { number })));
   const [expiredTutorialDiaryId] = useState(() => {
@@ -83,17 +75,6 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     const targetDate = target ? comicDiaryDate(target) : null;
     return target && targetDate && targetDate < props.date ? target.id : null;
   });
-  const [recoveryJob, setRecoveryJob] = useState<PendingHeroAiJob | null>(null);
-  useEffect(() => {
-    if (!FEATURE_FLAGS.heroAiCameraTab) return;
-    let active = true;
-    void getPendingHeroAiJob().then(job => {
-      if (!active) return;
-      setRecoveryJob(job);
-      if (job?.story && !explicitEntry.current) setPhotoEntryOpen(true);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
@@ -142,28 +123,9 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     setPhotoEntryOpen(false); setCharacterListOpen(false); setCalendarOpen(false); setRenameTarget(null); setLibraryOpen(false);
     Keyboard.dismiss();
   }, [props.date, t]);
-  const openPhotoEntry = useCallback(() => {
-    if (!FEATURE_FLAGS.heroAiCameraTab) return;
-    explicitEntry.current = true;
-    const scene = diary?.scenes.find(value => value.id === activeSceneRef.current) ?? diary?.scenes[0];
-    {
-      const koreanMockText = getDevelopmentStorageProfile() === 'ko'
-        ? { title: '잠깐 숨을 고른 오후', memo: '해야 할 일을 잠시 멈추고 창가에 앉았다. 바쁘게 지나가던 마음이 조금 가라앉고, 내가 어떤 기분인지 돌아볼 수 있었다. 오늘의 작은 쉼도 오래 기억하고 싶다.' }
-        : { title: '', memo: '' };
-      setInlineTarget(diary?.artworkCollection === 'original'
-        ? { diaryId: diary.id, image: COMIC_CHARACTERS[0].scenes[0].id, text: { title: '', memo: '' } }
-        : scene
-        ? { diaryId: diary!.id, sceneId: scene.id, image: scene.image, text: { ...koreanMockText, paper: scene.paper, pen: scene.pen, fontId: scene.fontId } }
-        : { image: COMIC_CHARACTERS[0].scenes[0].id, text: koreanMockText });
-    }
-    setCharacterListOpen(false); setPhotoEntryOpen(true); setLibraryOpen(false); setCalendarOpen(false);
-    void getPendingHeroAiJob().then(job => { if (job?.story) setRecoveryJob(job); }).catch(() => undefined);
-    if (useServiceTutorial.getState().active) useServiceTutorial.getState().pause();
-  }, [diary]);
   const openOriginalEntry = useCallback((selectedPhoto: ImportedHeroPhoto) => {
-    explicitEntry.current = true;
-    setInlineTarget({ diaryId: diary?.id, image: COMIC_CHARACTERS[0].scenes[0].id, text: { title: '', memo: '' }, original: true, selectedPhoto });
-    setRecoveryJob(null); setCharacterListOpen(false); setCharacterPickerOpen(false);
+    setInlineTarget({ diaryId: diary?.id, selectedPhoto });
+    setCharacterListOpen(false); setCharacterPickerOpen(false);
     setPhotoEntryOpen(true); setLibraryOpen(false); setCalendarOpen(false);
     if (useServiceTutorial.getState().active) useServiceTutorial.getState().pause();
   }, [diary?.id]);
@@ -213,7 +175,7 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
       }
     }
   }
-  useImperativeHandle(ref, () => ({ openNewDiary, openPhotoEntry, openSceneEntry, openToday, openLibrary, openCalendar: () => setCalendarOpen(true), openCharacterPicker: openCameraAlbum, renameDiary }), [openNewDiary, openPhotoEntry, openSceneEntry, openToday, openLibrary, renameDiary, openCameraAlbum]);
+  useImperativeHandle(ref, () => ({ openNewDiary, openSceneEntry, openToday, openLibrary, openCalendar: () => setCalendarOpen(true), openCharacterPicker: openCameraAlbum, renameDiary }), [openNewDiary, openSceneEntry, openToday, openLibrary, renameDiary, openCameraAlbum]);
   const headerName = character ? diary?.characterName ?? loadComicCharacterName(character.id) ?? t(character.name) : null;
   useLayoutEffect(() => { onCharacterNameChange?.(headerName); }, [headerName, onCharacterNameChange]);
   useLayoutEffect(() => { onTitleChange?.(diary?.title ?? null); }, [diary?.title, onTitleChange]);
@@ -254,32 +216,6 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     onHeaderCharacterListChange(characterListOpen ? <HeroCharacterList inline open ink={props.ink} muted={props.muted} selectedId={character?.id} onSelect={selectHeaderCharacter} /> : null);
     return () => onHeaderCharacterListChange?.(null);
   }, [characterListOpen, character?.id, props.ink, props.muted, onHeaderCharacterListChange, selectHeaderCharacter]);
-  const createGenerated = (images: HeroAiResult[], name: string, reuse = false) => {
-    const target = library.diaries.find(item => item.id === addingToId);
-    if (target) {
-      const source = COMIC_CHARACTERS[0];
-      const added = images.filter(image => !target.scenes.some(scene => scene.artworkUri === image.uri)).map((image, index) => ({
-        ...newComicScene(image.sceneId ? t(source.scenes.find(scene => scene.id === image.sceneId)!.label) : t('comicDay.ai.sceneTitle', { count: index + 1 })),
-        image: image.sceneId ?? source.scenes[0].id, artworkUri: image.uri,
-      }));
-      commit({ ...updateComicDiary(library, target.id, { scenes: [...target.scenes, ...added] }), activeId: target.id });
-      saveComicNavigation(target.characterId, 'board', target.id);
-      setAddingToId(null); Keyboard.dismiss();
-      return;
-    }
-    const applied = library.diaries.find(item => images.every(image => item.scenes.some(scene => scene.artworkUri === image.uri)));
-    if (applied && !reuse) { commit({ ...library, activeId: applied.id }); saveComicNavigation(applied.characterId, 'board', applied.id); return; }
-    const character = COMIC_CHARACTERS[0];
-    let number = library.diaries.length + 1;
-    for (let attempt = 0; attempt <= library.diaries.length && library.diaries.some(item => item.title === t('comicDiary.defaultTitle', { number })); attempt++) number++;
-    let next = createComicDiary(library, character.id, t('comicDiary.defaultTitle', { number }), name);
-    const id = next.activeId!;
-    const scenes = images.map((image, index) => ({ ...newComicScene(image.sceneId ? t(COMIC_SCENES.find(scene => scene.id === image.sceneId)!.label) : t('comicDay.ai.sceneTitle', { count: index + 1 })), image: image.sceneId ?? character.scenes[0].id, artworkUri: image.uri }));
-    next = updateComicDiary(next, id, { scenes });
-    commit(next); saveComicNavigation(character.id, 'board', id);
-    if (useServiceTutorial.getState().active) useServiceTutorial.getState().pause();
-    Keyboard.dismiss();
-  };
   const reuseGeneratedArtwork = (image: HeroAiLibraryImage) => {
     const original = image.uri.includes('/hero-photos/');
     const source = COMIC_CHARACTERS[0];
@@ -356,18 +292,11 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
   }, [showEmptyBoard, overviewOpen, onOverviewChange]);
   const showPlanner = Boolean(!showEmptyBoard && boardCharacter);
   const showChooser = !showEmptyBoard && !showPlanner;
-  const inlineRecovery = recoveryJob?.story ? recoveryJob : undefined;
-  const inline = inlineRecovery ? {
-    diaryId: inlineRecovery.targetDiaryId, sceneId: inlineRecovery.targetSceneId,
-    image: inlineRecovery.scenes[0] ?? COMIC_CHARACTERS[0].scenes[0].id,
-    text: { title: '', memo: inlineRecovery.story!.text } as HeroCardText,
-  } : inlineTarget;
+  const inline = inlineTarget;
   const applyInline = async (text: HeroImportedCardText, uri: string) => {
-    // Read the latest library: generation can finish after other local edits.
     let next = loadComicDiaryLibrary(displayedDate, number => t('comicDiary.defaultTitle', { number }));
     const duplicate = next.diaries.find(value => comicDiaryDate(value) === displayedDate && value.scenes.some(scene => scene.artworkUri === uri));
-    const isOriginalPhoto = /\/hero-photos\/photo-[a-zA-Z0-9-]+\./i.test(uri);
-    if (!duplicate && isOriginalPhoto) {
+    if (!duplicate) {
       const target = next.diaries.find(value => value.id === inline?.diaryId && comicDiaryDate(value) === displayedDate)
         ?? next.diaries.find(value => value.artworkCollection === 'original' && comicDiaryDate(value) === displayedDate);
       const personalName = t('comicDay.photo.originalTitle');
@@ -381,16 +310,6 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
         next = updateComicDiary(next, id, { scenes: [photoScene] });
         next = { ...next, diaries: next.diaries.map(value => value.id === id ? { ...value, artworkCollection: 'original' as const } : value) };
       }
-    } else if (!duplicate) {
-      let target = next.diaries.find(value => value.id === inline?.diaryId);
-      if (!target) {
-        next = createComicDiary(next, COMIC_CHARACTERS[0].id, t('comicDiary.defaultTitle', { number: next.diaries.length + 1 }));
-        target = next.diaries.find(value => value.id === next.activeId)!;
-      }
-      const existing = target.scenes.find(value => value.id === inline?.sceneId);
-      // Generation always creates a separate card; its source card is read-only.
-      const updated = { ...newComicScene(text.title), ...text, paper: text.paper ?? existing?.paper ?? '#F5E8CF', pen: text.pen ?? existing?.pen ?? props.ink, fontId: text.fontId ?? existing?.fontId, image: inline?.image ?? COMIC_CHARACTERS[0].scenes[0].id, artworkUri: uri };
-      next = { ...updateComicDiary(next, target.id, { scenes: [...target.scenes, updated] }), activeId: target.id };
     } else next = { ...next, activeId: duplicate.id };
     const completedScene = next.diaries.find(value => value.id === next.activeId)?.scenes.find(scene => scene.artworkUri === uri);
     setFocusSceneId(completedScene?.id ?? null);
@@ -398,16 +317,21 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     await flushLocalStorageClientWrites();
     saveComicNavigation(COMIC_CHARACTERS[0].id, 'board', next.activeId!);
     closeCameraImport();
-    setPhotoEntryOpen(false); setInlineTarget(null); setRecoveryJob(null);
+    setPhotoEntryOpen(false); setInlineTarget(null);
     props.onDiarySaved?.(uri);
   };
   const photoEntryVisible = !!(inline && photoEntryOpen);
-  const cameraEntryVisible = photoEntryVisible && !inlineTarget?.original;
+  const cameraEntryVisible = photoEntryVisible && !cameraImportOpen;
   useLayoutEffect(() => { onPhotoEntryChange?.(cameraEntryVisible); }, [onPhotoEntryChange, cameraEntryVisible]);
   const hasThumbnailCards = showPlanner && !photoEntryVisible;
   useLayoutEffect(() => { useHeroTabArtwork.getState().setHasCards(hasThumbnailCards); }, [hasThumbnailCards]);
   useLayoutEffect(() => () => { useHeroTabArtwork.getState().setHasCards(false); }, []);
-  const inlineComposer = inline ? <HeroInlineComposer fullScreen importedPhotoEmbedded={cameraImportOpen} initialOriginalPhoto={inlineTarget?.selectedPhoto} visible={photoEntryVisible} key={inlineRecovery?.id ?? `${inlineTarget?.original ? 'original' : 'ai'}:${inline.sceneId ?? 'new'}`} photoOnly={!!inlineTarget?.original} sceneId={inline.image} {...inline.text} ink={inline.text.pen ?? props.ink} targetDiaryId={inline.diaryId} targetSceneId={inline.sceneId} initialMode={inlineTarget?.original ? 'original' : 'character'} recoveryJob={inlineRecovery} onApply={applyInline} onClose={() => { closeCameraImport(); setPhotoEntryOpen(false); setInlineTarget(null); setRecoveryJob(null); }} /> : null;
+  const inlineComposer = inline ? (
+    <HeroInlineComposer importedPhotoEmbedded={cameraImportOpen}
+      initialOriginalPhoto={inline.selectedPhoto} visible={photoEntryVisible}
+      ink={props.ink} onApply={applyInline}
+      onClose={() => { closeCameraImport(); setPhotoEntryOpen(false); setInlineTarget(null); }} />
+  ) : null;
   const homeCalendarVisible = !!props.homeCalendar && props.homeCalendarVisible !== false;
   return <TutorialGuideLayer><View style={{ flex: 1 }}>
     {characterPickerOpen ? <HeroCharacterPickerOverlay onChooseGenerated={reuseGeneratedArtwork} selectedId={character?.id} isDark={props.isDark} onClose={() => setCharacterPickerOpen(false)} onSelect={next => { setCharacterPickerOpen(false); selectHeaderCharacter(next); }} /> : null}
@@ -434,14 +358,6 @@ const ComicPlannerForDate = forwardRef<ComicDiaryHandle, PlannerProps>(function 
     {inline && !cameraImportOpen ? <Animated.View entering={FadeIn.duration(400).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(240).reduceMotion(ReduceMotion.System)} testID="hero-inline-workspace" pointerEvents={photoEntryVisible ? 'auto' : 'none'} accessibilityElementsHidden={!photoEntryVisible} style={[StyleSheet.absoluteFill, { display: photoEntryVisible ? 'flex' : 'none', backgroundColor: props.isDark ? '#262B28' : '#F7F6F4', paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 }]}>
       {inlineComposer}
     </Animated.View> : null}
-    {recoveryJob && !recoveryJob.story ? <Modal visible onRequestClose={() => setRecoveryJob(null)}><View style={{ flex: 1, paddingTop: 40, paddingBottom: 24 }}><HeroPersonalizationFlow recoveryJob={recoveryJob} onClose={() => setRecoveryJob(null)} onApply={images => { const target = library.diaries.find(item => item.id === recoveryJob.targetDiaryId);
-      if (target) {
-        const character = COMIC_CHARACTERS[0];
-        const scenes = images.map((image, index) => ({ ...newComicScene(image.sceneId ? t(COMIC_SCENES.find(scene => scene.id === image.sceneId)!.label) : t('comicDay.ai.sceneTitle', { count: index + 1 })), image: image.sceneId ?? character.scenes[0].id, artworkUri: image.uri }));
-        commit({ ...updateComicDiary(library, target.id, { scenes: [...target.scenes, ...scenes.filter(scene => !target.scenes.some(existing => existing.artworkUri === scene.artworkUri))] }), activeId: target.id });
-        saveComicNavigation(target.characterId, 'board', target.id);
-      } else createGenerated(images, recoveryJob.characterName ?? loadComicCharacterName(COMIC_CHARACTERS[0].id) ?? t(COMIC_CHARACTERS[0].name));
-      setRecoveryJob(null); }} /></View></Modal> : null}
     {calendarOpen ? <HeroDiaryCalendar diaries={library.diaries} today={props.date} ink={props.ink} muted={props.muted} isDark={props.isDark} onClose={() => setCalendarOpen(false)} onOpen={openFromHistory} /> : null}
     {libraryOpen ? <ComicDiaryLibrary diaries={library.diaries} activeId={library.activeId} initialRenameId={renameTarget}
       onClose={() => setLibraryOpen(false)} onCreate={() => { setCharacterDraft(value => value + 1); openCameraAlbum(); setLibraryOpen(false); }}
