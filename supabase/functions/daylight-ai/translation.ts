@@ -30,9 +30,9 @@ export async function translatePost(
     redirect: 'error',
     signal: AbortSignal.timeout(9500),
     body: JSON.stringify({
-      model: 'gpt-4.1-mini',
+      model: 'gpt-5.4-nano',
       store: false,
-      temperature: 0,
+      reasoning_effort: 'none',
       max_completion_tokens: 500,
       messages: [
         {

@@ -38,6 +38,9 @@ const fake = async(url,options) => {
   const payload=JSON.parse(options.body);
   assert.equal(url,'https://api.openai.com/v1/chat/completions');
   assert.equal(payload.store,false);
+  assert.equal(payload.model,'gpt-5.4-nano');
+  assert.equal(payload.reasoning_effort,'none');
+  assert.equal(payload.max_completion_tokens,500);
   assert.deepEqual(payload.messages[1],{role:'user',content:source});
   assert.ok(!options.body.includes('nickname') && !options.body.includes('loopback'));
   assert.equal((await rpc(reserve)).error,'pending');
