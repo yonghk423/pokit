@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="808" viewBox="0 0 960 808" role="img" aria-label="10쌍 중 9쌍에서 첫 화면이 빨라졌다"><title>10쌍 중 9쌍에서 첫 화면이 빨라졌다</title><style>text{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-0.35px}</style>
+<rect x="0" y="0" width="960" height="808" rx="0" fill="#FAFBFA"/>
+<text x="36" y="48" text-anchor="start" font-size="20" font-weight="800" fill="#006E65">DAYLIGHT    /    WEBVIEW</text>
+<text x="924" y="48" text-anchor="end" font-size="21" font-weight="600" fill="#455F6B">초기 요청  ·  Village  ·  ms</text>
+<text x="36" y="106" text-anchor="start" font-size="36" font-weight="800" fill="#182E3B">10쌍 중 9쌍에서 첫 화면이 빨라졌다</text>
+<path d="M48 146l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<text x="68" y="164" text-anchor="start" font-size="22" font-weight="600" fill="#455F6B">최적화 전</text>
+<circle cx="266" cy="156" r="8" fill="#006E65"/>
+<text x="285" y="164" text-anchor="start" font-size="22" font-weight="700" fill="#006E65">최적화 후</text>
+<text x="921" y="164" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">단축 시간 = 전 − 후</text>
+<line x1="116" y1="200" x2="116" y2="659" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="116" y="695" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">1,600</text>
+<line x1="258.72727272727275" y1="200" x2="258.72727272727275" y2="659" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="258.72727272727275" y="695" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">2,100</text>
+<line x1="401.45454545454544" y1="200" x2="401.45454545454544" y2="659" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="401.45454545454544" y="695" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">2,600</text>
+<line x1="544.1818181818182" y1="200" x2="544.1818181818182" y2="659" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="544.1818181818182" y="695" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">3,100</text>
+<line x1="686.9090909090909" y1="200" x2="686.9090909090909" y2="659" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="686.9090909090909" y="695" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">3,600</text>
+<text x="73" y="250" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">1쌍</text>
+<line x1="702.0381818181818" y1="242" x2="316.96000000000004" y2="242" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M702.0381818181818 232l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="316.96000000000004" cy="242" r="8" fill="#006E65"/>
+<text x="918" y="250" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">1,349ms</text>
+<text x="73" y="294" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">2쌍</text>
+<line x1="571.3" y1="286" x2="197.64" y2="286" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M571.3 276l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="197.64" cy="286" r="8" fill="#006E65"/>
+<text x="918" y="294" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">1,309ms</text>
+<text x="73" y="338" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">3쌍</text>
+<line x1="302.11636363636364" y1="330" x2="194.5" y2="330" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M302.11636363636364 320l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="194.5" cy="330" r="8" fill="#006E65"/>
+<text x="918" y="338" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">377ms</text>
+<text x="73" y="382" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">4쌍</text>
+<line x1="285.27454545454543" y1="374" x2="203.06363636363636" y2="374" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M285.27454545454543 364l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="203.06363636363636" cy="374" r="8" fill="#006E65"/>
+<text x="918" y="382" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">288ms</text>
+<text x="73" y="426" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">5쌍</text>
+<line x1="280.70727272727277" y1="418" x2="208.48727272727274" y2="418" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M280.70727272727277 408l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="208.48727272727274" cy="418" r="8" fill="#006E65"/>
+<text x="918" y="426" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">253ms</text>
+<text x="73" y="470" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">6쌍</text>
+<line x1="419.15272727272725" y1="462" x2="211.62727272727273" y2="462" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M419.15272727272725 452l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="211.62727272727273" cy="462" r="8" fill="#006E65"/>
+<text x="918" y="470" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">727ms</text>
+<text x="73" y="514" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">7쌍</text>
+<line x1="275.8545454545455" y1="506" x2="279.28" y2="506" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M275.8545454545455 489l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="279.28" cy="513" r="8" fill="#BB4C31"/>
+<text x="918" y="514" text-anchor="end" font-size="24" font-weight="700" fill="#BB4C31">-12ms</text>
+<text x="73" y="558" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">8쌍</text>
+<line x1="448.84" y1="550" x2="216.19454545454545" y2="550" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M448.84 540l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="216.19454545454545" cy="550" r="8" fill="#006E65"/>
+<text x="918" y="558" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">815ms</text>
+<text x="73" y="602" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">9쌍</text>
+<line x1="271.0018181818182" y1="594" x2="231.89454545454544" y2="594" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M271.0018181818182 584l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="231.89454545454544" cy="594" r="8" fill="#006E65"/>
+<text x="918" y="602" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">137ms</text>
+<text x="73" y="646" text-anchor="end" font-size="22" font-weight="600" fill="#455F6B">10쌍</text>
+<line x1="312.6781818181818" y1="638" x2="202.2072727272727" y2="638" stroke="#ADC4C6" stroke-width="4" stroke-dasharray="none"/>
+<path d="M312.6781818181818 628l10 10 -10 10 -10 -10Z" fill="#61748C"/>
+<circle cx="202.2072727272727" cy="638" r="8" fill="#006E65"/>
+<text x="918" y="646" text-anchor="end" font-size="24" font-weight="700" fill="#006E65">387ms</text>
+<line x1="36" y1="736" x2="924" y2="736" stroke="#E1E7E7" stroke-width="2" stroke-dasharray="none"/>
+<text x="36" y="782" text-anchor="start" font-size="22" font-weight="500" fill="#455F6B">7번 쌍은 12ms 늦었다. 두 조건의 중앙값 차이는 341ms, 쌍별 단축 시간 중앙값은 382ms다.</text>
+</svg>

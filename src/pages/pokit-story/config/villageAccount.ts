@@ -7,6 +7,7 @@ import { currentVillageUser, getVillageAuthClient } from '@shared/lib/supabase/v
 import { clearReaderDrafts } from './villageDrafts';
 import { VILLAGE_PROJECT_URL, VILLAGE_ENABLED } from './pokitStoryUrl';
 import { villageTransfer } from './village';
+import { forgetVillageVisits } from './villageUsage';
 
 export const useVillageAccount = create<{
   status: 'active' | 'deleting' | 'deleted' | 'cleanup';
@@ -88,6 +89,7 @@ export async function deleteMyDaylightAccount() {
     return deleted ? 'cleanup' : 'failed';
   } finally {
     if (deleted) {
+      forgetVillageVisits();
       villageTransfer.compose = undefined;
       villageTransfer.returnToBook = undefined;
       villageTransfer.reveal = undefined;

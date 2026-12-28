@@ -1,5 +1,5 @@
 import { PokitStoryWebViewProgressLoader } from '@pages/pokit-story/ui/PokitStoryWebViewProgressLoader';
-import { POKIT_STORY_ALLOWED_HOST_SUFFIXES, resolveDaylightLibraryUrl } from '@pages/pokit-story/config/pokitStoryUrl';
+import { LIBRARY_INITIAL_CONTENT, POKIT_STORY_ALLOWED_HOST_SUFFIXES, resolveDaylightLibraryUrl } from '@pages/pokit-story/config/pokitStoryUrl';
 import { useTranslation } from '@shared/lib/i18n';
 import { WebViewScreen } from '@shared/ui/web-view';
 
@@ -8,7 +8,8 @@ export default function DaylightLibraryScreen() {
 
   return (
     <WebViewScreen
-      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader library progress={progress} />}
+      initialContent={LIBRARY_INITIAL_CONTENT}
+      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader progress={progress} />}
       uri={resolveDaylightLibraryUrl(locale)}
       allowedHostSuffixes={POKIT_STORY_ALLOWED_HOST_SUFFIXES}
     />

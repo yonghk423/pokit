@@ -1,0 +1,58 @@
+--- Village.after
++++ Village.before
+@@ -4,7 +4,2 @@
+ import { villageDeploymentCheck } from '@pages/pokit-story/config/villageDeployment';
+-import {
+-  VILLAGE_DOCUMENT_START,
+-  villageDocumentScript,
+-  villageGuestScript,
+-} from '@pages/pokit-story/config/initialBookRequest';
+ import type { LibrarySelection } from '@pages/pokit-story/config/librarySelection';
+@@ -153,3 +148,2 @@
+   const [viewId] = useState(() => uuid.v4());
+-  const preparation = useRef<Promise<{ account: string; code: string } | undefined> | null>(null);
+   const month = () => {
+@@ -289,23 +283,3 @@
+   }
+-  async function issueTicket() {
+-    const result = await getVillageAuthClient().rpc('issue_village_ticket', { document_id: viewId });
+-    if (result.error || typeof result.data !== 'string' || result.data === 'guest') throw Error();
+-    return result.data;
+-  }
+-  async function prepareVisit() {
+-    if (await hasPendingCleanup()) return;
+-    const user = await currentVillageUser();
+-    if (!web.current || started.current) return;
+-    if (!user || !socialReader(user)) {
+-      web.current.injectJavaScript(villageGuestScript);
+-      return;
+-    }
+-    // Keep the ticket in this native view until ready and recheck the account.
+-    return { account: user.id, code: await issueTicket() };
+-  }
+   async function receive(raw: string) {
+-    if (raw === VILLAGE_DOCUMENT_START) {
+-      if (!started.current) preparation.current ??= prepareVisit().catch(() => undefined);
+-      return;
+-    }
+     if (!loaded.current) return;
+@@ -330,5 +304,2 @@
+       try {
+-        const prepared = action === 'ready' ? await preparation.current : undefined;
+-        preparation.current = null;
+-        if (!loaded.current) return;
+         if (await hasPendingCleanup()) {
+@@ -349,3 +320,8 @@
+         }
+-        const code = prepared?.account === account ? prepared.code : await issueTicket();
++        const client = getVillageAuthClient();
++        const result = await client.rpc('issue_village_ticket', {
++          document_id: viewId,
++        });
++        if (result.error || typeof result.data !== 'string' || result.data === 'guest') throw Error();
++        const code = result.data;
+         if (!loaded.current) return;
+@@ -573,3 +549,2 @@
+             source={{ uri }}
+-            injectedJavaScriptBeforeContentLoaded={villageDocumentScript(locale)}
+             incognito

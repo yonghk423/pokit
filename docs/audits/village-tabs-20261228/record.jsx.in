@@ -1,0 +1,84 @@
+import { Settings } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+const name=Settings.get('VTabRun') || 'missing';
+const file=new File(Paths.document,name+'.json');
+const events=[];
+let scheduled=false;
+export function mark(event,data){
+  events.push([event,Date.now(),data]);
+  if(!scheduled){
+    scheduled=true;
+    setTimeout(()=>{
+      scheduled=false;
+      file.write(JSON.stringify({name,events,dev:__DEV__}));
+    },75);
+  }
+}
+export function tap(event,route,stamp){mark(event,[route,stamp])}
+export function schedule(navigation){
+  mark('home');
+  const timer=setTimeout(()=>{
+    if(name.startsWith('P')){
+      mark('preload');
+      navigation.preload('village');
+    }
+  },500);
+  return ()=>clearTimeout(timer);
+}
+let serial=0,lastShown=0;
+export function inspect(web,viewId){
+  const seq=++serial;
+  mark('inspect',seq);
+  const check=()=>web.current?.injectJavaScript(`(()=>{
+    const sample=()=>{
+      const main=document.querySelector('main#village-main[aria-busy="false"]');
+      if(!main || document.querySelector('[data-book-loading="fullscreen"]') ||
+        document.hidden || !(main.getBoundingClientRect().height>0)) {
+        requestAnimationFrame(sample);return;
+      }
+      const count = performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname==='/api/library-notes/v1/posts').length;
+      window.ReactNativeWebView.postMessage('vtab:'+JSON.stringify([${seq},Date.now(),count]));
+    };
+    requestAnimationFrame(sample);
+  })();true;`);
+  const frame=requestAnimationFrame(check);
+  const retry=setInterval(()=>{ if(serial===seq && lastShown<seq)check();else clearInterval(retry); },300);
+  return ()=>{cancelAnimationFrame(frame);clearInterval(retry)};
+}
+export function trip(raw,viewId) {
+  if(!raw.startsWith('vtab:')) return false;
+  const [seq,frame,count]=JSON.parse(raw.slice(5));
+  if(seq===serial && lastShown<seq){lastShown=seq;mark('shown',[seq,frame,count,viewId]);}
+  return true;
+}
+
+export const pre=name.startsWith('P');
+
+// Experimental only. Keep this one native view attached while the stack
+// detaches the inactive route. Other tabs retain their normal lifecycle.
+import React, {useLayoutEffect, useSyncExternalStore} from 'react';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+let slot=null, barHeight=0;
+const listeners=new Set();
+const notify=()=>listeners.forEach(f=>f());
+const subscribe=f=>{listeners.add(f);return ()=>listeners.delete(f)};
+const getSlot=()=>slot;
+const getHeight=()=>barHeight;
+export function barSize(h){barHeight=h;notify()}
+export function Place({visible,children}){
+  useLayoutEffect(()=>{slot={visible,children};notify()},[visible,children]);
+  useLayoutEffect(()=>()=>{slot=null;notify()},[]);
+  return null;
+}
+export function Host(){
+  const item=useSyncExternalStore(subscribe,getSlot);
+  const height=useSyncExternalStore(subscribe,getHeight);
+  const inset=useSafeAreaInsets();
+  if(!item) return null;
+  return <View accessibilityElementsHidden={!item.visible} pointerEvents={item.visible?'auto':'none'}
+    style={{position:'absolute',left:0,right:0,top:inset.top,bottom:height||64+inset.bottom,
+    opacity:item.visible?1:0,zIndex:item.visible?1:-1}}>
+    {item.children}
+  </View>
+}

@@ -4,7 +4,8 @@ import { Platform, View } from 'react-native';
 import { AppModal } from '@shared/ui/app-modal';
 import { WebViewScreen } from '@shared/ui/web-view';
 import { useTranslation, type AppLocale } from '@shared/lib/i18n';
-import { POKIT_STORY_URL, resolveDaylightLibraryUrl } from '../config/pokitStoryUrl';
+import { LIBRARY_INITIAL_CONTENT, POKIT_STORY_URL, resolveDaylightLibraryUrl } from '../config/pokitStoryUrl';
+import { librarySearchScript } from '../config/initialBookRequest';
 
 import { parseSelection, type LibrarySelection } from '../config/librarySelection';
 export type { LibrarySelection } from '../config/librarySelection';
@@ -42,13 +43,17 @@ export function LibraryPicker({ section, initialLocale, initialQuery, onSelect, 
 }) {
   const { locale } = useTranslation();
   const consumed = useRef(false);
-  const uri = resolveDaylightLibraryUrl(initialLocale ?? locale) + '&picker=1' + (section === 'browse' ? '' : '#library-' + section);
+  const language = initialLocale ?? locale;
+  const uri = resolveDaylightLibraryUrl(language) + '&picker=1' + (section === 'browse' ? '' : '#library-' + section);
   return <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}>
     <View style={{ flex: 1, backgroundColor: '#F8F7F4' }}>
       {Platform.OS === 'ios' && <View accessible={false} style={{ alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: '#C9C5BF', marginVertical: 4 }} />}
       <WebViewScreen
+      initialContent={LIBRARY_INITIAL_CONTENT}
+      injectedJavaScriptBeforeContentLoaded={initialQuery ? librarySearchScript(language, initialQuery) : undefined}
       injectedJavaScript={initialQuery ? initialSearchScript(initialQuery) : undefined}
-      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader library progress={progress} />} uri={uri} topInset={Platform.OS !== 'ios'} pullToRefreshEnabled={section === 'browse'} allowedHostSuffixes={['www.pokitstory.com']} onMessage={(data, sender) => {
+      renderInitialLoading={progress => <PokitStoryWebViewProgressLoader progress={progress} />}
+      uri={uri} topInset={Platform.OS !== 'ios'} pullToRefreshEnabled={section === 'browse'} allowedHostSuffixes={['www.pokitstory.com']} onMessage={(data, sender) => {
         if (consumed.current) return;
         const url = new URL(sender);
         if (url.origin !== POKIT_STORY_URL || !/^\/(ko|en|ja|zh-TW)\/app\/library\/?$/.test(url.pathname)) return;

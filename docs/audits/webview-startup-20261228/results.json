@@ -1,0 +1,1606 @@
+{
+  "dev": false,
+  "rows": [
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 1,
+      "appStart": 37,
+      "load": 1861,
+      "bookStart": 2009,
+      "ready": 2184,
+      "connected": 3279,
+      "bookEnd": 3651,
+      "webReady": 3652,
+      "profile": {
+        "doc": 514,
+        "first": 488,
+        "dom": 1135,
+        "load": 1318,
+        "now": 2962,
+        "lastJS": 1124,
+        "requests": [
+          [
+            "posts",
+            1512,
+            2586
+          ],
+          [
+            "bookFont",
+            2653,
+            2918
+          ]
+        ]
+      },
+      "appEnd": 3653
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 1,
+      "appStart": 10,
+      "load": 1797,
+      "bookStart": 1939,
+      "ready": 2142,
+      "connected": 2149,
+      "bookEnd": 2303,
+      "webReady": 2303,
+      "profile": {
+        "doc": 637,
+        "first": 616,
+        "dom": 1261,
+        "load": 1435,
+        "now": 1801,
+        "lastJS": 1243,
+        "requests": [
+          [
+            "posts",
+            649,
+            1243
+          ],
+          [
+            "bookFont",
+            1500,
+            1758
+          ]
+        ]
+      },
+      "appEnd": 2304
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 1,
+      "appStart": 5,
+      "load": 1133,
+      "bookStart": 1133,
+      "bookEnd": 1550,
+      "webReady": 1550,
+      "profile": {
+        "doc": 460,
+        "first": 433,
+        "dom": 571,
+        "load": 605,
+        "now": 1027,
+        "lastJS": 503,
+        "requests": []
+      },
+      "appEnd": 1551
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 1,
+      "appStart": 12,
+      "load": 777,
+      "bookStart": 777,
+      "bookEnd": 1090,
+      "webReady": 1090,
+      "profile": {
+        "doc": 236,
+        "first": 222,
+        "dom": 292,
+        "load": 327,
+        "now": 646,
+        "lastJS": 280,
+        "requests": []
+      },
+      "appEnd": 1092
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 1,
+      "appStart": 6,
+      "load": 859,
+      "bookStart": 858,
+      "bookEnd": 1119,
+      "webReady": 1119,
+      "appEnd": 1120,
+      "results": 2316,
+      "profile": {
+        "doc": 237,
+        "first": 225,
+        "dom": 281,
+        "load": 371,
+        "now": 1833,
+        "lastJS": 271,
+        "requests": [
+          [
+            "search",
+            727,
+            1815
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 1,
+      "appStart": 6,
+      "load": 898,
+      "bookStart": 897,
+      "bookEnd": 1163,
+      "webReady": 1163,
+      "appEnd": 1164,
+      "results": 1969,
+      "profile": {
+        "doc": 305,
+        "first": 291,
+        "dom": 359,
+        "load": 414,
+        "now": 1489,
+        "lastJS": 359,
+        "requests": [
+          [
+            "search",
+            309,
+            1484
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 2,
+      "appStart": 7,
+      "load": 877,
+      "bookStart": 876,
+      "bookEnd": 1109,
+      "webReady": 1109,
+      "appEnd": 1110,
+      "results": 1920,
+      "profile": {
+        "doc": 337,
+        "first": 322,
+        "dom": 388,
+        "load": 442,
+        "now": 1490,
+        "lastJS": 388,
+        "requests": [
+          [
+            "search",
+            342,
+            1450
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 2,
+      "appStart": 7,
+      "load": 835,
+      "bookStart": 835,
+      "bookEnd": 1086,
+      "webReady": 1086,
+      "appEnd": 1088,
+      "results": 2316,
+      "profile": {
+        "doc": 235,
+        "first": 224,
+        "dom": 282,
+        "load": 333,
+        "now": 1818,
+        "lastJS": 281,
+        "requests": [
+          [
+            "search",
+            679,
+            1804
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 2,
+      "appStart": 3,
+      "load": 739,
+      "bookStart": 739,
+      "bookEnd": 1015,
+      "webReady": 1015,
+      "profile": {
+        "doc": 225,
+        "first": 209,
+        "dom": 279,
+        "load": 317,
+        "now": 597,
+        "lastJS": 265,
+        "requests": []
+      },
+      "appEnd": 1016
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 2,
+      "appStart": 9,
+      "load": 1236,
+      "bookStart": 1236,
+      "bookEnd": 1515,
+      "webReady": 1515,
+      "profile": {
+        "doc": 261,
+        "first": 247,
+        "dom": 316,
+        "load": 354,
+        "now": 637,
+        "lastJS": 306,
+        "requests": []
+      },
+      "appEnd": 1516
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 2,
+      "appStart": 14,
+      "load": 1351,
+      "bookStart": 1495,
+      "ready": 1637,
+      "connected": 1645,
+      "bookEnd": 1884,
+      "webReady": 1884,
+      "profile": {
+        "doc": 248,
+        "first": 230,
+        "dom": 891,
+        "load": 1075,
+        "now": 1465,
+        "lastJS": 878,
+        "requests": [
+          [
+            "posts",
+            272,
+            878
+          ],
+          [
+            "bookFont",
+            1125,
+            1402
+          ]
+        ]
+      },
+      "appEnd": 1886
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 2,
+      "appStart": 3,
+      "load": 1353,
+      "bookStart": 1493,
+      "ready": 1657,
+      "connected": 2880,
+      "bookEnd": 3194,
+      "webReady": 3195,
+      "profile": {
+        "doc": 274,
+        "first": 261,
+        "dom": 897,
+        "load": 1076,
+        "now": 2779,
+        "lastJS": 880,
+        "requests": [
+          [
+            "posts",
+            1249,
+            2463
+          ],
+          [
+            "bookFont",
+            2479,
+            2736
+          ]
+        ]
+      },
+      "appEnd": 3195
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 3,
+      "appStart": 7,
+      "load": 1412,
+      "bookStart": 1581,
+      "ready": 1727,
+      "connected": 1918,
+      "bookEnd": 2251,
+      "webReady": 2251,
+      "profile": {
+        "doc": 241,
+        "first": 224,
+        "dom": 903,
+        "load": 1106,
+        "now": 1778,
+        "lastJS": 884,
+        "requests": [
+          [
+            "posts",
+            1261,
+            1442
+          ],
+          [
+            "bookFont",
+            1462,
+            1734
+          ]
+        ]
+      },
+      "appEnd": 2252
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 3,
+      "appStart": 6,
+      "load": 1365,
+      "bookStart": 1492,
+      "ready": 1626,
+      "connected": 1631,
+      "bookEnd": 1874,
+      "webReady": 1874,
+      "profile": {
+        "doc": 249,
+        "first": 236,
+        "dom": 888,
+        "load": 1069,
+        "now": 1452,
+        "lastJS": 876,
+        "requests": [
+          [
+            "posts",
+            264,
+            876
+          ],
+          [
+            "bookFont",
+            1120,
+            1404
+          ]
+        ]
+      },
+      "appEnd": 1875
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 3,
+      "appStart": 3,
+      "load": 793,
+      "bookStart": 791,
+      "bookEnd": 1046,
+      "webReady": 1046,
+      "profile": {
+        "doc": 245,
+        "first": 235,
+        "dom": 294,
+        "load": 325,
+        "now": 582,
+        "lastJS": 279,
+        "requests": []
+      },
+      "appEnd": 1047
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 3,
+      "appStart": 5,
+      "load": 710,
+      "bookStart": 710,
+      "bookEnd": 983,
+      "webReady": 983,
+      "profile": {
+        "doc": 209,
+        "first": 197,
+        "dom": 257,
+        "load": 295,
+        "now": 572,
+        "lastJS": 256,
+        "requests": []
+      },
+      "appEnd": 985
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 3,
+      "appStart": 9,
+      "load": 772,
+      "bookStart": 771,
+      "bookEnd": 1021,
+      "webReady": 1022,
+      "appEnd": 1023,
+      "results": 2933,
+      "profile": {
+        "doc": 243,
+        "first": 229,
+        "dom": 287,
+        "load": 341,
+        "now": 2505,
+        "lastJS": 286,
+        "requests": [
+          [
+            "search",
+            681,
+            2491
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 3,
+      "appStart": 8,
+      "load": 819,
+      "bookStart": 818,
+      "bookEnd": 1058,
+      "webReady": 1058,
+      "appEnd": 1059,
+      "results": 1934,
+      "profile": {
+        "doc": 239,
+        "first": 225,
+        "dom": 287,
+        "load": 339,
+        "now": 1458,
+        "lastJS": 277,
+        "requests": [
+          [
+            "search",
+            242,
+            1447
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 4,
+      "appStart": 8,
+      "load": 889,
+      "bookStart": 889,
+      "bookEnd": 1137,
+      "webReady": 1137,
+      "appEnd": 1137,
+      "results": 1984,
+      "profile": {
+        "doc": 236,
+        "first": 218,
+        "dom": 281,
+        "load": 329,
+        "now": 1427,
+        "lastJS": 280,
+        "requests": [
+          [
+            "search",
+            238,
+            1422
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 4,
+      "appStart": 6,
+      "load": 777,
+      "bookStart": 778,
+      "bookEnd": 1016,
+      "webReady": 1017,
+      "appEnd": 1017,
+      "results": 2500,
+      "profile": {
+        "doc": 217,
+        "first": 207,
+        "dom": 261,
+        "load": 311,
+        "now": 2037,
+        "lastJS": 260,
+        "requests": [
+          [
+            "search",
+            653,
+            2026
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 4,
+      "appStart": 3,
+      "load": 708,
+      "bookStart": 708,
+      "bookEnd": 940,
+      "webReady": 940,
+      "profile": {
+        "doc": 232,
+        "first": 218,
+        "dom": 283,
+        "load": 315,
+        "now": 551,
+        "lastJS": 271,
+        "requests": []
+      },
+      "appEnd": 941
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 4,
+      "appStart": 6,
+      "load": 771,
+      "bookStart": 772,
+      "bookEnd": 1034,
+      "webReady": 1034,
+      "profile": {
+        "doc": 220,
+        "first": 206,
+        "dom": 268,
+        "load": 305,
+        "now": 573,
+        "lastJS": 267,
+        "requests": []
+      },
+      "appEnd": 1035
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 4,
+      "appStart": 7,
+      "load": 1373,
+      "bookStart": 1521,
+      "ready": 1672,
+      "connected": 1794,
+      "bookEnd": 1904,
+      "webReady": 1904,
+      "profile": {
+        "doc": 250,
+        "first": 236,
+        "dom": 900,
+        "load": 1086,
+        "now": 1470,
+        "lastJS": 897,
+        "requests": [
+          [
+            "posts",
+            265,
+            1359
+          ],
+          [
+            "bookFont",
+            1140,
+            1425
+          ]
+        ]
+      },
+      "appEnd": 1905
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 4,
+      "appStart": 6,
+      "load": 1310,
+      "bookStart": 1451,
+      "ready": 1633,
+      "connected": 1875,
+      "bookEnd": 2192,
+      "webReady": 2192,
+      "profile": {
+        "doc": 208,
+        "first": 192,
+        "dom": 836,
+        "load": 1013,
+        "now": 1755,
+        "lastJS": 823,
+        "requests": [
+          [
+            "posts",
+            1211,
+            1436
+          ],
+          [
+            "bookFont",
+            1455,
+            1710
+          ]
+        ]
+      },
+      "appEnd": 2193
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 5,
+      "appStart": 4,
+      "load": 1369,
+      "bookStart": 1518,
+      "ready": 1657,
+      "connected": 1849,
+      "bookEnd": 2176,
+      "webReady": 2176,
+      "profile": {
+        "doc": 223,
+        "first": 209,
+        "dom": 867,
+        "load": 1047,
+        "now": 1707,
+        "lastJS": 853,
+        "requests": [
+          [
+            "posts",
+            1194,
+            1379
+          ],
+          [
+            "bookFont",
+            1398,
+            1664
+          ]
+        ]
+      },
+      "appEnd": 2177
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 5,
+      "appStart": 9,
+      "load": 1335,
+      "bookStart": 1485,
+      "ready": 1766,
+      "connected": 1778,
+      "bookEnd": 1922,
+      "webReady": 1922,
+      "profile": {
+        "doc": 239,
+        "first": 223,
+        "dom": 873,
+        "load": 1053,
+        "now": 1492,
+        "lastJS": 859,
+        "requests": [
+          [
+            "posts",
+            251,
+            859
+          ],
+          [
+            "bookFont",
+            1120,
+            1388
+          ]
+        ]
+      },
+      "appEnd": 1924
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 5,
+      "appStart": 6,
+      "load": 783,
+      "bookStart": 781,
+      "bookEnd": 1049,
+      "webReady": 1049,
+      "profile": {
+        "doc": 232,
+        "first": 226,
+        "dom": 280,
+        "load": 307,
+        "now": 578,
+        "lastJS": 260,
+        "requests": []
+      },
+      "appEnd": 1050
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 5,
+      "appStart": 7,
+      "load": 736,
+      "bookStart": 736,
+      "bookEnd": 1007,
+      "webReady": 1007,
+      "profile": {
+        "doc": 218,
+        "first": 204,
+        "dom": 270,
+        "load": 307,
+        "now": 582,
+        "lastJS": 259,
+        "requests": []
+      },
+      "appEnd": 1008
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 5,
+      "appStart": 5,
+      "load": 731,
+      "bookStart": 731,
+      "bookEnd": 973,
+      "webReady": 973,
+      "appEnd": 973,
+      "results": 2167,
+      "profile": {
+        "doc": 220,
+        "first": 208,
+        "dom": 265,
+        "load": 309,
+        "now": 1748,
+        "lastJS": 249,
+        "requests": [
+          [
+            "search",
+            717,
+            1740
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 5,
+      "appStart": 6,
+      "load": 796,
+      "bookStart": 796,
+      "bookEnd": 1038,
+      "webReady": 1038,
+      "appEnd": 1039,
+      "results": 1866,
+      "profile": {
+        "doc": 219,
+        "first": 206,
+        "dom": 275,
+        "load": 325,
+        "now": 1398,
+        "lastJS": 263,
+        "requests": [
+          [
+            "search",
+            222,
+            1393
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 6,
+      "appStart": 12,
+      "load": 776,
+      "bookStart": 775,
+      "bookEnd": 1048,
+      "webReady": 1048,
+      "appEnd": 1048,
+      "results": 1867,
+      "profile": {
+        "doc": 229,
+        "first": 213,
+        "dom": 287,
+        "load": 345,
+        "now": 1438,
+        "lastJS": 314,
+        "requests": [
+          [
+            "search",
+            233,
+            1431
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 6,
+      "appStart": 5,
+      "load": 818,
+      "bookStart": 818,
+      "bookEnd": 1069,
+      "webReady": 1069,
+      "appEnd": 1070,
+      "results": 3253,
+      "profile": {
+        "doc": 240,
+        "first": 226,
+        "dom": 296,
+        "load": 356,
+        "now": 2795,
+        "lastJS": 296,
+        "requests": [
+          [
+            "search",
+            703,
+            2788
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 6,
+      "appStart": 5,
+      "bookStart": 739,
+      "load": 799,
+      "bookEnd": 1008,
+      "webReady": 1008,
+      "profile": {
+        "doc": 204,
+        "first": 194,
+        "dom": 247,
+        "load": 333,
+        "now": 544,
+        "lastJS": 230,
+        "requests": []
+      },
+      "appEnd": 1010
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 6,
+      "appStart": 6,
+      "load": 781,
+      "bookStart": 780,
+      "bookEnd": 1098,
+      "webReady": 1098,
+      "profile": {
+        "doc": 219,
+        "first": 208,
+        "dom": 268,
+        "load": 305,
+        "now": 627,
+        "lastJS": 268,
+        "requests": []
+      },
+      "appEnd": 1100
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 6,
+      "appStart": 4,
+      "load": 1347,
+      "bookStart": 1503,
+      "ready": 1635,
+      "connected": 1847,
+      "bookEnd": 1934,
+      "webReady": 1934,
+      "profile": {
+        "doc": 264,
+        "first": 251,
+        "dom": 892,
+        "load": 1096,
+        "now": 1528,
+        "lastJS": 879,
+        "requests": [
+          [
+            "posts",
+            279,
+            1428
+          ],
+          [
+            "bookFont",
+            1152,
+            1428
+          ]
+        ]
+      },
+      "appEnd": 1935
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 6,
+      "appStart": 9,
+      "load": 1813,
+      "bookStart": 1979,
+      "ready": 2137,
+      "connected": 2334,
+      "bookEnd": 2661,
+      "webReady": 2661,
+      "profile": {
+        "doc": 255,
+        "first": 244,
+        "dom": 931,
+        "load": 1140,
+        "now": 1823,
+        "lastJS": 901,
+        "requests": [
+          [
+            "posts",
+            1306,
+            1494
+          ],
+          [
+            "bookFont",
+            1511,
+            1785
+          ]
+        ]
+      },
+      "appEnd": 2662
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 7,
+      "appStart": 7,
+      "load": 1353,
+      "bookStart": 1489,
+      "ready": 1643,
+      "connected": 1829,
+      "bookEnd": 2159,
+      "webReady": 2159,
+      "profile": {
+        "doc": 232,
+        "first": 217,
+        "dom": 885,
+        "load": 1065,
+        "now": 1737,
+        "lastJS": 861,
+        "requests": [
+          [
+            "posts",
+            1227,
+            1406
+          ],
+          [
+            "bookFont",
+            1425,
+            1693
+          ]
+        ]
+      },
+      "appEnd": 2160
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 7,
+      "appStart": 10,
+      "load": 1575,
+      "bookStart": 1737,
+      "ready": 1908,
+      "connected": 1917,
+      "bookEnd": 2171,
+      "webReady": 2171,
+      "profile": {
+        "doc": 234,
+        "first": 219,
+        "dom": 1046,
+        "load": 1253,
+        "now": 1690,
+        "lastJS": 1022,
+        "requests": [
+          [
+            "posts",
+            245,
+            1022
+          ],
+          [
+            "bookFont",
+            1327,
+            1632
+          ]
+        ]
+      },
+      "appEnd": 2172
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 7,
+      "appStart": 8,
+      "load": 751,
+      "bookStart": 750,
+      "bookEnd": 991,
+      "webReady": 991,
+      "profile": {
+        "doc": 235,
+        "first": 219,
+        "dom": 286,
+        "load": 317,
+        "now": 562,
+        "lastJS": 271,
+        "requests": []
+      },
+      "appEnd": 992
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 7,
+      "appStart": 7,
+      "load": 1152,
+      "bookStart": 1152,
+      "bookEnd": 1394,
+      "webReady": 1394,
+      "profile": {
+        "doc": 233,
+        "first": 222,
+        "dom": 281,
+        "load": 309,
+        "now": 554,
+        "lastJS": 274,
+        "requests": []
+      },
+      "appEnd": 1395
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 7,
+      "appStart": 7,
+      "load": 923,
+      "bookStart": 923,
+      "bookEnd": 1189,
+      "webReady": 1189,
+      "appEnd": 1190,
+      "results": 2505,
+      "profile": {
+        "doc": 382,
+        "first": 366,
+        "dom": 439,
+        "load": 496,
+        "now": 2083,
+        "lastJS": 438,
+        "requests": [
+          [
+            "search",
+            844,
+            2076
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 7,
+      "appStart": 3,
+      "load": 799,
+      "bookStart": 799,
+      "bookEnd": 1034,
+      "webReady": 1034,
+      "appEnd": 1035,
+      "results": 1917,
+      "profile": {
+        "doc": 229,
+        "first": 215,
+        "dom": 282,
+        "load": 334,
+        "now": 1455,
+        "lastJS": 270,
+        "requests": [
+          [
+            "search",
+            233,
+            1441
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 8,
+      "appStart": 7,
+      "load": 760,
+      "bookStart": 759,
+      "bookEnd": 978,
+      "webReady": 978,
+      "appEnd": 979,
+      "results": 1866,
+      "profile": {
+        "doc": 213,
+        "first": 202,
+        "dom": 263,
+        "load": 315,
+        "now": 1425,
+        "lastJS": 263,
+        "requests": [
+          [
+            "search",
+            216,
+            1412
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 8,
+      "appStart": 7,
+      "load": 915,
+      "bookStart": 915,
+      "bookEnd": 1144,
+      "webReady": 1144,
+      "appEnd": 1145,
+      "results": 2500,
+      "profile": {
+        "doc": 246,
+        "first": 235,
+        "dom": 291,
+        "load": 335,
+        "now": 1922,
+        "lastJS": 275,
+        "requests": [
+          [
+            "search",
+            721,
+            1917
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 8,
+      "appStart": 10,
+      "load": 1046,
+      "bookStart": 1045,
+      "bookEnd": 1300,
+      "webReady": 1301,
+      "profile": {
+        "doc": 220,
+        "first": 209,
+        "dom": 261,
+        "load": 286,
+        "now": 544,
+        "lastJS": 247,
+        "requests": []
+      },
+      "appEnd": 1301
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 8,
+      "appStart": 7,
+      "load": 777,
+      "bookStart": 777,
+      "bookEnd": 1016,
+      "webReady": 1017,
+      "profile": {
+        "doc": 224,
+        "first": 211,
+        "dom": 278,
+        "load": 312,
+        "now": 555,
+        "lastJS": 267,
+        "requests": []
+      },
+      "appEnd": 1017
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 8,
+      "appStart": 8,
+      "load": 1387,
+      "bookStart": 1522,
+      "ready": 1659,
+      "connected": 1890,
+      "bookEnd": 1950,
+      "webReady": 1950,
+      "profile": {
+        "doc": 264,
+        "first": 248,
+        "dom": 913,
+        "load": 1092,
+        "now": 1522,
+        "lastJS": 896,
+        "requests": [
+          [
+            "posts",
+            280,
+            1460
+          ],
+          [
+            "bookFont",
+            1153,
+            1431
+          ]
+        ]
+      },
+      "appEnd": 1951
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 8,
+      "appStart": 7,
+      "load": 1908,
+      "bookStart": 2044,
+      "ready": 2245,
+      "connected": 2443,
+      "bookEnd": 2766,
+      "webReady": 2766,
+      "profile": {
+        "doc": 334,
+        "first": 314,
+        "dom": 983,
+        "load": 1163,
+        "now": 1886,
+        "lastJS": 952,
+        "requests": [
+          [
+            "posts",
+            1380,
+            1561
+          ],
+          [
+            "bookFont",
+            1582,
+            1843
+          ]
+        ]
+      },
+      "appEnd": 2766
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 9,
+      "appStart": 8,
+      "load": 1336,
+      "bookStart": 1466,
+      "ready": 1628,
+      "connected": 1823,
+      "bookEnd": 2142,
+      "webReady": 2142,
+      "profile": {
+        "doc": 242,
+        "first": 221,
+        "dom": 859,
+        "load": 1042,
+        "now": 1720,
+        "lastJS": 856,
+        "requests": [
+          [
+            "posts",
+            1217,
+            1400
+          ],
+          [
+            "bookFont",
+            1416,
+            1679
+          ]
+        ]
+      },
+      "appEnd": 2143
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 9,
+      "appStart": 8,
+      "load": 1420,
+      "bookStart": 1583,
+      "ready": 1753,
+      "connected": 1761,
+      "bookEnd": 2003,
+      "webReady": 2003,
+      "profile": {
+        "doc": 244,
+        "first": 230,
+        "dom": 907,
+        "load": 1111,
+        "now": 1533,
+        "lastJS": 898,
+        "requests": [
+          [
+            "posts",
+            259,
+            898
+          ],
+          [
+            "bookFont",
+            1168,
+            1465
+          ]
+        ]
+      },
+      "appEnd": 2006
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 9,
+      "appStart": 7,
+      "load": 717,
+      "bookStart": 717,
+      "bookEnd": 989,
+      "webReady": 989,
+      "profile": {
+        "doc": 225,
+        "first": 213,
+        "dom": 270,
+        "load": 301,
+        "now": 577,
+        "lastJS": 269,
+        "requests": []
+      },
+      "appEnd": 990
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 9,
+      "appStart": 6,
+      "load": 757,
+      "bookStart": 758,
+      "bookEnd": 1005,
+      "webReady": 1005,
+      "profile": {
+        "doc": 223,
+        "first": 211,
+        "dom": 275,
+        "load": 313,
+        "now": 565,
+        "lastJS": 274,
+        "requests": []
+      },
+      "appEnd": 1007
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 9,
+      "appStart": 9,
+      "load": 840,
+      "bookStart": 839,
+      "bookEnd": 1114,
+      "webReady": 1114,
+      "appEnd": 1115,
+      "results": 2416,
+      "profile": {
+        "doc": 241,
+        "first": 228,
+        "dom": 282,
+        "load": 334,
+        "now": 1914,
+        "lastJS": 271,
+        "requests": [
+          [
+            "search",
+            679,
+            1904
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 9,
+      "appStart": 6,
+      "load": 766,
+      "bookStart": 766,
+      "bookEnd": 1004,
+      "webReady": 1004,
+      "appEnd": 1004,
+      "results": 2966,
+      "profile": {
+        "doc": 231,
+        "first": 218,
+        "dom": 279,
+        "load": 332,
+        "now": 2536,
+        "lastJS": 268,
+        "requests": [
+          [
+            "search",
+            235,
+            2529
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 1,
+      "pair": 10,
+      "appStart": 7,
+      "load": 824,
+      "bookStart": 824,
+      "bookEnd": 1068,
+      "webReady": 1068,
+      "appEnd": 1069,
+      "results": 1953,
+      "profile": {
+        "doc": 234,
+        "first": 221,
+        "dom": 290,
+        "load": 347,
+        "now": 1480,
+        "lastJS": 289,
+        "requests": [
+          [
+            "search",
+            237,
+            1475
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "search",
+      "variant": 0,
+      "pair": 10,
+      "appStart": 7,
+      "load": 723,
+      "bookStart": 729,
+      "bookEnd": 971,
+      "webReady": 971,
+      "appEnd": 972,
+      "results": 2350,
+      "profile": {
+        "doc": 215,
+        "first": 205,
+        "dom": 257,
+        "load": 303,
+        "now": 1932,
+        "lastJS": 249,
+        "requests": [
+          [
+            "search",
+            692,
+            1923
+          ]
+        ]
+      }
+    },
+    {
+      "screen": "library",
+      "variant": 1,
+      "pair": 10,
+      "appStart": 6,
+      "load": 778,
+      "bookStart": 778,
+      "bookEnd": 1036,
+      "webReady": 1036,
+      "profile": {
+        "doc": 214,
+        "first": 203,
+        "dom": 260,
+        "load": 297,
+        "now": 560,
+        "lastJS": 248,
+        "requests": []
+      },
+      "appEnd": 1037
+    },
+    {
+      "screen": "library",
+      "variant": 0,
+      "pair": 10,
+      "appStart": 6,
+      "load": 712,
+      "bookStart": 712,
+      "bookEnd": 977,
+      "webReady": 977,
+      "profile": {
+        "doc": 217,
+        "first": 202,
+        "dom": 263,
+        "load": 298,
+        "now": 567,
+        "lastJS": 251,
+        "requests": []
+      },
+      "appEnd": 978
+    },
+    {
+      "screen": "village",
+      "variant": 1,
+      "pair": 10,
+      "appStart": 7,
+      "load": 1373,
+      "bookStart": 1511,
+      "ready": 1672,
+      "connected": 1775,
+      "bookEnd": 1900,
+      "webReady": 1900,
+      "profile": {
+        "doc": 258,
+        "first": 240,
+        "dom": 900,
+        "load": 1082,
+        "now": 1473,
+        "lastJS": 876,
+        "requests": [
+          [
+            "posts",
+            275,
+            1347
+          ],
+          [
+            "bookFont",
+            1148,
+            1429
+          ]
+        ]
+      },
+      "appEnd": 1902
+    },
+    {
+      "screen": "village",
+      "variant": 0,
+      "pair": 10,
+      "appStart": 7,
+      "load": 1352,
+      "bookStart": 1488,
+      "ready": 1745,
+      "connected": 1975,
+      "bookEnd": 2288,
+      "webReady": 2288,
+      "profile": {
+        "doc": 214,
+        "first": 204,
+        "dom": 844,
+        "load": 1019,
+        "now": 1822,
+        "lastJS": 814,
+        "requests": [
+          [
+            "posts",
+            1325,
+            1507
+          ],
+          [
+            "bookFont",
+            1524,
+            1777
+          ]
+        ]
+      },
+      "appEnd": 2289
+    }
+  ],
+  "active": null
+}

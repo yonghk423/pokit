@@ -19,6 +19,7 @@ import { useTranslation } from '@shared/lib/i18n';
 import { BrutalConfirmButton } from '@shared/ui/brutal-confirm-button';
 import { ThemedText } from '@shared/ui/themed-text';
 import { ThemedView } from '@shared/ui/themed-view';
+import { initialWebViewPaint, type InitialWebContent } from './initialWebViewPaint';
 
 type Props = {
   uri: string;
@@ -26,11 +27,14 @@ type Props = {
   allowedHostSuffixes?: readonly string[];
   onMessage?: (data: unknown, senderUrl: string) => void;
   injectedJavaScript?: string;
+  injectedJavaScriptBeforeContentLoaded?: string;
   canNavigateWithinHost?: (url: string) => boolean;
   /** 기본 true — 스토리 WebView 등에서 당겨서 새로고침 */
   pullToRefreshEnabled?: boolean;
   /** 첫 로딩 중 표시 UI — progress 0~100 */
   renderInitialLoading?: (progress: number) => ReactNode;
+  /** Keep the first overlay through client rendering on pages that have their own loader. */
+  initialContent?: InitialWebContent;
   /** 첫 로딩 오버레이가 보이거나 사라질 때 */
   onInitialLoadingChange?: (loading: boolean) => void;
   style?: StyleProp<ViewStyle>;
@@ -57,15 +61,18 @@ export function WebViewScreen({
   allowedHostSuffixes = [],
   onMessage,
   injectedJavaScript,
+  injectedJavaScriptBeforeContentLoaded,
   canNavigateWithinHost,
   pullToRefreshEnabled = true,
   renderInitialLoading,
+  initialContent,
   onInitialLoadingChange,
   style,
 }: Props) {
   const { t } = useTranslation();
   const webViewRef = useRef<WebView>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const nextPaint = useRef(0);
+  const paintRequest = useRef<string | null>(null);
   const [loadProgress, setLoadProgress] = useState(0);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -76,7 +83,7 @@ export function WebViewScreen({
 
   const handleRetry = useCallback(() => {
     setHasError(false);
-    setIsLoading(true);
+    paintRequest.current = null;
     setHasLoadedOnce(false);
     setLoadProgress(0);
     webViewRef.current?.reload();
@@ -101,18 +108,35 @@ export function WebViewScreen({
     [allowedHostSuffixes, canNavigateWithinHost],
   );
 
-  const initialLoading = isLoading && !hasError && !hasLoadedOnce;
+  const initialLoading = !hasError && !hasLoadedOnce;
   useEffect(() => {
     onInitialLoadingChange?.(initialLoading);
   }, [initialLoading, onInitialLoadingChange]);
 
-  const handleLoadEnd = useCallback(() => {
-    setIsLoading(false);
-    setHasLoadedOnce(true);
-  }, []);
+  useEffect(() => {
+    if (!initialContent || !initialLoading) return;
+    const timer = setTimeout(() => setHasError(true), 18000);
+    return () => clearTimeout(timer);
+  }, [initialContent, initialLoading]);
+
+  const handleLoad = () => {
+    if (!initialContent || hasLoadedOnce) {
+      setHasLoadedOnce(true);
+      return;
+    }
+    setLoadProgress(96);
+    const message = { type: 'daylight.webview.painted.v1', requestId: ++nextPaint.current };
+    paintRequest.current = JSON.stringify(message);
+    webViewRef.current?.injectJavaScript(initialWebViewPaint(initialContent, message));
+  };
 
   const handleMessage = useCallback(
     (event: { nativeEvent: { data: string; url: string } }) => {
+      if (paintRequest.current === event.nativeEvent.data) {
+        paintRequest.current = null;
+        setHasLoadedOnce(true);
+        return;
+      }
       if (!onMessage) return;
       try {
         const parsed = JSON.parse(event.nativeEvent.data);
@@ -150,25 +174,20 @@ export function WebViewScreen({
             originWhitelist={['https://*', 'http://*']}
             pullToRefreshEnabled={pullToRefreshEnabled}
             onLoadStart={() => {
-              setIsLoading(true);
+              paintRequest.current = null;
               setHasError(false);
             }}
             onLoadProgress={({ nativeEvent }) => {
-              const next = Math.round(nativeEvent.progress * 100);
+              const next = Math.round(nativeEvent.progress * (initialContent ? 90 : 100));
               setLoadProgress((prev) => Math.max(prev, next));
             }}
-            onLoadEnd={handleLoadEnd}
-            onError={() => {
-              setHasError(true);
-              setIsLoading(false);
-            }}
-            onHttpError={() => {
-              setHasError(true);
-              setIsLoading(false);
-            }}
+            onLoad={handleLoad}
+            onError={() => setHasError(true)}
+            onHttpError={() => setHasError(true)}
             onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
-            onMessage={onMessage ? handleMessage : undefined}
+            onMessage={onMessage || initialContent ? handleMessage : undefined}
             injectedJavaScript={injectedJavaScript}
+            injectedJavaScriptBeforeContentLoaded={injectedJavaScriptBeforeContentLoaded}
             startInLoadingState={!renderInitialLoading}
             allowsBackForwardNavigationGestures
             sharedCookiesEnabled
@@ -176,12 +195,13 @@ export function WebViewScreen({
           />
         )}
 
-        {isLoading && !hasError && !hasLoadedOnce ? (
+        {initialLoading ? (
           <View
             style={
               renderInitialLoading ? styles.loadingOverlayFill : styles.loadingOverlayCentered
             }
-            pointerEvents="none">
+            pointerEvents={initialContent ? 'auto' : 'none'}
+            accessibilityViewIsModal={!!initialContent}>
             {renderInitialLoading ? (
               renderInitialLoading(loadProgress)
             ) : (

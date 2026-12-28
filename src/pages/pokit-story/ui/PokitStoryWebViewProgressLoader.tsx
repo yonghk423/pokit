@@ -1,76 +1,36 @@
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { PaperGrain } from '@shared/ui/paper-grain';
-import { RetroFlatColors } from '@shared/config/retroFlat';
-import { useColorScheme } from '@shared/lib/hooks/use-color-scheme';
+
 import { useTranslation } from '@shared/lib/i18n';
-import { ThemedText } from '@shared/ui/themed-text';
+import { VILLAGE_PAPER_COLOR } from '../config/villageTheme';
+import { TurningBook } from './TurningBook';
 
-type Props = {
-  progress: number;
-  library?: boolean;
-  pastel?: boolean;
-  backgroundColor?: string;
-  colorScheme?: 'light' | 'dark';
-};
+const ink = '#15120e';
 
-/** 스토리 WebView 첫 로딩 — 민트 진행률 바 + 퍼센트 */
-export function PokitStoryWebViewProgressLoader({ progress, library = false, pastel = false, backgroundColor, colorScheme }: Props) {
+export function PokitStoryWebViewProgressLoader({ progress }: { progress: number }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const systemScheme = useColorScheme();
-  const isDark = (colorScheme ?? systemScheme) === 'dark';
-  const c = isDark ? RetroFlatColors.dark : RetroFlatColors.light;
-  const clamped = Math.min(100, Math.max(0, progress));
-  const displayPercent = clamped >= 100 ? 100 : clamped;
-  const fillW = Math.max(displayPercent, clamped > 0 ? 4 : 0);
-  const animatedFill = useAnimatedStyle(() => ({
-    transform: [{ scaleX: withTiming(fillW / 100, { duration: 180 }) }],
+  const percent = Math.min(100, Math.max(0, Math.round(progress)));
+  const fill = useAnimatedStyle(() => ({
+    transform: [{ scaleX: withTiming(percent / 100, { duration: 180 }) }],
   }));
-  const fillColor = library ? (isDark ? '#A6D4C6' : '#BCE5D8') : (isDark ? c.bgMint : c.primaryContainer);
-  const face = isDark ? c.surfaceAlt : '#FFFFFF';
 
   return (
     <View
-      style={[
-        styles.shell,
-        {
-          backgroundColor: backgroundColor ?? (isDark ? c.bg : '#F7F6F4'),
-          paddingTop: insets.top + 24,
-          paddingBottom: Math.max(insets.bottom, 16) + 16,
-        },
-      ]}>
-      <View style={styles.center}>
-        <ThemedText style={[styles.brand, { color: c.text }]}>
-          {library ? 'Daylight' : t('settings.shareApp.shareTitle')}
-        </ThemedText>
-        {!library && <ThemedText
-          style={[styles.caption, { color: c.textMuted }]}
-          lightColor={c.textMuted}
-          darkColor={c.textMuted}>
-          {t('storyImport.loadingStory')}
-        </ThemedText>}
-
-        <View accessible accessibilityRole="progressbar" accessibilityLabel={library ? "Daylight" : t("storyImport.loadingStory")} accessibilityValue={{ min: 0, max: 100, now: clamped }} style={styles.trackShell}>
-          <View style={[styles.trackFace, { backgroundColor: face }]}>
-            {pastel ? (
-              <Animated.View style={[styles.fill, { backgroundColor: '#F7B7CE', transformOrigin: 'left center' }, animatedFill]}>
-                <PaperGrain />
-              </Animated.View>
-            ) : (
-              <View style={[styles.fill, { width: `${fillW}%`, backgroundColor: fillColor }]}><PaperGrain /></View>
-            )}
-          </View>
-          <Svg width="100%" height="100%" viewBox="0 0 280 16" preserveAspectRatio="none" style={StyleSheet.absoluteFill} accessible={false}>
-            <Path d="M2 3Q130 1.8 278 3l-.3 10Q135 14.1 2 13Z" stroke={c.textMuted} strokeWidth={1.1} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          </Svg>
-        </View>
-
-        <ThemedText style={[styles.percent, { color: c.text }]}>{displayPercent}%</ThemedText>
+      style={styles.shell}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      accessibilityValue={{ min: 0, max: 100, now: percent }}>
+      <TurningBook ink={ink} />
+      <View style={styles.track}>
+        <Animated.View style={[styles.fill, fill]} />
+        <Svg width="100%" height={6} viewBox="0 0 280 6" preserveAspectRatio="none" accessible={false}>
+          <Path d="M1 1.2Q133 .7 279 1.15l-.2 3.65Q145 5.3 1.2 4.8Z"
+            stroke={ink} strokeWidth={0.65} strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />
+        </Svg>
       </View>
+      <Text style={styles.percent}>{percent}%</Text>
     </View>
   );
 }
@@ -78,49 +38,32 @@ export function PokitStoryWebViewProgressLoader({ progress, library = false, pas
 const styles = StyleSheet.create({
   shell: {
     flex: 1,
-    paddingHorizontal: 32,
-  },
-  center: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    maxWidth: 280,
-    width: '100%',
-    alignSelf: 'center',
+    backgroundColor: VILLAGE_PAPER_COLOR,
   },
-  brand: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 2.4,
-  },
-  caption: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-    marginBottom: 8,
-  },
-  trackShell: {
-    width: '100%',
-    height: 16,
-    position: 'relative',
-  },
-  trackShadow: {
-    ...StyleSheet.absoluteFill,
-  },
-  trackFace: {
-    ...StyleSheet.absoluteFill,
-    overflow: 'hidden',
-    margin: 3,
+  track: {
+    width: '80%',
+    maxWidth: 206,
+    height: 6,
+    marginTop: 26,
   },
   fill: {
-    height: '100%',
+    position: 'absolute',
+    top: 1.1,
+    bottom: 1.1,
+    left: 1,
+    right: 1,
+    backgroundColor: ink,
+    transformOrigin: 'left center',
   },
   percent: {
+    color: ink,
+    marginTop: 10,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
     letterSpacing: 0.2,
-    marginTop: 4,
   },
 });

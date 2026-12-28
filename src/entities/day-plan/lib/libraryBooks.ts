@@ -14,6 +14,7 @@ export const libraryBooksKey = 'pokit:library:books';
 export type Placement = { x: number; y: number; angle: number };
 export type Book = {
   id: string;
+  tutorial?: true;
   title: string;
   author: string;
   cover: string;

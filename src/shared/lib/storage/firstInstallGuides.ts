@@ -6,7 +6,7 @@ import { hasExistingAppData, localStorageClient } from './localStorageClient';
 export const FIRST_INSTALL_GUIDES_KEY = 'pokit:first-install-guides:v1';
 const currentBuild = () => `${getNativeAppVersion() ?? 'unknown'}:${nativeBuildVersion ?? ''}`;
 const shownKey = 'pokit:first-install-guides-shown:v1';
-export type FirstInstallGuide = 'notes' | 'plans' | 'period' | 'quickAdd' | 'connect' |
+export type FirstInstallGuide = 'library' | 'village' | 'notes' | 'plans' | 'period' | 'quickAdd' | 'connect' |
   'clip' | 'dice' | 'agenda' | 'photo' | 'edit' | 'info-diary' | 'info-ai' | 'info-character';
 
 // A temporary focus change should not dismiss an in-progress guide. On the next
@@ -26,6 +26,11 @@ export function recordGuideShown(guide: FirstInstallGuide) {
 
 export function wasGuideShownBeforeLaunch(guide: FirstInstallGuide) {
   return previouslyShown.has(guide);
+}
+
+/** For single-visit guides, also exclude earlier visits during this launch. */
+export function canStartGuide(guide: FirstInstallGuide) {
+  return firstInstallGuidesEnabled() && !readShown().includes(guide);
 }
 
 export function firstInstallGuidesEnabled() {

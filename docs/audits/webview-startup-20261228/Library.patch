@@ -1,0 +1,14 @@
+--- Library.after
++++ Library.before
+@@ -29,3 +29,2 @@
+   injectedJavaScript?: string;
+-  injectedJavaScriptBeforeContentLoaded?: string;
+   canNavigateWithinHost?: (url: string) => boolean;
+@@ -63,3 +62,2 @@
+   injectedJavaScript,
+-  injectedJavaScriptBeforeContentLoaded,
+   canNavigateWithinHost,
+@@ -189,3 +187,2 @@
+             injectedJavaScript={injectedJavaScript}
+-            injectedJavaScriptBeforeContentLoaded={injectedJavaScriptBeforeContentLoaded}
+             startInLoadingState={!renderInitialLoading}

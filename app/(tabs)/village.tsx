@@ -2,6 +2,11 @@
 // After a code edit, remount the WebView so it can repeat the bridge handshake.
 import { isVillageProvider, socialReader, villageLogin, villageLogout } from '@shared/lib/supabase/villageSocial';
 import { villageDeploymentCheck } from '@pages/pokit-story/config/villageDeployment';
+import {
+  VILLAGE_DOCUMENT_START,
+  villageDocumentScript,
+  villageGuestScript,
+} from '@pages/pokit-story/config/initialBookRequest';
 import type { LibrarySelection } from '@pages/pokit-story/config/librarySelection';
 import {
   useVillageAccount,
@@ -10,6 +15,9 @@ import {
   deviceDrafts,
 } from '@pages/pokit-story/config/villageAccount';
 import { VillageBookPicker } from '@pages/pokit-story/ui/VillageBookPicker';
+import { VillageGuide } from '@pages/pokit-story/ui/ReadingGuide';
+import { usePreloadedVisit, VillageSurface } from '@pages/pokit-story/ui/VillagePreload';
+import { forgetVillageVisits, recordVillageVisit } from '@pages/pokit-story/config/villageUsage';
 import { draftStore } from '@pages/pokit-story/config/villageDrafts';
 import { SUPPORTED_APP_LOCALES, type AppLocale } from '@shared/lib/i18n/model/locale';
 import { Redirect, useIsFocused, useNavigation, useRouter } from 'expo-router';
@@ -35,7 +43,8 @@ import {
 } from '@entities/day-plan/lib/libraryBooks';
 import { localStorageClient as store } from '@shared/lib/storage/localStorageClient';
 import { useTranslation } from '@shared/lib/i18n';
-import { resolveVillageUrl, VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { resolveVillageUrl, VILLAGE_ENABLED, VILLAGE_INITIAL_CONTENT } from '@pages/pokit-story/config/pokitStoryUrl';
+import { initialWebViewPaint } from '@shared/ui/web-view/initialWebViewPaint';
 import { VILLAGE_PAPER_COLOR } from '@pages/pokit-story/config/villageTheme';
 import {
   isVillageBookUrl,
@@ -59,7 +68,6 @@ export default function Village() {
     supportedLocale(store.getItemRaw(languageKey)),
   );
   const locale = preference ?? appLocale;
-  const [showProgress, setShowProgress] = useState(true);
   const [visits, setVisits] = useState([0]);
   const nextVisit = useRef(0);
   const navigation = useNavigation();
@@ -103,8 +111,6 @@ export default function Village() {
               }}
               pending={pending}
               retained={retained}
-              showProgress={!pending && showProgress}
-              setShowProgress={setShowProgress}
               onReplacement={(success) => {
                 setVisits(current => current[1] === id
                   ? [success ? id : current[0]]
@@ -112,7 +118,6 @@ export default function Village() {
               }}
               retry={(replaceVisible) => {
                 const next = ++nextVisit.current;
-                setShowProgress(false);
                 setVisits(current => {
                   if (current[0] !== id || current.length > 1) return current;
                   return replaceVisible ? [id, next] : [next];
@@ -129,8 +134,6 @@ function Visit({
   uri,
   locale,
   onLanguageChange,
-  showProgress,
-  setShowProgress,
   pending,
   retained,
   onReplacement,
@@ -139,20 +142,21 @@ function Visit({
   uri: string;
   locale: AppLocale;
   onLanguageChange: (locale: AppLocale) => void;
-  showProgress: boolean;
-  setShowProgress: (visible: boolean) => void;
   pending: boolean;
   retained: boolean;
   onReplacement: (success: boolean) => void;
   retry: (replaceVisible: boolean) => void;
 }) {
   const focused = useIsFocused();
+  const layer = usePreloadedVisit(focused, pending);
+  const waitingForVisit = useRef(!!layer);
   const navigation = useNavigation();
   const router = useRouter(),
     inset = useSafeAreaInsets();
   const web = useRef<WebView>(null);
   const paintRequest = useRef<string | undefined>(undefined);
   const [viewId] = useState(() => uuid.v4());
+  const preparation = useRef<Promise<{ account: string; code: string } | undefined> | null>(null);
   const month = () => {
     if (villageTransfer.month) return villageTransfer.month;
     const d = new Date();
@@ -180,11 +184,12 @@ function Visit({
     'zh-TW': ['無法連線至 Village', '重試'],
   }[locale];
   const [editing, setEditing] = useState(false);
+  const [enteredWithBook, setEnteredWithBook] = useState(false);
   const owner = useRef('');
   const renewing = useRef(false);
   const member = useRef(false);
   const authenticating = useRef(false);
-  const canPullToRefresh = !retained && !pending && focused && status === 'ready' && !editing && !picker;
+  const feedVisible = !retained && !pending && focused && status === 'ready' && !editing && !picker;
   const drafts = useRef<ReturnType<typeof draftStore> | null>(null);
   const saved = useRef(new Map<string, string>());
   const selected = useRef('');
@@ -200,25 +205,34 @@ function Visit({
   }
   const handled = useRef(new Set<string>());
   useEffect(() => {
+    if (focused && !pending && status === 'ready') recordVillageVisit();
+  }, [focused, pending, status]);
+  useEffect(() => {
+    if (!waitingForVisit.current) return;
+    if (!focused) {
+      if (status === 'error') layer?.stop();
+      return;
+    }
+    waitingForVisit.current = false;
+    if (loaded.current) {
+      // Ask the page to repeat its ready message now that the user entered.
+      web.current?.injectJavaScript("window.dispatchEvent(new Event('village-loaded'));true;");
+    }
+  }, [focused, layer, status]);
+  useEffect(() => {
+    if (waitingForVisit.current) return;
     navigation.setOptions({
       tabBarStyle: { display: editing && status === 'ready' ? 'none' : 'flex' },
     });
-  }, [editing, status, navigation]);
+  }, [editing, status, navigation, focused]);
   useEffect(() => {
     if (pending && status === 'error') onReplacement(false);
   }, [pending, status, onReplacement]);
-  const complete = progress === 100;
   useEffect(() => {
-    if (status !== 'loading') return;
-    // The WebView can show placeholders while the session is still connecting.
+    if (status !== 'loading' || waitingForVisit.current) return;
     const timer = setTimeout(() => setStatus('error'), 18000);
     return () => clearTimeout(timer);
-  }, [status]);
-  useEffect(() => {
-    if (!showProgress || !complete) return;
-    const timer = setTimeout(() => setShowProgress(false), 240);
-    return () => clearTimeout(timer);
-  }, [complete, showProgress, setShowProgress]);
+  }, [status, focused]);
   const send = useCallback(
     (action: string, id: string, payload: object) => {
       if (!loaded.current) return;
@@ -254,6 +268,9 @@ function Visit({
   );
   const resume = useCallback(() => {
     if (!active.current) return;
+    // Keep the feed tutorial out of login and compose while the web page
+    // handles a selection, including after the one-shot transfer is cleared.
+    setEnteredWithBook(!!villageTransfer.compose);
     if (!member.current) {
       send('resume', uuid.v4(), { loginRequired: !!villageTransfer.compose, month: month() });
       return;
@@ -268,7 +285,7 @@ function Visit({
   const checkId = useRef<string | undefined>(undefined);
   function refreshVillage() {
     checkId.current = undefined;
-    if (!canPullToRefresh || authenticating.current || saving.current || renewing.current || villageTransfer.compose) return;
+    if (!feedVisible || authenticating.current || saving.current || renewing.current || villageTransfer.compose) return;
     retry(true);
   }
   const checkDeployment = useCallback(() => {
@@ -278,12 +295,15 @@ function Visit({
     web.current?.injectJavaScript(villageDeploymentCheck(viewId, id));
   }, [viewId]);
   useEffect(() => {
-    if (!focused) return;
+    if (!focused) {
+      if (layer && active.current) send('pause', uuid.v4(), {});
+      return;
+    }
     // The initial document already came from the server. Only check a retained tab.
     if (!villageTransfer.compose) checkDeployment();
     resume();
     return () => { checkId.current = undefined; };
-  }, [focused, resume, checkDeployment]);
+  }, [focused, resume, checkDeployment, send, layer]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active' && active.current && focused)
@@ -295,7 +315,30 @@ function Visit({
     villageTransfer.compose = undefined;
     router.navigate('/library');
   }
+  async function issueTicket() {
+    const result = await getVillageAuthClient().rpc('issue_village_ticket', { document_id: viewId });
+    if (result.error || typeof result.data !== 'string' || result.data === 'guest') throw Error();
+    return result.data;
+  }
+  async function prepareVisit() {
+    if (await hasPendingCleanup()) return;
+    const user = await currentVillageUser();
+    if (!web.current || started.current) return;
+    if (!user || !socialReader(user)) {
+      web.current.injectJavaScript(villageGuestScript);
+      return;
+    }
+    // Keep the ticket in this native view until ready and recheck the account.
+    return { account: user.id, code: await issueTicket() };
+  }
   async function receive(raw: string) {
+    // Speculation is limited to the public document and its static assets.
+    // No account access, feed, ticket, presence or compose until actual focus.
+    if (waitingForVisit.current) return;
+    if (raw === VILLAGE_DOCUMENT_START) {
+      if (!started.current) preparation.current ??= prepareVisit().catch(() => undefined);
+      return;
+    }
     if (!loaded.current) return;
     const m = request(raw, viewId);
     if (!m) return;
@@ -314,8 +357,11 @@ function Visit({
         return;
       renewing.current = true;
       started.current = true;
-      if (action === 'ready' && payload.skeleton === true) setProgress(100);
+      if (action === 'ready') setProgress(86);
       try {
+        const prepared = action === 'ready' ? await preparation.current : undefined;
+        preparation.current = null;
+        if (!loaded.current) return;
         if (await hasPendingCleanup()) {
           useVillageAccount.setState({ status: 'cleanup' });
           return;
@@ -332,12 +378,7 @@ function Visit({
           });
           return;
         }
-        const client = getVillageAuthClient();
-        const result = await client.rpc('issue_village_ticket', {
-          document_id: viewId,
-        });
-        if (result.error || typeof result.data !== 'string' || result.data === 'guest') throw Error();
-        const code = result.data;
+        const code = prepared?.account === account ? prepared.code : await issueTicket();
         if (!loaded.current) return;
         owner.current = account;
         if (action === 'renew') {
@@ -369,31 +410,24 @@ function Visit({
       setStatus('error');
       return;
     }
-    if (pending && action === 'connected') {
-      // The session can connect before React has committed the new feed.
+    if (action === 'connected') {
+      if (active.current || paintRequest.current) return;
+      // Session readiness precedes the web page removing its full-screen loader.
       paintRequest.current = id;
-      const painted = JSON.stringify({
+      setProgress(96);
+      web.current?.injectJavaScript(initialWebViewPaint(VILLAGE_INITIAL_CONTENT, {
         type: 'daylight.notes.painted.v1', viewId, requestId: id, payload: {},
-      });
-      web.current?.injectJavaScript(`
-        (function waitForFeed() {
-          if (!document.querySelector('main[aria-busy="false"]')) {
-            requestAnimationFrame(waitForFeed);
-            return;
-          }
-          document.fonts.ready.then(() => requestAnimationFrame(() =>
-            requestAnimationFrame(() => window.ReactNativeWebView.postMessage(${JSON.stringify(painted)}))
-          ));
-        })(); true;
-      `);
+      }));
       return;
     }
-    if (action === 'connected' || (pending && action === 'painted' && paintRequest.current === id)) {
+    if (action === 'painted' && paintRequest.current === id) {
+      paintRequest.current = undefined;
       if (pending) onReplacement(true);
       active.current = true;
       setStatus('ready');
       setProgress(100);
-      resume();
+      if (focused) resume();
+      else send('pause', uuid.v4(), {});
       return;
     }
     if (!active.current) return;
@@ -414,6 +448,7 @@ function Visit({
         if (result === 'ok') {
           active.current = false;
           if (action === 'logout') {
+            forgetVillageVisits();
             villageTransfer.compose = undefined;
             villageTransfer.reveal = undefined;
             villageTransfer.returnToBook = undefined;
@@ -566,9 +601,12 @@ function Visit({
         </View>
       ) : (
         <>
+          <VillageSurface layer={layer} visible={focused && status === 'ready'}
+            interactive={!retained} editing={editing}>
           <WebView
             ref={web}
             source={{ uri }}
+            injectedJavaScriptBeforeContentLoaded={villageDocumentScript(locale)}
             incognito
             sharedCookiesEnabled={false}
             thirdPartyCookiesEnabled={false}
@@ -578,7 +616,7 @@ function Visit({
             style={{ backgroundColor: VILLAGE_PAPER_COLOR }}
             originWhitelist={['*']}
             onOpenWindow={() => {}}
-            pullToRefreshEnabled={canPullToRefresh}
+            pullToRefreshEnabled={feedVisible}
             onShouldStartLoadWithRequest={(request) => {
               if (!request.isTopFrame) return false;
               if (request.url !== uri) {
@@ -612,6 +650,7 @@ function Visit({
               }
               loaded.current = true;
               setProgress((current) => Math.max(current, 80));
+              if (waitingForVisit.current) return;
               web.current?.injectJavaScript(
                 "window.dispatchEvent(new Event('village-loaded'));true;",
               );
@@ -623,15 +662,11 @@ function Visit({
               if (e.url === uri) void receive(e.data);
             }}
           />
-          {showProgress && (
+          {feedVisible && !enteredWithBook && !villageTransfer.compose && <VillageGuide locale={locale} />}
+          </VillageSurface>
+          {focused && !pending && status === 'loading' && (
             <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-              <PokitStoryWebViewProgressLoader
-                backgroundColor={VILLAGE_PAPER_COLOR}
-                colorScheme="light"
-                library
-                pastel
-                progress={progress}
-              />
+              <PokitStoryWebViewProgressLoader progress={progress} />
             </View>
           )}
         </>

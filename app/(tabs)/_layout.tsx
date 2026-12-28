@@ -1,4 +1,5 @@
 import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
+import { useVillagePreload, VillagePreloadLayer } from '@pages/pokit-story/ui/VillagePreload';
 import { WINTER_CAFE, winterCafeColors } from '../../src/pages/day-plan/model/winterCafe';
 import { colorCalendar } from '../../src/pages/day-plan/model/colorCalendars';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +51,8 @@ function TabWallpaper() {
 
 export default function TabLayout() {
   const { t } = useTranslation();
+  const segments = useSegments();
+  const preload = useVillagePreload(VILLAGE_ENABLED && segments.every(segment => segment === '(tabs)'));
   const isDark = useColorScheme() === 'dark';
   const tabBackground = isDark ? '#262B28' : '#F7F6F4';
 
@@ -57,6 +60,7 @@ export default function TabLayout() {
     <DayPlanTabBridgeProvider><HeroCardToolsProvider><HeroCharacterPickerActionProvider>
       <View style={{ flex: 1, backgroundColor: tabBackground }}>
       <TabWallpaper />
+      <VillagePreloadLayer {...preload}>
       <Tabs
         initialRouteName="index"
         detachInactiveScreens
@@ -77,7 +81,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" options={{ title: t('tabs.comicDay') }} />
         <Tabs.Screen name="calendar" options={{ title: t('tabs.calendar'), lazy: false, animation: 'none' }} />
         <Tabs.Screen name="library" options={{ title: 'Library', sceneStyle: { backgroundColor: tabBackground } }} />
-        <Tabs.Screen name="village" options={{ title: 'Village', lazy: true, href: VILLAGE_ENABLED ? undefined : null }} />
+        <Tabs.Screen name="village" options={{ title: 'Village', lazy: !preload.warming, href: VILLAGE_ENABLED ? undefined : null }} />
         <Tabs.Screen name="history" options={{ title: 'Archive', href: FEATURE_FLAGS.archiveTab ? undefined : null }} />
         <Tabs.Screen
           name="fixed-routines"
@@ -85,6 +89,7 @@ export default function TabLayout() {
         />
         <Tabs.Screen name="pokit-story" options={{ title: t('tabs.story'), href: FEATURE_FLAGS.pokitStory ? undefined : null }} />
       </Tabs>
+      </VillagePreloadLayer>
       </View>
     </HeroCharacterPickerActionProvider></HeroCardToolsProvider></DayPlanTabBridgeProvider>
   );

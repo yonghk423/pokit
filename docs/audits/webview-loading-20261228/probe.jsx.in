@@ -1,0 +1,63 @@
+import React, { useLayoutEffect } from 'react';
+import { WebView as NativeWebView } from 'react-native-webview';
+import { PokitStoryWebViewProgressLoader as Loader } from '@pages/pokit-story/ui/PokitStoryWebViewProgressLoader';
+
+const navigation = { addListener: () => () => {}, setOptions() {} };
+export const useNavigation = () => navigation;
+export const useRouter = () => navigation;
+export const useIsFocused = () => true;
+export const useTranslation = () => ({ locale: 'ko', t: key => key });
+export const currentVillageUser = async () => null;
+export const getVillageAuthClient = () => { throw Error('Guests only'); };
+export const Redirect = () => null;
+export const Trial = React.createContext(null);
+
+export function PokitStoryWebViewProgressLoader(props) {
+  const mark = React.useContext(Trial);
+  useLayoutEffect(() => {
+    mark('appStart');
+    return () => mark('appEnd');
+  }, [mark]);
+  return <Loader {...props}/>;
+}
+
+// Sample the web layer independently of the app's own readiness decision.
+const observe = `(() => {
+  let book = false;
+  let ready = false;
+  function tick() {
+    const loading = !!document.querySelector('[data-book-loading="fullscreen"]');
+    const content = !!document.querySelector('main.library-page,main#village-main[aria-busy="false"]');
+    function mark(key) { window.ReactNativeWebView.postMessage('probe:' + key + ':' + Date.now()); }
+    if (loading !== book) {
+      book = loading;
+      mark(book ? 'bookStart' : 'bookEnd');
+    }
+    if (content && !loading && !ready) {
+      ready = true;
+      mark('webReady');
+    }
+    if (!ready) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})(); true;`;
+export const WebView = React.forwardRef(function WebView(props, ref) {
+  const mark = React.useContext(Trial);
+  return <NativeWebView {...props} ref={ref}
+    injectedJavaScriptBeforeContentLoaded={observe}
+    onLoad={e => { mark('load'); props.onLoad?.(e); }}
+    onMessage={e => {
+      const raw = e.nativeEvent.data;
+      if (raw.startsWith('probe:')) {
+        const [,k,t] = raw.split(':');
+        mark(k, Number(t));
+        return;
+      }
+      if (raw.includes('daylight.notes.connected.v1')) mark('connected');
+      if (raw.includes('daylight.notes.ready.v1')) mark('ready');
+      props.onMessage?.(e);
+    }}
+    onError={e => { mark('error'); props.onError?.(e); }}
+    onHttpError={e => { mark('httpError'); props.onHttpError?.(e); }}
+  />;
+});

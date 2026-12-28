@@ -13,7 +13,7 @@ import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
 import { getYes24DisplayTitle } from '@features/yes24-book-search/displayTitle';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Image } from 'expo-image';
@@ -26,6 +26,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppleBookPicker, type RecommendedAppleBook } from '@pages/pokit-story/ui/AppleBookPicker';
 import { parseAppleBookEdition, preferredAppleBookCover } from '@pages/pokit-story/config/appleBookEdition';
 import { LibraryPicker, type LibrarySelection } from '@pages/pokit-story/ui/LibraryPicker';
+import { ReadingGuide, useLibraryGuide } from '@pages/pokit-story/ui/ReadingGuide';
+import { libraryStarterBook } from '@pages/pokit-story/config/libraryStarterBook';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { useTranslation, type AppLocale } from '@shared/lib/i18n';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -229,6 +231,8 @@ const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: '
 
 export default function Library() {
   const { t, locale } = useTranslation();
+  const focused = useIsFocused();
+  const guide = useLibraryGuide(focused);
   const router = useRouter();
   const [hidePageBadges, setHidePageBadges] = useState(() => localStorageClient.getJson<boolean>('pokit:library:hidePageBadges') === true);
   function togglePageBadges() {
@@ -463,6 +467,20 @@ export default function Library() {
   }, [missingPageCountId, fillPageCount]);
 
   const selected = books.find(book => book.id === selectedId);
+  const showGuide = !!guide.step && !picker && !appleBook && !selected && !logBook && !sharing && !deleting &&
+    !paywall.modal && !villageTransfer.picker && !villageTransfer.reveal && !villageTransfer.returnToBook;
+  useLayoutEffect(() => {
+    // Seed on the first visible shelf, in the month the reader actually visits.
+    // A saved empty array means the reader has already cleared their shelf.
+    if (!showGuide || guide.step !== 'review' || booksRef.current.length || localStorageClient.getItemRaw(key) !== null) return;
+    save([libraryStarterBook(locale, month)]);
+  }, [showGuide, guide.step, locale, month, save]);
+  const guideBook = showGuide && (visibleBooks.find(book => book.id === addedBookId) ?? visibleBooks[0]);
+  function openBook(book: Book) {
+    guide.opened();
+    setDraft(book.review ?? '');
+    setSelectedId(book.id);
+  }
   const mockSearch = selected?.id.startsWith('mock-book:');
   const yes24Url = mockSearch
     ? 'https://www.yes24.com/Product/Search?domain=ALL&query=' + encodeURIComponent(selected!.title)
@@ -571,6 +589,11 @@ export default function Library() {
         if (width <= 0 || height <= 0) return;
         setViewport(previous => previous.width === width && previous.height === height ? previous : { width, height });
       }}>
+        {guideBook && (guide.step === 'search'
+          ? <ReadingGuide locale={locale} step="search" onClose={guide.finish}
+              onAction={() => { guide.finish(); setPicker('search'); }} />
+          : <ReadingGuide locale={locale} step={guideBook.tutorial ? 'sample' : 'review'}
+              onClose={guide.finish} onAction={() => openBook(guideBook)} />)}
         <View style={[styles.collection, { minHeight: boardHeight }, !visibleBooks.length && styles.emptyBoard]}>
         {!visibleBooks.length && <Pressable accessibilityRole="button" onPress={() => setPicker('search')} style={styles.empty}>
           <Svg accessible={false} width={48} height={48} viewBox="0 0 48 48">
@@ -607,8 +630,7 @@ export default function Library() {
                 });
                 return;
               }
-              setDraft(book.review ?? '');
-              setSelectedId(book.id);
+              openBook(book);
             }} onPlace={next => {
               save(booksRef.current.map(item => item.id === book.id ? { ...item, aligned: false, placement: next, updatedAt: Date.now() } : item));
             }}>

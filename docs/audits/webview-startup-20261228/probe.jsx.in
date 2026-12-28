@@ -1,0 +1,89 @@
+import React, { useLayoutEffect } from 'react';
+import { WebView as NativeWebView } from 'react-native-webview';
+import { PokitStoryWebViewProgressLoader as Loader } from '@pages/pokit-story/ui/PokitStoryWebViewProgressLoader';
+
+const navigation = { addListener: () => () => {}, setOptions() {} };
+export const useNavigation = () => navigation;
+export const useRouter = () => navigation;
+export const useIsFocused = () => true;
+export const useTranslation = () => ({ locale: 'ko', t: key => key });
+export const currentVillageUser = async () => null;
+export const getVillageAuthClient = () => { throw Error('Guests only'); };
+export const Redirect = () => null;
+export const Trial = React.createContext(null);
+
+export function PokitStoryWebViewProgressLoader(props) {
+  const mark = React.useContext(Trial);
+  useLayoutEffect(() => {
+    mark('appStart');
+    return () => mark('appEnd');
+  }, [mark]);
+  return <Loader {...props}/>;
+}
+
+// Sample the web layer independently of the app's own readiness decision.
+const observe = `(() => {
+  const doc = Math.round(performance.now());
+  const search = location.hash === '#library-search';
+  function profile() {
+    const n = performance.getEntriesByType('navigation')[0] || {};
+    const t = k => Math.round(n[k] || 0);
+    const resources = performance.getEntriesByType('resource')
+      .filter(r => r.name.startsWith(location.origin+'/'))
+      .map(r => {
+        const p = new URL(r.name).pathname;
+        const kind = p === '/api/library-notes/v1/posts' ? 'posts' :
+          p === '/api/pokitstory-books' && new URL(r.name).searchParams.get('operation')==='search' ? 'search' :
+          p.endsWith('.woff2') && r.transferSize>600000 ? 'bookFont' :
+          p.endsWith('.js') && r.initiatorType==='script' ? 'js' : null;
+        return [kind,Math.round(r.startTime),Math.round(r.responseEnd)];
+      }).filter(r=>r[0]);
+    const report={doc, first:t('responseStart'), dom:t('domContentLoadedEventStart'), load:t('loadEventStart'),
+      now:Math.round(performance.now()), lastJS:Math.max(0,...resources.filter(r=>r[0]==='js').map(r=>r[2])),
+      requests:resources.filter(r=>r[0]!=='js')};
+    window.ReactNativeWebView.postMessage('profile:'+JSON.stringify(report));
+  }
+  let book = false;
+  let ready = false;
+  function tick() {
+    const loading = !!document.querySelector('[data-book-loading="fullscreen"]');
+    const content = !!document.querySelector('main.library-page,main#village-main[aria-busy="false"]');
+    function mark(key) { window.ReactNativeWebView.postMessage('probe:' + key + ':' + Date.now()); }
+    if (loading !== book) {
+      book = loading;
+      mark(book ? 'bookStart' : 'bookEnd');
+    }
+    if (content && !loading && !ready) {
+      ready = true;
+      mark('webReady');
+    }
+    if (!ready || (search && !document.querySelector('.library-finder ul[aria-busy="false"] li button'))) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    if (search) mark('results');
+    profile();
+  }
+  requestAnimationFrame(tick);
+})(); true;`;
+export const WebView = React.forwardRef(function WebView(props, ref) {
+  const mark = React.useContext(Trial);
+  return <NativeWebView {...props} ref={ref}
+    injectedJavaScriptBeforeContentLoaded={observe + '\n' + (props.injectedJavaScriptBeforeContentLoaded || '')}
+    onLoad={e => { mark('load'); props.onLoad?.(e); }}
+    onMessage={e => {
+      const raw = e.nativeEvent.data;
+      if (raw.startsWith('profile:')) { mark('profile', JSON.parse(raw.slice(8))); return; }
+      if (raw.startsWith('probe:')) {
+        const [,k,t] = raw.split(':');
+        mark(k, Number(t));
+        return;
+      }
+      if (raw.includes('daylight.notes.connected.v1')) mark('connected');
+      if (raw.includes('daylight.notes.ready.v1')) mark('ready');
+      props.onMessage?.(e);
+    }}
+    onError={e => { mark('error'); props.onError?.(e); }}
+    onHttpError={e => { mark('httpError'); props.onHttpError?.(e); }}
+  />;
+});

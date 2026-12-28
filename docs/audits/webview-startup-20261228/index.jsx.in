@@ -1,0 +1,75 @@
+import React, {useEffect, useState} from 'react';
+import {AppRegistry, Text, View} from 'react-native';
+import * as FS from 'expo-file-system/legacy';
+import {SafeAreaProvider, initialWindowMetrics} from 'react-native-safe-area-context';
+import {Trial, PokitStoryWebViewProgressLoader as Loader} from './probe';
+import {LIBRARY_INITIAL_CONTENT} from '@pages/pokit-story/config/pokitStoryUrl';
+import VillageBefore from './Villagebefore';
+import VillageAfter from './Villageafter';
+import {WebViewScreen as LibraryBefore} from './Librarybefore';
+import {WebViewScreen as LibraryAfter} from './Libraryafter';
+
+import {initialSearchScript} from './search';
+import {librarySearchScript} from '@pages/pokit-story/config/initialBookRequest';
+const query = '설국';
+const suites = {village: [VillageBefore, VillageAfter], library: [LibraryBefore, LibraryAfter]};
+suites.search = suites.library;
+const plan = [];
+for (let i=0; i<10; i++) {
+  for (const screen of i%2 ? ['search','library','village'] : ['village','library','search']) {
+    for (const variant of i%2 ? [1,0] : [0,1]) plan.push({screen, variant, pair:i+1});
+  }
+}
+const rows = [];
+let active;
+const save = () => FS.writeAsStringAsync(FS.documentDirectory+'results.json',
+  JSON.stringify({dev:__DEV__, rows, active}, null, 2));
+function App() {
+  const [trial,setTrial] = useState(null);
+  async function next() {
+    setTrial(null);
+    active = null;
+    await save();
+    if (rows.length === plan.length) return;
+    await new Promise(resolve => setTimeout(resolve, 600));
+    const row = active = {...plan[rows.length]};
+    const start = Date.now();
+    let finishing = false;
+    const timeout = setTimeout(() => {row.timeout = true; finish();}, 22000);
+    function finish() {
+      if (finishing) return;
+      finishing = true;
+      clearTimeout(timeout);
+      setTimeout(() => {
+        rows.push({...row});
+        next();
+      }, 350);
+    }
+    function mark(k, t = Date.now()) {
+      if (row !== active) return;
+      row[k] ??= k === 'profile' ? t : t - start;
+      if (row.webReady != null && row.appEnd != null && row.load != null && row.profile && (row.screen !== 'search' || row.results != null)) finish();
+    }
+    setTrial({row, mark});
+    setTimeout(() => { if (active === row) save(); }, 3500);
+  }
+  useEffect(() => { next(); }, []);
+  if (!trial) return <View style={{flex:1,justifyContent:'center'}}><Text>Measured {rows.length}/{plan.length}</Text></View>;
+  const {row, mark} = trial;
+  const Screen = suites[row.screen][row.variant];
+  const search = row.screen === 'search';
+  return <Trial.Provider value={mark}>
+    {row.screen === 'village' ? <Screen/> :
+      <Screen uri={'https://www.pokitstory.com/ko/app/library?pokit_app=1&picker=1'+(search ? '#library-search' : '')}
+        injectedJavaScriptBeforeContentLoaded={row.variant && search ? librarySearchScript('ko',query) : undefined}
+        injectedJavaScript={search ? initialSearchScript(query) : undefined}
+        pullToRefreshEnabled={!search}
+        topInset={false} allowedHostSuffixes={['www.pokitstory.com']} onMessage={()=>{}}
+        renderInitialLoading={progress => <Loader library progress={progress}/>}
+        initialContent={LIBRARY_INITIAL_CONTENT} />}
+  </Trial.Provider>;
+}
+function Root() {
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics}><App/></SafeAreaProvider>;
+}
+AppRegistry.registerComponent('main', () => Root);

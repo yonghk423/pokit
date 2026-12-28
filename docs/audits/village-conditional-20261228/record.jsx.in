@@ -1,0 +1,58 @@
+import { Settings } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+const name=Settings.get('VTabRun') || 'missing';
+const file=new File(Paths.document,name+'.json');
+const events=[];
+let scheduled=false;
+export function mark(event,data){
+  events.push([event,Date.now(),data]);
+  if(!scheduled){
+    scheduled=true;
+    setTimeout(()=>{
+      scheduled=false;
+      file.write(JSON.stringify({name,events,dev:__DEV__}));
+    },75);
+  }
+}
+export function tap(event,route,stamp){mark(event,[route,stamp])}
+import { localStorageClient as store } from '@shared/lib/storage/localStorageClient';
+import { canPreloadVillage } from '@pages/pokit-story/config/villageUsage';
+export const enabled=!name.startsWith('B');
+let seeded=false;
+export function seed(){
+  if(!seeded){
+    seeded=true;
+    const now=Date.now();
+    const visits=name.startsWith('F')?[]:[now-2*86400000,now-86400000];
+    store.setItemRaw('pokit:village:recent-opens',JSON.stringify(visits));
+    mark('policy',[enabled,canPreloadVillage()]);
+  }
+  return true;
+}
+let serial=0,lastShown=0;
+export function inspect(web,viewId){
+  const seq=++serial;
+  mark('inspect',seq);
+  const check=()=>web.current?.injectJavaScript(`(()=>{
+    const sample=()=>{
+      const main=document.querySelector('main#village-main[aria-busy="false"]');
+      if(!main || document.querySelector('[data-book-loading="fullscreen"]') ||
+        document.hidden || !(main.getBoundingClientRect().height>0)) {
+        requestAnimationFrame(sample);return;
+      }
+      const count = performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname==='/api/library-notes/v1/posts').length;
+      window.ReactNativeWebView.postMessage('vtab:'+JSON.stringify([${seq},Date.now(),count]));
+    };
+    requestAnimationFrame(sample);
+  })();true;`);
+  const frame=requestAnimationFrame(check);
+  const retry=setInterval(()=>{ if(serial===seq && lastShown<seq)check();else clearInterval(retry); },300);
+  return ()=>{cancelAnimationFrame(frame);clearInterval(retry)};
+}
+export function trip(raw,viewId) {
+  if(!raw.startsWith('vtab:')) return false;
+  const [seq,frame,count]=JSON.parse(raw.slice(5));
+  if(seq===serial && lastShown<seq){lastShown=seq;mark('shown',[seq,frame,count,viewId]);}
+  return true;
+}
+

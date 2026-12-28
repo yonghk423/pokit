@@ -1,5 +1,7 @@
 import { venuePickUrl } from '../../../supabase/functions/daily-recommendation/venueSearch';
 import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
+import { libraryBooksKey } from '@entities/day-plan/lib/libraryBooks';
+import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { getAppLocale } from '@shared/lib/i18n/model/localeStore';
 import { clearCachedDailyRecommendation, saveCachedDailyRecommendation } from './cache';
 import { requestDailyRecommendation, requestNeighborhoodFood } from './requestDailyRecommendation';
@@ -25,6 +27,23 @@ it('shares generation across simultaneous launch and sheet requests and reuses t
     expect(await requestDailyRecommendation(undefined, '', { day })).toMatchObject({ recommendations: [pick] });
     expect(mockInvoke).toHaveBeenCalledTimes(1);
   } finally {
+    clearCachedDailyRecommendation();
+  }
+});
+
+it('does not send the untouched starter book as a reading preference', async () => {
+  clearCachedDailyRecommendation();
+  const day = getLocalDateKey();
+  localStorageClient.setJson(libraryBooksKey, [
+    { id: 'sample', tutorial: true, title: 'The Little Prince' },
+    { id: 'read', title: 'My book', reading: { status: 'done', days: {} }, completedAt: 100 },
+  ]);
+  try {
+    mockInvoke.mockResolvedValueOnce({ data: { day, locale: getAppLocale(), recommendations: [] } });
+    await requestDailyRecommendation(undefined, '', { day });
+    expect(mockInvoke.mock.calls.at(-1)![1].body.finishedShelf.books).toEqual([expect.objectContaining({ id: 'read' })]);
+  } finally {
+    localStorageClient.removeItem(libraryBooksKey);
     clearCachedDailyRecommendation();
   }
 });

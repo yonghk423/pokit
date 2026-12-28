@@ -6,6 +6,9 @@ import { VillageBookPicker } from '@pages/pokit-story/ui/VillageBookPicker';
 import { PokitStoryWebViewProgressLoader } from '@pages/pokit-story/ui/PokitStoryWebViewProgressLoader';
 import Village from '../../../../app/(tabs)/village';
 import { villageTransfer } from './village';
+import { VILLAGE_DOCUMENT_START, villageGuestScript } from './initialBookRequest';
+import { VillagePreloadLayer } from '../ui/VillagePreload';
+import { VillageGuide } from '../ui/ReadingGuide';
 import cases from './village.contract.json';
 
 const mockRouter = { navigate: jest.fn() };
@@ -16,6 +19,9 @@ let mockFocused = true;
 let mockBooks = '[]';
 let mockLanguage: string | null = null;
 const mockLoadReading = jest.fn();
+jest.mock('@pages/day-plan/model/dayPlanTabBridge', () => ({
+  useDayPlanTabBridge: () => ({ tabBarHeight: 88 }),
+}));
 jest.mock('@shared/lib/storage/goalDetailSettingsStorage', () => ({
   loadGoalDetailCategoryConfig: () => mockLoadReading(),
 }));
@@ -124,12 +130,18 @@ async function receive(
     });
   });
 }
-async function openWebView(ready: object = {}) {
+async function mountWebView() {
   viewId = undefined;
   await act(async () => {
     tree = create(<Village />);
   });
   expect(web().source.uri).toBe('https://www.pokitstory.com/app/village');
+}
+async function openWebView(ready: object = {}) {
+  await mountWebView();
+  await finishLoad(ready);
+}
+async function finishLoad(ready: object = {}) {
   await act(async () => {
     web().onLoad({ nativeEvent: { url: web().source.uri } });
   });
@@ -137,9 +149,17 @@ async function openWebView(ready: object = {}) {
   expect(last().type).toBe('daylight.notes.init.v1');
   viewId = last().viewId;
 }
+async function documentStart(url = web().source.uri) {
+  await act(async () => web().onMessage({ nativeEvent: { url, data: VILLAGE_DOCUMENT_START } }));
+}
+async function showFeed() {
+  const id = String(++counter);
+  await receive('connected', {}, id);
+  await receive('painted', {}, id);
+}
 async function start() {
   await openWebView();
-  await receive('connected');
+  await showFeed();
 }
 afterEach(() => {
   act(() => tree.unmount());
@@ -185,7 +205,7 @@ test('Village language persists without reloading and follows a book search', as
   expect(last().payload.features).toContain('language');
   await receive('language', { locale: 'ja' });
   expect(mockLanguage).toBeNull();
-  await receive('connected');
+  await showFeed();
   const instance = tree.root.findByType(WebView);
   await receive('language', { locale: 'ja' });
   await receive('language', { locale: 'unsupported' });
@@ -276,33 +296,179 @@ test('picker shows eligible books only and keeps notes on the device', async () 
   expect(JSON.stringify(last())).not.toContain('PRIVATE');
 });
 const loaders = () => tree.root.findAllByType(PokitStoryWebViewProgressLoader);
-test('reveal placeholders after the pink fill, keep interactions locked and time out a stuck session', async () => {
+test('a speculative document stays private and is reused on entry, including a retained-tab return', async () => {
+  const stop = jest.fn();
+  const render = (warming: boolean) => (
+    <VillagePreloadLayer warming={warming} stop={stop}><Village /></VillagePreloadLayer>
+  );
+  viewId = undefined;
+  mockFocused = false;
+  await act(async () => { tree = create(render(true)); });
+  mockCurrentUser.mockClear();
+  mockWeb.postMessage.mockClear();
+  mockWeb.injectJavaScript.mockClear();
+  mockRpc.mockClear();
+  const original = tree.root.findByType(WebView);
+  const surface = () => tree.root.findByProps({ testID: 'village-preload-surface' }).props;
+  expect(surface().pointerEvents).toBe('none');
+  expect(surface().accessibilityElementsHidden).toBe(true);
+  expect(loaders()).toHaveLength(0);
+  expect(tree.root.findAllByType(VillageGuide)).toHaveLength(0);
+  await documentStart();
+  await act(async () => web().onLoad({ nativeEvent: { url: web().source.uri } }));
+  await receive('ready');
+  expect(mockCurrentUser).not.toHaveBeenCalled();
+  expect(mockRpc).not.toHaveBeenCalled();
+  expect(mockWeb.postMessage).not.toHaveBeenCalled();
+  expect(mockWeb.injectJavaScript).not.toHaveBeenCalled();
+
+  mockFocused = true;
+  await act(async () => tree.update(render(false)));
+  expect(tree.root.findByType(WebView)).toBe(original);
+  expect(mockWeb.injectJavaScript).toHaveBeenCalledWith(expect.stringContaining('village-loaded'));
+  await receive('ready');
+  viewId = last().viewId;
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(surface().pointerEvents).toBe('none');
+  expect(loaders()).toHaveLength(1);
+  expect(tree.root.findAllByType(VillageGuide)).toHaveLength(0);
+  await showFeed();
+  expect(loaders()).toHaveLength(0);
+  expect(tree.root.findByType(VillageGuide).props.locale).toBe('ko');
+  expect(surface().pointerEvents).toBe('auto');
+  expect(surface().accessibilityElementsHidden).toBe(false);
+  expect(surface().style.bottom).toBe(88);
+  await receive('editing', { open: true });
+  expect(surface().style.bottom).toBe(10);
+  expect(tree.root.findAllByType(VillageGuide)).toHaveLength(0);
+  await receive('editing', { open: false });
+  mockFocused = false;
+  await act(async () => tree.update(render(false)));
+  expect(last().type).toBe('daylight.notes.pause.v1');
+  expect(surface().pointerEvents).toBe('none');
+  mockFocused = true;
+  await act(async () => tree.update(render(false)));
+  expect(last().type).toBe('daylight.notes.resume.v1');
+  expect(tree.root.findByType(WebView)).toBe(original);
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(stop).not.toHaveBeenCalled();
+});
+
+test('a failed hidden load is discarded instead of leaving a retry screen for the next visit', async () => {
+  const stop = jest.fn();
+  mockFocused = false;
+  await act(async () => {
+    tree = create(<VillagePreloadLayer warming stop={stop}><Village /></VillagePreloadLayer>);
+  });
+  act(() => web().onError());
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(tree.root.findAllByType(WebView)).toHaveLength(0);
+});
+test('prepare the member ticket once and keep it native until the trusted document is ready', async () => {
+  await mountWebView();
+  mockRpc.mockClear();
+  mockWeb.postMessage.mockClear();
+  mockWeb.injectJavaScript.mockClear();
+  await documentStart('https://example.com/app/village');
+  expect(mockRpc).not.toHaveBeenCalled();
+  await documentStart();
+  await documentStart();
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(mockWeb.postMessage).not.toHaveBeenCalled();
+  expect(mockWeb.injectJavaScript).not.toHaveBeenCalled();
+  await finishLoad();
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(mockRpc).toHaveBeenCalledWith('issue_village_ticket', { document_id: viewId });
+  expect(last().payload.code).toBe('test-code');
+  await documentStart();
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+});
+
+test('the initial ticket is discarded after sign-out', async () => {
+  await mountWebView();
+  await documentStart();
+  mockCurrentUser.mockResolvedValueOnce(null);
+  await finishLoad();
+  expect(last().payload.guest).toBe(true);
+  expect(last().payload.code).toBeUndefined();
+});
+
+test('a different account cannot receive the previous account’s ticket', async () => {
+  await mountWebView();
+  mockRpc.mockResolvedValueOnce({ data: 'previous-ticket' });
+  await documentStart();
+  mockCurrentUser.mockResolvedValueOnce({
+    id: 'next', is_anonymous: false, identities: [{ provider: 'apple' }],
+  });
+  await finishLoad();
+  expect(last().payload.code).toBe('test-code');
+});
+
+test('a pending cleanup suppresses speculative requests', async () => {
+  await mountWebView();
+  mockRpc.mockClear();
+  mockWeb.injectJavaScript.mockClear();
+  mockSecure.set('daylight.village.pending-cleanup', 'pending');
+  try {
+    await documentStart();
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockWeb.injectJavaScript).not.toHaveBeenCalled();
+  } finally {
+    mockSecure.delete('daylight.village.pending-cleanup');
+  }
+});
+
+test('the guest page gets one public feed prefetch and no ticket', async () => {
+  await mountWebView();
+  mockCurrentUser.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+  mockRpc.mockClear();
+  mockWeb.injectJavaScript.mockClear();
+  await documentStart();
+  await documentStart();
+  expect(mockWeb.injectJavaScript).toHaveBeenCalledTimes(1);
+  expect(mockWeb.injectJavaScript).toHaveBeenCalledWith(villageGuestScript);
+  await finishLoad();
+  expect(last().payload.guest).toBe(true);
+  expect(mockRpc).not.toHaveBeenCalled();
+});
+
+test('failed early account lookup falls back to normal startup', async () => {
+  await mountWebView();
+  mockCurrentUser.mockRejectedValueOnce(Error('unavailable'));
+  await documentStart();
+  await finishLoad();
+  expect(last().payload.code).toBe('test-code');
+});
+
+test('the native book and gauge cover the web skeleton until the session is ready', async () => {
   jest.useFakeTimers();
   await openWebView({ skeleton: true });
   expect(web().style.backgroundColor).toBe('#faf7ef');
   expect(web().containerStyle.backgroundColor).toBe('#faf7ef');
-  expect(loaders()[0].props).toMatchObject({
-    backgroundColor: '#faf7ef',
-    colorScheme: 'light',
-    pastel: true,
-    progress: 100,
-  });
+  expect(loaders()).toHaveLength(1);
+  expect(loaders()[0].props.progress).toBe(92);
   act(() => jest.advanceTimersByTime(240));
-  expect(loaders()).toHaveLength(0);
+  expect(loaders()).toHaveLength(1);
   await receive('save', entry);
   expect(last().type).toBe('daylight.notes.init.v1');
   expect(mockBooks).toBe('[]');
   act(() => jest.advanceTimersByTime(18000 - 240));
   expect(tree.root.findAllByType(WebView)).toHaveLength(0);
 });
-test('Village keeps the fill until connected, then cancel the session timeout', async () => {
+test.each([true, false])('Village waits for the visible feed with skeleton=%s', async skeleton => {
   jest.useFakeTimers();
-  await openWebView(cases.ready.payload);
+  await openWebView({ skeleton });
   act(() => jest.advanceTimersByTime(1000));
   expect(loaders()[0].props.progress).toBe(92);
-  await receive('connected');
-  act(() => jest.advanceTimersByTime(240));
+  await receive('connected', {}, 'first');
+  expect(mockWeb.injectJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('data-book-loading'));
+  await receive('painted', {}, 'stale');
+  act(() => jest.advanceTimersByTime(1200));
+  expect(loaders()[0].props.progress).toBe(96);
+  expect(web().pullToRefreshEnabled).toBe(false);
+  await receive('painted', {}, 'first');
   expect(loaders()).toHaveLength(0);
+  expect(web().pullToRefreshEnabled).toBe(true);
   act(() => jest.advanceTimersByTime(18000));
   expect(tree.root.findAllByType(WebView)).toHaveLength(1);
 });
@@ -311,6 +477,7 @@ test('Library entry, draft persistence across visits and edition boundaries, con
   villageTransfer.compose = entry;
   await start();
   expect(last().payload).toEqual({ month: '2025-11', selection: entry });
+  expect(tree.root.findAllByType(VillageGuide)).toHaveLength(0);
   const value = {
     nickname: '책갈피',
     key: 'a'.repeat(32),
@@ -418,7 +585,7 @@ test('pull to refresh starts a new visit only outside editing', async () => {
   viewId = last().viewId;
   await receive('connected', {}, 'connected', replacement.props);
   expect(tree.root.findAllByType(WebView)[0]).toBe(original);
-  expect(mockWeb.injectJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('document.fonts.ready'));
+  expect(mockWeb.injectJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('data-book-loading'));
   await receive('painted', {}, 'connected', replacement.props);
   expect(tree.root.findByType(WebView)).toBe(replacement);
   expect(loaders()).toHaveLength(0);
@@ -432,10 +599,10 @@ test('only a current deployment check may remount a retained tab', async () => {
     mockFocused = value;
     await act(async () => tree.update(<Village />));
   };
-  expect(mockWeb.injectJavaScript).toHaveBeenCalledTimes(1);
+  expect(mockWeb.injectJavaScript).toHaveBeenCalledTimes(2);
   await focus(false);
   await focus(true);
-  expect(mockWeb.injectJavaScript).toHaveBeenCalledTimes(2);
+  expect(mockWeb.injectJavaScript).toHaveBeenCalledTimes(3);
   const script = mockWeb.injectJavaScript.mock.calls.at(-1)![0];
   const packet = JSON.parse(JSON.parse(script.match(/postMessage\((.*)\);/)[1]));
   expect(packet.viewId).toBe(viewId);
@@ -483,7 +650,7 @@ test.each([null, { id: 'old', is_anonymous: true }, {
   expect(last().payload.features).toContain('authAck');
   expect(last().payload.code).toBeUndefined();
   expect(mockRpc).not.toHaveBeenCalled();
-  await receive('connected');
+  await showFeed();
   await receive('pick');
   expect(tree.root.findAllByType(VillageBookPicker)).toHaveLength(0);
   await receive('login', { provider: 'google' });
@@ -497,7 +664,7 @@ test.each([null, { id: 'old', is_anonymous: true }, {
 test.each(['google', 'apple'])('only the provider is used for login with %s', async provider => {
   mockCurrentUser.mockResolvedValueOnce(null);
   await openWebView();
-  await receive('connected');
+  await showFeed();
   mockLogin.mockClear();
   await receive('login', {provider, intent:'existing'});
   expect(mockLogin).toHaveBeenCalledTimes(1);

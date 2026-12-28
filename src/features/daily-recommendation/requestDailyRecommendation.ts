@@ -159,7 +159,8 @@ async function fetchDailyRecommendation(
     ? {
       finishedId: finished.id,
       completedAt: finished.completedAt,
-      books: books.map((b) => ({
+      // An untouched tutorial book is not a reading preference.
+      books: books.filter(b => !b.tutorial || b.review || b.reading).map((b) => ({
         id: b.id,
         title: b.title,
         author: b.author || '',

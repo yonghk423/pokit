@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="674" viewBox="0 0 960 674" role="img" aria-label="첫 목록 요청을 문서 시작 직후로 옮겼다"><title>첫 목록 요청을 문서 시작 직후로 옮겼다</title><style>text{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-0.35px}</style>
+<rect x="0" y="0" width="960" height="674" rx="0" fill="#FAFBFA"/>
+<text x="36" y="48" text-anchor="start" font-size="20" font-weight="800" fill="#006E65">DAYLIGHT    /    WEBVIEW</text>
+<text x="924" y="48" text-anchor="end" font-size="21" font-weight="600" fill="#455F6B">초기 요청  ·  Village 5번 쌍  ·  ms</text>
+<text x="36" y="106" text-anchor="start" font-size="36" font-weight="800" fill="#182E3B">첫 목록 요청을 문서 시작 직후로 옮겼다</text>
+<line x1="198" y1="175" x2="198" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="198" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">0</text>
+<line x1="333" y1="175" x2="333" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="333" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">300</text>
+<line x1="468" y1="175" x2="468" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="468" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">600</text>
+<line x1="603" y1="175" x2="603" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="603" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">900</text>
+<line x1="738" y1="175" x2="738" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="738" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">1,200</text>
+<line x1="873" y1="175" x2="873" y2="528" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="873" y="564" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">1,500</text>
+<text x="36" y="172" text-anchor="start" font-size="26" font-weight="800" fill="#28465B">통일 직후</text>
+<text x="922" y="172" text-anchor="end" font-size="26" font-weight="800" fill="#BB4C31">목록 요청 시작  971ms</text>
+<text x="36" y="227" text-anchor="start" font-size="23" font-weight="500" fill="#455F6B">JS 응답 끝</text>
+<line x1="198" y1="217" x2="481.5" y2="217" stroke="#61748C" stroke-width="3" stroke-dasharray="6 4"/>
+<path d="M481.5 208l9 9 -9 9 -9 -9Z" fill="#61748C"/>
+<text x="499.5" y="225" text-anchor="start" font-size="22" font-weight="700" fill="#61748C">630</text>
+<text x="36" y="275" text-anchor="start" font-size="23" font-weight="600" fill="#182E3B">공개 목록</text>
+<rect x="634.95" y="253" width="83.25" height="28" rx="4" fill="#BB4C31"/>
+<text x="623.95" y="276" text-anchor="end" font-size="21" font-weight="700" fill="#BB4C31">971</text>
+<text x="728.2" y="276" text-anchor="start" font-size="21" font-weight="700" fill="#BB4C31">1,156</text>
+<text x="36" y="318" text-anchor="start" font-size="23" font-weight="600" fill="#182E3B">한국어 글꼴</text>
+<rect x="726.75" y="296" width="119.70000000000005" height="28" rx="4" fill="#9DAFC0"/>
+<text x="716.75" y="319" text-anchor="end" font-size="21" font-weight="700" fill="#455F6B">1,175</text>
+<text x="856.45" y="319" text-anchor="start" font-size="21" font-weight="700" fill="#455F6B">1,441</text>
+<text x="36" y="374" text-anchor="start" font-size="26" font-weight="800" fill="#006E65">최적화 후</text>
+<text x="922" y="374" text-anchor="end" font-size="26" font-weight="800" fill="#006E65">목록 요청 시작  12ms</text>
+<text x="36" y="429" text-anchor="start" font-size="23" font-weight="500" fill="#455F6B">JS 응답 끝</text>
+<line x1="198" y1="419" x2="477" y2="419" stroke="#61748C" stroke-width="3" stroke-dasharray="6 4"/>
+<path d="M477 410l9 9 -9 9 -9 -9Z" fill="#61748C"/>
+<text x="495" y="427" text-anchor="start" font-size="22" font-weight="700" fill="#61748C">620</text>
+<text x="36" y="477" text-anchor="start" font-size="23" font-weight="600" fill="#182E3B">공개 목록</text>
+<rect x="203.4" y="455" width="273.6" height="28" rx="4" fill="#006E65"/>
+<text x="215.4" y="477" text-anchor="start" font-size="21" font-weight="700" fill="#fff">12</text>
+<text x="487" y="477" text-anchor="start" font-size="21" font-weight="700" fill="#006E65">620</text>
+<text x="36" y="520" text-anchor="start" font-size="23" font-weight="600" fill="#182E3B">한국어 글꼴</text>
+<rect x="594.45" y="498" width="120.59999999999991" height="28" rx="4" fill="#9DAFC0"/>
+<text x="584.45" y="521" text-anchor="end" font-size="21" font-weight="700" fill="#455F6B">881</text>
+<text x="725.05" y="521" text-anchor="start" font-size="21" font-weight="700" fill="#455F6B">1,149</text>
+<line x1="36" y1="602" x2="924" y2="602" stroke="#E1E7E7" stroke-width="2" stroke-dasharray="none"/>
+<text x="36" y="648" text-anchor="start" font-size="22" font-weight="500" fill="#455F6B">웹 문서 시작 스크립트를 0으로 맞췄다. 마름모는 관측한 마지막 동일 출처 JS 응답이다.</text>
+</svg>

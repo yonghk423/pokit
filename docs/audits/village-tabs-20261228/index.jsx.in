@@ -1,0 +1,12 @@
+import '@expo/metro-runtime';
+import { ctx } from 'expo-router/_ctx';
+import { ExpoRoot } from 'expo-router/build/ExpoRoot';
+import { Head } from 'expo-router/build/head';
+import { renderRootComponent } from 'expo-router/build/renderRootComponent';
+const routes = Object.assign(key => {
+  if(key==='./(tabs)/_layout.tsx') return require('./layout');
+  if(key==='./(tabs)/village.tsx') return require('./village');
+  return ctx(key);
+},ctx);
+function App(){return <Head.Provider><ExpoRoot context={routes}/></Head.Provider>}
+renderRootComponent(App);

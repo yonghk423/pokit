@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="750" viewBox="0 0 960 750" role="img" aria-label="한 번 건너뛰면 다음 실행은 어떻게 될까"><title>한 번 건너뛰면 다음 실행은 어떻게 될까</title><style>text{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-0.35px}</style>
+<rect x="0" y="0" width="960" height="750" rx="0" fill="#FAFBFA"/>
+<text x="36" y="48" text-anchor="start" font-size="20" font-weight="800" fill="#006E65">DAYLIGHT    /    WEBVIEW</text>
+<text x="924" y="48" text-anchor="end" font-size="21" font-weight="600" fill="#455F6B">조건부 로딩  ·  앱 실행 7회  ·  초</text>
+<text x="36" y="106" text-anchor="start" font-size="36" font-weight="800" fill="#182E3B">한 번 건너뛰면 다음 실행은 어떻게 될까</text>
+<path d="M47 147l10 10 -10 10 -10 -10Z" fill="#28465B"/>
+<text x="67" y="165" text-anchor="start" font-size="23" font-weight="600" fill="#28465B">WebView 생성</text>
+<circle cx="264" cy="157" r="8" fill="#006E65"/>
+<text x="284" y="165" text-anchor="start" font-size="23" font-weight="600" fill="#006E65">첫 터치</text>
+<rect x="423" y="149" width="16" height="16" rx="1" fill="#BB4C31"/>
+<text x="453" y="165" text-anchor="start" font-size="23" font-weight="600" fill="#BB4C31">미방문 해제</text>
+<text x="924" y="165" text-anchor="end" font-size="22" font-weight="500" fill="#455F6B">홈 진입 기준</text>
+<line x1="261" y1="198" x2="261" y2="592" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="261" y="628" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">0</text>
+<line x1="418.75" y1="198" x2="418.75" y2="592" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="418.75" y="628" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">4</text>
+<line x1="576.5" y1="198" x2="576.5" y2="592" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="576.5" y="628" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">8</text>
+<line x1="734.25" y1="198" x2="734.25" y2="592" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="734.25" y="628" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">12</text>
+<line x1="892" y1="198" x2="892" y2="592" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="892" y="628" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">16</text>
+<text x="34" y="241" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">1회</text>
+<text x="94" y="241" text-anchor="start" font-size="23" font-weight="700" fill="#28465B">지연 로딩</text>
+<line x1="846.8440625" y1="234" x2="841.04675" y2="234" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M846.8440625 217l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="841.04675" cy="242" r="8" fill="#006E65"/>
+<text x="34" y="296" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">2회</text>
+<text x="94" y="296" text-anchor="start" font-size="23" font-weight="700" fill="#28465B">지연 로딩</text>
+<line x1="516.949375" y1="289" x2="511.1915" y2="289" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M516.949375 272l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="511.1915" cy="297" r="8" fill="#006E65"/>
+<text x="34" y="351" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">3회</text>
+<text x="94" y="351" text-anchor="start" font-size="23" font-weight="700" fill="#006E65">사전 준비</text>
+<line x1="301.6995" y1="344" x2="522.4706249999999" y2="344" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M301.6995 335l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="522.4706249999999" cy="344" r="8" fill="#006E65"/>
+<text x="34" y="406" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">4회</text>
+<text x="94" y="406" text-anchor="start" font-size="23" font-weight="700" fill="#BB4C31">미방문</text>
+<line x1="301.5023125" y1="399" x2="697.099875" y2="399" stroke="#E5C4B6" stroke-width="5" stroke-dasharray="none"/>
+<path d="M301.5023125 390l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<rect x="689.099875" y="391" width="16" height="16" rx="1" fill="#BB4C31"/>
+<text x="717.099875" y="407" text-anchor="start" font-size="21" font-weight="700" fill="#BB4C31">10.03초 뒤</text>
+<text x="34" y="461" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">5회</text>
+<text x="94" y="461" text-anchor="start" font-size="23" font-weight="700" fill="#28465B">지연 로딩</text>
+<line x1="518.4874374999999" y1="454" x2="509.45625" y2="454" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M518.4874374999999 437l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="509.45625" cy="462" r="8" fill="#006E65"/>
+<text x="34" y="516" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">6회</text>
+<text x="94" y="516" text-anchor="start" font-size="23" font-weight="700" fill="#006E65">사전 준비</text>
+<line x1="302.409375" y1="509" x2="543.1753125" y2="509" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M302.409375 500l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="543.1753125" cy="509" r="8" fill="#006E65"/>
+<text x="34" y="571" text-anchor="start" font-size="22" font-weight="550" fill="#455F6B">7회</text>
+<text x="94" y="571" text-anchor="start" font-size="23" font-weight="700" fill="#006E65">사전 준비</text>
+<line x1="325.993" y1="564" x2="490.9600625" y2="564" stroke="#AACAC2" stroke-width="5" stroke-dasharray="none"/>
+<path d="M325.993 555l9 9 -9 9 -9 -9Z" fill="#28465B"/>
+<circle cx="490.9600625" cy="564" r="8" fill="#006E65"/>
+<line x1="36" y1="678" x2="924" y2="678" stroke="#E1E7E7" stroke-width="2" stroke-dasharray="none"/>
+<text x="36" y="724" text-anchor="start" font-size="22" font-weight="500" fill="#455F6B">4회차에는 탭을 누르지 않았다. 5회차에는 터치 후 229ms가 지나 WebView를 만들었다.</text>
+</svg>

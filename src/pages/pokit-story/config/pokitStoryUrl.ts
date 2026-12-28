@@ -7,6 +7,12 @@ export const POKIT_STORY_URL = 'https://www.pokitstory.com';
 /** WebView 내에서 그대로 열 허용 도메인 */
 export const POKIT_STORY_ALLOWED_HOST_SUFFIXES = ['pokitstory.com'] as const;
 
+// The web reader keeps the full-screen book visible through layout and font loading.
+// Inline book indicators (search, pagination) must not block the first screen.
+const bookLoader = '[data-book-loading="fullscreen"]';
+export const LIBRARY_INITIAL_CONTENT = { content: 'main.library-page', loading: bookLoader };
+export const VILLAGE_INITIAL_CONTENT = { content: 'main[aria-busy="false"]', loading: bookLoader };
+
 /** Open only the dedicated Your Day diary and notes section in the app story tab. */
 export function resolvePokitStoryUrl(locale: AppLocale): string {
   const webLocale = locale === 'ko' ? 'ko' : locale === 'ja' ? 'ja' : 'en';

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-label="앱 진행률이 사라진 뒤에도 책이 넘어갔다"><title>앱 진행률이 사라진 뒤에도 책이 넘어갔다</title><style>text{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-0.35px}</style>
+<rect x="0" y="0" width="960" height="640" rx="0" fill="#FAFBFA"/>
+<text x="36" y="48" text-anchor="start" font-size="20" font-weight="800" fill="#006E65">DAYLIGHT    /    WEBVIEW</text>
+<text x="924" y="48" text-anchor="end" font-size="21" font-weight="600" fill="#455F6B">로딩 통일  ·  Village 5번 쌍  ·  ms</text>
+<text x="36" y="106" text-anchor="start" font-size="36" font-weight="800" fill="#182E3B">앱 진행률이 사라진 뒤에도 책이 넘어갔다</text>
+<line x1="201" y1="181" x2="201" y2="497" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="201" y="533" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">0</text>
+<line x1="371.25" y1="181" x2="371.25" y2="497" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="371.25" y="533" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">600</text>
+<line x1="541.5" y1="181" x2="541.5" y2="497" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="541.5" y="533" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">1,200</text>
+<line x1="711.75" y1="181" x2="711.75" y2="497" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="711.75" y="533" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">1,800</text>
+<line x1="882" y1="181" x2="882" y2="497" stroke="#E1E7E7" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="882" y="533" text-anchor="middle" font-size="21" font-weight="500" fill="#455F6B">2,400</text>
+<text x="36" y="177" text-anchor="start" font-size="26" font-weight="800" fill="#28465B">통일 전</text>
+<text x="36" y="233" text-anchor="start" font-size="24" font-weight="500" fill="#182E3B">앱 진행률</text>
+<text x="36" y="286" text-anchor="start" font-size="24" font-weight="500" fill="#182E3B">웹 책 로더</text>
+<rect x="201.85125" y="207" width="547.9212500000001" height="33" rx="4" fill="#61748C"/>
+<rect x="613.5725" y="260" width="216.78499999999997" height="33" rx="4" fill="#C8D6DE"/>
+<line x1="749.7725" y1="193" x2="749.7725" y2="307" stroke="#182E3B" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="749.7725" y="260" width="80.58499999999992" height="33" rx="3" fill="#BB4C31"/>
+<text x="741.7725" y="232" text-anchor="end" font-size="23" font-weight="700" fill="#fff">1,934</text>
+<text x="822.3575" y="285" text-anchor="end" font-size="21" font-weight="700" fill="#fff">2,218</text>
+<text x="922" y="179" text-anchor="end" font-size="26" font-weight="800" fill="#BB4C31">추가 노출 284ms</text>
+<text x="36" y="368" text-anchor="start" font-size="26" font-weight="800" fill="#006E65">통일 후</text>
+<text x="36" y="424" text-anchor="start" font-size="24" font-weight="500" fill="#182E3B">앱 진행률</text>
+<text x="36" y="477" text-anchor="start" font-size="24" font-weight="500" fill="#182E3B">웹 책 로더</text>
+<rect x="203.8375" y="398" width="633.61375" height="33" rx="4" fill="#006E65"/>
+<rect x="637.12375" y="451" width="200.04375000000005" height="33" rx="4" fill="#C8D6DE"/>
+<line x1="837.45125" y1="384" x2="837.45125" y2="498" stroke="#006E65" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="829.45125" y="423" text-anchor="end" font-size="23" font-weight="700" fill="#fff">2,243</text>
+<text x="829.1675" y="476" text-anchor="end" font-size="21" font-weight="700" fill="#182E3B">2,242</text>
+<text x="922" y="370" text-anchor="end" font-size="26" font-weight="800" fill="#006E65">추가 노출 0ms</text>
+<line x1="36" y1="568" x2="924" y2="568" stroke="#E1E7E7" stroke-width="2" stroke-dasharray="none"/>
+<text x="36" y="614" text-anchor="start" font-size="22" font-weight="500" fill="#455F6B">화면 생성 요청을 0으로 맞췄다. 회색 책 로더 구간은 앱 진행률에 가려진 시간이다.</text>
+</svg>
