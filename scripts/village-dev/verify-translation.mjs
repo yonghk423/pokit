@@ -44,7 +44,10 @@ const fake = async(url,options) => {
   assert.deepEqual(payload.messages[1],{role:'user',content:source});
   assert.ok(!options.body.includes('nickname') && !options.body.includes('loopback'));
   assert.equal((await rpc(reserve)).error,'pending');
-  return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({text:'読んでいる間、ずっと笑っていました。🌱'})}}]});
+  return Response.json({
+    usage: { prompt_tokens: 200, prompt_tokens_details: { cached_tokens: 100 }, completion_tokens: 40 },
+    choices:[{finish_reason:'stop',message:{content:JSON.stringify({text:'読んでいる間、ずっと笑っていました。🌱'})}}],
+  });
 };
 await db.exec('set role anon');
 const usage = (since=0) => one('select public.village_translation_usage($1) as value',[since]);
@@ -56,10 +59,27 @@ const empty = await usage();
 assert.deepEqual(empty,{as_of_ms:empty.as_of_ms,limit_24h:100,used_24h:0,today_kst:0,remaining:100,since_last:null});
 assert.equal((await translatePost({...input,target:'xx'},rpc,'test',fake)).error,'invalid');
 assert.equal((await translatePost({...input,hash:sha('spoof')},rpc,'test',fake)).error,'missing');
-const first=await translatePost(input,rpc,'test',fake);
+const metrics = [];
+const log = line => metrics.push(JSON.parse(line));
+const first=await translatePost(input,rpc,'test',fake,log);
 assert.equal(first.text,'読んでいる間、ずっと笑っていました。🌱');
-assert.deepEqual(await translatePost(input,rpc,'test',fake),first);
+assert.deepEqual(await translatePost(input,rpc,'test',fake,log),first);
 assert.equal(calls,1);
+assert.deepEqual(metrics.map(m => m.cache), ['miss','hit']);
+assert.deepEqual(metrics[0].usage, {input:200,cached:100,output:40,estimated_micro_usd:72});
+assert.ok(metrics[0].first_text_ms >= 0 && metrics[0].total_ms >= metrics[0].first_text_ms);
+assert.equal(metrics[1].usage,null);
+assert.equal(metrics[1].model,null);
+assert.equal(metrics[1].provider_ms,null);
+assert.equal(metrics[1].first_text_ms,null);
+assert.ok(!JSON.stringify(metrics).includes(source) && !JSON.stringify(metrics).includes(first.text));
+await assert.rejects(translatePost(input, async () => {throw Error('storage');}, 'test', fake, log));
+assert.equal(metrics[2].outcome,'error');
+await db.exec("begin; reset role; update village_private.posts set moderated=true; set role anon");
+assert.equal((await rpc(reserve)).error,'missing');
+await db.exec("reset role; update village_private.posts set moderated=false; set role anon");
+assert.ok((await rpc(reserve)).lease);
+await db.exec("rollback");
 await new Promise(resolve => setTimeout(resolve,5));
 const report = await usage(empty.as_of_ms);
 assert.deepEqual(report,{as_of_ms:report.as_of_ms,limit_24h:100,used_24h:1,today_kst:1,remaining:99,since_last:1});
