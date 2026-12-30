@@ -3,7 +3,7 @@
 const languages = new Map([
   ['ko', 'Korean'], ['en', 'English'], ['ja', 'Japanese'], ['zh-TW', 'Traditional Chinese as used in Taiwan'],
 ]);
-type Slot = { error?: string; text?: string; source?: string; lease?: string };
+type Slot = { error?: string; text?: string; source?: string; lease?: string; same_language?: boolean };
 type Reserve = (args: Record<string, string>) => Promise<Slot | null>;
 const model = 'gpt-5.4-nano';
 type Usage = {
@@ -47,7 +47,7 @@ export async function translatePost(
     }
   };
   let outcome = 'error';
-  let cache: 'hit' | 'miss' | null = null;
+  let cache: 'hit' | 'miss' | 'original' | null = null;
   let providerStart: number | undefined;
   let providerMs: number | undefined;
   let firstTextMs: number | undefined;
@@ -60,7 +60,7 @@ export async function translatePost(
     }
     if (slot?.text) {
       outcome = 'ok';
-      cache = 'hit';
+      cache = slot.same_language ? 'original' : 'hit';
       return { text: slot.text };
     }
     if (!slot?.source || !slot.lease || slot.source.length > 1024) return { error: 'unavailable' };
