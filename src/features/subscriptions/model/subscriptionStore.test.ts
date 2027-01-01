@@ -1,8 +1,10 @@
 import Purchases, { type CustomerInfo, PURCHASES_ERROR_CODE as RC } from 'react-native-purchases';
 import { isPurchasesConfigured, onPurchasesCustomerReady } from '../lib/configurePurchases';
+import { currentItemProducts } from '../lib/storeKitItems';
 import { Platform } from 'react-native';
 import { recordCrashlyticsError } from '@shared/lib/crashlytics';
-import { selectIsPro, selectCanTestProStoreItems, selectProExpirationDate, useSubscriptionStore } from './subscriptionStore';
+import { selectIsPro, selectProExpirationDate, useSubscriptionStore } from './subscriptionStore';
+import { hasRestorablePurchases, ownsItem } from '../lib/itemPurchase';
 
 jest.mock('react-native-purchases', () => ({
   __esModule: true,
@@ -12,6 +14,7 @@ jest.mock('react-native-purchases', () => ({
 jest.mock('@shared/lib/crashlytics', () => ({ recordCrashlyticsError: jest.fn() }));
 jest.mock('expo-device', () => ({ isDevice: false }));
 jest.mock('../lib/configurePurchases', () => ({ configurePurchases: jest.fn(), isPurchasesConfigured: jest.fn(), onPurchasesCustomerReady: jest.fn() }));
+jest.mock('../lib/storeKitItems', () => ({ currentItemProducts: jest.fn(async () => null) }));
 
 const originalDev = __DEV__;
 const originalOS = Platform.OS;
@@ -20,6 +23,24 @@ afterEach(() => {
   Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
   jest.requireMock('expo-device').isDevice = false;
 });
+it('ignores a late StoreKit read that predates a refund or restore', async () => {
+  const before = useSubscriptionStore.getState();
+  const sku = 'daylight.item.film_rose';
+  let finish!: (ids: Set<string>) => void;
+  const old = new Promise<Set<string>>(resolve => { finish = resolve; });
+  jest.mocked(currentItemProducts).mockReturnValueOnce(old).mockResolvedValueOnce(new Set());
+  try {
+    useSubscriptionStore.setState({ itemProducts: new Set([sku]) });
+    const first = before.refreshItemProducts();
+    await before.refreshItemProducts();
+    finish(new Set([sku]));
+    await first;
+    expect(useSubscriptionStore.getState().itemProducts).toEqual(new Set());
+  } finally {
+    useSubscriptionStore.setState(before);
+  }
+});
+
 it.each([
   [true, 'ios', false, false],
   [true, 'ios', true, false],
@@ -33,7 +54,8 @@ it.each([
   jest.requireMock('expo-device').isDevice = device;
   const state = { ...useSubscriptionStore.getState(), customerInfo: null };
   expect(selectIsPro(state)).toBe(expected);
-  expect(selectCanTestProStoreItems(state)).toBe(expected);
+  expect(ownsItem(state, 'film-rose')).toBe(false);
+  expect(hasRestorablePurchases(state)).toBe(false);
   expect(selectProExpirationDate(state)).toBeNull();
   expect(state.customerInfo).toBeNull();
 });

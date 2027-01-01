@@ -20,13 +20,13 @@ function setup(environment: Environment) {
   dependencies.set(environment, configured);
   return configured;
 }
-export async function checkApplePurchaseAccess(proofs: unknown): Promise<null | { status: number; error: string }> {
-  return checkAccess(proofs, Environment.PRODUCTION, true);
+export async function checkApplePurchaseAccess(proofs: unknown, product: string): Promise<null | { status: number; error: string }> {
+  return checkAccess(proofs, Environment.PRODUCTION, true, product);
 }
-export async function checkSandboxPurchaseAccess(proofs: unknown): Promise<null | { status: number; error: string }> {
-  return checkAccess(proofs, Environment.SANDBOX);
+export async function checkSandboxPurchaseAccess(proofs: unknown, product: string): Promise<null | { status: number; error: string }> {
+  return checkAccess(proofs, Environment.SANDBOX, false, product);
 }
-async function checkAccess(proofs: unknown, selectedEnvironment: Environment, allowReviewSandbox = false): Promise<null | { status: number; error: string }> {
+async function checkAccess(proofs: unknown, selectedEnvironment: Environment, allowReviewSandbox: boolean, product: string): Promise<null | { status: number; error: string }> {
   if (!Array.isArray(proofs) || !proofs.length) {
     console.warn('apple_purchase_denied', { environment: selectedEnvironment, reason: 'missing_proof' });
     return { status: 403, error: 'subscription_required' };
@@ -55,7 +55,7 @@ async function checkAccess(proofs: unknown, selectedEnvironment: Environment, al
         return response.signedTransactionInfo;
       } };
     }, error => error instanceof VerificationException &&
-      error.status === VerificationStatus.INVALID_ENVIRONMENT);
+      error.status === VerificationStatus.INVALID_ENVIRONMENT, product);
     if (!active) console.warn('apple_purchase_denied', { environment: selectedEnvironment, reason: 'no_active_verified_purchase', proofCount: proofs.length });
     return active ? null : { status: 403, error: 'subscription_required' };
   } catch { return { status: 503, error: 'subscription_verification_unavailable' }; }

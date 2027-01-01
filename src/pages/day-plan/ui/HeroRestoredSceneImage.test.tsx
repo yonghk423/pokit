@@ -3,6 +3,7 @@ import { ComicSceneImage } from './HeroSceneImage';
 import { ensurePremiumScene } from '../lib/heroPremiumPack';
 import { HeroImageActions } from './HeroImageActions';
 let mockPro = true;
+jest.mock('@features/subscriptions/lib/itemPurchase', () => ({ ownsItem: () => mockPro }));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: (select: () => boolean) => select(),
   selectCanTestProStoreItems: () => mockPro,

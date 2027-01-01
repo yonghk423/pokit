@@ -7,6 +7,7 @@ import { proDiaryIds } from '../../../../supabase/functions/calendar-store/proDi
 import { applyTheme } from '../model/diaryTheme';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 let mockPro = false;
+jest.mock('@features/subscriptions/lib/itemPurchase', () => ({ ownsItem: () => mockPro }));
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: Object.assign((selector: (s: object) => unknown) => selector({customerInfo: null}), {getState: () => ({customerInfo:null})}),
@@ -126,11 +127,16 @@ it('renders English names for every diary store product after switching locale',
     act(() => useAppLocaleStore.getState().setLocale('en'));
     for (const category of Object.keys(categoryNames)) {
       let tree!: ReactTestRenderer;
-      act(() => { tree = create(<DiaryThemeGallery category={category as import('../model/diaryTheme').ThemeSlot} ko={false} ink="#222" choose={choose} status={() => 'Pro · Download'} />); });
+      act(() => { tree = create(<DiaryThemeGallery category={category as import('../model/diaryTheme').ThemeSlot} ko={false} ink="#222" choose={choose} status={() => undefined} />); });
       try {
         for (const item of [...classicDiaryCatalog, ...proDiaryCatalog].filter(item => item.category === category)) {
           expect(item.titleEn).toBeTruthy();
-          expect(tree.root.findByProps({ testID: 'diary-item-' + item.id }).props.accessibilityLabel).toBe(item.titleEn);
+          const card = tree.root.findByProps({ testID: 'diary-item-' + item.id });
+          expect(card.props.accessibilityLabel).toContain(item.titleEn);
+          if (proDiaryIds.has(item.id)) {
+            expect(card.props.accessibilityLabel).toContain(', Paid');
+            expect(card.findAllByProps({ testID: 'store-coin' }).length).toBeGreaterThan(0);
+          } else expect(card.findAllByProps({ testID: 'store-coin' })).toHaveLength(0);
         }
         const renderedText = tree.root.findAll(node => typeof node.props.children === 'string' || Array.isArray(node.props.children))
           .map(node => textContent(node.props.children)).join(' ');

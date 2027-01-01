@@ -1,7 +1,8 @@
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { proPhotoWallDimensions } from './proPhotoWallArtwork';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { diaryImages, installDiaryItem } from '../lib/calendarStoreDownload';
 import { proDiaryCatalog } from './proDiaryCatalog';
 import { classicDiaryCatalog } from './classicDiaryCatalog';
@@ -31,7 +32,7 @@ function read(): Selection { return localStorageClient.getJson<Selection>(key) ?
 export function applyTheme(item: DiaryItem | null, slot: ThemeSlot) {
   const free = item && classicDiaryCatalog.some(entry => entry.id === item.id && entry.category === slot);
   const handdrawn = item && handdrawnDiaryItem(item.id);
-  const hasPro = () => selectCanTestProStoreItems(useSubscriptionStore.getState());
+  const hasPro = () => ownsItem(useSubscriptionStore.getState(), item?.id ?? '');
   if (item && item.category !== slot) return;
   if (handdrawn) {
     if ((handdrawn.pro && !hasPro()) || (bundledDiaryImage(handdrawn.id) === undefined && !diaryImages(handdrawn.id)?.image)) return;
@@ -71,12 +72,12 @@ export function unapplyDiaryStoreItem(id: string) {
 }
 
 export function useDiaryTheme(slot: ThemeSlot) {
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
   const snapshot = () => selectedThemeId(slot);
   const saved = useSyncExternalStore(subscribe, snapshot, snapshot);
   const classic = classicDiaryCatalog.find(item => item.id === saved && item.category === slot);
   const handdrawn = saved ? handdrawnDiaryItem(saved) : undefined;
   const id = handdrawn?.id ?? (saved && (proDiaryCatalog.some(i => i.id === saved && i.category === slot) ? saved : 'decor-' + saved + '-' + slot));
+  const pro = useSubscriptionStore(state => ownsItem(state, id ?? ''));
   const [, refresh] = useState(0);
   const available = handdrawn ? handdrawn.category === slot && (!handdrawn.pro || pro) : pro && !!id && proDiaryCatalog.some(item => item.id === id && item.category === slot);
   const bundled = available && id ? bundledDiaryImage(id) : undefined;

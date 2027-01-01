@@ -12,8 +12,6 @@ import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { useTranslation } from '@shared/lib/i18n';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { PaperGrain } from '@shared/ui/paper-grain';
-import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
-import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 import { CalendarPanelGuide, useCalendarPanelGuide } from './CalendarPanelGuide';
 import { DiaryWritingGuide } from './DiaryWritingGuide';
 
@@ -113,7 +111,6 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   const { locale, t } = useTranslation();
   const language = locale?.startsWith('zh') ? 'zh' : locale === 'ko' || locale === 'ja' ? locale : 'en';
   const l = labels[language];
-  const paywall = usePremiumPackPaywall();
   const planScroll = useRef<ScrollView>(null);
   const editSession = useRef({ version: 0 });
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -137,7 +134,6 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     }
   }, { onMount: false });
   useEffect(() => {
-    // Invalidate color changes waiting on the paywall when this panel closes.
     const session = editSession.current;
     return () => { session.version++; };
   }, [open]);
@@ -155,11 +151,6 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
   }
   async function chooseColor(color: string, plan: CalendarPlan) {
     const version = editSession.current.version;
-    if (proColors.includes(color) && !selectIsPro(useSubscriptionStore.getState())) {
-      Keyboard.dismiss();
-      await paywall.present();
-      if (!selectIsPro(useSubscriptionStore.getState())) return;
-    }
     if (editSession.current.version !== version) return;
     const stored = readPlans();
     if (plan.visibleOnCalendar !== false && !reachesPlanLimit(stored, plan) && usedPlanColors(stored, plan).has(color)) return;
@@ -172,12 +163,6 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
     if(!draft || !draft.name.trim()) return;
     if(!validDate(draft.start)||!validDate(draft.end)||draft.end<draft.start){setError(l[12]);return}
     const stored = readPlans();
-    if (proColors.includes(draft.color) && stored.find(plan => plan.id === draft.id)?.color !== draft.color
-      && !selectIsPro(useSubscriptionStore.getState())) {
-      Keyboard.dismiss();
-      void paywall.present();
-      return;
-    }
     const others = stored.filter(plan => plan.id !== draft.id);
     const visibleOnCalendar = draft.visibleOnCalendar !== false &&
       !reachesPlanLimit(others, draft) && !usedPlanColors(others, draft).has(draft.color);
@@ -324,7 +309,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
             ))}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={moreColorsLabel[language] + ' · Pro'}
+              accessibilityLabel={moreColorsLabel[language]}
               accessibilityState={{ expanded: paletteOpen }}
               onPress={() => { Keyboard.dismiss(); setPaletteOpen(value => !value); }}
               style={({ pressed }) => [s.moreColors, pressed && s.pressed]}
@@ -334,7 +319,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
           </View>
           {paletteOpen && (
             <Animated.View entering={planEnter} style={[s.proPalette, { borderColor: theme.rule }]}>
-              <ThemedText style={[s.label, { color: theme.ink }]}>{moreColorsLabel[language]} · Pro</ThemedText>
+              <ThemedText style={[s.label, { color: theme.ink }]}>{moreColorsLabel[language]}</ThemedText>
               <ScrollView
                 style={{ maxHeight: Math.max(paletteRowHeight, Math.min(paletteRowHeight * 4, maxHeight - Math.max(12, topInset) - 160)) }}
                 bounces={false}
@@ -430,7 +415,7 @@ export function CalendarPlansPanel({ theme, month, plans, onSave, open, maxHeigh
 
     </ScrollView>
     {paletteOpen && actions}
-    {paywall.modal}
+
   </View>;
 }
 function PlanDatePicker({ value, theme, onSelect }: { value: string; theme: CalendarNoteStyle; onSelect: (value: string) => void }) {

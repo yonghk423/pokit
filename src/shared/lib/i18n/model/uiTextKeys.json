@@ -257,7 +257,6 @@
   "구독 화면 미리보기예요. 실제 결제와 구매 복원은 아직 제공하지 않아요.": "settings.pro.previewMessage",
   "이 빌드에서는 결제 모듈을 쓸 수 없어요": "settings.pro.moduleMissing",
   "구독·결제 관리 (Customer Center)": "settings.pro.manageDesc",
-  "월간·연간·평생 — 클라우드 등 Pro 기능": "settings.pro.featuresDesc",
   "같은 Apple/Google 계정의 구독을 다시 불러와요": "settings.restore.desc",
   "이 기기의 다이어리를 초기화할까요?": "settings.confirmReset.title",
   "앱에 추가한 사진, 다이어리 글, 이벤트와 내려받은 달력을 삭제하고 설정을 기본값으로 되돌려요. 이 작업은 되돌릴 수 없어요.\n\n휴대폰 앨범의 원본 사진과 Google Drive 백업은 그대로 보관돼요.": "settings.confirmReset.message",

@@ -36,7 +36,7 @@ beforeEach(() => {
       plans={[]} onSave={jest.fn()} open maxHeight={550} topInset={50} />);
   });
   act(() => button('새 계획').props.onPress());
-  act(() => button('파스텔 색상 더 보기 · Pro').props.onPress());
+  act(() => button('파스텔 색상 더 보기').props.onPress());
 });
 
 afterEach(() => act(() => tree.unmount()));
@@ -92,16 +92,17 @@ it.each([false, true])('offers the empty plan tour on the first visit only (upgr
 it.each(['형광펜 색 2', '파스텔 색상 더 보기 1'])('closes the palette and keeps the chosen draft color for %s', async label => {
   expect(tree.root.findAllByProps({ accessibilityLabel: '계획 이름' })).toHaveLength(0);
   await act(async () => button(label).props.onPress());
-  expect(button('파스텔 색상 더 보기 · Pro').props.accessibilityState.expanded).toBe(false);
+  expect(button('파스텔 색상 더 보기').props.accessibilityState.expanded).toBe(false);
   expect(tree.root.findAllByProps({ accessibilityLabel: '계획 이름' }).length).toBeGreaterThan(0);
-  if (label.startsWith('파스텔')) act(() => button('파스텔 색상 더 보기 · Pro').props.onPress());
+  if (label.startsWith('파스텔')) act(() => button('파스텔 색상 더 보기').props.onPress());
   expect(button(label).props.accessibilityState.checked).toBe(true);
 });
 
-it('keeps the palette open when the user dismisses the Pro paywall', async () => {
+it('allows pastel colors without a purchase', async () => {
   mockIsPro = false;
   await act(async () => button('파스텔 색상 더 보기 1').props.onPress());
-  expect(mockPresentPaywall).toHaveBeenCalledTimes(1);
-  expect(button('파스텔 색상 더 보기 · Pro').props.accessibilityState.expanded).toBe(true);
-  expect(button('파스텔 색상 더 보기 1').props.accessibilityState.checked).toBe(false);
+  expect(mockPresentPaywall).not.toHaveBeenCalled();
+  expect(button('파스텔 색상 더 보기').props.accessibilityState.expanded).toBe(false);
+  act(() => button('파스텔 색상 더 보기').props.onPress());
+  expect(button('파스텔 색상 더 보기 1').props.accessibilityState.checked).toBe(true);
 });

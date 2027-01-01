@@ -20,7 +20,6 @@ import { PaperGrain } from '@shared/ui/paper-grain';
 import { DiaryNoteColorPalette } from './DiaryNoteColorPalette';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { HeroMiniMemo } from './HeroMiniMemo';
 import { useDiaryTheme } from '../model/diaryTheme';
 import { HeroMovablePocket } from './HeroMovablePocket';
@@ -334,7 +333,7 @@ export function HeroCanvasNote({
   const palette = tab === 'event' ? eventColors : colors;
   function chooseColor(color?: string) {
     if (!picker) return;
-    if (!selectIsPro(useSubscriptionStore.getState())) { router.push('/pro-preview'); return; }
+
     setCanvasColor(tab === 'event' ? eventKey : storageKey, picker, color);
     setPicker(null);
   }
@@ -467,7 +466,7 @@ export function HeroCanvasNote({
         contentContainerStyle={{ padding: 8 }}
         renderItem={({ item: baseId }) => {
           const id = illustrationMode === 'color' ? `color:${baseId}` : baseId;
-          return <Pressable accessibilityRole="button" accessibilityLabel={`${translateUiText("이모티콘 추가")} ${routineIllustrationLabel(noteIllustrationLabels.get(baseId), locale) ?? baseId}`} onPress={() => { if (!selectIsPro(useSubscriptionStore.getState())) { router.push('/pro-preview'); return; }
+          return <Pressable accessibilityRole="button" accessibilityLabel={`${translateUiText("이모티콘 추가")} ${routineIllustrationLabel(noteIllustrationLabels.get(baseId), locale) ?? baseId}`} onPress={() => {
             if (tab === 'event') {
               eventInput.current?.injectJavaScript('window.note.insert('+JSON.stringify({id})+');true;');
               rememberIllustration(id);

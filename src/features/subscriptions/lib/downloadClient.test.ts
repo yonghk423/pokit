@@ -44,7 +44,7 @@ it('does not send a request when reading StoreKit fails', async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it.each([[true, false, true], [true, true, false], [false, false, false]])('sends simulator credentials only in local simulator builds (dev=%s device=%s)', async (dev, device, allowed) => {
+it.each([[true, false, true], [true, true, false], [false, false, false]])('never sends legacy credentials, only routes local test builds to Sandbox (dev=%s device=%s)', async (dev, device, allowed) => {
   Object.assign(globalThis, { __DEV__: dev });
   jest.requireMock('expo-device').isDevice = device;
   process.env.EXPO_PUBLIC_SIMULATOR_DOWNLOAD_TOKEN = 'local-test-token';
@@ -52,8 +52,8 @@ it.each([[true, false, true], [true, true, false], [false, false, false]])('send
   const [url, init] = jest.mocked(fetch).mock.calls[0];
   expect(url).toBe(`https://storage.example/functions/v1/store-download${allowed ? '-sandbox' : ''}`);
   const headers = init!.headers as Record<string, string>;
-  expect(headers['x-simulator-token']).toBe(allowed ? 'local-test-token' : undefined);
-  expect(headers['x-revenuecat-customer']).toBe(allowed ? 'simulator-customer' : undefined);
+  expect(headers['x-simulator-token']).toBeUndefined();
+  expect(headers['x-revenuecat-customer']).toBeUndefined();
 });
 it.each([true, false])('routes registered physical test device only in dev=%s', async dev => {
   Object.assign(globalThis, { __DEV__: dev });
@@ -64,7 +64,7 @@ it.each([true, false])('routes registered physical test device only in dev=%s', 
     await invokeDownload('calendar-theme', { body: {} });
     expect(jest.mocked(fetch).mock.calls[0][0]).toBe(`https://storage.example/functions/v1/calendar-theme${dev ? '-sandbox' : ''}`);
     const headers = jest.mocked(fetch).mock.calls[0][1]!.headers as Record<string, string>;
-    expect(headers['x-simulator-token']).toBe(dev ? 'local-test-token' : undefined);
+    expect(headers['x-simulator-token']).toBeUndefined();
   } finally { delete process.env.EXPO_PUBLIC_LOCAL_TEST_CUSTOMER_IDS; }
 });
 

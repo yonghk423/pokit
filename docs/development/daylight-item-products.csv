@@ -1,0 +1,216 @@
+category,product_id,type,price_krw,name_ko,name_en
+illustration,daylight.item.pack_season_spring,Non-Consumable,500,봄 일러스트 캘린더,Spring Calendar Collection
+illustration,daylight.item.pack_season_summer,Non-Consumable,500,여름 일러스트 캘린더,Summer Calendar Collection
+illustration,daylight.item.pack_season_autumn,Non-Consumable,500,가을 일러스트 캘린더,Autumn Calendar Collection
+illustration,daylight.item.pack_season_winter,Non-Consumable,500,겨울 일러스트 캘린더,Winter Calendar Collection
+calendar,daylight.item.daylight_cafe,Non-Consumable,500,Daylight Café 달력,Daylight Café Calendar
+calendar,daylight.item.daylight_cafe_winter,Non-Consumable,500,따뜻한 겨울 너와 달력,Warm Winter Calendar
+calendar,daylight.item.jet_black,Non-Consumable,500,Jet Black 달력,Jet Black Calendar
+calendar,daylight.item.mallard_green,Non-Consumable,500,Mallard Green 달력,Mallard Green Calendar
+calendar,daylight.item.oxblood,Non-Consumable,500,Oxblood 달력,Oxblood Calendar
+calendar,daylight.item.prussian_blue,Non-Consumable,500,Prussian Blue 달력,Prussian Blue Calendar
+calendar,daylight.item.sunshine_yellow,Non-Consumable,500,Sunshine Yellow 달력,Sunshine Yellow Calendar
+calendar,daylight.item.lemon_slice,Non-Consumable,500,Lemon Slice 달력,Lemon Slice Calendar
+calendar,daylight.item.kissing_shadows,Non-Consumable,500,Kissing Shadows 달력,Kissing Shadows Calendar
+calendar,daylight.item.daylight_cassette,Non-Consumable,500,Daylight Cassette 달력,Daylight Cassette Calendar
+calendar,daylight.item.mint_sneakers,Non-Consumable,500,Mint Sneakers 달력,Mint Sneakers Calendar
+calendar,daylight.item.jet_black_still_life,Non-Consumable,500,Obsidian Still Life 달력,Obsidian Still Life Calendar
+calendar,daylight.item.scarlet_red,Non-Consumable,500,Scarlet Red 달력,Scarlet Red Calendar
+film,daylight.item.film_faded,Non-Consumable,500,빛바랜 기억 필름,Faded Memories Film
+film,daylight.item.film_cool,Non-Consumable,500,푸른 공기 필름,Cool Air Film
+film,daylight.item.film_sepia,Non-Consumable,500,오래된 사진 필름,Vintage Film
+film,daylight.item.film_pastel,Non-Consumable,500,파스텔 필름,Pastel Film
+film,daylight.item.film_vivid,Non-Consumable,500,선명한 순간 필름,Vivid Film
+film,daylight.item.film_rose,Non-Consumable,500,로즈빛 필름,Rose Film
+film,daylight.item.film_cinema,Non-Consumable,500,시네마 필름,Cinema Film
+film,daylight.item.film_olive,Non-Consumable,500,올리브 필름,Olive Film
+film,daylight.item.film_amber,Non-Consumable,500,앰버 필름,Amber Film
+film,daylight.item.film_disposable,Non-Consumable,500,일회용 필름,Disposable Film
+film,daylight.item.film_bluehour,Non-Consumable,500,블루 아워 필름,Blue Hour Film
+film,daylight.item.film_noir,Non-Consumable,500,강한 흑백 필름,Noir Film
+camera,daylight.item.camera_mini_12,Non-Consumable,500,인스탁스 미니 12 카메라,Mini 12 Camera
+camera,daylight.item.camera_kodak_mini_shot,Non-Consumable,500,미니샷 3 레트로 카메라,Mini Shot 3 Retro Camera
+clip,daylight.item.clip_pink,Non-Consumable,500,베이비 핑크 집게,Baby Pink Clip
+clip,daylight.item.clip_peach,Non-Consumable,500,피치 집게,Peach Clip
+clip,daylight.item.clip_yellow,Non-Consumable,500,버터 옐로 집게,Butter Yellow Clip
+clip,daylight.item.clip_mint,Non-Consumable,500,민트 집게,Mint Clip
+clip,daylight.item.clip_sky,Non-Consumable,500,스카이 블루 집게,Sky Blue Clip
+clip,daylight.item.clip_lavender,Non-Consumable,500,라벤더 집게,Lavender Clip
+clip,daylight.item.clip_vivid_pink,Non-Consumable,500,라즈베리 핑크 집게,Raspberry Pink Clip
+clip,daylight.item.clip_orange,Non-Consumable,500,탠저린 오렌지 집게,Tangerine Orange Clip
+clip,daylight.item.clip_golden_yellow,Non-Consumable,500,선플라워 옐로 집게,Sunflower Yellow Clip
+clip,daylight.item.clip_emerald,Non-Consumable,500,에메랄드 집게,Emerald Clip
+clip,daylight.item.clip_burgundy,Non-Consumable,500,딥 버건디 집게,Deep Burgundy Clip
+clip,daylight.item.clip_purple,Non-Consumable,500,바이올렛 집게,Violet Clip
+trash,daylight.item.trash_rattan,Non-Consumable,500,라탄 휴지통,Rattan Bin
+trash,daylight.item.trash_walnut,Non-Consumable,500,월넛 우드 휴지통,Walnut Wood Bin
+trash,daylight.item.trash_leather,Non-Consumable,500,브라운 가죽 휴지통,Brown Leather Bin
+trash,daylight.item.trash_steel,Non-Consumable,500,스테인리스 휴지통,Stainless Steel Bin
+trash,daylight.item.trash_pink,Non-Consumable,500,연분홍 사각 휴지통,Blush Pink Bin
+trash,daylight.item.trash_charcoal,Non-Consumable,500,차콜 사각 휴지통,Charcoal Bin
+trash,daylight.item.trash_ash,Non-Consumable,500,밝은 원목 휴지통,Light Wood Bin
+trash,daylight.item.trash_canvas,Non-Consumable,500,패브릭 휴지통,Canvas Bin
+trash,daylight.item.trash_vintage,Non-Consumable,500,파우더 블루 휴지통,Powder Blue Enamel Bin
+clip,daylight.item.clip_binder_yellow,Non-Consumable,500,노란색 바인더 집게,Yellow Binder Clip
+clip,daylight.item.clip_binder_pink,Non-Consumable,500,분홍색 바인더 집게,Pink Binder Clip
+date,daylight.item.date_label_mail,Non-Consumable,500,편지 날짜표,Letter Date Label
+date,daylight.item.date_label_berry,Non-Consumable,500,딸기 자수 날짜표,Strawberry Date Label
+date,daylight.item.date_label_stamp,Non-Consumable,500,소다빛 우표 날짜표,Soda Stamp Date Label
+date,daylight.item.date_label_ribbon,Non-Consumable,500,발레 리본 날짜표,Ballet Ribbon Date Label
+date,daylight.item.date_label_shell,Non-Consumable,500,진주 조개 날짜표,Pearl Shell Date Label
+date,daylight.item.date_label_chick,Non-Consumable,500,병아리 날짜표,Chick Date Label
+date,daylight.item.date_label_cat,Non-Consumable,500,코코아 고양이 날짜표,Cocoa Cat Date Label
+tab,daylight.item.tab_label_cat,Non-Consumable,500,코코아 고양이 탭,Cocoa Cat Tab
+frame,daylight.item.print_border_cat,Non-Consumable,500,코코아 고양이 사진틀,Cocoa Cat Frame
+trash,daylight.item.decor_cat_trash,Non-Consumable,500,코코아 고양이 휴지통,Cocoa Cat Bin
+camera,daylight.item.decor_cat_camera,Non-Consumable,500,코코아 고양이 카메라,Cocoa Cat Camera
+tab,daylight.item.tab_label_shell,Non-Consumable,500,진주 조개 탭,Pearl Shell Tab
+frame,daylight.item.print_border_shell,Non-Consumable,500,진주 조개 사진틀,Pearl Shell Frame
+trash,daylight.item.decor_shell_trash,Non-Consumable,500,진주 조개 휴지통,Pearl Shell Bin
+camera,daylight.item.decor_shell_camera,Non-Consumable,500,진주 조개 카메라,Pearl Shell Camera
+tab,daylight.item.tab_label_chick,Non-Consumable,500,병아리 문구점 탭,Chick Stationery Tab
+frame,daylight.item.print_border_chick,Non-Consumable,500,병아리 문구점 사진틀,Chick Stationery Frame
+trash,daylight.item.decor_chick_trash,Non-Consumable,500,병아리 문구점 휴지통,Chick Stationery Bin
+camera,daylight.item.decor_chick_camera,Non-Consumable,500,병아리 문구점 카메라,Chick Stationery Camera
+tab,daylight.item.tab_label_ribbon,Non-Consumable,500,발레 리본 탭,Ballet Ribbon Tab
+frame,daylight.item.print_border_ribbon,Non-Consumable,500,발레 리본 사진틀,Ballet Ribbon Frame
+trash,daylight.item.decor_ribbon_trash,Non-Consumable,500,발레 리본 휴지통,Ballet Ribbon Bin
+camera,daylight.item.decor_ribbon_camera,Non-Consumable,500,발레 리본 카메라,Ballet Ribbon Camera
+tab,daylight.item.tab_label_berry,Non-Consumable,500,딸기 자수 탭,Strawberry Tab
+frame,daylight.item.print_border_berry,Non-Consumable,500,딸기 자수 사진틀,Strawberry Frame
+trash,daylight.item.decor_berry_trash,Non-Consumable,500,딸기 자수 휴지통,Strawberry Bin
+camera,daylight.item.decor_berry_camera,Non-Consumable,500,딸기 자수 카메라,Strawberry Camera
+tab,daylight.item.tab_label_stamp,Non-Consumable,500,소다빛 우표 탭,Soda Stamp Tab
+frame,daylight.item.print_border_stamp,Non-Consumable,500,소다빛 우표 사진틀,Soda Stamp Frame
+trash,daylight.item.decor_stamp_trash,Non-Consumable,500,소다빛 우표 휴지통,Soda Stamp Bin
+camera,daylight.item.decor_stamp_camera,Non-Consumable,500,소다빛 우표 카메라,Soda Stamp Camera
+clip,daylight.item.clip_satin_bow,Non-Consumable,500,새틴 리본 집게,Satin Ribbon Clip
+clip,daylight.item.clip_strawberry,Non-Consumable,500,딸기꽃 집게,Strawberry Blossom Clip
+clip,daylight.item.clip_pearl_lilac,Non-Consumable,500,라일락 진주 집게,Lilac Pearl Clip
+camera,daylight.item.mini_bunny,Non-Consumable,500,코튼 바니 카메라,Cotton Bunny Camera
+camera,daylight.item.mini_toast,Non-Consumable,500,버터 토스터 카메라,Butter Toaster Camera
+camera,daylight.item.mini_mail,Non-Consumable,500,편지 카메라,Letter Camera
+charm,daylight.item.mini_carrot,Non-Consumable,500,당근 사진 참,Carrot Photo Charm
+memo,daylight.item.mini_order,Non-Consumable,500,빵집 주문표,Bakery Order Slip
+pocket,daylight.item.mini_airmail,Non-Consumable,500,항공우편 포켓,Airmail Pocket
+date,daylight.item.date_label_bunny,Non-Consumable,500,토끼 날짜표,Bunny Date Label
+tab,daylight.item.tab_label_bunny,Non-Consumable,500,토끼 탭 장식,Bunny Tab Decor
+trash,daylight.item.mini_bunny_trash,Non-Consumable,500,토끼 휴지통,Bunny Bin
+clip,daylight.item.mini_chick_clip,Non-Consumable,500,병아리 집게,Chick Clip
+clip,daylight.item.mini_bunny_clip,Non-Consumable,500,토끼 집게,Bunny Clip
+date,daylight.item.date_label_toast,Non-Consumable,500,토스트 날짜표,Toast Date Label
+tab,daylight.item.mini_toast_label,Non-Consumable,500,토스트 탭 장식,Toast Tab Decor
+trash,daylight.item.mini_toast_trash,Non-Consumable,500,토스트 휴지통,Toast Bin
+clip,daylight.item.mini_toast_clip,Non-Consumable,500,토스트 집게,Toast Clip
+date,daylight.item.date_label_clover,Non-Consumable,500,클로버 날짜표,Clover Date Label
+tab,daylight.item.tab_label_clover,Non-Consumable,500,클로버 탭 장식,Clover Tab Decor
+trash,daylight.item.mini_clover_trash,Non-Consumable,500,클로버 휴지통,Clover Bin
+clip,daylight.item.mini_clover_clip,Non-Consumable,500,클로버 집게,Clover Clip
+mark,daylight.item.mini_ears,Non-Consumable,500,토끼 귀 책갈피,Bunny Ears Bookmark
+corner,daylight.item.mini_butter,Non-Consumable,500,버터 체크 코너,Butter Check Corners
+pin,daylight.item.mini_clover,Non-Consumable,500,클로버 자수 씰,Clover Embroidery Seal
+pocket,daylight.item.mini_letter,Non-Consumable,500,분홍 편지 장식,Pink Letter Decoration
+photoWall,daylight.item.wall_bunny,Non-Consumable,500,토끼 반짇고리 포토월,Bunny Sewing Kit Wall
+photoWall,daylight.item.wall_daisy,Non-Consumable,500,데이지 산책길 포토월,Daisy Walk Wall
+photoWall,daylight.item.wall_moon,Non-Consumable,500,초승달 모빌 포토월,Crescent Mobile Wall
+photoWall,daylight.item.wall_bakery,Non-Consumable,500,살구빛 빵집 포토월,Apricot Bakery Wall
+photoWall,daylight.item.wall_mail,Non-Consumable,500,편지 벽장식 포토월,Letter Wall
+photoWall,daylight.item.wall_berry,Non-Consumable,500,딸기 자수 포토월,Strawberry Wall
+photoWall,daylight.item.wall_stamp,Non-Consumable,500,소다빛 우표 포토월,Soda Stamp Wall
+photoWall,daylight.item.wall_ribbon,Non-Consumable,500,발레 리본 포토월,Ballet Ribbon Wall
+photoWall,daylight.item.wall_shell,Non-Consumable,500,진주 조개 포토월,Pearl Shell Wall
+photoWall,daylight.item.wall_chick,Non-Consumable,500,병아리 문구점 포토월,Chick Stationery Wall
+photoWall,daylight.item.wall_cat,Non-Consumable,500,코코아 고양이 포토월,Cocoa Cat Wall
+mark,daylight.item.handdrawn_mini_ears,Non-Consumable,500,손그림 토끼 귀 책갈피,Sketch Bunny Ears Bookmark
+clip,daylight.item.handdrawn_clip_pink,Non-Consumable,500,손그림 베이비 핑크 집게,Sketch Baby Pink Clip
+clip,daylight.item.handdrawn_clip_peach,Non-Consumable,500,손그림 피치 집게,Sketch Peach Clip
+clip,daylight.item.handdrawn_clip_yellow,Non-Consumable,500,손그림 버터 옐로 집게,Sketch Butter Yellow Clip
+clip,daylight.item.handdrawn_clip_mint,Non-Consumable,500,손그림 민트 집게,Sketch Mint Clip
+clip,daylight.item.handdrawn_clip_sky,Non-Consumable,500,손그림 스카이 블루 집게,Sketch Sky Blue Clip
+clip,daylight.item.handdrawn_clip_lavender,Non-Consumable,500,손그림 라벤더 집게,Sketch Lavender Clip
+clip,daylight.item.handdrawn_clip_vivid_pink,Non-Consumable,500,손그림 라즈베리 핑크 집게,Sketch Raspberry Pink Clip
+clip,daylight.item.handdrawn_clip_orange,Non-Consumable,500,손그림 탠저린 오렌지 집게,Sketch Tangerine Orange Clip
+clip,daylight.item.handdrawn_clip_golden_yellow,Non-Consumable,500,손그림 선플라워 옐로 집게,Sketch Sunflower Yellow Clip
+clip,daylight.item.handdrawn_clip_emerald,Non-Consumable,500,손그림 에메랄드 집게,Sketch Emerald Clip
+clip,daylight.item.handdrawn_clip_burgundy,Non-Consumable,500,손그림 딥 버건디 집게,Sketch Deep Burgundy Clip
+clip,daylight.item.handdrawn_clip_purple,Non-Consumable,500,손그림 바이올렛 집게,Sketch Violet Clip
+clip,daylight.item.handdrawn_clip_binder_yellow,Non-Consumable,500,손그림 노란색 바인더 집게,Sketch Yellow Binder Clip
+clip,daylight.item.handdrawn_clip_binder_pink,Non-Consumable,500,손그림 분홍색 바인더 집게,Sketch Pink Binder Clip
+clip,daylight.item.handdrawn_clip_satin_bow,Non-Consumable,500,손그림 새틴 리본 집게,Sketch Satin Ribbon Clip
+clip,daylight.item.handdrawn_clip_strawberry,Non-Consumable,500,손그림 딸기꽃 집게,Sketch Strawberry Blossom Clip
+clip,daylight.item.handdrawn_clip_pearl_lilac,Non-Consumable,500,손그림 라일락 진주 집게,Sketch Lilac Pearl Clip
+clip,daylight.item.handdrawn_mini_chick_clip,Non-Consumable,500,손그림 병아리 집게,Sketch Chick Clip
+clip,daylight.item.handdrawn_mini_bunny_clip,Non-Consumable,500,손그림 토끼 집게,Sketch Bunny Clip
+clip,daylight.item.handdrawn_mini_toast_clip,Non-Consumable,500,손그림 토스트 집게,Sketch Toast Clip
+clip,daylight.item.handdrawn_mini_clover_clip,Non-Consumable,500,손그림 클로버 집게,Sketch Clover Clip
+trash,daylight.item.handdrawn_decor_cat_trash,Non-Consumable,500,손그림 코코아 고양이 휴지통,Sketch Cocoa Cat Bin
+trash,daylight.item.handdrawn_decor_shell_trash,Non-Consumable,500,손그림 진주 조개 휴지통,Sketch Pearl Shell Bin
+trash,daylight.item.handdrawn_decor_chick_trash,Non-Consumable,500,손그림 병아리 문구점 휴지통,Sketch Chick Stationery Bin
+trash,daylight.item.handdrawn_decor_ribbon_trash,Non-Consumable,500,손그림 발레 리본 휴지통,Sketch Ballet Ribbon Bin
+trash,daylight.item.handdrawn_decor_berry_trash,Non-Consumable,500,손그림 딸기 자수 휴지통,Sketch Strawberry Bin
+trash,daylight.item.handdrawn_decor_stamp_trash,Non-Consumable,500,손그림 소다빛 우표 휴지통,Sketch Soda Stamp Bin
+trash,daylight.item.handdrawn_mini_bunny_trash,Non-Consumable,500,손그림 토끼 휴지통,Sketch Bunny Bin
+trash,daylight.item.handdrawn_mini_toast_trash,Non-Consumable,500,손그림 토스트 휴지통,Sketch Toast Bin
+trash,daylight.item.handdrawn_mini_clover_trash,Non-Consumable,500,손그림 클로버 휴지통,Sketch Clover Bin
+trash,daylight.item.handdrawn_trash_rattan,Non-Consumable,500,손그림 라탄 휴지통,Sketch Rattan Bin
+trash,daylight.item.handdrawn_trash_walnut,Non-Consumable,500,손그림 월넛 우드 휴지통,Sketch Walnut Wood Bin
+trash,daylight.item.handdrawn_trash_leather,Non-Consumable,500,손그림 브라운 가죽 휴지통,Sketch Brown Leather Bin
+trash,daylight.item.handdrawn_trash_steel,Non-Consumable,500,손그림 스테인리스 휴지통,Sketch Stainless Steel Bin
+trash,daylight.item.handdrawn_trash_pink,Non-Consumable,500,손그림 연분홍 사각 휴지통,Sketch Blush Pink Bin
+trash,daylight.item.handdrawn_trash_charcoal,Non-Consumable,500,손그림 차콜 사각 휴지통,Sketch Charcoal Bin
+trash,daylight.item.handdrawn_trash_ash,Non-Consumable,500,손그림 밝은 원목 휴지통,Sketch Light Wood Bin
+trash,daylight.item.handdrawn_trash_canvas,Non-Consumable,500,손그림 패브릭 휴지통,Sketch Canvas Bin
+trash,daylight.item.handdrawn_trash_vintage,Non-Consumable,500,손그림 파우더 블루 휴지통,Sketch Powder Blue Enamel Bin
+camera,daylight.item.handdrawn_decor_cat_camera,Non-Consumable,500,손그림 코코아 고양이 카메라,Sketch Cocoa Cat Camera
+camera,daylight.item.handdrawn_decor_shell_camera,Non-Consumable,500,손그림 진주 조개 카메라,Sketch Pearl Shell Camera
+camera,daylight.item.handdrawn_decor_chick_camera,Non-Consumable,500,손그림 병아리 문구점 카메라,Sketch Chick Stationery Camera
+camera,daylight.item.handdrawn_decor_ribbon_camera,Non-Consumable,500,손그림 발레 리본 카메라,Sketch Ballet Ribbon Camera
+camera,daylight.item.handdrawn_decor_berry_camera,Non-Consumable,500,손그림 딸기 자수 카메라,Sketch Strawberry Camera
+camera,daylight.item.handdrawn_decor_stamp_camera,Non-Consumable,500,손그림 소다빛 우표 카메라,Sketch Soda Stamp Camera
+camera,daylight.item.handdrawn_mini_bunny,Non-Consumable,500,손그림 코튼 바니 카메라,Sketch Cotton Bunny Camera
+camera,daylight.item.handdrawn_mini_toast,Non-Consumable,500,손그림 버터 토스터 카메라,Sketch Butter Toaster Camera
+camera,daylight.item.handdrawn_mini_mail,Non-Consumable,500,손그림 편지 카메라,Sketch Letter Camera
+camera,daylight.item.handdrawn_camera_mini_12,Non-Consumable,500,손그림 인스탁스 미니 12 카메라,Sketch Mini 12 Camera
+camera,daylight.item.handdrawn_camera_kodak_mini_shot,Non-Consumable,500,손그림 미니샷 3 레트로 카메라,Sketch Mini Shot 3 Camera
+photoWall,daylight.item.handdrawn_wall_bunny,Non-Consumable,500,손그림 토끼 반짇고리 포토월,Sketch Bunny Sewing Kit Wall
+photoWall,daylight.item.handdrawn_wall_daisy,Non-Consumable,500,손그림 데이지 산책길 포토월,Sketch Daisy Walk Wall
+photoWall,daylight.item.handdrawn_wall_moon,Non-Consumable,500,손그림 초승달 모빌 포토월,Sketch Crescent Mobile Wall
+photoWall,daylight.item.handdrawn_wall_bakery,Non-Consumable,500,손그림 살구빛 빵집 포토월,Sketch Apricot Bakery Wall
+photoWall,daylight.item.handdrawn_wall_mail,Non-Consumable,500,손그림 편지 벽장식 포토월,Sketch Letter Wall
+photoWall,daylight.item.handdrawn_wall_berry,Non-Consumable,500,손그림 딸기 자수 포토월,Sketch Strawberry Wall
+photoWall,daylight.item.handdrawn_wall_stamp,Non-Consumable,500,손그림 소다빛 우표 포토월,Sketch Soda Stamp Wall
+photoWall,daylight.item.handdrawn_wall_ribbon,Non-Consumable,500,손그림 발레 리본 포토월,Sketch Ballet Ribbon Wall
+photoWall,daylight.item.handdrawn_wall_shell,Non-Consumable,500,손그림 진주 조개 포토월,Sketch Pearl Shell Wall
+photoWall,daylight.item.handdrawn_wall_chick,Non-Consumable,500,손그림 병아리 문구점 포토월,Sketch Chick Stationery Wall
+photoWall,daylight.item.handdrawn_wall_cat,Non-Consumable,500,손그림 코코아 고양이 포토월,Sketch Cocoa Cat Wall
+frame,daylight.item.handdrawn_print_border_cat,Non-Consumable,500,손그림 코코아 고양이 사진틀,Sketch Cocoa Cat Frame
+frame,daylight.item.handdrawn_print_border_shell,Non-Consumable,500,손그림 진주 조개 사진틀,Sketch Pearl Shell Frame
+frame,daylight.item.handdrawn_print_border_chick,Non-Consumable,500,손그림 병아리 문구점 사진틀,Sketch Chick Stationery Frame
+frame,daylight.item.handdrawn_print_border_ribbon,Non-Consumable,500,손그림 발레 리본 사진틀,Sketch Ballet Ribbon Frame
+frame,daylight.item.handdrawn_print_border_berry,Non-Consumable,500,손그림 딸기 자수 사진틀,Sketch Strawberry Frame
+frame,daylight.item.handdrawn_print_border_stamp,Non-Consumable,500,손그림 소다빛 우표 사진틀,Sketch Soda Stamp Frame
+tab,daylight.item.handdrawn_tab_label_cat,Non-Consumable,500,손그림 코코아 고양이 탭,Sketch Cocoa Cat Tab
+tab,daylight.item.handdrawn_tab_label_shell,Non-Consumable,500,손그림 진주 조개 탭,Sketch Pearl Shell Tab
+tab,daylight.item.handdrawn_tab_label_chick,Non-Consumable,500,손그림 병아리 문구점 탭,Sketch Chick Stationery Tab
+tab,daylight.item.handdrawn_tab_label_ribbon,Non-Consumable,500,손그림 발레 리본 탭,Sketch Ballet Ribbon Tab
+tab,daylight.item.handdrawn_tab_label_berry,Non-Consumable,500,손그림 딸기 자수 탭,Sketch Strawberry Tab
+tab,daylight.item.handdrawn_tab_label_stamp,Non-Consumable,500,손그림 소다빛 우표 탭,Sketch Soda Stamp Tab
+tab,daylight.item.handdrawn_tab_label_bunny,Non-Consumable,500,손그림 토끼 탭 장식,Sketch Bunny Tab Decor
+tab,daylight.item.handdrawn_mini_toast_label,Non-Consumable,500,손그림 토스트 탭 장식,Sketch Toast Tab Decor
+tab,daylight.item.handdrawn_tab_label_clover,Non-Consumable,500,손그림 클로버 탭 장식,Sketch Clover Tab Decor
+date,daylight.item.handdrawn_date_label_mail,Non-Consumable,500,손그림 편지 날짜표,Sketch Letter Date Label
+date,daylight.item.handdrawn_date_label_berry,Non-Consumable,500,손그림 딸기 자수 날짜표,Sketch Strawberry Date Label
+date,daylight.item.handdrawn_date_label_stamp,Non-Consumable,500,손그림 소다빛 우표 날짜표,Sketch Soda Stamp Date Label
+date,daylight.item.handdrawn_date_label_ribbon,Non-Consumable,500,손그림 발레 리본 날짜표,Sketch Ballet Ribbon Date
+date,daylight.item.handdrawn_date_label_shell,Non-Consumable,500,손그림 진주 조개 날짜표,Sketch Pearl Shell Date Label
+date,daylight.item.handdrawn_date_label_chick,Non-Consumable,500,손그림 병아리 날짜표,Sketch Chick Date Label
+date,daylight.item.handdrawn_date_label_cat,Non-Consumable,500,손그림 코코아 고양이 날짜표,Sketch Cocoa Cat Date Label
+date,daylight.item.handdrawn_date_label_bunny,Non-Consumable,500,손그림 토끼 날짜표,Sketch Bunny Date Label
+date,daylight.item.handdrawn_date_label_toast,Non-Consumable,500,손그림 토스트 날짜표,Sketch Toast Date Label
+date,daylight.item.handdrawn_date_label_clover,Non-Consumable,500,손그림 클로버 날짜표,Sketch Clover Date Label
+memo,daylight.item.handdrawn_mini_order,Non-Consumable,500,손그림 빵집 주문표,Sketch Bakery Order Slip
+corner,daylight.item.handdrawn_mini_butter,Non-Consumable,500,손그림 버터 체크 코너,Sketch Butter Check Corners
+pin,daylight.item.handdrawn_mini_clover,Non-Consumable,500,손그림 클로버 자수 씰,Sketch Clover Embroidery Seal
+charm,daylight.item.handdrawn_mini_carrot,Non-Consumable,500,손그림 당근 사진 참,Sketch Carrot Photo Charm
+pocket,daylight.item.handdrawn_mini_airmail,Non-Consumable,500,손그림 항공우편 포켓,Sketch Airmail Pocket
+pocket,daylight.item.handdrawn_mini_letter,Non-Consumable,500,손그림 분홍 편지 장식,Sketch Pink Letter Decoration

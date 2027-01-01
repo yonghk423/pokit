@@ -1,3 +1,6 @@
+import { StorePrice } from '../../src/pages/day-plan/ui/StorePrice';
+import { StoreCoin } from '../../src/pages/day-plan/ui/StoreCoin';
+import { ownsItem, unlockItem } from '@features/subscriptions/lib/itemPurchase';
 import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import { diaryItemSize } from '../../src/pages/day-plan/model/diaryItemSize';
 import { StoreProductContent } from '../../src/pages/day-plan/ui/StoreProductContent';
@@ -14,7 +17,7 @@ import { bundledDiaryImage } from '../../src/pages/day-plan/model/defaultDiaryIt
 import { categoryNames, type ThemeSlot, useDiaryTheme } from '../../src/pages/day-plan/model/diaryTheme';
 import { PhotoWallStorePreview } from '../../src/pages/day-plan/ui/PhotoWallStorePreview';
 import { getStoreDownloadRevision, subscribeStoreDownloads, installDiaryItem, diaryImages, storeDownloadErrorMessage } from '../../src/pages/day-plan/lib/calendarStoreDownload';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 import { ILLUSTRATION_CALENDAR_CATEGORIES, type IllustrationCalendarCategoryId } from '../../src/pages/day-plan/model/illustrationCalendarCategories';
 import { applyHeroPhotoWall, DEFAULT_PHOTO_WALL, useHeroPhotoWall } from '../../src/pages/day-plan/model/heroPhotoWall';
@@ -58,7 +61,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDayPlanTabBridge } from '../../src/pages/day-plan/model/dayPlanTabBridge';
 import { scheduleIdleTask } from '@shared/lib/scheduleIdleTask';
 
-import { usePremiumPackPaywall } from '../../src/pages/day-plan/ui/usePremiumPackPaywall';
 
 type CalendarView = 'diary' | 'calendar' | 'daylightVillage' | 'illustrationGallery' | 'illustrationDiary';
 const illustrationStoreColumns = 3;
@@ -68,7 +70,6 @@ const storePastels = ['#F7CDD7', '#F8D5BF', '#F5E5AA', '#DCE9B8', '#C4E8D7',
   '#C7EAF0', '#CDDEF8', '#DDD3F5', '#ECD1EF', '#F2D7CC'];
 const storeTabInset = 16;
 
-const packRequiresPro = (pack: CalendarPackId) => (pack.startsWith('season-') || FEATURE_FLAGS.proIllustrationPacks) && isProCalendarPack(pack);
 
 function CalendarPackStore({ pack, width, month, dark }: {
   pack: CalendarPackId; width: number; month: Date; dark: boolean;
@@ -83,9 +84,10 @@ function CalendarPackStore({ pack, width, month, dark }: {
   const themes = calendarPackThemes(pack);
   const title = calendarPackTitle(pack);
   const ink = dark ? '#E8E5DF' : '#242321';
-  const proPack = packRequiresPro(pack);
-  const isPro = useSubscriptionStore(selectCanTestProStoreItems);
-  const paywall = usePremiumPackPaywall();
+  const { t } = useTranslation();
+  const proPack = isProCalendarPack(pack);
+  const isPro = useSubscriptionStore(state => ownsItem(state, 'pack-' + pack));
+
   const [hasFiles, setHasFiles] = useState(false);
   const actionPending = useRef(false);
   useFocusEffect(useCallback(() => {
@@ -103,8 +105,8 @@ function CalendarPackStore({ pack, width, month, dark }: {
   }, [pack, themes, downloadState]));
   const unlockPack = async () => {
     if (!proPack || isPro) return true;
-    const result = await paywall.present();
-    return (result === 'purchased' || result === 'restored') && selectCanTestProStoreItems(useSubscriptionStore.getState());
+    const result = await unlockItem('pack-' + pack);
+    return result && ownsItem(useSubscriptionStore.getState(), 'pack-' + pack);
   };
   const download = async () => {
     if (ready === null || progress !== null || deleting || actionPending.current) return;
@@ -121,16 +123,19 @@ function CalendarPackStore({ pack, width, month, dark }: {
     catch { AppAlert.alert(translateUiText("삭제 실패"), translateUiText("다시 시도해주세요.")); }
   };
   return <View testID={`calendar-pack-${pack}`} style={{ width, gap: 12 }}>
-      <Pressable disabled={!ready || deleting} onPress={() => void download()} accessibilityLabel={translateUiText("{title} 캘린더 열기", { title })}><CityCalendarPackCover width={width} month={month} pack={pack} /></Pressable>
-      <View style={{ minHeight: 43, justifyContent: 'center', gap: 2 }}>
+      <View style={{ minHeight: 32, justifyContent: 'center' }}>
         <ThemedText numberOfLines={2} style={{ color: ink, fontSize: 12, textAlign: 'center' }}>{title}</ThemedText>
-        <ThemedText style={{ color: ink, fontSize: 11, textAlign: 'center' }}>{proPack ? 'Pro' : translateUiText("무료")}</ThemedText>
+      </View>
+      <Pressable disabled={!ready || deleting} onPress={() => void download()} accessibilityLabel={translateUiText("{title} 캘린더 열기", { title })}><CityCalendarPackCover width={width} month={month} pack={pack} /></Pressable>
+      <View style={{ minHeight: 22, justifyContent: 'center', alignItems: 'center' }}>
+        {proPack && !isPro ? <StorePrice id={'pack-' + pack} ink={ink} /> :
+          <ThemedText style={{ color: ink, fontSize: 11, textAlign: 'center' }}>{proPack ? t('item.owned') : translateUiText("무료")}</ThemedText>}
       </View>
       <View style={{ gap: 4 }}>
-        <Pressable accessibilityRole="button" disabled={ready === null || progress !== null || deleting} onPress={() => void download()} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 5, justifyContent: 'center', borderWidth: 1, borderColor: ink, borderRadius: 3, borderTopLeftRadius: 7, borderBottomRightRadius: 6, opacity: pressed || deleting ? 0.6 : 1 })}><ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink, fontSize: 12, textAlign: 'center' }}>{progress !== null ? translateUiText("다운로드 중 {count}/{total}", { count: progress, total: themes.length }) : ready ? translateUiText("다운로드 완료 {count}/{total}", { count: themes.length, total: themes.length }) : failed ? translateUiText("다운로드 다시 시도") : proPack && !isPro ? translateUiText("Pro 구독 후 다운로드") : translateUiText("캘린더 {count}종 다운로드", { count: themes.length })}</ThemedText></Pressable>
+        <Pressable accessibilityRole="button" disabled={ready === null || progress !== null || deleting} onPress={() => void download()} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 5, justifyContent: 'center', borderWidth: 1, borderColor: ink, borderRadius: 3, borderTopLeftRadius: 7, borderBottomRightRadius: 6, opacity: pressed || deleting ? 0.6 : 1 })}><ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink, fontSize: 12, textAlign: 'center' }}>{progress !== null ? translateUiText("다운로드 중 {count}/{total}", { count: progress, total: themes.length }) : ready ? translateUiText("다운로드 완료 {count}/{total}", { count: themes.length, total: themes.length }) : failed ? translateUiText("다운로드 다시 시도") : proPack && !isPro ? t('item.download') : translateUiText("캘린더 {count}종 다운로드", { count: themes.length })}</ThemedText></Pressable>
         {hasFiles && <Pressable accessibilityRole="button" disabled={deleting || progress !== null} accessibilityLabel={translateUiText("{title} 다운로드 삭제", { title })} onPress={() => AppAlert.alert(translateUiText("캘린더를 삭제할까요?"), translateUiText("{title} 다운로드만 삭제합니다.", { title }), [{ text: translateUiText("취소"), style: 'cancel' }, { text: translateUiText("삭제"), style: 'destructive', onPress: () => void remove() }])} style={({ pressed }) => ({ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', opacity: pressed ? 0.65 : 1 })}><ThemedText style={{ color: ink, fontSize: 11, textDecorationLine: 'underline' }}>{translateUiText("삭제")}</ThemedText></Pressable>}
       </View>
-      {paywall.modal}
+
   </View>;
 }
 
@@ -155,7 +160,7 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const themedBookmark = useDiaryTheme('mark');
   const themedWall = useDiaryTheme('photoWall');
   const selectedClip = useHeroDiaryClip();
-  const isPro = useSubscriptionStore(selectCanTestProStoreItems);
+  const purchases = useSubscriptionStore(state => state);
   const themedTrash = useDiaryTheme('trash');
   const themedCamera = useDiaryTheme('camera');
   const themedBackground = useDiaryTheme('background');
@@ -169,9 +174,10 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const chooseItem = useNativeCallback(async (id: string, pro: boolean, apply: () => void) => {
     if (installLock.current) return;
     tapHaptic('select');
-    if (pro && !isPro) { router.push('/pro-preview'); return; }
+
     installLock.current = true;
     try {
+      if (pro && !await unlockItem(id)) return;
       if (bundledDiaryImage(id) === undefined && (handdrawnDiaryItem(id) || (pro && !diaryImages(id)))) {
         await installDiaryItem(id, () => setLoadingItem(id));
       }
@@ -181,8 +187,10 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   });
   function itemStatus(id: string) {
     if (loadingItem === id) return translateUiText("다운로드 중");
-    const free = handdrawnDiaryItem(id)?.pro === false;
-    return bundledDiaryImage(id) !== undefined || diaryImages(id) ? (free ? translateUiText('무료') : 'Pro') : translateUiText(free ? '무료 · 다운로드' : 'Pro · 다운로드');
+    if (handdrawnDiaryItem(id)?.pro === false) {
+      return translateUiText(bundledDiaryImage(id) !== undefined || diaryImages(id) ? '무료' : '무료 · 다운로드');
+    }
+    return ownsItem(purchases, id) ? t('item.owned') : undefined;
   }
   const [moreDiaryCategories, setMoreDiaryCategories] = useState(false);
   const diaryCategoryScroll = useRef({ height: 0, content: 0, offset: 0 });
@@ -194,13 +202,13 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
   const wallpaper = useWallpaperStore(state => state.wallpaper);
   const setWallpaper = useWallpaperStore(state => state.setWallpaper);
   const [illustrationCategory, setIllustrationCategory] = useState<IllustrationCalendarCategoryId>('character');
-  const seasonOnly = view === 'illustrationGallery' && illustrationCategory === 'season';
-  const accessFilters: readonly StoreAccessFilter[] = seasonOnly ? ['all', 'pro'] : ['all', 'free', 'pro'];
+  const accessFilters: readonly StoreAccessFilter[] = view !== 'illustrationGallery' ? ['all', 'free', 'pro']
+    : illustrationCategory === 'season' ? ['all', 'pro'] : ['all', 'free'];
   const effectiveAccessFilter = accessFilters.includes(accessFilter) ? accessFilter : 'all';
-  const packFilter = illustrationCategory === 'season' && accessFilter === 'free' ? 'all' : accessFilter;
+  const packFilter = effectiveAccessFilter;
   const illustrationPacks = (ILLUSTRATION_CALENDAR_CATEGORIES.find(category => category.id === illustrationCategory)?.packs ?? [])
-    .filter(pack => matchesStoreAccess(packFilter, packRequiresPro(pack)))
-    .sort((a, b) => Number(packRequiresPro(a)) - Number(packRequiresPro(b)));
+    .filter(pack => matchesStoreAccess(packFilter, isProCalendarPack(pack)))
+    .sort((a, b) => Number(isProCalendarPack(a)) - Number(isProCalendarPack(b)));
   const windowSize = useWindowDimensions();
   const [diaryGalleryWidth, setDiaryGalleryWidth] = useState<number | null>(null);
   const diaryItemWidth = Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 40 - 24) / 3));
@@ -289,12 +297,12 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
             const selected = !themedClip && !themedBookmark && selectedClip === clip;
             const applied = selected && (!pro || !!diaryImages('clip-' + clip));
             const title = locale === 'en' ? english : translateUiText(name);
-            const access = pro ? 'Pro' : translateUiText('무료');
-            return <Pressable key={clip} testID={`diary-item-${clip}-clip`} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => {
+            const access = pro ? 'paid' : translateUiText('무료');
+            return <Pressable key={clip} testID={`diary-item-${clip}-clip`} accessibilityRole="button" accessibilityLabel={title + ', ' + (pro ? itemStatus('clip-' + clip) ?? t('item.paid') : access)} accessibilityState={{ selected }} onPress={() => {
               if (selected) { tapHaptic('select'); resetDiaryItem('clip'); }
               else void chooseItem('clip-' + clip, pro, () => applyHeroDiaryClip(clip));
             }} style={{ width: diaryItemWidth, padding: 6, alignItems: 'center' }}>
-              <StoreProductContent title={title} access={access} status={pro ? itemStatus('clip-' + clip) : access} applied={applied} ink={ink}>
+              <StoreProductContent itemId={'clip-' + clip} title={title} access={access} status={pro ? itemStatus('clip-' + clip) : access} applied={applied} ink={ink}>
                 <HeroBlueClipPreview clip={clip} />
               </StoreProductContent>
             </Pressable>;
@@ -302,11 +310,11 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
             const style = item.id;
             const selected = !themedTrash && selectedTrashBinStyle === style;
             const pro = isProTrashBinStyle(style);
-            const access = pro ? 'Pro' : translateUiText('무료');
+            const access = pro ? 'paid' : translateUiText('무료');
             const status = pro ? itemStatus('trash-' + style) : access;
             const title = locale === 'en' ? item.en : translateUiText(item.ko);
-            return <Pressable key={style} testID={`diary-item-${style}-trash`} accessibilityRole="button" accessibilityLabel={`${title}, ${selected ? translateUiText('적용 중') : status}`} accessibilityState={{ selected }} onPress={() => { if (selected) { tapHaptic('select'); resetDiaryItem('trash'); } else void chooseItem('trash-' + style, pro, () => applyHeroTrashBinStyle(style)); }} style={{ width: Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 24 - 16) / 3)), minHeight: 124, padding: 6, alignItems: 'center' }}>
-              <StoreProductContent title={title} access={access} status={status} applied={selected} ink={ink}>
+            return <Pressable key={style} testID={`diary-item-${style}-trash`} accessibilityRole="button" accessibilityLabel={`${title}, ${selected ? translateUiText('적용 중') : status ?? t('item.paid')}`} accessibilityState={{ selected }} onPress={() => { if (selected) { tapHaptic('select'); resetDiaryItem('trash'); } else void chooseItem('trash-' + style, pro, () => applyHeroTrashBinStyle(style)); }} style={{ width: Math.max(1, Math.floor(((diaryGalleryWidth ?? windowSize.width) - 24 - 16) / 3)), minHeight: 124, padding: 6, alignItems: 'center' }}>
+              <StoreProductContent itemId={'trash-' + style} title={title} access={access} status={status} applied={selected} ink={ink}>
                 <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 3 }}>
                   {(['empty', 'filled'] as const).map(state =>
                     <StoreItemThumbnail key={state} source={HERO_TRASH_BIN_PREVIEWS[style][state]} size={diaryItemSize.trash}
@@ -317,11 +325,11 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
           }) : diaryCategory === 'camera' ? HERO_CAMERA_STORE_ITEMS.filter(item => isProCameraStyle(item.id) === paidItems).map(camera => {
             const selected = !themedCamera && selectedCameraStyle === camera.id;
             const pro = isProCameraStyle(camera.id);
-            const access = pro ? 'Pro' : translateUiText('무료');
+            const access = pro ? 'paid' : translateUiText('무료');
             const status = pro ? itemStatus('camera-' + camera.id) : access;
             const name = locale === 'en' ? camera.name.en : translateUiText(camera.name.ko);
-            return <Pressable key={camera.id} testID={`diary-item-${camera.id}-camera`} accessibilityRole="button" accessibilityLabel={`${name}, ${selected ? translateUiText('적용 중') : status}`} accessibilityState={{ selected }} onPress={() => { if (selected) { tapHaptic('select'); resetDiaryItem('camera'); } else void chooseItem('camera-' + camera.id, pro, () => applyHeroCameraStyle(camera.id)); }} style={{ width: diaryItemWidth, minHeight: 108, padding: 6, alignItems: 'center' }}>
-              <StoreProductContent title={name} access={access} status={status} applied={selected} ink={ink}>
+            return <Pressable key={camera.id} testID={`diary-item-${camera.id}-camera`} accessibilityRole="button" accessibilityLabel={`${name}, ${selected ? translateUiText('적용 중') : status ?? t('item.paid')}`} accessibilityState={{ selected }} onPress={() => { if (selected) { tapHaptic('select'); resetDiaryItem('camera'); } else void chooseItem('camera-' + camera.id, pro, () => applyHeroCameraStyle(camera.id)); }} style={{ width: diaryItemWidth, minHeight: 108, padding: 6, alignItems: 'center' }}>
+              <StoreProductContent itemId={'camera-' + camera.id} title={name} access={access} status={status} applied={selected} ink={ink}>
                 <CameraStoreIcon camera={camera.id} />
               </StoreProductContent>
             </Pressable>;
@@ -349,8 +357,10 @@ function CalendarContent({ view, setView }: { view: CalendarView; setView: (valu
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         {selector}
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' }}>
-          {accessFilters.map(filter => <Pressable key={filter} testID={`store-access-${filter}`} accessibilityRole="tab" accessibilityState={{ selected: effectiveAccessFilter === filter }} onPress={() => { tapHaptic('select'); setAccessFilter(filter); }} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 2 }}>
-            <ThemedText style={{ fontSize: 12, color: ink, paddingHorizontal: 5, borderRadius: 12, borderWidth: 1, borderColor: effectiveAccessFilter === filter ? ink : 'transparent' }}>{filter === 'all' ? (locale === 'ko' ? '전체' : 'All') : filter === 'free' ? translateUiText('무료') : 'Pro'}</ThemedText>
+          {accessFilters.map(filter => <Pressable key={filter} testID={`store-access-${filter}`} accessibilityRole="tab" accessibilityLabel={filter === 'pro' ? t('item.paid') : undefined} accessibilityState={{ selected: effectiveAccessFilter === filter }} onPress={() => { tapHaptic('select'); setAccessFilter(filter); }} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 2 }}>
+            <View style={{ minWidth: 32, minHeight: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, borderRadius: 12, borderWidth: 1, borderColor: effectiveAccessFilter === filter ? ink : 'transparent' }}>
+              {filter === 'pro' ? <StoreCoin /> : <ThemedText style={{ fontSize: 12, color: ink }}>{filter === 'all' ? (locale === 'ko' ? '전체' : 'All') : translateUiText('무료')}</ThemedText>}
+            </View>
           </Pressable>)}
         </View>
       </View>

@@ -21,7 +21,7 @@ export async function usage(request: Request) {
   const base = Deno.env.get('SUPABASE_URL');
   if (!service || !apikey || base !== 'https://wvvtyaxsedpqiscogrwk.supabase.co') return unavailable(503);
   try {
-    const response = await fetch(base + '/rest/v1/rpc/village_translation_usage', {
+    const response = await fetch(base + '/rest/v1/rpc/village_usage_report', {
       method: 'POST',
       headers: { apikey, 'Content-Type': 'application/json', 'x-village-service': service },
       body: JSON.stringify({ p_since_ms: Number(since) }),
@@ -29,10 +29,14 @@ export async function usage(request: Request) {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return unavailable(503);
-    const { as_of_ms, since_last, today_kst, used_24h, limit_24h, remaining } = await response.json();
+    const { as_of_ms, since_last, today_kst, used_24h, limit_24h, remaining, nana } = await response.json();
     if (![as_of_ms, today_kst, used_24h, limit_24h, remaining].every(Number.isSafeInteger) ||
         (since_last !== null && !Number.isSafeInteger(since_last))) return unavailable(503);
-    return Response.json({ as_of_ms, since_last, today_kst, used_24h, limit_24h, remaining }, { headers });
+    const fields = ['since_count', 'since_micro', 'today_count', 'today_micro', 'month_count', 'month_micro', 'budget_micro'];
+    const valid = fields.every(k => (Number.isSafeInteger(nana?.[k]) && nana[k] >= 0) ||
+      (k.startsWith('since_') && since_last === null && nana?.[k] === null));
+    const summary = valid ? Object.fromEntries(fields.map(k => [k, nana[k]])) : null;
+    return Response.json({ as_of_ms, since_last, today_kst, used_24h, limit_24h, remaining, nana: summary }, { headers });
   } catch {
     return unavailable(503);
   }

@@ -171,8 +171,8 @@ export function diaryImage(id: string, name: string, fallback: number) {
 
 export function storeDownloadErrorMessage(error: unknown, korean = true) {
   const code = error instanceof Error ? error.message : '';
-  if (code === 'subscription_required') return translateUiText("Pro 구독 정보를 확인하지 못했어요. 구매 복원 후 다시 시도해주세요.");
-  if (code === 'subscription_verification_unavailable') return translateUiText("구독 확인 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.");
+  if (code === 'subscription_required') return translateUiText("구매 정보를 확인하지 못했어요. 구매 복원 후 다시 시도해주세요.");
+  if (code === 'subscription_verification_unavailable') return translateUiText("구매 확인 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.");
   if (code === 'unauthorized' || code === 'auth_unavailable') return translateUiText("로그인 정보를 확인하지 못했어요. 앱을 다시 열고 시도해주세요.");
   return translateUiText("이미지를 불러오지 못했어요. 네트워크 연결을 확인하고 다시 시도해주세요.");
 }

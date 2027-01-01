@@ -2,19 +2,19 @@
 
 구매·복원은 RevenueCat SDK 익명 ID를 사용한다. 기존 Supabase 기반 identified ID가 캐시에 있으면 첫 초기화에서 SDK logOut으로 익명 ID로 전환한다. 유료 고객이 없는 시점의 전환이며, 기존 테스트 지급 권한을 이전하지 않는다. 실제 과거 구매가 있다면 사용자가 구매 복원 버튼을 눌러야 한다. 매 실행마다 익명 ID를 재생성하지 않는다.
 
-다운로드 요청에는 StoreKit currentEntitlements에서 기기 검증이 끝난 JWS만 포함한다. 서버는 Apple 공식 SignedDataVerifier와 고정 Apple Root CA G3로 서명·인증서·앱·환경을 검증한다. 유효 상품(monthly/yearly/lifetime), 만료·revocation·upgrade 여부를 확인하고 App Store Server API getTransactionInfo로 최신 거래를 조회하여 다시 검증한 뒤 저장소 서명 URL을 발급한다. 클라이언트의 Pro 플래그나 RevenueCat ID는 신뢰하지 않는다. JWS는 로그에 기록하지 않는다. 서명 구매 정보는 bearer proof이므로 유출되면 만료/취소 전까지 재사용될 수 있다.
+다운로드 요청에는 StoreKit currentEntitlements에서 기기 검증이 끝난 JWS만 포함한다. 서버는 Apple 공식 SignedDataVerifier와 고정 Apple Root CA G3로 서명·인증서·앱·환경을 검증한다. 요청한 자산에 대응하는 개별 비소모성 상품만 허용한다. 운영과 Sandbox 모두 구독, 평생권, 테스트용 Pro 권한으로는 상품을 열 수 없다. 환불 및 권한 회수 여부를 확인하고 App Store Server API getTransactionInfo로 최신 거래를 조회하여 다시 검증한 뒤 저장소 서명 URL을 발급한다. 클라이언트의 Pro 플래그나 RevenueCat ID는 신뢰하지 않는다. JWS는 로그에 기록하지 않는다. 서명 구매 정보는 bearer proof이므로 유출되면 만료/취소 전까지 재사용될 수 있다.
 
 ## 서버 설정과 배포
 
 서버 전용 secret: APPLE_IAP_PRIVATE_KEY (In-App Purchase .p8), APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID. App Store Connect에서 발급한 IAP 키를 사용하며 앱의 EXPO_PUBLIC 환경변수에 넣지 않는다. bundle ID com.yonghee.pokit, Apple app ID 6762331629는 코드로 고정했다.
 
-일반 함수 진입점은 Production, 이름이 `-sandbox`로 끝나는 별도 함수 진입점은 Sandbox 검증을 명시적으로 주입한다. 요청 본문이나 공유 secret의 환경 값으로 이 정책을 바꿀 수 없다. 운영은 Production을 먼저 검증하고, Apple 인증서·서명·앱 ID 검증을 통과한 환경 불일치에만 Sandbox 검증을 재시도해 App Review 구매를 지원한다. Sandbox에서도 서명과 최신 거래를 검증한다. Xcode/Test Store 증명은 허용하지 않는다. 비밀키 미설정·Apple 장애는 503으로 거부한다. 네 함수(calendar-store, calendar-theme, calendar-artwork-download, character-pack)를 앱 업데이트와 맞춰 배포해야 한다. 기존 앱의 JWT-only 유료 요청은 새 서버에서 거부된다. 무료 콘텐츠는 계정 없이 다운로드 가능하다. Storage 버킷을 public으로 변경하지 않는다.
+일반 함수 진입점은 Production, 이름이 `-sandbox`로 끝나는 별도 함수 진입점은 Sandbox 검증을 명시적으로 주입한다. 요청 본문이나 공유 secret의 환경 값으로 이 정책을 바꿀 수 없다. 운영은 Production을 먼저 검증하고, Apple 인증서·서명·앱 ID 검증을 통과한 환경 불일치에만 Sandbox 검증을 재시도해 App Review 구매를 지원한다. Sandbox에서도 서명과 최신 거래를 검증한다. Xcode/Test Store 증명은 허용하지 않는다. 비밀키 미설정·Apple 장애는 503으로 거부한다. 다섯 함수(store-download, calendar-store, calendar-theme, calendar-artwork-download, character-pack)를 앱 업데이트와 맞춰 배포해야 한다. 기존 앱의 JWT-only 유료 요청은 새 서버에서 거부된다. 무료 콘텐츠는 계정 없이 다운로드 가능하다. Storage 버킷을 public으로 변경하지 않는다.
 
 네이티브 로컬 Expo 모듈을 추가했으므로 pod install 및 새 iOS 빌드가 필요하다. OTA만 배포하면 안 된다. Android 유료 다운로드 증명은 이번 iOS 구현 범위에 포함되지 않으며 Apple 증명이 없어 거부된다. 기존 AI 기능의 별도 Supabase 인증은 구독과 무관하게 유지한다.
 
 ## 출시 전 실기기 검증
 
-별도 Sandbox 함수에 연결한 TestFlight 빌드 설치 → Sandbox 구매 → Pro 및 유료 파일 확인 → 같은 App Store 테스트 계정의 두 번째 기기에서 복원 → 양쪽 Pro 및 다운로드 확인. 만료·환불 후 신규 다운로드 거부도 확인한다. 로컬 mock 테스트는 Apple 실서버 구매 테스트를 대체하지 않는다.
+Sandbox 함수에 연결한 TestFlight 빌드에서 개별 구매 후 해당 상품만 다운로드되는지 확인한다. 다운로드 횟수에 제한은 없다. 파일 삭제 후 재다운로드, 다른 기기에서 같은 Apple 계정으로 복원, 환불 후 재다운로드 거부를 확인한다. 로컬 mock 테스트는 Apple 실서버 구매 테스트를 대체하지 않는다.
 
 ## 2026-11-21 확인 상태
 

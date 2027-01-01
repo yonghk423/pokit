@@ -1,7 +1,8 @@
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { BASIC_STORE_THUMBNAILS } from '../lib/basicStoreThumbnails';
 import { applyTheme } from './diaryTheme';
 import { defaultDiaryItemIds, legacyDiaryStyleKeys } from './defaultDiaryItems';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 import { TRASH_ASSETS, type TrashBinStyle } from '@shared/ui/icon-symbol/TrashIcon';
@@ -20,12 +21,12 @@ export const isProTrashBinStyle = (style: TrashBinStyle) => style !== 'mesh' && 
 
 export function useHeroTrashBinStyle() {
   const style = useSyncExternalStore(subscribe, read, read);
-  const isPro = useSubscriptionStore(selectCanTestProStoreItems);
+  const isPro = useSubscriptionStore(state => ownsItem(state, 'trash-' + style));
   return !isPro && isProTrashBinStyle(style) ? defaultDiaryItemIds.trash : style;
 }
 
 export function applyHeroTrashBinStyle(style: TrashBinStyle) {
-  if (isProTrashBinStyle(style) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+  if (isProTrashBinStyle(style) && !ownsItem(useSubscriptionStore.getState(), 'trash-' + style)) return;
   localStorageClient.setJson(KEY, style);
   applyTheme(null, 'trash');
   listeners.forEach(listener => listener());

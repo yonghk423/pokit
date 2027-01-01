@@ -1,4 +1,5 @@
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
+import { useSubscriptionStore } from '@features/subscriptions';
 import type { ComponentProps } from 'react';
 import { ThemedText } from '@shared/ui/themed-text';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
@@ -15,7 +16,7 @@ import { useTranslation } from '@shared/lib/i18n';
 import { formatHeroPolaroidDate, HeroPolaroidExport, type HeroPolaroidContent } from './HeroPolaroidExport';
 
 export function HeroImageActions(props: ComponentProps<typeof AllowedHeroImageActions>) {
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, 'protagonist-7'));
   if (!pro && props.uri?.includes('/character-packs/protagonist-7/')) {
     return <Pressable testID="premium-image-actions-locked" accessibilityRole="button" onPress={props.onEditorClose}><ThemedText>Pro</ThemedText></Pressable>;
   }
@@ -38,7 +39,7 @@ function AllowedHeroImageActions({ disableApply = false, initialDraft, imageSize
     return () => clearTimeout(timer);
   }, [saved]);
   const run = async (action: 'save' | 'share' | 'download', draft?: PolaroidDraft) => {
-    if ((action === 'save' && disableApply) || lock.current || (uri?.includes('/character-packs/protagonist-7/') && !selectCanTestProStoreItems(useSubscriptionStore.getState()))) return;
+    if ((action === 'save' && disableApply) || lock.current || (uri?.includes('/character-packs/protagonist-7/') && !ownsItem(useSubscriptionStore.getState(), 'protagonist-7'))) return;
     tapHaptic();
     lock.current = true; setBusy(true);
     if (action !== 'share') setSaved(false);

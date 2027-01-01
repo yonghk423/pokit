@@ -26,9 +26,9 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
   before?: ReactNode; after?: ReactNode;
   accessFilter?: StoreAccessFilter; itemWidth?: number; category: ThemeSlot; ko: boolean; ink: string;
   choose: (id: string, pro: boolean, apply: () => void) => Promise<void>;
-  status: (id: string) => string;
+  status: (id: string) => string | undefined;
 }) {
-  const { locale } = useTranslation();
+  const { locale, t } = useTranslation();
   const active = useDiaryTheme(category);
   const free = translateUiText('무료');
   const clearSelection = () => resetDiaryItem(category);
@@ -38,10 +38,10 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
   const renderHanddrawn = (item: (typeof handdrawnItems)[number]) => {
     const selected = active?.id === item.id;
     const title = handdrawnDiaryTitle(item, locale);
-    return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected }}
+    return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={item.pro ? title + ', ' + (status(item.id) ?? t('item.paid')) : title} accessibilityState={{ selected }}
       onPress={() => selected ? clearSelection() : void choose(item.id, item.pro, () => applyTheme(item, category))}
       style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6 }}>
-      <StoreProductContent title={title} access={item.pro ? 'Pro' : free} status={status(item.id)} applied={selected} ink={ink}>
+      <StoreProductContent itemId={item.id} title={title} access={item.pro ? 'paid' : free} status={status(item.id)} applied={selected} ink={ink}>
         {item.filledPreview !== undefined
           ? <TrashPreview empty={item.preview} filled={item.filledPreview} />
           : <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />}
@@ -73,8 +73,8 @@ export function DiaryThemeGallery({ before, after, category, ink, choose, status
       const label = item.id.startsWith('decor-')
         ? title + ' ' + (locale === 'en' ? category === 'camera' ? 'Camera' : category === 'trash' ? 'Bin' : categoryNames[category][1] : translateUiText(categoryNames[category][0]))
         : title;
-      return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected }} onPress={() => selected ? clearSelection() : void choose(item.id, true, () => applyTheme(item, category))} style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6, marginBottom: 16 }}>
-        <StoreProductContent title={label} access="Pro" status={status(item.id)} applied={selected} ink={ink}>
+      return <Pressable key={item.id} testID={'diary-item-' + item.id} accessibilityRole="button" accessibilityLabel={label + ', ' + (status(item.id) ?? t('item.paid'))} accessibilityState={{ selected }} onPress={() => selected ? clearSelection() : void choose(item.id, true, () => applyTheme(item, category))} style={{ width: itemWidth ?? '33.33%', alignItems: 'center', padding: 6, marginBottom: 16 }}>
+        <StoreProductContent itemId={item.id} title={label} access="paid" status={status(item.id)} applied={selected} ink={ink}>
         {item.category === 'trash'
           ? <TrashPreview empty={item.preview} filled={item.filledPreview} />
           : <StoreItemThumbnail source={item.preview} size={diaryItemSize[category]} />}

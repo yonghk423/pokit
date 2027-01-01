@@ -1,15 +1,17 @@
 import Purchases, { type CustomerInfo, PURCHASES_ERROR_CODE } from 'react-native-purchases';
 import { create } from 'zustand';
-import { FEATURE_FLAGS } from '@shared/config/featureFlags';
 
 import { configurePurchases, isPurchasesConfigured, onPurchasesCustomerReady } from '../lib/configurePurchases';
 import { getActiveProEntitlement, isProEntitlementActive } from '../lib/entitlement';
 import { purchaseErrorCode, reportSubscriptionIssue } from '../lib/subscriptionDiagnostics';
+import { currentItemProducts } from '../lib/storeKitItems';
 
 type SubscriptionState = {
   isConfigured: boolean;
   isHydrated: boolean;
   customerInfo: CustomerInfo | null;
+  itemProducts: ReadonlySet<string> | null;
+  refreshItemProducts: () => Promise<void>;
   lastError: string | null;
   /** SDK configure + 최초 CustomerInfo 로드 */
   hydrate: () => Promise<void>;
@@ -20,6 +22,7 @@ type SubscriptionState = {
 let customerInfoListenerAttached = false;
 let pendingRefresh: Promise<CustomerInfo | null> | undefined;
 let customerRevision = 0;
+let itemRevision = 0;
 const retryDelays = [1000, 3000];
 
 function canRetryLookup(error: unknown) {
@@ -61,7 +64,18 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   isConfigured: false,
   isHydrated: false,
   customerInfo: null,
+  itemProducts: null,
   lastError: null,
+
+  refreshItemProducts: async () => {
+    const revision = ++itemRevision;
+    try {
+      const itemProducts = await currentItemProducts();
+      if (revision === itemRevision && itemProducts) set({ itemProducts });
+    } catch (error) {
+      reportSubscriptionIssue('StoreKitItems', error);
+    }
+  },
 
   applyCustomerInfo: (info) => {
     customerRevision++;
@@ -73,7 +87,10 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
       return Promise.resolve(null);
     }
     if (!pendingRefresh) {
-      pendingRefresh = readCustomerInfo(get, lastError => set({ lastError }))
+      pendingRefresh = Promise.all([
+        readCustomerInfo(get, lastError => set({ lastError })),
+        get().refreshItemProducts(),
+      ]).then(([info]) => info)
         .then(info => {
           if (info) onPurchasesCustomerReady();
           return info;
@@ -90,12 +107,14 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
 
       if (!ok) {
         set({ customerInfo: null });
+        await get().refreshItemProducts();
         return;
       }
 
       if (!customerInfoListenerAttached) {
         Purchases.addCustomerInfoUpdateListener((info) => {
           get().applyCustomerInfo(info);
+          void get().refreshItemProducts();
         });
         customerInfoListenerAttached = true;
       }
@@ -116,12 +135,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
 }));
 
 export function selectIsPro(state: SubscriptionState): boolean {
-  if (!FEATURE_FLAGS.proSubscriptions) return true;
   return isProEntitlementActive(state.customerInfo);
-}
-
-export function selectCanTestProStoreItems(state: SubscriptionState): boolean {
-  return selectIsPro(state);
 }
 
 export function selectProExpirationDate(state: SubscriptionState): string | null {

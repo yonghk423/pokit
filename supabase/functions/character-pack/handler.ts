@@ -1,3 +1,4 @@
+import { downloadItem, itemProduct } from '../_shared/itemProduct.ts';
 import { checkApplePurchaseAccess } from '../_shared/applePurchaseAccess.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Content-Type': 'application/json' };
@@ -12,7 +13,7 @@ return async (request: Request) => {
     const { action } = body;
     if (action !== 'preview' && action !== 'download') return json({ error: 'invalid_action' }, 400);
     if (action === 'download') {
-      const access = await checkAccess(body.signedTransactions);
+      const access = await checkAccess(body.signedTransactions, itemProduct(downloadItem('character-pack', body)));
       if (access) return json({ error: access.error }, access.status);
     }
     const storage = admin.storage.from('character-illustrations');

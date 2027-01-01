@@ -16,6 +16,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       ...(config.plugins ?? []),
+      ['react-native-google-mobile-ads', {
+        iosAppId: process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID || 'ca-app-pub-2494510825406699~3618636484',
+        androidAppId: 'ca-app-pub-3940256099942544~3347511713',
+        delayAppMeasurementInit: true,
+      }],
       ['expo-notifications', { icon: config.icon, color: '#000000', defaultChannel: 'default' }],
       ['@react-native-google-signin/google-signin', { iosUrlScheme: iosClientId.split('.').reverse().join('.') }],
     ],

@@ -10,11 +10,9 @@ import Svg, { Path } from 'react-native-svg';
 import { ThemedText } from '@shared/ui/themed-text';
 import { useTranslation } from '@shared/lib/i18n';
 import { useAppFontSizeScale, useEffectiveAppFontId } from '@shared/lib/ui-font';
-import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { getPostItInkColorPreset } from '@shared/lib/storage/postItInkColorStorage';
 import { HanddrawnControl } from '@shared/ui/icon-symbol/handdrawnControls';
 import { DiaryNoteColorPalette } from './DiaryNoteColorPalette';
-import { usePremiumPackPaywall } from './usePremiumPackPaywall';
 import { HeroInlineNote, type HeroInlineNoteHandle } from './HeroInlineNote';
 import { noteSources, rememberIllustration } from '../model/noteIllustrations';
 import { NoteIllustrationPicker } from './NoteIllustrationPicker';
@@ -45,18 +43,12 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   design: string; height: number; bottomInset?: number; keyboardVisible?: boolean; onFocus: () => void; active?: boolean;
 }) {
   const { locale, t } = useTranslation();
-  const paywall = usePremiumPackPaywall();
   const [picker, setPicker] = useState<ColorField | null>(null);
   const [iconsOpen, setIconsOpen] = useState(false);
   const richInput = useRef<HeroInlineNoteHandle>(null);
   const colorLabel = locale === 'ko' ? '글자 색' : t('dayPlan.routineInkColorLabel');
   const backgroundLabel = translateUiText('배경색');
   const insertIcon = async (id: string) => {
-    if (!selectIsPro(useSubscriptionStore.getState())) {
-      Keyboard.dismiss();
-      await paywall.present();
-      if (!selectIsPro(useSubscriptionStore.getState())) return;
-    }
     const target = mode === 'todo' ? todoInputs.current[activeTodoId ?? ''] : richInput.current;
     target?.insertIllustration(id);
   };
@@ -157,11 +149,6 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
   const updateColor = async (color?: string) => {
     if (!picker) return;
     setPicker(null);
-    if (!selectIsPro(useSubscriptionStore.getState())) {
-      Keyboard.dismiss();
-      await paywall.present();
-      if (!selectIsPro(useSubscriptionStore.getState())) return;
-    }
     if (todoId === draftTodoId) {
       // A color alone should never create a blank task.
       setDraftTodo(current => current.id === todoId ? { ...current, [picker]: color } : current);
@@ -353,7 +340,7 @@ export function HeroCalendarNote({ design, height, bottomInset = 0, keyboardVisi
         <Pressable testID="note-dismiss-keyboard" accessibilityRole="button" accessibilityLabel={t('notes.hideKeyboard')} onPress={() => { todoInputs.current[activeTodoId ?? '']?.blur(); richInput.current?.blur(); setPicker(null); setIconsOpen(false); Keyboard.dismiss(); }} style={{ position: 'absolute', right: 0, width: 48, height: 44, justifyContent: 'center', alignItems: 'center' }}><HanddrawnControl name="keyboard.chevron.compact.down" size={26} color={theme.ink} /></Pressable>
       </View>
     </View>}
-    {paywall.modal}
+
   </View>;
 }
 

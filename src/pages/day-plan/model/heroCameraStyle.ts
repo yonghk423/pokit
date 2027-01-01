@@ -1,6 +1,7 @@
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { applyTheme } from './diaryTheme';
 import { defaultDiaryItemIds, legacyDiaryStyleKeys } from './defaultDiaryItems';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { useSyncExternalStore } from 'react';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
@@ -35,12 +36,12 @@ export const isProCameraStyle = (style: HeroCameraStyle) =>
 
 export function useHeroCameraStyle() {
   const style = useSyncExternalStore(subscribe, read, read);
-  const isPro = useSubscriptionStore(selectCanTestProStoreItems);
+  const isPro = useSubscriptionStore(state => ownsItem(state, 'camera-' + style));
   return !isPro && isProCameraStyle(style) ? defaultDiaryItemIds.camera : style;
 }
 
 export function applyHeroCameraStyle(style: HeroCameraStyle) {
-  if (isProCameraStyle(style) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+  if (isProCameraStyle(style) && !ownsItem(useSubscriptionStore.getState(), 'camera-' + style)) return;
   localStorageClient.setJson(KEY, style);
   applyTheme(null, 'camera');
   listeners.forEach(listener => listener());

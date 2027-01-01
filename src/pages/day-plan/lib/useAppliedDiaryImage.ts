@@ -1,4 +1,5 @@
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { useEffect, useState } from 'react';
 import { diaryImages, installDiaryItem } from './calendarStoreDownload';
 
@@ -6,7 +7,7 @@ const paidLegacy = /^(clip-(pink|peach|yellow|mint|sky|lavender|vivid-pink|orang
 
 /** Verify/recover paid originals before rendering; bundled previews are store-only. */
 export function useAppliedDiaryImage(id: string, role: string, freeFallback: number) {
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, id));
   const paid = paidLegacy.test(id);
   const [verified, setVerified] = useState<{ id: string; role: string; uri: string }>();
   const [attempt, setAttempt] = useState(0);

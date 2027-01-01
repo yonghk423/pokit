@@ -1,3 +1,4 @@
+import { downloadItem, itemProduct } from '../_shared/itemProduct.ts';
 import { checkApplePurchaseAccess } from '../_shared/applePurchaseAccess.ts';
 import { SEASON_COLLECTION_FILES } from './seasonCollectionFiles.ts';
 import { SEASON_WINTER_FILES } from './seasonWinterFiles.ts';
@@ -32,9 +33,9 @@ return async (request: Request) => {
     const cafe = themeId === 'daylight-cafe' || themeId === 'daylight-cafe-winter';
     const knownProTheme = cafe || typeof themeId === 'string' && [SEASON_COLLECTION_FILES, SEASON_WINTER_FILES, TEXTURED_WATERCOLOR_FILES, EVERYDAY_CINEMA_FILES, WARM_SEPIA_OPEN_PANEL_FILES, CITYPOP_RETRO_FILES].some(files => Object.hasOwn(files, themeId));
     if (!allowed.includes(themeId) && !knownProTheme) return new Response(JSON.stringify({ error: 'invalid_theme' }), { status: 400, headers });
-    // City Animation stays free. Check every paid pack before signing any file URL.
-    if (knownProTheme) {
-      const access = await checkAccess(body.signedTransactions);
+    // All five character collections are free.
+    if (cafe || Object.hasOwn(SEASON_COLLECTION_FILES, themeId) || Object.hasOwn(SEASON_WINTER_FILES, themeId)) {
+      const access = await checkAccess(body.signedTransactions, itemProduct(downloadItem('calendar-theme', body)));
       if (access) return new Response(JSON.stringify({ error: access.error }), { status: access.status, headers });
     }
 

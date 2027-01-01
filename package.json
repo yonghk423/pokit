@@ -1,7 +1,7 @@
 {
   "name": "pokit",
   "main": "expo-router/entry",
-  "version": "2.6.7",
+  "version": "2.7.1",
   "scripts": {
     "start": "expo start",
     "postinstall": "node ./scripts/patch-debugger-locale.js && node ./scripts/patch-webview-statusbar.js && node ./scripts/patch-tab-bar-cream.js && node ./scripts/patch-expo-image-webp-encode.js && node ./scripts/patch-expo-ios-defaults.cjs",
@@ -13,6 +13,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --ci",
+    "test:storekit": "node scripts/daylight-storekit.mjs && xcodebuild -workspace ios/Pokit.xcworkspace -scheme Daylight-StoreKit -destination 'platform=iOS Simulator,name=Daylight StoreKit' -parallel-testing-enabled NO -collect-test-diagnostics never -jobs 5 COMPILER_INDEX_STORE_ENABLE=NO test",
     "test:coverage": "jest --ci --coverage",
     "test:watch": "jest --watchAll",
     "ci": "npm run lint && npm run typecheck && npm run test",
@@ -71,6 +72,7 @@
     "react-i18next": "^17.0.15",
     "react-native": "0.86.3",
     "react-native-gesture-handler": "~2.32.0",
+    "react-native-google-mobile-ads": "^17.6.1",
     "react-native-purchases": "^10.7.0",
     "react-native-purchases-ui": "^10.7.0",
     "react-native-reanimated": "4.5.1",

@@ -10,6 +10,10 @@ jest.mock('./HeroSceneImage', () => ({ ComicSceneImage: 'ComicSceneImage' }));
 jest.mock('./HeroPolaroidProcessor', () => ({ HeroPolaroidProcessor: 'PolaroidProcessor' }));
 const mockState = { isHydrated: true, pro: false, hydrate: jest.fn(async () => {}), refreshCustomerInfo: jest.fn(async () => null) };
 jest.mock('@features/subscriptions/lib/entitlement', () => ({ isProEntitlementActive: () => mockState.pro }));
+const mockUnlockFilm = jest.fn(async (_id: string) => mockState.pro);
+jest.mock('@features/subscriptions/lib/itemPurchase', () => ({
+  ownsItem: () => mockState.pro, unlockItem: (id: string) => mockUnlockFilm(id),
+}));
 jest.mock('../../settings/ui/ProPreviewPage', () => ({ ProPreviewPage: 'AppProScreen' }));
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ useSubscriptionStore: Object.assign((select: (s: unknown) => unknown) => select(mockState), { getState: () => mockState }), selectIsPro: (s: { pro: boolean }) => s.pro }));
 jest.mock('./HeroCardAppearanceControls', () => ({ HeroCardAppearanceControls: 'AppearanceControls' }));
@@ -27,9 +31,7 @@ it.each(['save', 'share'])('blocks premium %s when the paywall is cancelled', as
   await act(async () => { tree = create(<HeroPolaroidEditor initial={{ title: 'hello', date: '2026. 11. 06', film: 'faded' }} busy={false} onClose={jest.fn()} onExport={onExport} />); });
   try {
     await act(async () => tree.root.findAllByProps({ testID: `polaroid-editor-${action}` })[0].props.onPress());
-    expect(tree.root.findAllByType('AppProScreen' as never)).toHaveLength(1);
-    await act(async () => tree.root.findByType('AppProScreen' as never).props.onClose());
-    expect(tree.root.findAllByType('AppProScreen' as never)).toHaveLength(0);
+    expect(mockUnlockFilm).toHaveBeenCalledWith('film-faded');
     expect(onExport).not.toHaveBeenCalled();
   } finally { act(() => tree.unmount()); }
 });
@@ -76,14 +78,14 @@ it.each(['save', 'share'] as const)('hides writing independently of the date and
   } finally { act(() => tree.unmount()); }
 });
 
-it('resumes premium export only after the app subscription screen activates Pro', async () => {
+it('resumes premium export only after the selected film is purchased', async () => {
+  mockUnlockFilm.mockResolvedValueOnce(true);
   const onExport = jest.fn(async () => {});
   let tree!: ReactTestRenderer;
   await act(async () => { tree = create(<HeroPolaroidEditor initial={{ title: 'hello', date: '', film: 'faded' }} busy={false} onClose={jest.fn()} onExport={onExport} />); });
   try {
     await act(async () => tree.root.findAllByProps({ testID: 'polaroid-editor-save' })[0].props.onPress());
-    expect(onExport).not.toHaveBeenCalled();
-    await act(async () => { mockState.pro = true; tree.root.findByType('AppProScreen' as never).props.onActivated('purchased'); });
+    expect(mockUnlockFilm).toHaveBeenCalledWith('film-faded');
     expect(onExport).toHaveBeenCalledTimes(1);
   } finally { act(() => tree.unmount()); }
 });
@@ -274,8 +276,8 @@ it.each(['warm', 'monochrome', 'cream'] as const)('exports free %s film for save
     expect(mockState.refreshCustomerInfo).not.toHaveBeenCalled();
     expect(tree.root.findAllByType('AppProScreen' as never)).toHaveLength(0);
     act(() => tree.root.findByProps({ testID: 'polaroid-tool-film' }).props.onPress());
-    expect(tree.root.findByProps({ testID: `polaroid-select-${film}` }).props.accessibilityLabel).not.toContain('Pro');
-    expect(tree.root.findByProps({ testID: 'polaroid-select-faded' }).props.accessibilityLabel).toContain('Pro');
+    expect(tree.root.findByProps({ testID: `polaroid-select-${film}` }).props.accessibilityLabel).not.toContain('유료');
+    expect(tree.root.findByProps({ testID: 'polaroid-select-faded' }).props.accessibilityLabel).toContain('유료');
   } finally { act(() => tree.unmount()); }
 });
 
@@ -308,7 +310,7 @@ it.each(POLAROID_FILMS.flatMap(({value: film}) => [false, true].flatMap(pro => [
       await act(async () => tree.root.findAllByProps({ testID: 'polaroid-editor-' + action })[0].props.onPress());
       if (!pro && isProPolaroidFilm(film)) {
         expect(onExport).not.toHaveBeenCalled();
-        expect(tree.root.findAllByType('AppProScreen' as never)).toHaveLength(1);
+        expect(mockUnlockFilm).toHaveBeenCalledWith('film-' + film);
       } else {
         expect(onExport).toHaveBeenCalledWith(action, expect.objectContaining({film}));
       }

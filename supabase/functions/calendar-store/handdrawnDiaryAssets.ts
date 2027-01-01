@@ -85,6 +85,7 @@ export const handdrawnDiaryAssets: ReadonlyMap<string, { pro: boolean; roles: re
   ["handdrawn-photowall-none", { pro: false, roles: ["image"] }],
   ["handdrawn-photowall-aligned", { pro: false, roles: ["image"] }],
   ["handdrawn-photowall-black", { pro: false, roles: ["image"] }],
+  ["handdrawn-background-default", { pro: false, roles: ["image"] }],
   ["handdrawn-classic-frame", { pro: false, roles: ["image", "tl", "tr", "bl", "br", "top", "bottom", "left", "right"] }],
   ["handdrawn-print-border-cat", { pro: true, roles: ["image", "tl", "tr", "bl", "br", "top", "bottom", "left", "right"] }],
   ["handdrawn-print-border-shell", { pro: true, roles: ["image", "tl", "tr", "bl", "br", "top", "bottom", "left", "right"] }],

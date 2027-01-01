@@ -82,9 +82,12 @@ it('retains progress across subscriber remounts and deduplicates the same pack',
   unsubscribeNew();
 });
 
-it('downloads all ten poster themes for free with unique date marks', async () => {
+it('downloads all ten poster themes as a free pack with unique date marks', async () => {
   const posters = calendarPackThemes('poster-collection');
   expect(isProCalendarPack('poster-collection')).toBe(false);
+  for (const pack of ['city', 'everyday', 'warm-sepia', 'citypop-retro', 'textured-watercolor'] as const) {
+    expect(isProCalendarPack(pack)).toBe(false);
+  }
   expect(isProCalendarPack('season-winter')).toBe(true);
   expect(posters).toHaveLength(10);
   expect(posters.every(theme => supportsCalendarPlanner(theme.design))).toBe(true);

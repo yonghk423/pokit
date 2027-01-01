@@ -22,6 +22,8 @@
       "env": {
         "EXPO_PUBLIC_VILLAGE_ENABLED": "1",
         "EXPO_PUBLIC_REVENUECAT_ENABLED": "true",
+        "EXPO_PUBLIC_ADMOB_IOS_APP_ID": "ca-app-pub-2494510825406699~3618636484",
+        "EXPO_PUBLIC_ADMOB_SETTINGS_BANNER_IOS": "ca-app-pub-2494510825406699/9086585588",
         "EXPO_PUBLIC_DOWNLOAD_ENVIRONMENT": "Production"
       },
       "autoIncrement": true,

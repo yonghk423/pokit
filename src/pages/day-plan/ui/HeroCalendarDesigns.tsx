@@ -1,3 +1,4 @@
+import { ownsItem, unlockItem } from '@features/subscriptions/lib/itemPurchase';
 import { isCafeCalendar, WINTER_CAFE, WINTER_CAFE_TITLE } from '../model/winterCafe';
 import { CafeCalendarPreview } from './CafeCalendarPreview';
 import { downloadIllustrationCalendarAssets } from '../lib/illustrationCalendarAssets';
@@ -33,8 +34,7 @@ import { getLocalDateKey } from '@entities/day-plan/lib/localDateKey';
 import { applyHeroCalendarDesign, useHeroCalendarDesign, useHeroCalendarCover, saveHeroCalendarCover } from '../model/heroCalendarDesign';
 import { calendarPaperDays, groupCalendarDiaries } from '../lib/heroCalendar';
 import type { ComicDiary } from '../lib/heroDiaryStorage';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
-import { usePremiumPackPaywall } from './usePremiumPackPaywall';
+import { useSubscriptionStore } from '@features/subscriptions';
 
 export const CALENDAR_DESIGNS = [
   { id: 'basic-cream', get name() { return t('calendar.basicCream.name'); }, get description() { return t('calendar.basicCream.description'); } },
@@ -172,8 +172,8 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
   const lock = useRef(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const selected = useHeroCalendarDesign() ?? 'bold';
-  const isPro = useSubscriptionStore(selectCanTestProStoreItems);
-  const paywall = usePremiumPackPaywall();
+  const purchases = useSubscriptionStore(state => state);
+
   const { width: windowWidth } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const previewWidth = Math.max(9, Math.floor(((gridWidth ?? windowWidth - 40) - 24) / 3));
@@ -201,16 +201,17 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
       const previewTop = item.id === 'clipboard' ? -previewLayoutHeight * 41 / 1298 : 0;
       const downloadable = requiresCalendarPaperDownload(item.id);
       const installed = downloadable && !!installedPaper(item.id);
+      const isPro = ownsItem(purchases, item.id);
       const applied = selected === item.id && (!proTheme || (isPro && (isCafeCalendar(item.id) || !!diaryImages(item.id)?.image))) && (!downloadable || installed);
-      const status = downloading === item.id ? translateUiText("다운로드 중") : applied ? translateUiText("적용 중") : proTheme ? (isPro ? 'Pro · 선택하기' : 'Pro') : downloadable ? installed ? translateUiText("무료 · 적용하기") : translateUiText("무료 · 다운로드") : translateUiText("무료");
+      const status = downloading === item.id ? translateUiText("다운로드 중") : applied ? translateUiText("적용 중") : proTheme ? (isPro ? t('item.owned') : t('item.paid')) : downloadable ? installed ? translateUiText("무료 · 적용하기") : translateUiText("무료 · 다운로드") : translateUiText("무료");
       return <Pressable key={item.id} testID={`calendar-store-item-${item.id}`} accessibilityRole="button" accessibilityLabel={`${item.name}, ${status}${'description' in item ? ', ' + item.description : ''}`} accessibilityState={{ selected: selected === item.id, disabled: applied || !!downloading }} disabled={applied || !!downloading} onPress={async () => {
         if (lock.current) return;
         lock.current = true;
         try {
         tapHaptic('select');
         if (proTheme && !isPro) {
-          const result = await paywall.present();
-          if ((result !== 'purchased' && result !== 'restored') || !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+          const result = await unlockItem(item.id);
+          if (!result || !ownsItem(useSubscriptionStore.getState(), item.id)) return;
         }
         if (proTheme) {
           const onDownload = () => setDownloading(item.id);
@@ -229,7 +230,9 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
           setDownloading(null);
         }
       }} style={{ width: previewWidth }}>
-      <StoreProductContent title={item.name} access={proTheme ? 'Pro' : translateUiText("무료")} status={downloading === item.id ? (proTheme ? 'Pro' : translateUiText("무료")) + ' · ' + status : undefined} applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
+      <StoreProductContent itemId={item.id} title={item.name} access={proTheme ? 'paid' : translateUiText("무료")}
+        status={downloading === item.id || (proTheme && isPro) ? status : undefined}
+        applied={applied && downloading !== item.id} appliedMarkID="calendar-store-applied-title-mark">
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ padding: 4, paddingTop: previewTopPadding, height: previewStageHeight }}>
         {isCafeCalendar(item.id) ? <CafeCalendarPreview winter={item.id === WINTER_CAFE} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} /> : isPlainCalendar(item.id) ? <BasicCreamStorePreview design={item.id} width={previewLayoutWidth} height={previewLayoutHeight} month={props.month} today={props.today} />
           : <View style={{ top: previewTop }}><CalendarPaper {...props} design={item.id} miniature layoutWidth={previewLayoutWidth} layoutHeight={paperHeight} /></View>}
@@ -239,7 +242,7 @@ export function HeroCalendarDesigns({ embedded = false, collection = 'all', ...p
     })}</View>
       </View>)}
     </View>
-    {paywall.modal}
+
   </>;
   return embedded ? content : <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>{content}</ScrollView>;
 }

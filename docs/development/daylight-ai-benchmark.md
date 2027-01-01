@@ -5,7 +5,7 @@
 ## 이력서에 쓸 수 있는 문장
 
 - Supabase 번역 캐시 조회에서 공용 잠금 경합을 줄여 로컬 PostgreSQL 8개 동시 연결 기준 p95를 1.350ms에서 1.001ms로 25.9% 단축했다. 총 9만 건을 5회로 나눠 측정했다.
-- 나나 채팅에서 모델이 쓰는 최근 4회 문답만 조회해 10회 대화 기준 RPC 응답 JSON 크기를 61.6~80.5% 줄였다. 4개 언어와 대화 길이, 추천 여부를 조합한 176개 테스트에서 Mini에 보내는 요청이 모두 일치했다.
+- AI 채팅에서 모델이 쓰는 최근 4회 문답만 조회해 10회 대화 기준 RPC 응답 JSON 크기를 61.6~80.5% 줄였다. 4개 언어와 대화 길이, 추천 여부를 조합한 176개 테스트에서 Mini에 보내는 요청이 모두 일치했다.
 - 대화 이력과 독서 취향이 없는 첫 인사에 경량 모델을 적용했다. 4개 언어의 실제 API 32회 비교에서 첫 인사의 토큰 비용 추정치가 62.8% 감소했다. 도서 추천과 대화 맥락이 필요한 요청은 Mini로 처리한다.
 
 ## 측정 범위
@@ -22,7 +22,7 @@
 
 DB 수치는 격리된 로컬 PostgreSQL에서 나온 결과다. 모델 비용은 실제 API의 토큰 사용량에 표준 단가를 적용했다. 월간 비용 효과는 운영 요청 중 첫 인사 비중, 토큰 길이, 적용 단가에 따라 달라진다.
 
-## 1. 나나의 대화 데이터
+## 1. AI 채팅의 대화 데이터
 
 기존 RPC는 한 번에 최대 10회분의 문답과 도서 카드, 시각을 반환했다. 웹 서버는 이 중 최근 4회분의 질문과 답변만 모델에 보냈다. 변경한 RPC는 대화 생성 예약인 `reserve`에서 30일 보관 기한을 적용한 뒤 최근 4회의 질문과 답변만 시간순으로 반환한다. 화면용 `read`에서 10회분의 기록과 책 카드를 불러오고 `finish`에서 새 문답을 저장한다.
 
@@ -80,9 +80,9 @@ node --import tsx ../pokit/scripts/village-dev/benchmark-nana.mjs --answers
 node --import tsx --test tests/village-cafe.mjs
 ```
 
-배포 대상은 앱 저장소의 [번역 마이그레이션](../../supabase/migrations/20261230010000_village_translation_cache.sql)과 `village-gateway` Edge Function, 웹 저장소의 `supabase/village/20261230_nana_context.sql`과 나나 API다. DB 마이그레이션을 먼저 적용한다.
+배포 대상은 앱 저장소의 [번역 마이그레이션](../../supabase/migrations/20261230010000_village_translation_cache.sql)과 `village-gateway` Edge Function, 웹 저장소의 `supabase/village/20261230_nana_context.sql`과 AI 채팅 API다. DB 마이그레이션을 먼저 적용한다.
 
-두 서버는 `event=village_ai`인 JSON 로그를 남긴다. `db_ms`는 Supabase 호출 시간 합계, `provider_ms`는 모델 응답 처리 시간, `total_ms`는 서버 내 처리 시간이다. 나나는 `provider_first_ms`로 첫 모델 토큰을, `first_text_ms`로 사용자가 읽을 첫 출력 시점을 구분한다. 번역은 전체 응답 검증 시점을 `first_text_ms`에 기록한다. 로그에는 대화 내용과 사용자 식별자를 넣지 않는다.
+두 서버는 `event=village_ai`인 JSON 로그를 남긴다. `db_ms`는 Supabase 호출 시간 합계, `provider_ms`는 모델 응답 처리 시간, `total_ms`는 서버 내 처리 시간이다. 채팅 서버는 `provider_first_ms`로 첫 모델 토큰을, `first_text_ms`로 사용자가 읽을 첫 출력 시점을 구분한다. 번역은 전체 응답 검증 시점을 `first_text_ms`에 기록한다. 로그에는 대화 내용과 사용자 식별자를 넣지 않는다.
 
 - 번역 캐시 적중률은 `hit / (hit + miss)`로 계산한다. 예약 대기, 한도 초과, 접근 거부는 별도 집계한다.
 - 모델 호출 실패율은 모델별로 `outcome=error`인 건수를 모델 호출 건수로 나눠 계산한다. 취소 건수와 사용량 누락 건수도 함께 기록한다.

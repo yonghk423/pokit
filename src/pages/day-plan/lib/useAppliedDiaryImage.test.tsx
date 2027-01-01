@@ -2,12 +2,12 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import { useAppliedDiaryImage } from './useAppliedDiaryImage';
 import { diaryImages, installDiaryItem } from './calendarStoreDownload';
-let mockPro = true;
+let mockOwnsClip = true;
 jest.mock('@features/subscriptions', () => ({
-  useSubscriptionStore: (select: () => boolean) => select(),
-  selectCanTestProStoreItems: () => mockPro,
+  useSubscriptionStore: (select: (state: object) => boolean) =>
+    select({ itemProducts: new Set(mockOwnsClip ? ['daylight.item.clip_pink'] : []) }),
 }));
-beforeEach(() => { mockPro = true; });
+beforeEach(() => { mockOwnsClip = true; });
 jest.mock('./calendarStoreDownload', () => ({ diaryImages: jest.fn(), installDiaryItem: jest.fn() }));
 
 let observed: ReturnType<typeof useAppliedDiaryImage>;
@@ -49,21 +49,21 @@ it('keeps bundled full-resolution free artwork available without a download', ()
   act(() => { tree.unmount(); });
 });
 
-it('withdraws cached artwork on expiry, including an in-flight recovery', async () => {
+it('withdraws cached artwork on refund, including an in-flight recovery', async () => {
   let finish!: () => void;
   jest.mocked(installDiaryItem).mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
   jest.mocked(diaryImages).mockReturnValue({ image: 'file:///original.webp' });
   let tree!: ReturnType<typeof create>;
   act(() => { tree = create(<Probe />); });
-  mockPro = false;
+  mockOwnsClip = false;
   act(() => tree.update(<Probe />));
   await act(async () => { finish(); });
   expect(observed).toBeUndefined();
-  mockPro = true;
+  mockOwnsClip = true;
   jest.mocked(installDiaryItem).mockResolvedValue(undefined);
   await act(async () => { tree.update(<Probe />); });
   expect(observed).toEqual({ uri: 'file:///original.webp' });
-  mockPro = false;
+  mockOwnsClip = false;
   act(() => tree.update(<Probe />));
   expect(observed).toBeUndefined();
   act(() => tree.unmount());

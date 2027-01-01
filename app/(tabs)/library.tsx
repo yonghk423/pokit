@@ -2,13 +2,11 @@ import { useNativeCallback } from '@shared/lib/hooks/useNativeCallback';
 import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
 import { VILLAGE_ENABLED, POKIT_STORY_URL } from '@pages/pokit-story/config/pokitStoryUrl';
 import { publicBook, villageTransfer } from '@pages/pokit-story/config/village';
-import { LibraryReadingSummary, ProLabel, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
+import { LibraryReadingSummary, ReadingIcon } from '@pages/day-plan/ui/LibraryReadingSummary';
 import { LibraryReadingLog } from '@pages/day-plan/ui/LibraryReadingLog';
 import { LibraryReviewPaper, ReviewPaperButton } from '@pages/day-plan/ui/LibraryReviewPaper';
-import { usePremiumPackPaywall } from '@pages/day-plan/ui/usePremiumPackPaywall';
 import { changeBookOptions, currentBookPage, datedBookUpdate, importRoutineLibrary } from '@entities/day-plan/lib/libraryReadingLog';
 import { loadGoalDetailCategoryConfig } from '@shared/lib/storage/goalDetailSettingsStorage';
-import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { SnsIcon } from '@features/library-share/SnsIcon';
 import { LibraryShareSheet } from '@features/library-share/LibraryShareSheet';
 import { AppAlert } from '@shared/lib/app-alert';
@@ -248,8 +246,6 @@ export default function Library() {
     localStorageClient.setJson(key, next);
     setBooks(next);
   }, []);
-  const isPro = useSubscriptionStore(selectIsPro);
-  const paywall = usePremiumPackPaywall();
   const [addedBookId, setAddedBookId] = useState<string | null>(null);
   const [logBookId, setLogBookId] = useState<string | null>(null);
   const openAfterPick = useRef(false);
@@ -379,25 +375,11 @@ export default function Library() {
     }
   }, [save]);
   useEffect(() => {
-    if (isPro) importPreviousReadingRecords(booksRef.current, save);
-  }, [isPro, save]);
-
-  useEffect(() => useSubscriptionStore.subscribe((state, previous) => {
-    if (selectIsPro(previous) && !selectIsPro(state)) {
-      setLogBookId(null);
-      openAfterPick.current = false;
-    }
-  }), []);
-
-  async function ensureReadingLog() {
-    if (selectIsPro(useSubscriptionStore.getState())) return true;
-    await paywall.present();
-    return selectIsPro(useSubscriptionStore.getState());
-  }
+    importPreviousReadingRecords(booksRef.current, save);
+  }, [save]);
 
   async function openReadingLog() {
     tapHaptic('select');
-    if (!await ensureReadingLog()) return;
     importPreviousReadingRecords(booksRef.current, save);
     const current = booksRef.current;
     const inPeriod = current.filter(belongsToPeriod);
@@ -435,7 +417,7 @@ export default function Library() {
   function add(selection: LibrarySelection) {
     const { title, author, coverUrl, link, itemId } = selection.book;
     const id = selection.source + ':' + itemId;
-    if (openAfterPick.current && selectIsPro(useSubscriptionStore.getState())) setLogBookId(id);
+    if (openAfterPick.current) setLogBookId(id);
     const existing = booksRef.current.find(book => book.id === id);
     const pages = selection.book.totalPages;
     if (!existing) {
@@ -460,7 +442,7 @@ export default function Library() {
       angle: saved?.angle ?? (book.aligned ? 0 : bookTilts[index % bookTilts.length]!),
     };
   }
-  const logBook = isPro ? books.find(book => book.id === logBookId) : undefined;
+  const logBook = books.find(book => book.id === logBookId);
   const missingPageCountId = logBook && !logBook.totalPages ? logBook.id : undefined;
   useEffect(() => {
     if (missingPageCountId) void fillPageCount(missingPageCountId);
@@ -468,7 +450,7 @@ export default function Library() {
 
   const selected = books.find(book => book.id === selectedId);
   const showGuide = !!guide.step && !picker && !appleBook && !selected && !logBook && !sharing && !deleting &&
-    !paywall.modal && !villageTransfer.picker && !villageTransfer.reveal && !villageTransfer.returnToBook;
+    !villageTransfer.picker && !villageTransfer.reveal && !villageTransfer.returnToBook;
   useLayoutEffect(() => {
     // Seed on the first visible shelf, in the month the reader actually visits.
     // A saved empty array means the reader has already cleared their shelf.
@@ -530,7 +512,6 @@ export default function Library() {
       onBack={() => setLogBookId(null)}
       onReview={() => { setDraft(logBook.review ?? ''); setSelectedId(logBook.id); }}
       onUpdate={change => {
-        if (!selectIsPro(useSubscriptionStore.getState())) return;
         const current = booksRef.current.find(item => item.id === logBook.id);
         if (!current) return;
         const updated = datedBookUpdate(current, change(current), Date.now());
@@ -557,7 +538,7 @@ export default function Library() {
       </Pressable>)}
       {bookPicksButton}
     </View>
-    <LibraryReadingSummary hidePageBadges={hidePageBadges} onToggleBadges={togglePageBadges} books={books} period={period} cursor={cursor} isPro={isPro} onOpen={() => void openReadingLog()} />
+    <LibraryReadingSummary hidePageBadges={hidePageBadges} onToggleBadges={togglePageBadges} books={books} period={period} cursor={cursor} isPro onOpen={() => void openReadingLog()} />
     <View style={styles.shelfTools}>
       <ThemedText style={styles.count}>{deleteIds?.size ? t('library.selectedCount', { count: deleteIds.size }) : deleting ? t('library.pickDelete') : `${visibleBooks.length} ${visibleBooks.length === 1 ? 'book' : 'books'}`}</ThemedText>
       {!!visibleBooks.length && <View style={{ flexDirection: 'row' }}>
@@ -638,7 +619,7 @@ export default function Library() {
                 ? FadeInDown.duration(250).delay(Platform.OS === 'ios' ? 0 : 280).reduceMotion(ReduceMotion.System)
                 : undefined}>
                 <LibraryBookArt book={book} displayTitle={titleFor(book)} />
-                {isPro && !hidePageBadges && !deleting && <Reanimated.View entering={pageBadgeEnter} exiting={pageBadgeExit} pointerEvents="none" style={styles.pageBadge}>
+                {!hidePageBadges && !deleting && <Reanimated.View entering={pageBadgeEnter} exiting={pageBadgeExit} pointerEvents="none" style={styles.pageBadge}>
                   <ThemedText numberOfLines={1} adjustsFontSizeToFit style={styles.pageBadgeText}>
                     {currentBookPage(book)}{book.totalPages ? ' / ' + book.totalPages : ''}p
                   </ThemedText>
@@ -653,7 +634,6 @@ export default function Library() {
       </ScrollView>
     </GestureDetector>
     </>}
-    {!selected && paywall.modal}
     {sharing && <LibraryShareSheet placementFor={placementFor} bookWidth={columnWidth * shelfCoverPercent / 100} renderBook={(book, onReady) => <LibraryBookArt share onReady={onReady} book={book} displayTitle={titleFor(book)} />} books={visibleBooks} heading={period === 'Yearly' ? String(cursor.getFullYear()) : monthFormatter.format(cursor)} titleFor={titleFor} close={() => setSharing(false)} />}
     {selected && <AppModal visible nativeAnimation="slide" presentationStyle="pageSheet" onRequestClose={() => leaveReview()}>
       <SafeAreaView style={styles.page}>
@@ -699,18 +679,15 @@ export default function Library() {
             <ReviewPaperButton variant="save" label={t('common.save')} onPress={saveReview} />
           </View>
           <ReviewPaperButton variant="history" label={t('library.log.history')}
-            icon={<ReadingIcon name="book" size={18} color={detailInk} />} badge={!isPro && <ProLabel />}
+            icon={<ReadingIcon name="book" size={18} color={detailInk} />}
             onPress={async () => {
               tapHaptic('select');
-              if (!await ensureReadingLog()) return;
               importPreviousReadingRecords(booksRef.current, save);
               leaveReview(true);
             }} />
         </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-      {/* On iOS the visible book sheet must present the subscription screen. */}
-      {paywall.modal}
     </AppModal>}
     {appleBook && <AppleBookPicker key={appleBook.link} book={appleBook}
       alreadyAdded={books.some(book => book.id === 'apple-books:' + appleBook.itemId)}

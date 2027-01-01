@@ -1,6 +1,8 @@
+import { calendarItem } from '../../../../supabase/functions/_shared/itemProduct';
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { isCafeCalendar, WINTER_CAFE, WINTER_CAFE_TITLE } from './winterCafe';
 import { type ColorCalendar, colorCalendar, isPlainCalendar } from './colorCalendars';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { RETIRED_CALENDAR_DESIGNS } from './retiredCalendarDesigns';
 import { freePhotoCalendar, type FreePhotoCalendar } from './freePhotoCalendars';
 import { removeSavedPickerFile } from '@shared/lib/media/removeSavedPickerFile';
@@ -103,16 +105,16 @@ export function readHeroCalendarDesign(): HeroCalendarDesign {
 }
 export const isProCalendarDesign = (design: HeroCalendarDesign) => {
   const theme = freePhotoCalendar(design);
-  return isCafeCalendar(design) || !!colorCalendar(design) || !!theme && 'pro' in theme && theme.pro;
+  return calendarItem(design).startsWith('pack-') || isCafeCalendar(design) || !!colorCalendar(design) || !!theme && 'pro' in theme && theme.pro;
 };
 export function applyHeroCalendarDesign(design: HeroCalendarDesign) {
-  if (isProCalendarDesign(design) && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+  if (isProCalendarDesign(design) && !ownsItem(useSubscriptionStore.getState(), calendarItem(design))) return;
   localStorageClient.setJson(KEY, design);
   listeners.forEach(listener => listener());
 }
 export function useHeroCalendarDesign() {
   const design = useSyncExternalStore(subscribe, readHeroCalendarDesign, readHeroCalendarDesign);
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, calendarItem(design)));
   return !pro && isProCalendarDesign(design) ? 'cream-kitten' : design;
 }
 

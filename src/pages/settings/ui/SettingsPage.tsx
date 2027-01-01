@@ -1,3 +1,4 @@
+import { hasRestorablePurchases } from '@features/subscriptions/lib/itemPurchase';
 import { VILLAGE_ENABLED } from '@pages/pokit-story/config/pokitStoryUrl';
 import { accountCopy, deleteMyDaylightAccount, useVillageAccount } from '@pages/pokit-story/config/villageAccount';
 import { Image } from 'expo-image';
@@ -15,6 +16,7 @@ import { restartAppSession } from '@shared/lib/app-session';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { SettingsBanner } from './SettingsBanner';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useAppleCalendar } from '@features/apple-calendar/appleCalendar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +41,7 @@ import { useHorizonCompletionStore } from '@entities/horizon-completion';
 import { registerOtherCategoryResolverFromStorage } from '@features/other-category-resolve';
 import {
   restorePurchases,
+  manageSubscription,
   selectIsPro,
   useSubscriptionStore,
 } from '@features/subscriptions';
@@ -77,9 +80,8 @@ import {
   settingsChromeStyles as chrome,
 } from '../lib/settingsChrome';
 
-/** 설정 UI 미리보기. 실제 판매 준비 후 목업 모드를 해제한다. */
-const SHOW_POKIT_PRO_SETTINGS = FEATURE_FLAGS.proSubscriptions;
-const POKIT_PRO_PREVIEW = false;
+/** 개별 구매 복원과 기존 가입자의 구독 관리. */
+const SHOW_PURCHASE_SETTINGS = FEATURE_FLAGS.proSubscriptions;
 
 /** 화면 테마(라이트/다크) 설정 — 출시 전까지 숨김 (`true`로 바꾸면 다시 표시) */
 const SHOW_APPEARANCE_SETTINGS = false;
@@ -162,7 +164,7 @@ export function SettingsPage() {
   const appFontSizeId = useAppFontStore((s) => s.sizeId);
   const fontLabel = `${fontLabelForId(appFontId, locale)} · ${fontSizeLabelForId(appFontSizeId, locale)}`;
   const isPro = useSubscriptionStore(selectIsPro);
-  const subscriptionConfigured = useSubscriptionStore((s) => s.isConfigured);
+
   const { priorityStart, priorityEnd } = useDayPlanDraftStore(
     useShallow((s) => ({
       priorityStart: s.priorityStart,
@@ -172,29 +174,22 @@ export function SettingsPage() {
 
   useFocusEffect(
     useCallback(() => {
-      if (SHOW_POKIT_PRO_SETTINGS && !POKIT_PRO_PREVIEW) {
+      if (SHOW_PURCHASE_SETTINGS) {
         void useSubscriptionStore.getState().refreshCustomerInfo();
       }
     }, []),
   );
 
-  const runPresentPaywall = async () => {
-    router.push('/pro-preview');
-  };
-
   const runRestorePurchases = async () => {
-    if (POKIT_PRO_PREVIEW) {
-      Alert.alert(t('settings.pro.previewTitle', locale), t('settings.pro.previewMessage', locale));
-      return;
-    }
     if (isSubscriptionBusy) return;
     setIsSubscriptionBusy(true);
     try {
       const result = await restorePurchases();
       if (result.ok) {
         useSubscriptionStore.getState().applyCustomerInfo(result.customerInfo);
+        await useSubscriptionStore.getState().refreshItemProducts();
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        const entitled = selectIsPro(useSubscriptionStore.getState());
+        const entitled = hasRestorablePurchases(useSubscriptionStore.getState());
         Alert.alert(
           t('alert.restore.title', locale),
           entitled ? t('alert.restore.success', locale) : t('alert.restore.none', locale),
@@ -390,44 +385,12 @@ export function SettingsPage() {
             </Pressable>
           </SettingsSection>
 
-          {SHOW_POKIT_PRO_SETTINGS ? (
+          <SettingsBanner />
+          {SHOW_PURCHASE_SETTINGS ? (
             <SettingsSection border={p.border} surface={p.surface} isDark={isDark}>
-              <Pressable
-                style={[chrome.item, { borderTopColor: p.border }, isSubscriptionBusy && styles.disabledItem]}
-                onPress={tap(() => {
-                  void runPresentPaywall();
-                })}
-                disabled={isSubscriptionBusy}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isPro ? t('settings.a11y.pro.manage', locale) : t('settings.a11y.pro.subscribe', locale)
-                }>
-                <View style={chrome.itemLeft}>
-                  <SettingsRowIcon
-                    name="pro.crown"
-                    color={p.icon}
-                    roundBackgroundColor={isPro ? p.proCrownBg : undefined}
-                    boxBg={p.iconBoxBg}
-                    border={p.iconBorder}
-                    shadow={p.shadow}
-                  />
-                  <View style={chrome.itemTextWrap}>
-                    <ThemedText style={[chrome.itemTitle, { color: p.title }]} lightColor={p.title} darkColor={p.title}>
-                      {isPro ? t('settings.pro.active', locale) : t('settings.pro.start', locale)}
-                    </ThemedText>
-                    <ThemedText style={[chrome.itemDesc, { color: p.desc }]} lightColor={p.desc} darkColor={p.desc}>
-                      {POKIT_PRO_PREVIEW
-                        ? t('settings.pro.previewDesc', locale)
-                        : !subscriptionConfigured
-                        ? t('settings.pro.moduleMissing', locale)
-                        : isPro
-                          ? t('settings.pro.manageDesc', locale)
-                          : t('proPreview.open', locale)}
-                    </ThemedText>
-                  </View>
-                </View>
-                <IconSymbol name="chevron.right" size={14} color={p.chevron} />
-              </Pressable>
+              {isPro && <Pressable style={chrome.item} accessibilityRole="button" onPress={() => void manageSubscription(useSubscriptionStore.getState().customerInfo)}>
+                <ThemedText style={[chrome.itemTitle, { color: p.title }]}>{t('settings.a11y.pro.manage', locale)}</ThemedText>
+              </Pressable>}
               <Pressable
                 style={[chrome.item, { borderTopColor: p.border }, isSubscriptionBusy && styles.disabledItem]}
                 onPress={tap(() => {

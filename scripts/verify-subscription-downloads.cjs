@@ -11,7 +11,9 @@ assert(url && key, 'Supabase public configuration is required');
 const paid = [
   ['store-download', { id: 'sunshine-yellow', format: 2 }],
   ['calendar-store', { id: 'sunshine-yellow', format: 2 }],
-  ['calendar-theme', { themeId: 'textured-watercolor-01-fly-kite', revision: 'textured-watercolor-v1' }],
+  ['calendar-theme', { themeId: 'daylight-cafe', revision: 'daylight-cafe-v1' }],
+  ['calendar-theme', { themeId: 'daylight-cafe-winter', revision: 'daylight-cafe-winter-v1' }],
+  ['calendar-theme', { themeId: 'season-spring-01-light-footsteps', revision: 'season-spring-v1' }],
   ['calendar-artwork-download', { styleId: 'textured-watercolor' }],
   ['character-pack', { action: 'download' }],
 ];
@@ -41,6 +43,9 @@ async function main() {
   for (const [name, body] of [
     ['calendar-store', { id: 'silver-ring', format: 2 }],
     ['calendar-theme', { themeId: '01-rush-hour-commute' }],
+    ['calendar-theme', { themeId: 'poster-collection-01-record-shop', revision: 'poster-collection-v1' }],
+    ['calendar-theme', { themeId: 'textured-watercolor-01-fly-kite', revision: 'textured-watercolor-v1' }],
+    ['calendar-theme', { themeId: 'everyday-cinema-01-platform', revision: 'everyday-cinema-v2' }],
     ['character-pack', { action: 'preview' }],
   ]) {
     const result = await request(name, body);

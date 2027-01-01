@@ -1,3 +1,4 @@
+import { downloadItem, itemProduct } from '../_shared/itemProduct.ts';
 import { checkApplePurchaseAccess } from '../_shared/applePurchaseAccess.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -27,7 +28,7 @@ return async (request: Request) => {
     const asset = typeof body.styleId === 'string' ? styleAssets[body.styleId] : undefined;
     if (!asset) return new Response(JSON.stringify({ error: 'invalid_style' }), { status: 400, headers });
 
-    const access = await checkAccess(body.signedTransactions);
+    const access = await checkAccess(body.signedTransactions, itemProduct(downloadItem('calendar-artwork-download', body)));
     if (access) return new Response(JSON.stringify({ error: access.error }), { status: access.status, headers });
 
     const { data: signed, error: signingError } = await admin.storage

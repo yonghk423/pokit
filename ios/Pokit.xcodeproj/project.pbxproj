@@ -11,7 +11,9 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		2A7C1E01D4E5F60011223344 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2A7C1E04D4E5F60011223344 /* InfoPlist.strings */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
+		49A546632A5CF2AA0182ED66 /* DaylightStoreKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BED1F4542445C3E7CEB59A /* DaylightStoreKitTests.swift */; };
 		5030F36FA407208EADC84060 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C6F2085864CBC917219DC28E /* PrivacyInfo.xcprivacy */; };
+		5F4FC4F4B04D4C0D388200E6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1013531F36A970C0F0B4FF2 /* Foundation.framework */; };
 		77E136CA738C724127D18E0B /* Pods_Pokit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84262140581497D8B10790D3 /* Pods_Pokit.framework */; };
 		7F35267344FF99A771C67C14 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC9D6768CC3FBEDC6F0885B /* ExpoModulesProvider.swift */; };
 		A1B2C301D4E5F60011223344 /* PokitLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C311D4E5F60011223344 /* PokitLiveActivity.swift */; };
@@ -21,6 +23,7 @@
 		A1B2C306D4E5F60011223344 /* PokitLiveActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C317D4E5F60011223344 /* PokitLiveActivityAttributes.swift */; };
 		A1B2C307D4E5F60011223344 /* PokitLiveActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C317D4E5F60011223344 /* PokitLiveActivityAttributes.swift */; };
 		A3F1B2C0D4E5F60011223302 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A3F1B2C0D4E5F60011223301 /* GoogleService-Info.plist */; };
+		AA06152750305F9910CD54D0 /* Daylight.storekit in Resources */ = {isa = PBXBuildFile; fileRef = C2E88E166CE2EE9F0093CD65 /* Daylight.storekit */; };
 		B2C3D4A1D4E5F60011223344 /* PokitAppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4A3D4E5F60011223344 /* PokitAppGroup.swift */; };
 		B2C3D4A2D4E5F60011223344 /* PokitAppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4A3D4E5F60011223344 /* PokitAppGroup.swift */; };
 		B2C3D4A4D4E5F60011223344 /* PokitWidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4A5D4E5F60011223344 /* PokitWidgetSync.swift */; };
@@ -60,6 +63,13 @@
 			remoteGlobalIDString = 5C3D71AB0332DA9AD5E3BCE9;
 			remoteInfo = DaylightShare;
 		};
+		85AFF7D39CE35188472DBBF6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13B07F861A680F5B00A75B9A;
+			remoteInfo = Pokit;
+		};
 		A1B2C336D4E5F60011223344 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
@@ -92,14 +102,17 @@
 		2A7C1E03D4E5F60011223344 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = Pokit/ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2A7C1E05D4E5F60011223344 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Pokit/ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2A7C1E06D4E5F60011223344 /* zh-TW */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-TW"; path = "Pokit/zh-TW.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		392825B234E349330ABABF69 /* DaylightStoreKitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DaylightStoreKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DaylightShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6359FAB3077C1C92B532F522 /* DaylightShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DaylightShare.entitlements; sourceTree = "<group>"; };
 		63F75F921D4E645016336ECE /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		64BED1F4542445C3E7CEB59A /* DaylightStoreKitTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DaylightStoreKitTests.swift; sourceTree = "<group>"; };
 		663375D503B62B1BD7492B57 /* Pods-Pokit.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Pokit.release.xcconfig"; path = "Target Support Files/Pods-Pokit/Pods-Pokit.release.xcconfig"; sourceTree = "<group>"; };
 		6CC9D6768CC3FBEDC6F0885B /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Pokit/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		84262140581497D8B10790D3 /* Pods_Pokit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Pokit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		91E6563FD60A5A88EB1C29F7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		9BC727E93B9355BC8A5DC64C /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		A1013531F36A970C0F0B4FF2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		A1B2C311D4E5F60011223344 /* PokitLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pokit/PokitLiveActivity.swift; sourceTree = "<group>"; };
 		A1B2C312D4E5F60011223344 /* PokitLiveActivityBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Pokit/PokitLiveActivityBridge.m; sourceTree = "<group>"; };
 		A1B2C313D4E5F60011223344 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -126,6 +139,7 @@
 		C24F00000000000000000006 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE.txt; path = "../assets/fonts/cafe24-shiningstar/LICENSE.txt"; sourceTree = SOURCE_ROOT; };
 		C24F00000000000000000011 /* Cafe24Syongsyong-v2.0.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Cafe24Syongsyong-v2.0.otf"; path = "../assets/fonts/cafe24-syongsyong/Cafe24Syongsyong-v2.0.otf"; sourceTree = SOURCE_ROOT; };
 		C24F00000000000000000014 /* Cafe24Syongsyong-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Cafe24Syongsyong-LICENSE.txt"; path = "../assets/fonts/cafe24-syongsyong/Cafe24Syongsyong-LICENSE.txt"; sourceTree = SOURCE_ROOT; };
+		C2E88E166CE2EE9F0093CD65 /* Daylight.storekit */ = {isa = PBXFileReference; includeInIndex = 1; path = Daylight.storekit; sourceTree = "<group>"; };
 		C6F2085864CBC917219DC28E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Pokit/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		CAE95808112387BA5F3DC33A /* Pods-Pokit.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Pokit.debug.xcconfig"; path = "Target Support Files/Pods-Pokit/Pods-Pokit.debug.xcconfig"; sourceTree = "<group>"; };
 		D4E5F602D4E5F60011223344 /* ComicSceneWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicSceneWidget.swift; sourceTree = "<group>"; };
@@ -145,6 +159,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				77E136CA738C724127D18E0B /* Pods_Pokit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1C31D086824A9BABFB2D1961 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F4FC4F4B04D4C0D388200E6 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,6 +220,16 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		5377AAADB3FBDD85C0597F76 /* StoreKit */ = {
+			isa = PBXGroup;
+			children = (
+				64BED1F4542445C3E7CEB59A /* DaylightStoreKitTests.swift */,
+				C2E88E166CE2EE9F0093CD65 /* Daylight.storekit */,
+			);
+			name = StoreKit;
+			path = StoreKit;
+			sourceTree = "<group>";
+		};
 		649D4612F78C3CBDD135D5E6 /* DaylightShare */ = {
 			isa = PBXGroup;
 			children = (
@@ -213,6 +245,7 @@
 			isa = PBXGroup;
 			children = (
 				91E6563FD60A5A88EB1C29F7 /* Foundation.framework */,
+				A1013531F36A970C0F0B4FF2 /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
@@ -236,6 +269,7 @@
 				CFE4594F85C4E05F8BC07B43 /* Pods */,
 				F6C10BA990D9B8B23E85D372 /* ExpoModulesProviders */,
 				649D4612F78C3CBDD135D5E6 /* DaylightShare */,
+				5377AAADB3FBDD85C0597F76 /* StoreKit */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -248,6 +282,7 @@
 				13B07F961A680F5B00A75B9A /* POKIT.app */,
 				A1B2C316D4E5F60011223344 /* PokitLiveActivity.appex */,
 				4EBFF943BE036D2E97F13FB9 /* DaylightShare.appex */,
+				392825B234E349330ABABF69 /* DaylightStoreKitTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -339,6 +374,7 @@
 				EC0513DBA1CD0B04F349E639 /* [CP-User] [RNFB] Core Configuration */,
 				C7A5E1D04C8A4B2F9E6D3A11 /* [RNFB] Crashlytics Configure */,
 				80488A1493918C7B7A7FD78A /* [CP-User] [RNFB] Crashlytics Configuration */,
+				BE38702F9B8CCD590DD40C83 /* [CP-User] [RNGoogleMobileAds] Configuration */,
 			);
 			buildRules = (
 			);
@@ -350,6 +386,24 @@
 			productName = Pokit;
 			productReference = 13B07F961A680F5B00A75B9A /* POKIT.app */;
 			productType = "com.apple.product-type.application";
+		};
+		51826083DD4B6203343C8319 /* DaylightStoreKitTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2C9C28AE4BE33630570178B1 /* Build configuration list for PBXNativeTarget "DaylightStoreKitTests" */;
+			buildPhases = (
+				65CA6CFF7FB306699E7194BF /* Sources */,
+				1C31D086824A9BABFB2D1961 /* Frameworks */,
+				6D8143DD4E6F033E7F54B673 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8FB203FB752E361CEC0BA83C /* PBXTargetDependency */,
+			);
+			name = DaylightStoreKitTests;
+			productName = DaylightStoreKitTests;
+			productReference = 392825B234E349330ABABF69 /* DaylightStoreKitTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		5C3D71AB0332DA9AD5E3BCE9 /* DaylightShare */ = {
 			isa = PBXNativeTarget;
@@ -399,6 +453,9 @@
 						LastSwiftMigration = 1250;
 						ProvisioningStyle = Automatic;
 					};
+					51826083DD4B6203343C8319 = {
+						TestTargetID = 13B07F861A680F5B00A75B9A;
+					};
 					A1B2C333D4E5F60011223344 = {
 						DevelopmentTeam = 7Z957H35S5;
 						LastSwiftMigration = 1250;
@@ -425,6 +482,7 @@
 				13B07F861A680F5B00A75B9A /* Pokit */,
 				A1B2C333D4E5F60011223344 /* PokitLiveActivity */,
 				5C3D71AB0332DA9AD5E3BCE9 /* DaylightShare */,
+				51826083DD4B6203343C8319 /* DaylightStoreKitTests */,
 			);
 		};
 /* End PBXProject section */
@@ -443,6 +501,14 @@
 				A3F1B2C0D4E5F60011223302 /* GoogleService-Info.plist in Resources */,
 				C24F00000000000000000007 /* LICENSE.txt in Resources */,
 				C24F00000000000000000013 /* Cafe24Syongsyong-LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6D8143DD4E6F033E7F54B673 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA06152750305F9910CD54D0 /* Daylight.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -557,13 +623,16 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseInstallations/FirebaseInstallations_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/GTMAppAuth/GTMAppAuth_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/GTMSessionFetcher/GTMSessionFetcher_Core_Privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/Google-Mobile-Ads-SDK/GoogleMobileAdsResources.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleDataTransport/GoogleDataTransport_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleSignIn/GoogleSignIn.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUserMessagingPlatform/UserMessagingPlatformResources.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUtilities/GoogleUtilities_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesObjC/FBLPromises_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesSwift/Promises_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PurchasesHybridCommon/PurchasesHybridCommon.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RNCAsyncStorage/RNCAsyncStorage_resources.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/RNGoogleMobileAds/RNGoogleMobileAdsPrivacyInfo.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RNSVG/RNSVGFilters.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/React-Core_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
@@ -594,13 +663,16 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseInstallations_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GTMAppAuth_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GTMSessionFetcher_Core_Privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleMobileAdsResources.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleDataTransport_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleSignIn.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/UserMessagingPlatformResources.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleUtilities_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FBLPromises_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Promises_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PurchasesHybridCommon.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RNCAsyncStorage_resources.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RNGoogleMobileAdsPrivacyInfo.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RNSVGFilters.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-Core_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
@@ -631,6 +703,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "#!/usr/bin/env bash\n#\n# Copyright (c) 2016-present Invertase Limited & Contributors\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this library except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n#\nset -e\n\nif [[ ${PODS_ROOT} && -f \"${PODS_ROOT}/FirebaseCrashlytics/run\" ]]; then\n  echo \"info: Exec FirebaseCrashlytics Run from Pods\"\n  \"${PODS_ROOT}/FirebaseCrashlytics/run\"\nelif [[ -f \"${PROJECT_DIR}/FirebaseCrashlytics.framework/run\" ]]; then\n  echo \"info: Exec FirebaseCrashlytics Run from framework\"\n  \"${PROJECT_DIR}/FirebaseCrashlytics.framework/run\"\nelse\n  # SPM: upload-symbols is at a known path in the SourcePackages checkout.\n  # BUILD_DIR is typically DerivedData/Project-hash/Build/Products — strip from /Build onward\n  # to get the DerivedData project root where SourcePackages lives.\n  SPM_CRASHLYTICS_DIR=\"${BUILD_DIR%Build/*}SourcePackages/checkouts/firebase-ios-sdk/Crashlytics\"\n  SPM_UPLOAD_SYMBOLS=\"${SPM_CRASHLYTICS_DIR}/upload-symbols\"\n  if [[ -x \"${SPM_UPLOAD_SYMBOLS}\" ]]; then\n    echo \"info: Exec FirebaseCrashlytics upload-symbols from SPM\"\n    \"${SPM_UPLOAD_SYMBOLS}\" -gsp \"${PROJECT_DIR}/GoogleService-Info.plist\" -p ios \"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}\"\n  elif [[ -f \"${SPM_UPLOAD_SYMBOLS}\" ]]; then\n    echo \"info: Exec FirebaseCrashlytics upload-symbols from SPM (chmod +x)\"\n    chmod +x \"${SPM_UPLOAD_SYMBOLS}\"\n    \"${SPM_UPLOAD_SYMBOLS}\" -gsp \"${PROJECT_DIR}/GoogleService-Info.plist\" -p ios \"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}\"\n  else\n    echo \"warning: FirebaseCrashlytics run script not found at CocoaPods, framework, or SPM paths. Skipping dSYM upload.\"\n    echo \"warning: Checked: \\${PODS_ROOT}/FirebaseCrashlytics/run, \\${PROJECT_DIR}/FirebaseCrashlytics.framework/run, ${SPM_UPLOAD_SYMBOLS}\"\n  fi\nfi\n";
+		};
+		BE38702F9B8CCD590DD40C83 /* [CP-User] [RNGoogleMobileAds] Configuration */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "[CP-User] [RNGoogleMobileAds] Configuration";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "#!/usr/bin/env bash\n#\n# Copyright (c) 2016-present Invertase Limited & Contributors\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this library except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n#\n\n##########################################################################\n##########################################################################\n#\n#  NOTE THAT IF YOU CHANGE THIS FILE YOU MUST RUN pod install AFTERWARDS\n#\n#  This file is installed as an Xcode build script in the project file\n#  by cocoapods, and you will not see your changes until you pod install\n#\n##########################################################################\n##########################################################################\n\nset -e\n\n_MAX_LOOKUPS=2;\n_SEARCH_RESULT=''\n_RN_ROOT_EXISTS=''\n_CURRENT_LOOKUPS=1\n_PROJECT_ABBREVIATION=\"RNGoogleMobileAds\"\n_JSON_ROOT=\"'react-native-google-mobile-ads'\"\n_JSON_FILE_NAME='app.json'\n_JSON_OUTPUT_BASE64='e30=' # { }\n_CURRENT_SEARCH_DIR=${PROJECT_DIR}\n# Production Xcode uses /usr/libexec/PlistBuddy. Tests may inject RNGMA_PLIST_BUDDY\n# (Linux CI has no system PlistBuddy; setPlistValue would otherwise no-op via ||).\n_PLIST_BUDDY=\"${RNGMA_PLIST_BUDDY:-/usr/libexec/PlistBuddy}\"\n_TARGET_PLIST=\"${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}\"\n_DSYM_PLIST=\"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist\"\n_PACKAGE_JSON_NAME='package.json'\n\n# plist arrays\n_PLIST_ENTRY_KEYS=()\n_PLIST_ENTRY_TYPES=()\n_PLIST_ENTRY_VALUES=()\n\nfunction setPlistValue {\n  echo \"note:      setting plist entry '$1' of type '$2' in file '$4'\"\n  ${_PLIST_BUDDY} -c \"Add :$1 $2 '$3'\" $4 || echo \"note:      '$1' already exists\"\n}\n\nfunction getJsonKeyValue () {\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$1'); puts output[$_JSON_ROOT]['$2']\"\n  else\n    echo \"\"\n  fi;\n}\n\nfunction jsonBoolToYesNo () {\n  if [[ $1 == \"false\" ]]; then\n    echo \"NO\"\n  elif [[ $1 == \"true\" ]]; then\n    echo \"YES\"\n  else echo \"NO\"\n  fi\n}\n\necho \"note: -> ${_PROJECT_ABBREVIATION} build script started\"\necho \"note: 1) Locating ${_JSON_FILE_NAME} file:\"\n\nif [[ -z ${_CURRENT_SEARCH_DIR} ]]; then\n  _CURRENT_SEARCH_DIR=$(pwd)\nfi;\n\nwhile true; do\n  _CURRENT_SEARCH_DIR=$(dirname \"$_CURRENT_SEARCH_DIR\")\n  if [[ \"$_CURRENT_SEARCH_DIR\" == *.generated ]]; then continue; fi\n  if [[ \"$_CURRENT_SEARCH_DIR\" == \"/\" ]] || [[ ${_CURRENT_LOOKUPS} -gt ${_MAX_LOOKUPS} ]]; then break; fi;\n  echo \"note:      ($_CURRENT_LOOKUPS of $_MAX_LOOKUPS) Searching in '$_CURRENT_SEARCH_DIR' for a ${_JSON_FILE_NAME} file.\"\n  _SEARCH_RESULT=$(find \"$_CURRENT_SEARCH_DIR\" -maxdepth 2 -name ${_JSON_FILE_NAME} -print | /usr/bin/head -n 1)\n  if [[ ${_SEARCH_RESULT} ]]; then\n    echo \"note:      ${_JSON_FILE_NAME} found at $_SEARCH_RESULT\"\n    break;\n  fi;\n  _CURRENT_LOOKUPS=$((_CURRENT_LOOKUPS+1))\ndone\n\nif [[ ${_SEARCH_RESULT} ]]; then\n  _JSON_OUTPUT_RAW=$(cat \"${_SEARCH_RESULT}\")\n  _RN_ROOT_EXISTS=$(ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$_JSON_OUTPUT_RAW'); puts output[$_JSON_ROOT]\" || echo '')\n\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    if ! python3 --version >/dev/null 2>&1; then echo \"error: python3 not found, app.json file processing error.\" && exit 1; fi\n    _JSON_OUTPUT_BASE64=$(python3 -c 'import json,sys,base64;print(base64.b64encode(bytes(json.dumps(json.loads(open('\"'${_SEARCH_RESULT}'\"', '\"'rb'\"').read())['${_JSON_ROOT}']), '\"'utf-8'\"')).decode())' || echo \"e30=\")\n  fi\n\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n\n  # config.delay_app_measurement_init\n  _DELAY_APP_MEASUREMENT=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"delay_app_measurement_init\")\n  if [[ $_DELAY_APP_MEASUREMENT == \"true\" ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADDelayAppMeasurementInit\")\n    _PLIST_ENTRY_TYPES+=(\"bool\")\n    _PLIST_ENTRY_VALUES+=(\"YES\")\n  fi\n\n  # config.ios_app_id\n  _IOS_APP_ID=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"ios_app_id\")\n  if [[ $_IOS_APP_ID ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADApplicationIdentifier\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_IOS_APP_ID\")\n  fi\n\n  # config.sk_ad_network_items\n  _SK_AD_NETWORK_ITEMS=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"sk_ad_network_items\")\n  if [[ $_SK_AD_NETWORK_ITEMS ]]; then\n    _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems\")\n    _PLIST_ENTRY_TYPES+=(\"array\")\n    _PLIST_ENTRY_VALUES+=(\"\")\n\n    oldifs=$IFS\n    IFS=\"\n\"\n    array=($(echo \"$_SK_AD_NETWORK_ITEMS\"))\n    IFS=$oldifs\n    for i in \"${!array[@]}\"; do\n      _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems:$i:SKAdNetworkIdentifier\")\n      _PLIST_ENTRY_TYPES+=(\"string\")\n      _PLIST_ENTRY_VALUES+=(\"${array[i]}\")  \n    done\n  fi\n\n    # config.user_tracking_usage_description\n  _USER_TRACKING_USAGE_DESCRIPTION=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"user_tracking_usage_description\")\n  if [[ $_USER_TRACKING_USAGE_DESCRIPTION ]]; then\n    _PLIST_ENTRY_KEYS+=(\"NSUserTrackingUsageDescription\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_USER_TRACKING_USAGE_DESCRIPTION\")\n  fi\nelse\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n  echo \"note:   An ${_JSON_FILE_NAME} file was not found, whilst this file is optional it is recommended to include it to auto-configure services.\"\nfi;\n\necho \"note: 2) Injecting Info.plist entries: \"\n\n# Log out the keys we're adding\nfor i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n  echo \"    ->  $i) ${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\"\ndone\n\n# Xcode may start this Build Phase before Process Info.plist has finished writing\n# $(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH) (GitHub #568). Autolinking already sets\n# after_compile + input_files + always_out_of_date; still poll briefly for the race.\n# RNGMA_INFOPLIST_WAIT_MAX = poll count (default 150 × 0.2s ≈ 30s). Use 0 in tests.\n_PLIST_WAIT_MAX=\"${RNGMA_INFOPLIST_WAIT_MAX:-150}\"\n_PLIST_WAIT_I=0\nwhile ! [[ -f \"${_TARGET_PLIST}\" ]]; do\n  if [[ ${_PLIST_WAIT_I} -ge ${_PLIST_WAIT_MAX} ]]; then\n    break\n  fi\n  if [[ $((_PLIST_WAIT_I % 25)) -eq 0 ]]; then\n    echo \"note:   waiting for Info.plist at ${_TARGET_PLIST} (${_PLIST_WAIT_I}/${_PLIST_WAIT_MAX})\"\n  fi\n  sleep 0.2\n  _PLIST_WAIT_I=$((_PLIST_WAIT_I + 1))\ndone\n\nif ! [[ -f \"${_TARGET_PLIST}\" ]]; then\n  echo \"error: unable to locate Info.plist to set properties. App will crash without GADApplicationIdentifier set.\"\n  echo \"error: expected path: ${_TARGET_PLIST}\"\n  echo \"error: if this persists, confirm the [RNGoogleMobileAds] Configuration Build Phase is after Process Info.plist, has Input Files \\$(BUILT_PRODUCTS_DIR)/\\$(INFOPLIST_PATH), and run pod install after upgrading this package.\"\n  exit 1\nfi\n\nif ! [[ $_IOS_APP_ID ]]; then\n  echo \"warning:  ios_app_id key not found in react-native-google-mobile-ads key in app.json. App will crash without it. You may safely ignore this warning if you are using our Expo config plugin.\"\n  exit 0\nfi\n\nfor plist in \"${_TARGET_PLIST}\" \"${_DSYM_PLIST}\" ; do\n  if [[ -f \"${plist}\" ]]; then\n\n    # paths with spaces break the call to setPlistValue. temporarily modify\n    # the shell internal field separator variable (IFS), which normally\n    # includes spaces, to consist only of line breaks\n    oldifs=$IFS\n    IFS=\"\n\"\n\n    for i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n      setPlistValue \"${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\" \"${plist}\"\n    done\n\n    # restore the original internal field separator value\n    IFS=$oldifs\n  else\n    echo \"warning:   A Info.plist build output file was not found (${plist})\"\n  fi\ndone\n\necho \"note: <- ${_PROJECT_ABBREVIATION} build script finished\"\n";
 		};
 		C7A5E1D04C8A4B2F9E6D3A11 /* [RNFB] Crashlytics Configure */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -709,6 +795,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		65CA6CFF7FB306699E7194BF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				49A546632A5CF2AA0182ED66 /* DaylightStoreKitTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8E75EA2EB0FDCC83854E3457 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -738,6 +832,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		8FB203FB752E361CEC0BA83C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Pokit;
+			target = 13B07F861A680F5B00A75B9A /* Pokit */;
+			targetProxy = 85AFF7D39CE35188472DBBF6 /* PBXContainerItemProxy */;
+		};
 		A1B2C337D4E5F60011223344 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A1B2C333D4E5F60011223344 /* PokitLiveActivity */;
@@ -785,7 +885,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pokit/Pokit.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -798,7 +898,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -824,7 +924,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pokit/Pokit.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				INFOPLIST_FILE = Pokit/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -832,7 +932,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -847,6 +947,24 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		500987C11CA639CE9F27529A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.StoreKitTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/POKIT.app/POKIT";
+			};
+			name = Debug;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1050,7 +1168,7 @@
 				CODE_SIGN_ENTITLEMENTS = PokitLiveActivity/PokitLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PokitLiveActivity/Info.plist;
@@ -1060,7 +1178,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.LiveActivity;
 				PRODUCT_NAME = PokitLiveActivity;
@@ -1077,7 +1195,7 @@
 				CODE_SIGN_ENTITLEMENTS = PokitLiveActivity/PokitLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PokitLiveActivity/Info.plist;
@@ -1087,7 +1205,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.LiveActivity;
 				PRODUCT_NAME = PokitLiveActivity;
@@ -1104,7 +1222,7 @@
 				CODE_SIGN_ENTITLEMENTS = DaylightShare/DaylightShare.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DaylightShare/Info.plist;
@@ -1114,7 +1232,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.DaylightShare;
 				PRODUCT_NAME = DaylightShare;
@@ -1131,7 +1249,7 @@
 				CODE_SIGN_ENTITLEMENTS = DaylightShare/DaylightShare.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 214;
+				CURRENT_PROJECT_VERSION = 216;
 				DEVELOPMENT_TEAM = 7Z957H35S5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DaylightShare/Info.plist;
@@ -1141,7 +1259,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.7;
+				MARKETING_VERSION = 2.7.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.DaylightShare;
 				PRODUCT_NAME = DaylightShare;
@@ -1151,6 +1269,25 @@
 			};
 			name = Debug;
 		};
+		EF49D39C2383D3D3E7A6B518 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yonghee.pokit.StoreKitTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/POKIT.app/POKIT";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1159,6 +1296,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2C9C28AE4BE33630570178B1 /* Build configuration list for PBXNativeTarget "DaylightStoreKitTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EF49D39C2383D3D3E7A6B518 /* Release */,
+				500987C11CA639CE9F27529A /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

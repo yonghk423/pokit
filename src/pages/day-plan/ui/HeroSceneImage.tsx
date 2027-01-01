@@ -1,4 +1,5 @@
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { ensurePremiumScene } from '../lib/heroPremiumPack';
 import { photoPreview } from '../lib/heroPhotoPreview';
 import { Image, type ImageProps } from 'expo-image';
@@ -69,7 +70,7 @@ function imageSize(source: ImageProps['source']): ImageSize | null {
 
 /** A separate load session prevents recycled cells from inheriting a previous image's error. */
 export function ComicSceneImage(props: Props) {
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, 'protagonist-7'));
   if (!pro && imageIdentity(props.source)?.includes('/character-packs/protagonist-7/')) {
     return <View testID="premium-scene-locked" style={[{ alignItems: 'center', justifyContent: 'center' }, props.style]}><ThemedText>Pro</ThemedText></View>;
   }

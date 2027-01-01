@@ -121,7 +121,7 @@ jest.mock('@shared/ui/icon-symbol/TrashIcon', () => ({ TrashIcon: () => null }))
 jest.mock('@shared/ui/app-modal', () => ({ AppModal: jest.requireActual('react-native').View }));
 jest.mock('./DiaryNoteColorPalette', () => ({ DiaryNoteColorPalette: (props: object) => { const React = jest.requireActual('react'); return React.createElement(jest.requireActual('react-native').View, { ...props, testID: 'ink-palette' }); } }));
 beforeEach(() => mockPaywall.mockClear());
-it('gates ink changes behind Pro and persists body color without changing paper', async () => {
+it('allows free ink changes and persists body color without changing paper', async () => {
   saveIndependentNotes([]);
   mockEntitlement.pro = false;
   let tree!: ReactTestRenderer;
@@ -129,7 +129,7 @@ it('gates ink changes behind Pro and persists body color without changing paper'
   await act(async () => { await tree.root.findByProps({ testID: 'note-text-color' }).props.onPress(); });
   expect(mockPaywall).not.toHaveBeenCalled();
   await act(async () => { await tree.root.findByProps({ testID: 'ink-palette' }).props.onChange('#E44251'); });
-  expect(mockPaywall).toHaveBeenCalled();
+  expect(mockPaywall).not.toHaveBeenCalled();
   expect(tree.root.findAllByProps({ testID: 'ink-palette' })).toHaveLength(0);
   mockEntitlement.pro = true;
   act(() => tree.update(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />));
@@ -204,7 +204,7 @@ it('shows the last inserted note or task icon, including its color, after reopen
   }
 });
 
-it('uses the diary icon picker, gates insertion, and retains inline documents across remount', async () => {
+it('uses the diary icon picker, allows free insertion, and retains inline documents across remount', async () => {
   saveIndependentNotes([{ id: 'old', text: 'Existing note', updatedAt: 1 }]);
   mockEntitlement.pro = false;
   mockInsertIcon.mockClear();
@@ -212,9 +212,6 @@ it('uses the diary icon picker, gates insertion, and retains inline documents ac
   act(() => { tree = create(<HeroCalendarNote design="bold" height={450} keyboardVisible onFocus={jest.fn()} />); });
   expect(tree.root.findByProps({ testID: 'calendar-note-input' }).props.value).toBe('Existing note');
   act(() => tree.root.findByProps({ testID: 'note-illustrations' }).props.onPress());
-  await act(async () => { await tree.root.findByProps({ testID: 'icon-picker' }).props.onSelect('checklist'); });
-  expect(mockInsertIcon).not.toHaveBeenCalled();
-  mockEntitlement.pro = true;
   await act(async () => { await tree.root.findByProps({ testID: 'icon-picker' }).props.onSelect('checklist'); });
   expect(mockInsertIcon).toHaveBeenCalledWith('checklist');
   act(() => tree.root.findByProps({ testID: 'calendar-note-input' }).props.onDocumentChange({ text: 'Existing note\uFFFC', icons: ['checklist'] }));
@@ -465,8 +462,8 @@ it('keeps the background on the selected note and aligns writing tools to the le
     expect(get('note-dismiss-keyboard').props.style.right).toBe(0);
     mockEntitlement.pro = false;
     await choose('#222222');
-    expect(mockPaywall).toHaveBeenCalled();
-    expect(paper()).toBe(originalPaper);
+    expect(mockPaywall).not.toHaveBeenCalled();
+    expect(paper()).toBe('#222222');
     mockEntitlement.pro = true;
     await choose('#222222');
     expect(paper()).toBe('#222222');

@@ -6,7 +6,7 @@ import { SEASON_WINTER_THEMES } from '../model/seasonWinterThemes';
 import { SEASON_COLLECTION_THEMES } from '../model/seasonCollectionThemes';
 import { POSTER_COLLECTION_ID, POSTER_COLLECTION_REVISION, POSTER_COLLECTION_THEMES } from '../model/posterCollectionThemes';
 export type CalendarPackId = typeof POSTER_COLLECTION_ID | 'season-spring' | 'season-summer' | 'season-autumn' | 'season-winter' | 'everyday' | 'city' | 'warm-sepia' | 'citypop-retro' | 'textured-watercolor';
-export const isProCalendarPack = (pack: CalendarPackId) => pack !== 'city' && pack !== POSTER_COLLECTION_ID;
+export const isProCalendarPack = (pack: CalendarPackId) => pack.startsWith('season-');
 const packTitles: Record<CalendarPackId, string> = {
   'poster-collection': '포스터 컬렉션', 'season-spring': '봄', 'season-summer': '여름', 'season-autumn': '가을', 'season-winter': '겨울',
   city: '시티 애니메이션', everyday: 'Everyday Cinema', 'warm-sepia': 'Warm Sepia Open Panel',

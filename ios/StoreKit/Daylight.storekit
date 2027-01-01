@@ -1,0 +1,4317 @@
+{
+  "identifier": "0DAD892A-1D6D-44F3-A6A2-41054BDD6999",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100001",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "봄 일러스트 캘린더",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Spring Calendar Collection",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.pack_season_spring",
+      "referenceName": "Spring Calendar Collection",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100002",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "여름 일러스트 캘린더",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Summer Calendar Collection",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.pack_season_summer",
+      "referenceName": "Summer Calendar Collection",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100003",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "가을 일러스트 캘린더",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Autumn Calendar Collection",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.pack_season_autumn",
+      "referenceName": "Autumn Calendar Collection",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100004",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "겨울 일러스트 캘린더",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Winter Calendar Collection",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.pack_season_winter",
+      "referenceName": "Winter Calendar Collection",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100005",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Daylight Café 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Daylight Café Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.daylight_cafe",
+      "referenceName": "Daylight Café Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100006",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "따뜻한 겨울 너와 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Warm Winter Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.daylight_cafe_winter",
+      "referenceName": "Warm Winter Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100007",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Jet Black 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Jet Black Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.jet_black",
+      "referenceName": "Jet Black Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100008",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Mallard Green 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Mallard Green Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mallard_green",
+      "referenceName": "Mallard Green Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100009",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Oxblood 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Oxblood Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.oxblood",
+      "referenceName": "Oxblood Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100010",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Prussian Blue 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Prussian Blue Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.prussian_blue",
+      "referenceName": "Prussian Blue Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100011",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Sunshine Yellow 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sunshine Yellow Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.sunshine_yellow",
+      "referenceName": "Sunshine Yellow Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100012",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Lemon Slice 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Lemon Slice Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.lemon_slice",
+      "referenceName": "Lemon Slice Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100013",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Kissing Shadows 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Kissing Shadows Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.kissing_shadows",
+      "referenceName": "Kissing Shadows Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100014",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Daylight Cassette 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Daylight Cassette Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.daylight_cassette",
+      "referenceName": "Daylight Cassette Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100015",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Mint Sneakers 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Mint Sneakers Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mint_sneakers",
+      "referenceName": "Mint Sneakers Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100016",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Obsidian Still Life 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Obsidian Still Life Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.jet_black_still_life",
+      "referenceName": "Obsidian Still Life Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100017",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "Scarlet Red 달력",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Scarlet Red Calendar",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.scarlet_red",
+      "referenceName": "Scarlet Red Calendar",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100018",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "빛바랜 기억 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Faded Memories Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_faded",
+      "referenceName": "Faded Memories Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100019",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "푸른 공기 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cool Air Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_cool",
+      "referenceName": "Cool Air Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100020",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "오래된 사진 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Vintage Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_sepia",
+      "referenceName": "Vintage Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100021",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "파스텔 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pastel Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_pastel",
+      "referenceName": "Pastel Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100022",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "선명한 순간 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Vivid Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_vivid",
+      "referenceName": "Vivid Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100023",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "로즈빛 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Rose Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_rose",
+      "referenceName": "Rose Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100024",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "시네마 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cinema Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_cinema",
+      "referenceName": "Cinema Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100025",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "올리브 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Olive Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_olive",
+      "referenceName": "Olive Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100026",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "앰버 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Amber Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_amber",
+      "referenceName": "Amber Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100027",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "일회용 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Disposable Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_disposable",
+      "referenceName": "Disposable Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100028",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "블루 아워 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Blue Hour Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_bluehour",
+      "referenceName": "Blue Hour Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100029",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "강한 흑백 필름",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Noir Film",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.film_noir",
+      "referenceName": "Noir Film",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100030",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "인스탁스 미니 12 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Mini 12 Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.camera_mini_12",
+      "referenceName": "Mini 12 Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100031",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "미니샷 3 레트로 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Mini Shot 3 Retro Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.camera_kodak_mini_shot",
+      "referenceName": "Mini Shot 3 Retro Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100032",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "베이비 핑크 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Baby Pink Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_pink",
+      "referenceName": "Baby Pink Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100033",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "피치 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Peach Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_peach",
+      "referenceName": "Peach Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100034",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "버터 옐로 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Butter Yellow Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_yellow",
+      "referenceName": "Butter Yellow Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100035",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "민트 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Mint Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_mint",
+      "referenceName": "Mint Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100036",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "스카이 블루 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sky Blue Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_sky",
+      "referenceName": "Sky Blue Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100037",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "라벤더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Lavender Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_lavender",
+      "referenceName": "Lavender Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100038",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "라즈베리 핑크 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Raspberry Pink Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_vivid_pink",
+      "referenceName": "Raspberry Pink Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100039",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "탠저린 오렌지 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Tangerine Orange Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_orange",
+      "referenceName": "Tangerine Orange Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100040",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "선플라워 옐로 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sunflower Yellow Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_golden_yellow",
+      "referenceName": "Sunflower Yellow Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100041",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "에메랄드 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Emerald Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_emerald",
+      "referenceName": "Emerald Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100042",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딥 버건디 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Deep Burgundy Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_burgundy",
+      "referenceName": "Deep Burgundy Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100043",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "바이올렛 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Violet Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_purple",
+      "referenceName": "Violet Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100044",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "라탄 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Rattan Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_rattan",
+      "referenceName": "Rattan Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100045",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "월넛 우드 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Walnut Wood Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_walnut",
+      "referenceName": "Walnut Wood Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100046",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "브라운 가죽 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Brown Leather Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_leather",
+      "referenceName": "Brown Leather Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100047",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "스테인리스 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Stainless Steel Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_steel",
+      "referenceName": "Stainless Steel Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100048",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "연분홍 사각 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Blush Pink Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_pink",
+      "referenceName": "Blush Pink Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100049",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "차콜 사각 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Charcoal Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_charcoal",
+      "referenceName": "Charcoal Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100050",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "밝은 원목 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Light Wood Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_ash",
+      "referenceName": "Light Wood Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100051",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "패브릭 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Canvas Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_canvas",
+      "referenceName": "Canvas Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100052",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "파우더 블루 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Powder Blue Enamel Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.trash_vintage",
+      "referenceName": "Powder Blue Enamel Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100053",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "노란색 바인더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Yellow Binder Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_binder_yellow",
+      "referenceName": "Yellow Binder Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100054",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "분홍색 바인더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pink Binder Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_binder_pink",
+      "referenceName": "Pink Binder Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100055",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "편지 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Letter Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_mail",
+      "referenceName": "Letter Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100056",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_berry",
+      "referenceName": "Strawberry Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100057",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_stamp",
+      "referenceName": "Soda Stamp Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100058",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_ribbon",
+      "referenceName": "Ballet Ribbon Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100059",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_shell",
+      "referenceName": "Pearl Shell Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100060",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_chick",
+      "referenceName": "Chick Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100061",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_cat",
+      "referenceName": "Cocoa Cat Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100062",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_cat",
+      "referenceName": "Cocoa Cat Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100063",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_cat",
+      "referenceName": "Cocoa Cat Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100064",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_cat_trash",
+      "referenceName": "Cocoa Cat Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100065",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_cat_camera",
+      "referenceName": "Cocoa Cat Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100066",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_shell",
+      "referenceName": "Pearl Shell Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100067",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_shell",
+      "referenceName": "Pearl Shell Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100068",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_shell_trash",
+      "referenceName": "Pearl Shell Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100069",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_shell_camera",
+      "referenceName": "Pearl Shell Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100070",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 문구점 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Stationery Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_chick",
+      "referenceName": "Chick Stationery Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100071",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 문구점 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Stationery Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_chick",
+      "referenceName": "Chick Stationery Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100072",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 문구점 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Stationery Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_chick_trash",
+      "referenceName": "Chick Stationery Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100073",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 문구점 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Stationery Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_chick_camera",
+      "referenceName": "Chick Stationery Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100074",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_ribbon",
+      "referenceName": "Ballet Ribbon Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100075",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_ribbon",
+      "referenceName": "Ballet Ribbon Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100076",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_ribbon_trash",
+      "referenceName": "Ballet Ribbon Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100077",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_ribbon_camera",
+      "referenceName": "Ballet Ribbon Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100078",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_berry",
+      "referenceName": "Strawberry Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100079",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_berry",
+      "referenceName": "Strawberry Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100080",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_berry_trash",
+      "referenceName": "Strawberry Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100081",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_berry_camera",
+      "referenceName": "Strawberry Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100082",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_stamp",
+      "referenceName": "Soda Stamp Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100083",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.print_border_stamp",
+      "referenceName": "Soda Stamp Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100084",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_stamp_trash",
+      "referenceName": "Soda Stamp Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100085",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.decor_stamp_camera",
+      "referenceName": "Soda Stamp Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100086",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "새틴 리본 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Satin Ribbon Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_satin_bow",
+      "referenceName": "Satin Ribbon Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100087",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기꽃 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Blossom Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_strawberry",
+      "referenceName": "Strawberry Blossom Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100088",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "라일락 진주 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Lilac Pearl Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.clip_pearl_lilac",
+      "referenceName": "Lilac Pearl Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100089",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코튼 바니 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cotton Bunny Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_bunny",
+      "referenceName": "Cotton Bunny Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100090",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "버터 토스터 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Butter Toaster Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_toast",
+      "referenceName": "Butter Toaster Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100091",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "편지 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Letter Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_mail",
+      "referenceName": "Letter Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100092",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "당근 사진 참",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Carrot Photo Charm",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_carrot",
+      "referenceName": "Carrot Photo Charm",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100093",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "빵집 주문표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bakery Order Slip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_order",
+      "referenceName": "Bakery Order Slip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100094",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "항공우편 포켓",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Airmail Pocket",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_airmail",
+      "referenceName": "Airmail Pocket",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100095",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_bunny",
+      "referenceName": "Bunny Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100096",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_bunny",
+      "referenceName": "Bunny Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100097",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_bunny_trash",
+      "referenceName": "Bunny Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100098",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_chick_clip",
+      "referenceName": "Chick Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100099",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_bunny_clip",
+      "referenceName": "Bunny Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100100",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토스트 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Toast Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_toast",
+      "referenceName": "Toast Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100101",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토스트 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Toast Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_toast_label",
+      "referenceName": "Toast Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100102",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토스트 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Toast Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_toast_trash",
+      "referenceName": "Toast Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100103",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토스트 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Toast Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_toast_clip",
+      "referenceName": "Toast Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100104",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "클로버 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Clover Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.date_label_clover",
+      "referenceName": "Clover Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100105",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "클로버 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Clover Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.tab_label_clover",
+      "referenceName": "Clover Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100106",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "클로버 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Clover Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_clover_trash",
+      "referenceName": "Clover Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100107",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "클로버 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Clover Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_clover_clip",
+      "referenceName": "Clover Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100108",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 귀 책갈피",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Ears Bookmark",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_ears",
+      "referenceName": "Bunny Ears Bookmark",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100109",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "버터 체크 코너",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Butter Check Corners",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_butter",
+      "referenceName": "Butter Check Corners",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100110",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "클로버 자수 씰",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Clover Embroidery Seal",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_clover",
+      "referenceName": "Clover Embroidery Seal",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100111",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "분홍 편지 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pink Letter Decoration",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.mini_letter",
+      "referenceName": "Pink Letter Decoration",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100112",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "토끼 반짇고리 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Bunny Sewing Kit Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_bunny",
+      "referenceName": "Bunny Sewing Kit Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100113",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "데이지 산책길 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Daisy Walk Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_daisy",
+      "referenceName": "Daisy Walk Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100114",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "초승달 모빌 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Crescent Mobile Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_moon",
+      "referenceName": "Crescent Mobile Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100115",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "살구빛 빵집 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Apricot Bakery Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_bakery",
+      "referenceName": "Apricot Bakery Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100116",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "편지 벽장식 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Letter Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_mail",
+      "referenceName": "Letter Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100117",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "딸기 자수 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Strawberry Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_berry",
+      "referenceName": "Strawberry Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100118",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "소다빛 우표 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Soda Stamp Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_stamp",
+      "referenceName": "Soda Stamp Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100119",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "발레 리본 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Ballet Ribbon Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_ribbon",
+      "referenceName": "Ballet Ribbon Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100120",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "진주 조개 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Pearl Shell Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_shell",
+      "referenceName": "Pearl Shell Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100121",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "병아리 문구점 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Chick Stationery Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_chick",
+      "referenceName": "Chick Stationery Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100122",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "코코아 고양이 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Cocoa Cat Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.wall_cat",
+      "referenceName": "Cocoa Cat Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100123",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 귀 책갈피",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Ears Bookmark",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_ears",
+      "referenceName": "Sketch Bunny Ears Bookmark",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100124",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 베이비 핑크 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Baby Pink Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_pink",
+      "referenceName": "Sketch Baby Pink Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100125",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 피치 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Peach Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_peach",
+      "referenceName": "Sketch Peach Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100126",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 버터 옐로 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Butter Yellow Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_yellow",
+      "referenceName": "Sketch Butter Yellow Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100127",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 민트 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Mint Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_mint",
+      "referenceName": "Sketch Mint Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100128",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 스카이 블루 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Sky Blue Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_sky",
+      "referenceName": "Sketch Sky Blue Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100129",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 라벤더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Lavender Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_lavender",
+      "referenceName": "Sketch Lavender Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100130",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 라즈베리 핑크 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Raspberry Pink Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_vivid_pink",
+      "referenceName": "Sketch Raspberry Pink Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100131",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 탠저린 오렌지 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Tangerine Orange Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_orange",
+      "referenceName": "Sketch Tangerine Orange Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100132",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 선플라워 옐로 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Sunflower Yellow Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_golden_yellow",
+      "referenceName": "Sketch Sunflower Yellow Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100133",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 에메랄드 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Emerald Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_emerald",
+      "referenceName": "Sketch Emerald Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100134",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딥 버건디 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Deep Burgundy Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_burgundy",
+      "referenceName": "Sketch Deep Burgundy Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100135",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 바이올렛 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Violet Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_purple",
+      "referenceName": "Sketch Violet Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100136",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 노란색 바인더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Yellow Binder Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_binder_yellow",
+      "referenceName": "Sketch Yellow Binder Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100137",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 분홍색 바인더 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pink Binder Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_binder_pink",
+      "referenceName": "Sketch Pink Binder Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100138",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 새틴 리본 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Satin Ribbon Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_satin_bow",
+      "referenceName": "Sketch Satin Ribbon Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100139",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기꽃 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Blossom Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_strawberry",
+      "referenceName": "Sketch Strawberry Blossom Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100140",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 라일락 진주 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Lilac Pearl Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_clip_pearl_lilac",
+      "referenceName": "Sketch Lilac Pearl Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100141",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_chick_clip",
+      "referenceName": "Sketch Chick Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100142",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_bunny_clip",
+      "referenceName": "Sketch Bunny Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100143",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토스트 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Toast Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_toast_clip",
+      "referenceName": "Sketch Toast Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100144",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 클로버 집게",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Clover Clip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_clover_clip",
+      "referenceName": "Sketch Clover Clip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100145",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_cat_trash",
+      "referenceName": "Sketch Cocoa Cat Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100146",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_shell_trash",
+      "referenceName": "Sketch Pearl Shell Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100147",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 문구점 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Stationery Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_chick_trash",
+      "referenceName": "Sketch Chick Stationery Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100148",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_ribbon_trash",
+      "referenceName": "Sketch Ballet Ribbon Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100149",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_berry_trash",
+      "referenceName": "Sketch Strawberry Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100150",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_stamp_trash",
+      "referenceName": "Sketch Soda Stamp Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100151",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_bunny_trash",
+      "referenceName": "Sketch Bunny Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100152",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토스트 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Toast Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_toast_trash",
+      "referenceName": "Sketch Toast Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100153",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 클로버 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Clover Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_clover_trash",
+      "referenceName": "Sketch Clover Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100154",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 라탄 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Rattan Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_rattan",
+      "referenceName": "Sketch Rattan Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100155",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 월넛 우드 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Walnut Wood Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_walnut",
+      "referenceName": "Sketch Walnut Wood Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100156",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 브라운 가죽 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Brown Leather Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_leather",
+      "referenceName": "Sketch Brown Leather Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100157",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 스테인리스 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Stainless Steel Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_steel",
+      "referenceName": "Sketch Stainless Steel Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100158",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 연분홍 사각 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Blush Pink Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_pink",
+      "referenceName": "Sketch Blush Pink Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100159",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 차콜 사각 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Charcoal Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_charcoal",
+      "referenceName": "Sketch Charcoal Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100160",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 밝은 원목 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Light Wood Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_ash",
+      "referenceName": "Sketch Light Wood Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100161",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 패브릭 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Canvas Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_canvas",
+      "referenceName": "Sketch Canvas Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100162",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 파우더 블루 휴지통",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Powder Blue Enamel Bin",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_trash_vintage",
+      "referenceName": "Sketch Powder Blue Enamel Bin",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100163",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_cat_camera",
+      "referenceName": "Sketch Cocoa Cat Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100164",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_shell_camera",
+      "referenceName": "Sketch Pearl Shell Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100165",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 문구점 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Stationery Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_chick_camera",
+      "referenceName": "Sketch Chick Stationery Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100166",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_ribbon_camera",
+      "referenceName": "Sketch Ballet Ribbon Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100167",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_berry_camera",
+      "referenceName": "Sketch Strawberry Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100168",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_decor_stamp_camera",
+      "referenceName": "Sketch Soda Stamp Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100169",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코튼 바니 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cotton Bunny Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_bunny",
+      "referenceName": "Sketch Cotton Bunny Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100170",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 버터 토스터 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Butter Toaster Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_toast",
+      "referenceName": "Sketch Butter Toaster Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100171",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 편지 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Letter Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_mail",
+      "referenceName": "Sketch Letter Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100172",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 인스탁스 미니 12 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Mini 12 Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_camera_mini_12",
+      "referenceName": "Sketch Mini 12 Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100173",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 미니샷 3 레트로 카메라",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Mini Shot 3 Camera",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_camera_kodak_mini_shot",
+      "referenceName": "Sketch Mini Shot 3 Camera",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100174",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 반짇고리 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Sewing Kit Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_bunny",
+      "referenceName": "Sketch Bunny Sewing Kit Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100175",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 데이지 산책길 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Daisy Walk Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_daisy",
+      "referenceName": "Sketch Daisy Walk Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100176",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 초승달 모빌 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Crescent Mobile Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_moon",
+      "referenceName": "Sketch Crescent Mobile Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100177",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 살구빛 빵집 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Apricot Bakery Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_bakery",
+      "referenceName": "Sketch Apricot Bakery Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100178",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 편지 벽장식 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Letter Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_mail",
+      "referenceName": "Sketch Letter Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100179",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_berry",
+      "referenceName": "Sketch Strawberry Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100180",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_stamp",
+      "referenceName": "Sketch Soda Stamp Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100181",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_ribbon",
+      "referenceName": "Sketch Ballet Ribbon Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100182",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_shell",
+      "referenceName": "Sketch Pearl Shell Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100183",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 문구점 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Stationery Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_chick",
+      "referenceName": "Sketch Chick Stationery Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100184",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 포토월",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Wall",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_wall_cat",
+      "referenceName": "Sketch Cocoa Cat Wall",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100185",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_cat",
+      "referenceName": "Sketch Cocoa Cat Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100186",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_shell",
+      "referenceName": "Sketch Pearl Shell Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100187",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 문구점 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Stationery Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_chick",
+      "referenceName": "Sketch Chick Stationery Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100188",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_ribbon",
+      "referenceName": "Sketch Ballet Ribbon Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100189",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_berry",
+      "referenceName": "Sketch Strawberry Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100190",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 사진틀",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Frame",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_print_border_stamp",
+      "referenceName": "Sketch Soda Stamp Frame",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100191",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_cat",
+      "referenceName": "Sketch Cocoa Cat Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100192",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_shell",
+      "referenceName": "Sketch Pearl Shell Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100193",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 문구점 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Stationery Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_chick",
+      "referenceName": "Sketch Chick Stationery Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100194",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_ribbon",
+      "referenceName": "Sketch Ballet Ribbon Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100195",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_berry",
+      "referenceName": "Sketch Strawberry Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100196",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 탭",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Tab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_stamp",
+      "referenceName": "Sketch Soda Stamp Tab",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100197",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_bunny",
+      "referenceName": "Sketch Bunny Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100198",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토스트 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Toast Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_toast_label",
+      "referenceName": "Sketch Toast Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100199",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 클로버 탭 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Clover Tab Decor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_tab_label_clover",
+      "referenceName": "Sketch Clover Tab Decor",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100200",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 편지 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Letter Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_mail",
+      "referenceName": "Sketch Letter Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100201",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 딸기 자수 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Strawberry Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_berry",
+      "referenceName": "Sketch Strawberry Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100202",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 소다빛 우표 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Soda Stamp Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_stamp",
+      "referenceName": "Sketch Soda Stamp Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100203",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 발레 리본 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Ballet Ribbon Date",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_ribbon",
+      "referenceName": "Sketch Ballet Ribbon Date",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100204",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 진주 조개 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pearl Shell Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_shell",
+      "referenceName": "Sketch Pearl Shell Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100205",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 병아리 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Chick Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_chick",
+      "referenceName": "Sketch Chick Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100206",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 코코아 고양이 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Cocoa Cat Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_cat",
+      "referenceName": "Sketch Cocoa Cat Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100207",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토끼 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bunny Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_bunny",
+      "referenceName": "Sketch Bunny Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100208",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 토스트 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Toast Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_toast",
+      "referenceName": "Sketch Toast Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100209",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 클로버 날짜표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Clover Date Label",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_date_label_clover",
+      "referenceName": "Sketch Clover Date Label",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100210",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 빵집 주문표",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Bakery Order Slip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_order",
+      "referenceName": "Sketch Bakery Order Slip",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100211",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 버터 체크 코너",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Butter Check Corners",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_butter",
+      "referenceName": "Sketch Butter Check Corners",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100212",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 클로버 자수 씰",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Clover Embroidery Seal",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_clover",
+      "referenceName": "Sketch Clover Embroidery Seal",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100213",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 당근 사진 참",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Carrot Photo Charm",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_carrot",
+      "referenceName": "Sketch Carrot Photo Charm",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100214",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 항공우편 포켓",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Airmail Pocket",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_airmail",
+      "referenceName": "Sketch Airmail Pocket",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "500",
+      "familyShareable": false,
+      "internalID": "100215",
+      "localizations": [
+        {
+          "description": "한 번 구매하면 계속 사용할 수 있어요.",
+          "displayName": "손그림 분홍 편지 장식",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock this item with a one-time purchase.",
+          "displayName": "Sketch Pink Letter Decoration",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "daylight.item.handdrawn_mini_letter",
+      "referenceName": "Sketch Pink Letter Decoration",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ko_KR",
+    "_storefront": "KOR",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

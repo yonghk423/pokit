@@ -8,6 +8,7 @@ import { ComicSceneSequence, moveComicScene } from './HeroSceneSequence';
 import { newComicScene, type ComicDayScene } from '../lib/heroDayStorage';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
+jest.mock('@features/subscriptions/lib/itemPurchase', () => ({ ownsItem: () => true }));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: Object.assign((select: () => boolean) => select(), { getState: () => ({}) }),
   selectCanTestProStoreItems: () => true,

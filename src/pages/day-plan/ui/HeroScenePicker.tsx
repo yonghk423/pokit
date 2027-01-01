@@ -1,5 +1,6 @@
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPrintStaple } from './HeroPrintStaple';
 import { HeroPolaroidSurface } from './HeroPolaroidSurface';
@@ -47,7 +48,7 @@ export function ComicScenePicker({ scenes, onChange, onClose, library = SELECTAB
   const nameFor = useComicCharacterNames();
   const generated = useHeroGeneratedImages();
   const originals = useHeroGeneratedImages(true);
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, 'protagonist-7'));
   const [premium, setPremium] = useState<HeroAiLibraryImage[]>([]);
   useDraftReset([pro], () => { if (!pro) setPremium([]); }, { onMount: false });
   useEffect(() => {
@@ -57,7 +58,7 @@ export function ComicScenePicker({ scenes, onChange, onClose, library = SELECTAB
     return () => { live = false; };
   }, [pro]);
   const chooseSaved = (image: HeroAiLibraryImage) => {
-    if (image.uri.includes('/character-packs/protagonist-7/') && !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+    if (image.uri.includes('/character-packs/protagonist-7/') && !ownsItem(useSubscriptionStore.getState(), 'protagonist-7')) return;
     if (onSelectArtwork) { onSelectArtwork(image); return; }
     onChange([...scenes, { ...newComicScene(''), image: image.sceneId ?? library[0]?.id ?? COMIC_SCENES[0].id, artworkUri: image.uri }]);
     onClose();

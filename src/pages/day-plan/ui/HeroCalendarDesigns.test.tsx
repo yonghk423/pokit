@@ -6,6 +6,10 @@ import { PHOTO_CALENDARS } from '../model/freePhotoCalendars';
 import { localStorageClient } from '@shared/lib/storage/localStorageClient';
 
 jest.mock('../lib/illustrationCalendarAssets', () => ({ downloadIllustrationCalendarAssets: jest.fn() }));
+jest.mock('@features/subscriptions/lib/itemPurchase', () => ({
+  ownsItem: () => jest.requireMock('@features/subscriptions').selectCanTestProStoreItems(),
+  unlockItem: jest.fn(async () => false),
+}));
 jest.mock('@features/subscriptions', () => ({
   useSubscriptionStore: Object.assign(jest.fn(() => false), { getState: () => ({}) }),
   selectCanTestProStoreItems: jest.fn(() => false),
@@ -260,7 +264,7 @@ it('uses the selected monthly cover in Photo Paper and leaves an unselected mont
   act(() => tree.unmount());
 });
 
-it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻한 겨울 너와']])('keeps %s exclusive to Pro and the default calendar free', async (id, title) => {
+it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻한 겨울 너와']])('keeps %s as an individual purchase and the default calendar free', async (id, title) => {
   const { isProCalendarDesign, readHeroCalendarDesign } = jest.requireActual('../model/heroCalendarDesign');
   expect(isProCalendarDesign(id)).toBe(true);
   expect(isProCalendarDesign('basic-cream')).toBe(false);
@@ -269,7 +273,8 @@ it.each([['daylight-cafe', 'Daylight Café'], ['daylight-cafe-winter', '따뜻�
     tree = create(<HeroCalendarDesigns month={new Date()} today={new Date()} diaries={[]} onSelectDate={jest.fn()} />);
   });
   const item = tree.root.findByProps({ testID: 'calendar-store-item-' + id });
-  expect(item.props.accessibilityLabel).toContain(title + ', Pro');
+  expect(item.props.accessibilityLabel).toContain(title + ', 유료');
+  expect(item.findAllByProps({ testID: 'store-coin' }).length).toBeGreaterThan(0);
   await act(async () => { await item.props.onPress(); });
   expect(jest.requireMock('../lib/illustrationCalendarAssets').downloadIllustrationCalendarAssets).not.toHaveBeenCalled();
   expect(readHeroCalendarDesign()).toBe('basic-cream');

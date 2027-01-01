@@ -1,4 +1,4 @@
-export { REVENUECAT_ENTITLEMENT_PRO, REVENUECAT_PRODUCT_IDS } from '@shared/config/revenueCat';
+export { REVENUECAT_ENTITLEMENT_PRO } from '@shared/config/revenueCat';
 
 export { configurePurchases, isPurchasesConfigured } from './lib/configurePurchases';
 export { getActiveProEntitlement, isProEntitlementActive } from './lib/entitlement';
@@ -9,7 +9,6 @@ export { restorePurchases } from './lib/restorePurchases';
 export type { RestorePurchasesResult } from './lib/restorePurchases';
 export {
   selectIsPro,
-  selectCanTestProStoreItems,
   selectProExpirationDate,
   useSubscriptionStore,
 } from './model/subscriptionStore';

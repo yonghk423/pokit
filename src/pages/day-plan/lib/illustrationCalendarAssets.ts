@@ -63,7 +63,7 @@ async function installFiles(themeId = '01-rush-hour-commute', refresh = false, o
   const poster = posterCollectionTheme(themeId);
   const revision = isCafeCalendar(themeId) ? `${themeId}-v1` : poster ? POSTER_COLLECTION_REVISION : collectionSeason(themeId) ? `season-${collectionSeason(themeId)}-v1` : themeId.startsWith('season-winter-') ? 'season-winter-v2' : everyday ? 'everyday-cinema-v2' : warmSepia ? 'warm-sepia-open-panel-v2' : citypopRetro ? 'citypop-retro-v1' : texturedWatercolor ? themeId === 'textured-watercolor-01-fly-kite' ? 'textured-watercolor-v1' : 'textured-watercolor-v2' : 'fullbleed-v2';
   onDownload?.();
-  const { data, error } = await invokeDownload('calendar-theme', { body: { themeId, revision }, ...(poster ? { includePurchaseProof: false } : {}) });
+  const { data, error } = await invokeDownload('calendar-theme', { body: { themeId, revision }, includePurchaseProof: !!collectionSeason(themeId) || themeId.startsWith('season-winter-') || isCafeCalendar(themeId) });
   if (error) {
     const details = await error.context?.json?.().catch(() => null);
     throw new Error(typeof details?.error === 'string' ? details.error : 'theme_download_unavailable');

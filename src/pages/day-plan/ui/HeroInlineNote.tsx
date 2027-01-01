@@ -6,7 +6,6 @@ import { InlineStoryText } from './InlineStoryText';
 import { HeroContentSkeleton } from './HeroContentSkeleton';
 import { DiaryWritingGuide } from './DiaryWritingGuide';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
-import { selectIsPro, useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@shared/ui/themed-text';
@@ -85,9 +84,9 @@ export const HeroInlineNote = memo(function HeroInlineNote({ storageKey, sources
   };
   useImperativeHandle(ref, () => ({
     insertIllustration: id => {
-      if (!ready.current || !sources[id] || !selectIsPro(useSubscriptionStore.getState())) return;
+      if (!ready.current || !sources[id]) return;
       void assetDataUri(sources[id]).then(uri => {
-        if (mounted.current && selectIsPro(useSubscriptionStore.getState())) send('insert', { id, uri });
+        if (mounted.current) send('insert', { id, uri });
       }).catch(() => AppAlert.alert(translateUiText("그림을 불러오지 못했어요. 다시 시도해주세요.")));
     },
     focus: focusEditor,

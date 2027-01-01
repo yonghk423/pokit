@@ -14,8 +14,8 @@ import { Alert, Animated, Easing, Pressable, ScrollView, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppModal } from '@shared/ui/app-modal';
 import { ThemedText } from '@shared/ui/themed-text';
-import { useSubscriptionStore, selectIsPro } from '@features/subscriptions/model/subscriptionStore';
-import { ProPreviewPage } from '../../settings/ui/ProPreviewPage';
+import { useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
+import { ownsItem, unlockItem } from '@features/subscriptions/lib/itemPurchase';
 import { resolveAppFontFamily, useEffectiveAppFontId } from '@shared/lib/ui-font';
 import { formatHeroPolaroidDate, type HeroPolaroidContent } from './HeroPolaroidExport';
 import { hasProPolaroidEffects, isProPolaroidFilm, adjustmentKeys } from './HeroPolaroidEffects';
@@ -38,15 +38,6 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
   };
   const edit = () => { setTextDraft({ title: draft.title, memo: draft.memo ?? '', fontId: draft.fontId, pen: draft.pen }); setWriting(true); };
 
-  const [paywallOpen, setPaywallOpen] = useState(false);
-  const [paywallBusy, setPaywallBusy] = useState(false);
-  const paywallResult = useRef<((result: 'purchased' | 'restored' | 'cancelled') => void) | null>(null);
-  const finishPaywall = (result: 'purchased' | 'restored' | 'cancelled') => {
-    setPaywallOpen(false);
-    paywallResult.current?.(result);
-    paywallResult.current = null;
-  };
-  useEffect(() => () => { paywallResult.current?.('cancelled'); paywallResult.current = null; }, []);
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   const receiveThumbnails = useCallback((images: Record<string, string>) => setThumbnails(current => ({ ...current, ...images })), []);
   useDraftReset([uri, source], () => { setThumbnails({}); }, { onMount: false });
@@ -65,7 +56,8 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
   const [checking, setChecking] = useState(false);
   const lock = useRef(false);
   const [imageFailed, setImageFailed] = useState(false);
-  const isPro = useSubscriptionStore(selectIsPro);
+  const filmItem = 'film-' + draft.film;
+  const isPro = useSubscriptionStore(state => ownsItem(state, filmItem));
   const globalFont = useEffectiveAppFontId();
   const insets = useSafeAreaInsets();
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -85,20 +77,10 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
     lock.current = true; setChecking(true);
     try {
       if (FEATURE_FLAGS.proSubscriptions && FEATURE_FLAGS.proPolaroidExport && isProPolaroidFilm(draft.film)) {
-        const store = useSubscriptionStore.getState();
-        if (!store.isHydrated) await store.hydrate();
-        await useSubscriptionStore.getState().refreshCustomerInfo();
-        if (!selectIsPro(useSubscriptionStore.getState())) {
-          const result = await new Promise<'purchased' | 'restored' | 'cancelled'>(resolve => { paywallResult.current = resolve; setPaywallOpen(true); });
-          if (result === 'cancelled') return;
-          await useSubscriptionStore.getState().refreshCustomerInfo();
-          if (!selectIsPro(useSubscriptionStore.getState())) {
-            return;
-          }
-        }
+        if (!await unlockItem(filmItem)) return;
       }
       await onExport(action, { ...draft, paper: undefined, ...(needsProcessing ? { processedUri: rendered?.uri } : {}) });
-    } catch { Alert.alert(t('polaroid.editor.export'), t('polaroid.editor.could_not_check_your_subscription_please_try_again')); } finally { lock.current = false; setChecking(false); }
+    } catch { Alert.alert(t('polaroid.editor.export'), '구매 내역을 확인하지 못했어요. 다시 시도해 주세요.'); } finally { lock.current = false; setChecking(false); }
   };
 
   const content = <>
@@ -134,21 +116,18 @@ export function HeroPolaroidEditor({ disableApply = false, embedded = false, uri
             {onDelete ? <Pressable testID="polaroid-delete" accessibilityRole="button" accessibilityLabel={t('polaroid.editor.delete_photo')} disabled={busy || checking} onPress={onDelete} style={{ minWidth: 66, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}><ThemedText numberOfLines={1} style={{ color: pen, fontSize: 17 }}>{t('polaroid.editor.delete')}</ThemedText></Pressable> : null}
           </View>
           </View>
-        <HeroPolaroidToolbox thumbnails={thumbnails} imageUri={uri} imageSource={source} filmFiltersPro={FEATURE_FLAGS.proPolaroidExport} photoFit={draft.photoFit ?? 'cover'} onChangePhotoFit={photoFit => patch({ photoFit })} showText={draft.showText !== false} onToggleText={toggleText} showDate={draft.showDate !== false} onToggleDate={toggleDate} effects={effects} onChange={patch} disabled={busy || checking} />
+        <HeroPolaroidToolbox thumbnails={thumbnails} imageUri={uri} imageSource={source} filmFiltersPro={FEATURE_FLAGS.proSubscriptions && FEATURE_FLAGS.proPolaroidExport} photoFit={draft.photoFit ?? 'cover'} onChangePhotoFit={photoFit => patch({ photoFit })} showText={draft.showText !== false} onToggleText={toggleText} showDate={draft.showDate !== false} onToggleDate={toggleDate} effects={effects} onChange={patch} disabled={busy || checking} />
         {processing && failedKey === effectKey ? <Pressable onPress={() => setFailedKey(undefined)} style={{ minHeight: 32, justifyContent: 'center' }}><ThemedText style={{ fontSize: 12, textAlign: 'center' }}>{t('polaroid.editor.adjustment_failed_tap_to_retry')}</ThemedText></Pressable> : null}
         {(uri || source != null) && failedKey !== effectKey ? <HeroPolaroidProcessor uri={uri} source={source} effects={effects} onThumbnails={receiveThumbnails} onPreview={(uri, key) => setQuickPreview({ uri, key })} onResult={renderComplete} onError={renderFailed} /> : null}
         <View style={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: Math.max(4, insets.bottom), flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#080808' }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('polaroid.editor.close')} disabled={busy || checking} onPress={onClose} style={{ marginRight: 'auto', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: busy || checking ? 0.5 : 1 }}><ThemedText style={{ color: '#F3F2ED' }}>{t('polaroid.editor.close')}</ThemedText></Pressable>
           <ExportButton icon="share" label={t('polaroid.editor.share')} disabled={busy || checking || processing} dimmed={busy || checking} onPress={() => { void exportImage('share'); }} testID="polaroid-editor-share" />
           <ExportButton icon="download" label={t('polaroid.editor.download_to_photos')} disabled={busy || checking || processing} dimmed={busy || checking} onPress={() => { void exportImage('download'); }} testID="polaroid-editor-download" />
-          <ExportButton icon="save" label={checking || busy ? t('polaroid.editor.preparing') : FEATURE_FLAGS.proSubscriptions && FEATURE_FLAGS.proPolaroidExport && !isPro && isProPolaroidFilm(draft.film) ? t('polaroid.editor.apply_with_pro') : t('polaroid.editor.apply_to_photo')} disabled={disableApply || busy || checking || processing} dimmed={disableApply || busy || checking} onPress={() => { void exportImage('save'); }} testID="polaroid-editor-save" />
+          <ExportButton icon="save" label={checking || busy ? t('polaroid.editor.preparing') : FEATURE_FLAGS.proSubscriptions && FEATURE_FLAGS.proPolaroidExport && !isPro && isProPolaroidFilm(draft.film) ? t('item.apply') : t('polaroid.editor.apply_to_photo')} disabled={disableApply || busy || checking || processing} dimmed={disableApply || busy || checking} onPress={() => { void exportImage('save'); }} testID="polaroid-editor-save" />
         </View>
         {writing ? <HeroCardEditor number={1} ink={pen} muted="#73796C" paper={draft.paper ?? paper} draft={textDraft} onChange={setTextDraft} onCancel={() => setWriting(false)} onSave={() => { if (!textDraft.title.trim()) return; const text = { ...textDraft, title: textDraft.title.trim(), memo: textDraft.memo.trim() }; patch(text); onSaveText?.(text); setWriting(false); }} /> : null}
         {datePickerOpen ? <HeroPolaroidDatePicker date={draft.date} showDate={draft.showDate !== false} onSelect={date => { patch({ date, showDate: true }); setDatePickerOpen(false); }} onHide={() => { patch({ showDate: false }); setDatePickerOpen(false); }} onClose={() => setDatePickerOpen(false)} /> : null}
         {children}
-        {paywallOpen ? <AppModal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { if (!paywallBusy) finishPaywall('cancelled'); }}>
-          <ProPreviewPage onBusyChange={setPaywallBusy} onClose={() => finishPaywall('cancelled')} onActivated={finishPaywall} />
-        </AppModal> : null}
       </Animated.View>
       {imageFailed ? <View style={{ position: 'absolute', top: insets.top + 52, left: 24, right: 24 }}><ThemedText style={{ color: '#934C3C', textAlign: 'center' }}>{t('polaroid.editor.could_not_load_the_photo_close_and_reopen_it')}</ThemedText></View> : null}
     </View>

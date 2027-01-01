@@ -1,5 +1,6 @@
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
 import { useDraftReset } from '@shared/lib/hooks/useDraftReset';
-import { selectCanTestProStoreItems, useSubscriptionStore } from '@features/subscriptions';
+import { useSubscriptionStore } from '@features/subscriptions';
 import { translateUiText } from '@shared/lib/i18n/lib/translateUiText';
 import { HeroPolaroidSurface, HeroPhotoEmulsion } from './HeroPolaroidSurface';
 import { premiumSceneTitle, loadPremiumPack, PREMIUM_CHARACTER_ID } from '../lib/heroPremiumPack';
@@ -64,7 +65,7 @@ export function HeroCharacterPickerOverlay({ selectedId, isDark, onSelect, onClo
     const scene = character.scenes[Math.floor(Math.random() * character.scenes.length)];
     return [character.id, scene ? COMIC_SCENE_THUMBNAILS[scene.id] ?? scene.source : character.cover];
   })));
-  const pro = useSubscriptionStore(selectCanTestProStoreItems);
+  const pro = useSubscriptionStore(state => ownsItem(state, 'protagonist-7'));
   const [premiumImages, setPremiumImages] = useState<{ id: string; uri: string }[]>([]);
   const [premiumOpen, setPremiumOpen] = useState(false);
   useDraftReset([pro], () => { if (!pro) { setPremiumImages([]); setPremiumOpen(false); } }, { onMount: false });
@@ -75,7 +76,7 @@ export function HeroCharacterPickerOverlay({ selectedId, isDark, onSelect, onClo
     return () => { mounted = false; };
   }, [pro]);
   const openPremium = () => {
-    if (!premiumImages.length || !selectCanTestProStoreItems(useSubscriptionStore.getState())) return;
+    if (!premiumImages.length || !ownsItem(useSubscriptionStore.getState(), 'protagonist-7')) return;
     tapHaptic('select');
     setPremiumOpen(true);
   };
@@ -240,7 +241,7 @@ export function HeroCharacterPickerOverlay({ selectedId, isDark, onSelect, onClo
       <View style={{ flex: 1, backgroundColor: paper, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 }}><ThemedText style={{ flex: 1, color: ink }}>{nameFor(PREMIUM_CHARACTER_ID, translateUiText("시티팝 레트로"))}</ThemedText><Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => setPremiumOpen(false)} style={{ padding: 16 }}><HanddrawnControl name="xmark" color={ink} size={20} /></Pressable></View>
         <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 }}>
-          {premiumImages.map((image, index) => <Pressable key={image.id} accessibilityRole="button" accessibilityLabel={`${premiumSceneTitle(image.id)} 선택`} onPress={() => { if (!selectCanTestProStoreItems(useSubscriptionStore.getState())) return; tapHaptic('select'); setPremiumOpen(false); close(() => onChooseGenerated?.({ uri: image.uri, title: premiumSceneTitle(image.id) })); }} style={{ width: (width - 44) / 3, padding: 5, backgroundColor: paper }}><Image source={{ uri: image.uri }} contentFit="contain" style={{ width: '100%', aspectRatio: 0.75 }} /><ThemedText numberOfLines={2} style={{ color: ink, fontSize: 12 }}>{premiumSceneTitle(image.id)}</ThemedText></Pressable>)}
+          {premiumImages.map((image, index) => <Pressable key={image.id} accessibilityRole="button" accessibilityLabel={`${premiumSceneTitle(image.id)} 선택`} onPress={() => { if (!ownsItem(useSubscriptionStore.getState(), 'protagonist-7')) return; tapHaptic('select'); setPremiumOpen(false); close(() => onChooseGenerated?.({ uri: image.uri, title: premiumSceneTitle(image.id) })); }} style={{ width: (width - 44) / 3, padding: 5, backgroundColor: paper }}><Image source={{ uri: image.uri }} contentFit="contain" style={{ width: '100%', aspectRatio: 0.75 }} /><ThemedText numberOfLines={2} style={{ color: ink, fontSize: 12 }}>{premiumSceneTitle(image.id)}</ThemedText></Pressable>)}
         </ScrollView>
       </View>
     </AppModal> : null}

@@ -1,3 +1,6 @@
+import { StorePrice } from './StorePrice';
+import { ownsItem } from '@features/subscriptions/lib/itemPurchase';
+import { useSubscriptionStore } from '@features/subscriptions/model/subscriptionStore';
 import { useTranslation } from '@shared/lib/i18n';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
@@ -19,7 +22,12 @@ export const HeroPolaroidToolbox = memo(function HeroPolaroidToolbox({ thumbnail
     { key: 'fade', label: t('polaroid.editor.fade'), path: 'M4 16q-3-8 4-9 2-7 7-2 6-1 6 5 5 6-3 8H7q-4 0-3-2ZM7 21h10' },
     { key: 'grain', label: t('polaroid.editor.grain'), path: 'M4 4h16v16H4ZM8 8h.1m4 0h.1m4 0h.1M8 12h.1m4 0h.1m4 0h.1M8 16h.1m4 0h.1m4 0h.1' },
   ];
-  const films = POLAROID_FILMS.map(option => ({ ...option, label: t(`polaroid.film.${option.value}`) }));
+  const purchases = useSubscriptionStore(state => state);
+  const films = POLAROID_FILMS.map(option => ({
+    ...option,
+    label: t(`polaroid.film.${option.value}`),
+    locked: filmFiltersPro && isProPolaroidFilm(option.value) && !ownsItem(purchases, 'film-' + option.value),
+  }));
   const film = effects.film ?? 'original';
   const [trackWidth, setTrackWidth] = useState(1);
   const [selected, setSelected] = useState<string | null>('film');
@@ -41,10 +49,13 @@ export const HeroPolaroidToolbox = memo(function HeroPolaroidToolbox({ thumbnail
   return <View style={{ backgroundColor: '#080808', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 12, paddingTop: 12, gap: 4, flexShrink: 0 }}>
     <Animated.View testID="polaroid-film-overlay" pointerEvents={filmOpen ? 'auto' : 'none'} accessibilityElementsHidden={!filmOpen} importantForAccessibility={filmOpen ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 12, zIndex: 10, height: 110, opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
       <ScrollView testID="polaroid-film-options" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8, gap: 5, alignItems: 'flex-end' }}>
-        {films.map(option => <Pressable key={option.value} testID={`polaroid-select-${option.value}`} disabled={disabled} accessibilityRole="button" accessibilityLabel={option.label + (filmFiltersPro && isProPolaroidFilm(option.value) ? ' · Pro' : '')} accessibilityState={{ selected: film === option.value, disabled }} onPress={() => onChange({ film: option.value })} style={{ width: 68, height: 94, padding: 4, borderRadius: 0, backgroundColor: '#F9F9F6', shadowColor: '#39362F', shadowOpacity: 0.22, shadowRadius: 3, shadowOffset: { width: 0, height: 3 }, elevation: 3, borderWidth: 1, borderColor: film === option.value ? '#008F83' : '#E6E4DF' }}>
+        {films.map(option => <Pressable key={option.value} testID={`polaroid-select-${option.value}`} disabled={disabled} accessibilityRole="button" accessibilityLabel={option.label + (option.locked ? ' · ' + t('item.paid') : '')} accessibilityState={{ selected: film === option.value, disabled }} onPress={() => onChange({ film: option.value })} style={{ width: 68, height: 94, padding: 4, borderRadius: 0, backgroundColor: '#F9F9F6', shadowColor: '#39362F', shadowOpacity: 0.22, shadowRadius: 3, shadowOffset: { width: 0, height: 3 }, elevation: 3, borderWidth: 1, borderColor: film === option.value ? '#008F83' : '#E6E4DF' }}>
           <HeroPolaroidSurface />
           <Image source={thumbnails[option.value] ? { uri: thumbnails[option.value] } : undefined} contentFit="cover" transition={0} cachePolicy="memory" style={{ width: 58, height: 58, borderRadius: 0 }} />
-          <ThemedText numberOfLines={2} allowFontScaling={false} style={{ fontSize: 10, lineHeight: 12, textAlign: 'center', paddingTop: 3, color: '#343831' }}>{option.label}{filmFiltersPro && isProPolaroidFilm(option.value) ? ' Pro' : ''}</ThemedText>
+          <ThemedText numberOfLines={2} allowFontScaling={false} style={{ fontSize: 10, lineHeight: 12, textAlign: 'center', paddingTop: 3, color: '#343831' }}>{option.label}</ThemedText>
+          {option.locked && <View pointerEvents="none" style={{ position: 'absolute', top: 5, right: 4, maxWidth: 60, paddingHorizontal: 3, backgroundColor: '#FFFAED', borderRadius: 6 }}>
+            <StorePrice id={'film-' + option.value} compact />
+          </View>}
         </Pressable>)}
       </ScrollView>
     </Animated.View>

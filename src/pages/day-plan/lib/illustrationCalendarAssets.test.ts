@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 it('refreshes an older installed theme before reporting it ready and removes only its obsolete cache', async () => {
   expect(await isIllustrationCalendarInstalled(themeId)).toBe(true);
-  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId, revision: 'fullbleed-v2' } });
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId, revision: 'fullbleed-v2' }, includePurchaseProof: false });
   expect(fs.downloadAsync).toHaveBeenCalledTimes(1);
   expect(fs.deleteAsync).toHaveBeenCalledWith(`file:///docs/calendar-themes/city-animation-v2/${themeId}/`, { idempotent: true });
 });
@@ -85,7 +85,7 @@ it('downloads and verifies an Everyday Cinema object from its versioned path', a
   (fs.getInfoAsync as jest.Mock).mockImplementation(async (uri: string) => ({ exists: uri.endsWith('.part'), isDirectory: false, size: 100, md5: CALENDAR_ARTWORK_LAYOUTS[id].md5 }));
   mockInvoke.mockResolvedValue({ data: { themeId: id, revision: 'everyday-cinema-v2', files: [{ name: 'background.webp', url: 'https://example.com/calendar-themes/everyday-cinema/20261112-v2/01-platform.webp' }] } });
   await downloadIllustrationCalendarAssets(id);
-  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: 'everyday-cinema-v2' } });
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: 'everyday-cinema-v2' }, includePurchaseProof: false });
   expect(fs.moveAsync).toHaveBeenCalledWith(expect.objectContaining({
     to: expect.stringContaining('/20261112-everyday-cinema-top-only-v4/'),
   }));
@@ -132,7 +132,7 @@ it.each([
   (fs.getInfoAsync as jest.Mock).mockImplementation(async (uri: string) => ({ exists: uri.endsWith('.part'), isDirectory: false, size: 100, md5: CALENDAR_ARTWORK_LAYOUTS[id].md5 }));
   mockInvoke.mockResolvedValue({ data: { themeId: id, revision, files: [{ name: 'background.webp', url: `https://example.com/calendar-themes/${path}` }] } });
   const assets = await downloadIllustrationCalendarAssets(id);
-  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision } });
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision }, includePurchaseProof: false });
   expect(assets.background).toContain(`/${id === 'textured-watercolor-01-fly-kite' ? 'textured-watercolor-kite-v2' : revision}/${id}/background.webp`);
   expect(fs.moveAsync).toHaveBeenCalledWith(expect.objectContaining({ to: assets.background }));
 });
@@ -155,7 +155,7 @@ it('does not report an outdated current cache as ready when restoration is offli
   expect(fs.deleteAsync).not.toHaveBeenCalled();
 });
 
-it('installs a verified poster WebP without requesting purchase proof', async () => {
+it('installs a verified poster WebP without purchase proof', async () => {
   const id = 'poster-collection-02-greenhouse';
   const revision = 'poster-collection-v1';
   const url = 'https://example.com/calendar-themes/poster-collection/20261203-v1/02-greenhouse.webp';
@@ -192,7 +192,7 @@ it.each(['daylight-cafe', 'daylight-cafe-winter'])('installs %s with its own rev
   const onDownload = jest.fn();
   const result = await downloadIllustrationCalendarAssets(id, onDownload);
   expect(onDownload).toHaveBeenCalledTimes(1);
-  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: id + '-v1' } });
+  expect(mockInvoke).toHaveBeenCalledWith('calendar-theme', { body: { themeId: id, revision: id + '-v1' }, includePurchaseProof: true });
   expect(fs.downloadAsync).toHaveBeenCalledWith(url, result.background + '.part', expect.anything());
   expect(result.background).toContain(`/${id}-v1/${id}/background.webp`);
 });

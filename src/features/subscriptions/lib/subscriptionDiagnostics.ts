@@ -4,7 +4,8 @@ import { LOG_LEVEL, type LogHandler, PURCHASES_ERROR_CODE } from 'react-native-p
 import { recordCrashlyticsError } from '@shared/lib/crashlytics';
 
 type Stage = 'Configure' | 'CustomerLookup' | 'CustomerRefresh' | 'Attributes'
-  | 'SubscriberMissing' | 'EnvironmentSync' | 'Offerings' | 'Purchase' | 'Restore';
+  | 'SubscriberMissing' | 'EnvironmentSync' | 'Offerings' | 'Purchase' | 'Restore'
+  | 'StoreKitItems' | 'MissingProduct' | 'WrongProductType' | 'InvalidPrice';
 
 const lastReport = new Map<string, number>();
 const reportInterval = 5 * 60 * 1000;
