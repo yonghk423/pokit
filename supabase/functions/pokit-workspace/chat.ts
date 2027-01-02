@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 
 type Config = {
@@ -6,6 +6,7 @@ type Config = {
   databaseKey: string;
   chatKey: string;
   workspaceKeys?: string[];
+  cloudChatHash?: string;
   botToken: string;
   signingSecret: string;
   team: string;
@@ -201,6 +202,10 @@ export function createHandler(config: Config, request = fetch) {
     }
     if (
       path === "chat" &&
+      !(config.cloudChatHash && matches(
+        createHash("sha256").update(req.headers.get("x-daylight-chat") || "").digest("hex"),
+        config.cloudChatHash,
+      )) &&
       ![config.chatKey, ...(config.workspaceKeys ?? [])].some((key) =>
         matches(req.headers.get("x-daylight-chat"), key)
       )

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 
-type Config = { url: string; databaseKey: string; tokenHash: string };
+type Config = { url: string; databaseKey: string; tokenHash: string; cloudHash?: string };
 const event = "pokit_workspace_events";
 const uuid = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const statusPath = new RegExp(
@@ -91,7 +91,8 @@ export function createWorkspace(
       return chat(req);
     }
     if (!path.startsWith("/rest/v1/")) return fail(404);
-    if (!matches(req.headers.get("apikey"), config.tokenHash)) return fail(401);
+    const supplied = req.headers.get("apikey");
+    if (!matches(supplied, config.tokenHash) && !matches(supplied, config.cloudHash || "")) return fail(401);
     const resource = path.slice("/rest/v1/".length) + url.search;
     if (Number(req.headers.get("content-length")) > 65536) return fail(413);
     let data: Record<string, unknown> = {};

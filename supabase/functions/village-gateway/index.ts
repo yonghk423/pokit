@@ -15,13 +15,30 @@ const options = {
   algorithms: ['RS256'],
   requiredClaims: ['exp', 'iat'],
 };
+// Direct Cloud Run identity, scoped to this function and the unique ID of
+// pokit-runtime. A re-created service account would have a different ID.
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+const google = {
+  issuer: 'https://accounts.google.com',
+  audience: 'https://wvvtyaxsedpqiscogrwk.supabase.co/functions/v1/village-gateway',
+  subject: '112161673918242573587',
+  algorithms: ['RS256'],
+  requiredClaims: ['exp', 'iat'],
+};
 const deny = (status = 403) => Response.json({ error: 'unavailable' }, { status });
 export async function gateway(req: Request) {
   if (req.method !== 'POST' || req.headers.get('content-type') !== 'application/json') return deny();
   const authorization = req.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) return deny();
   try {
-    await jwtVerify(authorization.slice(7), keys, options);
+    const token = authorization.slice(7);
+    // The hint selects a fixed verifier only. Each verifier enforces its own
+    // signature, issuer, audience and exact workload identity.
+    if (req.headers.get('x-pokit-runtime') === 'cloud-run') {
+      await jwtVerify(token, googleKeys, google);
+    } else {
+      await jwtVerify(token, keys, options);
+    }
   } catch {
     return deny();
   }
