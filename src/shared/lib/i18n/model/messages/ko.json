@@ -424,6 +424,8 @@
   "settings.appearance.light": "라이트 모드",
   "settings.appearance.dark": "다크 모드",
   "settings.privacyPolicy.title": "개인정보처리방침",
+  "settings.adPrivacy": "광고 개인정보 설정",
+  "settings.adPrivacyError": "광고 개인정보 설정을 열 수 없어요. 잠시 후 다시 시도해 주세요.",
   "settings.privacyPolicy.desc": "개인정보 처리 및 보호 안내",
   "settings.privacyPolicy.openFailedTitle": "방침을 열 수 없어요",
   "settings.privacyPolicy.openFailedBody": "잠시 후 다시 시도해 주세요.",

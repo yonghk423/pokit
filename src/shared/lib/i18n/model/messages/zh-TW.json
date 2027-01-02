@@ -423,6 +423,8 @@
   "settings.appearance.light": "淺色模式",
   "settings.appearance.dark": "深色模式",
   "settings.privacyPolicy.title": "隱私權政策",
+  "settings.adPrivacy": "廣告隱私權設定",
+  "settings.adPrivacyError": "無法開啟廣告隱私權設定，請稍後再試。",
   "settings.privacyPolicy.desc": "個人資料處理與保護說明",
   "settings.privacyPolicy.openFailedTitle": "無法開啟政策",
   "settings.privacyPolicy.openFailedBody": "請稍後再試。",

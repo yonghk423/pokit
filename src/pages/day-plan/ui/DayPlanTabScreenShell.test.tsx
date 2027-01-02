@@ -13,8 +13,10 @@ let mockWeatherAvailable = true;
 let mockPlanMode = 'priority';
 let mockSegments = ['(tabs)', 'day-plan'];
 jest.mock('@features/subscriptions', () => ({
-  selectCanTestProStoreItems: () => true,
-  useSubscriptionStore: Object.assign(() => true, { getState: () => ({}) }),
+  useSubscriptionStore: Object.assign(
+    (select: (state: object) => unknown) => select({ itemProducts: new Set(['daylight.item.jet_black']) }),
+    { getState: () => ({ itemProducts: new Set(['daylight.item.jet_black']) }) },
+  ),
 }));
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn() }), useSegments: () => mockSegments, useLocalSearchParams: () => ({}) }));

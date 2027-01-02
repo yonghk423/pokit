@@ -6,7 +6,7 @@ import * as media from 'expo-media-library/legacy';
 import * as sharing from 'expo-sharing';
 import { HeroImageActions } from './HeroImageActions';
 import { HeroPolaroidExport } from './HeroPolaroidExport';
-jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => false, useSubscriptionStore: (select: () => boolean) => select() }));
+jest.mock('@features/subscriptions', () => ({ selectCanTestProStoreItems: () => false, useSubscriptionStore: (select: (state: object) => boolean) => select({ itemProducts: new Set() }) }));
 jest.mock('./HeroPolaroidEditor', () => ({ HeroPolaroidEditor: 'PolaroidEditor' }));
 jest.mock('./HeroPolaroidExport', () => ({ ...jest.requireActual('./HeroPolaroidExport'), HeroPolaroidExport: jest.fn(({ onComplete }: { onComplete: (uri: string) => void }) => { jest.requireActual('react').useEffect(() => { onComplete('file:///polaroid.png'); }, [onComplete]); return null; }) }));
 jest.mock('react-native-view-shot', () => ({ releaseCapture: jest.fn() }));

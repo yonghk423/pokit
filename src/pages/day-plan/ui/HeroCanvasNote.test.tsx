@@ -281,7 +281,7 @@ it('places the return action inside the editing canvas and keeps it tappable abo
   } finally { act(() => tree.unmount()); }
 });
 
-it.each(['pen', 'paper'] as const)('gates %s color edits and stale callbacks after expiry', kind => {
+it.each(['pen', 'paper'] as const)('keeps %s color editing available after Pro expires', kind => {
   mockPro = true;
   let tree!: ReactTestRenderer;
   const component = <HeroCanvasNote date="2026-11-21" ink="#222222" />;
@@ -298,19 +298,19 @@ it.each(['pen', 'paper'] as const)('gates %s color edits and stale callbacks aft
   expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:canvas-note:2026-11-21:colors', expect.objectContaining({[kind]: choice.color}));
   mockPro = false;
   jest.mocked(localStorageClient.setJson).mockClear();
-  act(() => choice.onSelect());
-  expect(localStorageClient.setJson).not.toHaveBeenCalled();
   act(() => tree.update(<HeroCanvasNote date="2026-11-21" ink="#222222" />));
   expect(tree.root.findAllByType(PostItColorGrid)).toHaveLength(0);
   jest.mocked(router.push).mockClear();
   act(() => button().props.onPress());
   expect(tree.root.findAllByType(PostItColorGrid)).toHaveLength(1);
   expect(router.push).not.toHaveBeenCalled();
-  act(() => tree.root.findByType(PostItColorGrid).props.choices[0].onSelect());
-  expect(router.push).toHaveBeenCalledWith('/pro-preview');
+  const next = tree.root.findByType(PostItColorGrid).props.choices[1];
+  act(() => next.onSelect());
+  expect(localStorageClient.setJson).toHaveBeenCalledWith('pokit:canvas-note:2026-11-21:colors', expect.objectContaining({ [kind]: next.color }));
+  expect(router.push).not.toHaveBeenCalled();
   act(() => tree.unmount());
 });
-it.each([false, true].flatMap(pro => ['mono', 'color'].map(mode => ({ pro, mode }))))('gates $mode illustration picker with Pro=$pro', ({ pro, mode }) => {
+it.each([false, true].flatMap(pro => ['mono', 'color'].map(mode => ({ pro, mode }))))('allows $mode illustrations with Pro=$pro', ({ pro, mode }) => {
   mockPro = pro;
   let tree!: ReactTestRenderer;
   act(() => { tree = create(<HeroCanvasNote date="2026-11-21" ink="#222222" />); });
@@ -323,7 +323,7 @@ it.each([false, true].flatMap(pro => ['mono', 'color'].map(mode => ({ pro, mode 
   const picker = tree.root.findByProps({ testID: 'hero-canvas-illustration-picker' });
   const item = picker.props.renderItem({ item: picker.props.data[0] });
   act(() => item.props.onPress());
-  if (!pro) expect(router.push).toHaveBeenCalledWith('/pro-preview');
+  expect(router.push).not.toHaveBeenCalled();
   act(() => tree.unmount());
 });
 

@@ -24,6 +24,14 @@
 - Xcode 로컬 StoreKit에서 한국 상품 215개의 가격과 유형, 4개 상품의 구매·복원·환불, 취소 시 미지급을 확인했다. 별도 미국 스토어 시뮬레이터에서는 유료 달력의 가격이 $0.29로 표시됐다.
 - 기존 빌드 215 아카이브를 만든 뒤 상품명과 가격 위치, 구매 권한, 네이티브 구매 증명 처리를 변경했다. 제출 시 변경 사항을 포함한 새 빌드와 개별 구매 정책에 맞는 심사 메모를 사용한다. 실제 Apple Sandbox 계정으로 유료 파일 재다운로드와 기기 간 복원은 아직 확인하지 않았다.
 
+## 2027년 1월 2일 iOS 2.7.2 (217) 심사 준비
+
+- Xcode에서 직접 보관한 216의 JavaScript 번들에 설정 배너 ID가 누락됐다. 217부터 [Xcode 환경 설정](../../ios/.xcode.env)에서 Release 빌드에 EAS 운영 프로필과 동일한 공개 ID를 제공한다. 서명한 결과물의 앱 ID와 배너 ID를 함께 검사한다.
+- App Store Connect에서 217이 유효한 빌드로 처리됐고 2.7.2에 연결됐다. 1차 초안에 앱과 상품 199개, 2차 초안에 손그림 휴지통 소품 16개를 담았다. 상품 ID, 한국어·영어 상품 정보, 심사 스크린샷, 가격표 및 판매 지역 연결을 확인했다. 두 초안 모두 심사 제출 전이다.
+- [Apple의 제출 기준](https://developer.apple.com/kr/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)에 따라 첫 비소모성 상품이 승인된 뒤 2차 초안을 상품만으로 제출할 수 있다. 2차 승인 전까지 해당 상품에서 가격을 받지 못할 수 있다.
+- AdMob에서 Daylight iOS의 유럽과 미국 개인정보 메시지를 게시했다. 유럽은 유럽경제지역·영국·스위스, 미국은 Google이 지원하는 현행 및 향후 주를 대상으로 한다. 앱 인증 재확인 시 게재 제한은 유지됐다. 공개 `app-ads.txt`의 게시자 정보가 일치해도 [앱 인증 및 준비 상태 검토](https://support.google.com/admob/answer/14538460?hl=ko)는 별도로 확인한다.
+- 제출 전에 App Store의 개인정보 표시를 실제 데이터 사용 및 SDK 명세와 대조한다. 실기기에서 배너 요청, 개인정보 선택 재진입, 구매 및 복원을 확인한다.
+
 ## 등록 정보 확인
 
 Node.js 24 이상에서 아래 명령을 실행한다. 첫 명령은 로컬 CSV를 검사한다. Apple 조회에는 `ASC_ISSUER_ID`와 `ASC_KEY_FILE` 환경 변수가 필요하다. 키 파일은 프로젝트 밖에 보관하고 앱에 포함하지 않는다.
@@ -56,4 +64,8 @@ iOS 27 시뮬레이터에서 구매 취소를 주입했을 때 StoreKit이 `unkn
 1. `calendar-store`, `calendar-theme`, `calendar-artwork-download`, `character-pack`, `store-download` 및 각각의 `-sandbox` 함수에 같은 정책을 적용한다. [서버 검증 절차](subscription-download-verification.md)를 따른다.
 2. 새 StoreKit 모듈이 포함된 iOS 네이티브 빌드를 사용한다. 기존 설치본에는 JS 업데이트만 배포하지 않는다. TestFlight에서 기존 구독이 없는 계정으로 개별 구매, 취소, 앱 재실행, 같은 Apple 계정의 다른 기기에서 복원, 환불 후 접근 차단을 확인한다. 계절 팩 하나를 구입한 뒤 다른 계절은 잠겨 있는지 확인한다. 무료 포스터와 캐릭터, 필름 저장, 구독 만료 후에도 따로 구입한 상품이 남는지도 확인한다.
 3. 앱 버전의 7개 지역 설명과 업데이트 안내, 각 상품의 심사 스크린샷 및 상태를 확인한다. [Apple 심사 제출 안내](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase)에 따라 첫 비소모성 상품을 새 버전과 함께 제출한다. `READY_TO_SUBMIT`은 제출 전 상태다. 공개할 빌드에는 운영 설정을 사용한다.
-4. 설정 배너는 iOS 전용이다. 개발 및 TestFlight 전용 프로필에서는 테스트 배너를 사용한다. 운영 빌드의 Info.plist에서 GADApplicationIdentifier를 확인하고 AdMob 개인정보 메시지와 동의 상태에 따른 광고 요청을 점검한다. 운영 ID 미설정, SDK 미포함, 광고 로드 실패 시에는 배너를 표시하지 않는다.
+4. 설정 배너는 iOS 전용이다. 개발 및 TestFlight 전용 프로필에서는 테스트 배너를 사용한다. 운영 아카이브에서 아래 검사를 실행해 앱과 확장 버전, 서명, AdMob ID와 구매 모듈을 확인한다. AdMob 개인정보 메시지와 동의 상태에 따른 광고 요청도 점검한다. 운영 ID 미설정, SDK 미포함, 광고 로드 실패 시에는 배너를 표시하지 않는다.
+
+```sh
+node scripts/verify-ios-store-archive.cjs outputs/ios/Daylight-2.7.2-217.xcarchive
+```

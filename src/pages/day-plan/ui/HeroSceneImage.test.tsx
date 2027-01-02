@@ -4,7 +4,7 @@ import { ComicSceneImage } from './HeroSceneImage';
 import { COMIC_SCENE_THUMBNAILS } from '../lib/heroSceneThumbnails';
 jest.mock('@features/subscriptions/lib/downloadClient', () => ({ invokeDownload: jest.fn() }));
 jest.mock('@features/subscriptions', () => ({
-  useSubscriptionStore: Object.assign((select: () => boolean) => select(), { getState: () => ({}) }),
+  useSubscriptionStore: Object.assign((select: (state: object) => boolean) => select({ itemProducts: new Set() }), { getState: () => ({}) }),
   selectCanTestProStoreItems: () => true,
 }));
 jest.mock('../lib/heroPhotoPreview', () => ({ photoPreview: async (uri: string) => uri }));

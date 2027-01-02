@@ -34,11 +34,13 @@ jest.mock('../lib/heroPremiumPack', () => ({
   premiumSceneTitle: () => '햇살 아래 버스 정류장',
   loadPremiumPack: jest.fn(async () => []),
 }));
-let mockPro = false;
+const mockItemProducts = new Set<string>();
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({
-  selectIsPro: () => mockPro,
-  selectCanTestProStoreItems: () => mockPro,
-  useSubscriptionStore: Object.assign((selector: (state: object) => unknown) => selector({}), { getState: () => ({}) }),
+  selectIsPro: () => false,
+  useSubscriptionStore: Object.assign(
+    (selector: (state: object) => unknown) => selector({ itemProducts: mockItemProducts }),
+    { getState: () => ({ itemProducts: mockItemProducts }) },
+  ),
 }));
 jest.mock('../../settings/ui/ProPreviewPage', () => ({ ProPreviewPage: () => null }));
 jest.mock('@shared/ui/native-hhmm-wheel-picker', () => ({ NativeHhmmWheelPicker: jest.requireActual('react-native').View }));
@@ -97,7 +99,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
-  mockPro = false;
+  mockItemProducts.clear();
   localStorageClient.removeItem('pokit:hero-info-hint:character:v1');
   localStorageClient.removeItem('pokit:photo-add-guide:v1');
   localStorageClient.removeItem(FIRST_INSTALL_GUIDES_KEY);
@@ -537,12 +539,12 @@ it('only opens locally installed premium artwork for an eligible account', async
   try {
     const card = () => tree.root.findAllByProps({ testID: 'hero-character-picker-premium' });
     expect(card()).toHaveLength(0);
-    mockPro = true;
+    mockItemProducts.add('daylight.item.protagonist_7');
     await act(async () => tree.update(render()));
     expect(pack.loadPremiumPack).toHaveBeenCalledTimes(1);
     act(() => card()[0].props.onPress());
     expect(tree.root.findByProps({ accessibilityLabel: '햇살 아래 버스 정류장 선택' })).toBeDefined();
-    mockPro = false;
+    mockItemProducts.clear();
     await act(async () => tree.update(render()));
     expect(card()).toHaveLength(0);
     expect(tree.root.findAllByProps({ accessibilityLabel: '햇살 아래 버스 정류장 선택' })).toHaveLength(0);

@@ -424,6 +424,8 @@
   "settings.appearance.light": "ライトモード",
   "settings.appearance.dark": "ダークモード",
   "settings.privacyPolicy.title": "プライバシーポリシー",
+  "settings.adPrivacy": "広告のプライバシー設定",
+  "settings.adPrivacyError": "広告のプライバシー設定を開けませんでした。しばらくしてからもう一度お試しください。",
   "settings.privacyPolicy.desc": "個人情報の取り扱いと保護について",
   "settings.privacyPolicy.openFailedTitle": "ポリシーを開けませんでした",
   "settings.privacyPolicy.openFailedBody": "しばらくしてからもう一度お試しください。",

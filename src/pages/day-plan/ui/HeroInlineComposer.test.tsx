@@ -11,7 +11,7 @@ jest.mock('@features/subscriptions', () => {
   return { ...store, selectCanTestProStoreItems: store.selectIsPro };
 });
 jest.mock('@features/subscriptions/model/subscriptionStore', () => ({ selectIsPro: (state: { isPro: boolean }) => state.isPro, useSubscriptionStore: (selector: (state: { isPro: boolean }) => boolean) => selector({ isPro: false }) }));
-jest.mock('@shared/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@shared/lib/i18n', () => ({ t: (key: string) => key, useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPresentationStyle: { FULL_SCREEN: 'fullScreen' } }));
 jest.mock('../lib/heroOriginalPhoto', () => ({ saveHeroOriginalPhoto: jest.fn(), saveHeroOriginalPhotoMetadata: jest.fn() }));
 jest.mock('@shared/lib/haptics/tapHaptic', () => ({ tapHaptic: jest.fn() }));

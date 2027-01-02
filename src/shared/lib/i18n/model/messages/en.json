@@ -425,6 +425,8 @@
   "settings.appearance.light": "Light mode",
   "settings.appearance.dark": "Dark mode",
   "settings.privacyPolicy.title": "Privacy Policy",
+  "settings.adPrivacy": "Ad privacy settings",
+  "settings.adPrivacyError": "Couldn’t open ad privacy settings. Please try again later.",
   "settings.privacyPolicy.desc": "How we process and protect personal information",
   "settings.privacyPolicy.openFailedTitle": "Could not open the policy",
   "settings.privacyPolicy.openFailedBody": "Please try again later.",
